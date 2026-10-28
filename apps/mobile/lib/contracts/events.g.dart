@@ -17,6 +17,22 @@ enum Side {
       );
 }
 
+enum RoundWinner {
+  a('A'),
+  b('B'),
+  draw('DRAW');
+
+  const RoundWinner(this.value);
+
+  /// Valeur telle qu'elle circule en JSON.
+  final String value;
+
+  static RoundWinner parse(String value) => values.firstWhere(
+        (e) => e.value == value,
+        orElse: () => throw FormatException('RoundWinner inconnu : $value'),
+      );
+}
+
 enum BattleStatus {
   draft('DRAFT'),
   scheduled('SCHEDULED'),
@@ -354,7 +370,7 @@ final class RoundReplayed extends OfficialEvent {
   final int round;
 }
 
-/// Moment de vérité : résultat de la manche, parts et scores en entiers sur 10 000, points cumulés de la bataille.
+/// Moment de vérité : résultat de la manche (DRAW si nulle), parts et scores en entiers sur 10 000, points cumulés de la bataille.
 final class RoundRevealed extends OfficialEvent {
   const RoundRevealed({
     required super.battleId,
@@ -375,7 +391,7 @@ final class RoundRevealed extends OfficialEvent {
         seq: json['seq'] as int,
         at: DateTime.parse(json['at'] as String),
         round: json['round'] as int,
-        winner: Side.parse(json['winner'] as String),
+        winner: RoundWinner.parse(json['winner'] as String),
         publicShareA: json['publicShareA'] as int,
         juryShareA: json['juryShareA'] as int,
         scoreA: json['scoreA'] as int,
@@ -388,7 +404,7 @@ final class RoundRevealed extends OfficialEvent {
   String get type => 'ROUND_REVEALED';
 
   final int round;
-  final Side winner;
+  final RoundWinner winner;
   final int publicShareA;
   final int juryShareA;
   final int scoreA;

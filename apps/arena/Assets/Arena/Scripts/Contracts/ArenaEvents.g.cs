@@ -12,6 +12,14 @@ namespace Arene.Contracts
         public const string B = "B";
     }
 
+    /// <summary>Valeurs possibles de RoundWinner (chaînes, comme en JSON).</summary>
+    public static class RoundWinner
+    {
+        public const string A = "A";
+        public const string B = "B";
+        public const string Draw = "DRAW";
+    }
+
     /// <summary>Valeurs possibles de BattleStatus (chaînes, comme en JSON).</summary>
     public static class BattleStatus
     {
@@ -139,7 +147,7 @@ namespace Arene.Contracts
         public int round;
     }
 
-    /// <summary>Moment de vérité : résultat de la manche, parts et scores en entiers sur 10 000, points cumulés de la bataille.</summary>
+    /// <summary>Moment de vérité : résultat de la manche (DRAW si nulle), parts et scores en entiers sur 10 000, points cumulés de la bataille.</summary>
     [Serializable]
     public class RoundRevealed : ArenaEvent
     {

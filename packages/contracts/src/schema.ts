@@ -14,6 +14,8 @@
 
 export const enums = {
   Side: ["A", "B"],
+  /** Vainqueur d'une manche : une manche peut être nulle (aucun point). */
+  RoundWinner: ["A", "B", "DRAW"],
   BattleStatus: [
     "DRAFT",
     "SCHEDULED",
@@ -100,11 +102,11 @@ export const events = {
     fields: { round: "int" },
   },
   ROUND_REVEALED: {
-    description: "Moment de vérité : résultat de la manche, parts et scores en entiers sur 10 000, points cumulés de la bataille.",
+    description: "Moment de vérité : résultat de la manche (DRAW si nulle), parts et scores en entiers sur 10 000, points cumulés de la bataille.",
     official: true,
     fields: {
       round: "int",
-      winner: side,
+      winner: { enum: "RoundWinner" },
       publicShareA: "int",
       juryShareA: "int",
       scoreA: "int",

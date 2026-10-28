@@ -2,6 +2,7 @@
 // Pour régénérer : pnpm --filter @arene/contracts generate
 
 export type Side = "A" | "B";
+export type RoundWinner = "A" | "B" | "DRAW";
 export type BattleStatus = "DRAFT" | "SCHEDULED" | "PREPARATION" | "LIVE" | "ENDED" | "ARCHIVED" | "POSTPONED" | "CANCELLED" | "INTERRUPTED" | "SUSPENDED";
 export type RoundKind = "NORMAL" | "TIEBREAK";
 export type Moment = "CREATORS_ENTRANCE" | "FINAL_COUNTDOWN" | "TRUTH";
@@ -95,14 +96,14 @@ export interface RoundReplayed {
   readonly round: number;
 }
 
-/** Moment de vérité : résultat de la manche, parts et scores en entiers sur 10 000, points cumulés de la bataille. */
+/** Moment de vérité : résultat de la manche (DRAW si nulle), parts et scores en entiers sur 10 000, points cumulés de la bataille. */
 export interface RoundRevealed {
   readonly type: "ROUND_REVEALED";
   readonly battleId: string;
   readonly seq: number;
   readonly at: string;
   readonly round: number;
-  readonly winner: Side;
+  readonly winner: RoundWinner;
   readonly publicShareA: number;
   readonly juryShareA: number;
   readonly scoreA: number;

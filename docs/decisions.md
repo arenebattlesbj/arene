@@ -117,3 +117,8 @@ Ordre d'importance : sponsors d'abord (ils financent la Saison 1), puis cadeaux 
 Interface sombre et neutre ; la couleur appartient aux camps. Fond `#10121B`, surface `#1A1D2A`, ligne `#2C3042`, ivoire `#F5F0E6`, texte secondaire `#A3A6B5`, camp A orange `#F29A38`, camp B bleu `#4BA3F2`, or `#F2C14E`, succès `#3FBF8F`, erreur `#FF6B5E`. Règles d'usage dans `CLAUDE.md`.
 
 Pourquoi : un stade de nuit fait ressortir la vidéo des créateurs et les lumières des fans ; orange et bleu se distinguent bien, y compris pour les daltoniens, et ne rappellent aucun drapeau (D-013) ; des boutons ivoire gardent l'interface neutre entre les deux camps ; le contraste reste fort au soleil sur un écran d'entrée de gamme.
+
+## D-018 — Unity 6.6 pour le prototype, puis la prochaine LTS
+**Statut :** Prise — 2026-10-28
+
+Le prototype du sprint 1 utilise Unity 6.6 (6000.6.7f1), version « Supported » installée par Unity Hub. On passe à la prochaine version LTS (annoncée comme 6.7 LTS) dès sa sortie : le saut depuis 6.6 est petit, alors que revenir à la 6.3 LTS imposerait un nouveau téléchargement puis un gros saut plus tard. D-003 (Unity pour l'écran de bataille) reste à confirmer par le test sur téléphone.

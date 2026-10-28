@@ -7,17 +7,17 @@ Sprints de 2 semaines. Chaque sprint se termine par une démo sur un vrai télé
 - [x] Créer le dépôt `~/arene`, `CLAUDE.md`, docs, décisions, brouillon du règlement
 - [x] Installer pnpm (`corepack enable pnpm`)
 - [x] Installer Git LFS
-- [ ] Installer Unity Hub + Unity 6 LTS avec le module Android (fondateur, nécessite sudo) — Hub installé, éditeur à installer
+- [ ] Installer Unity Hub + Unity 6 avec le module Android (fondateur) — Unity 6.6 installé, module Android à ajouter (D-018)
 - [x] Installer Blender (5.2.2 LTS)
 - [x] Vérifier `flutter doctor` : aucun problème
-- [ ] Créer le dépôt GitHub privé et pousser
+- [x] Créer le dépôt GitHub privé et pousser (arenebattlesbj/arene)
 - [ ] Brancher un téléphone Android d'entrée de gamme (3 Go de RAM) en débogage USB
 - [ ] Ouvrir un compte développeur Agora (et LiveKit Cloud) pour le test
 
 ## Sprint 1 — Test décisif Unity
 
 Sur le téléphone de référence :
-- [ ] Arène simple générée par script, URP, 3 niveaux de qualité
+- [x] Arène simple générée par script, URP, 3 niveaux de qualité (Blender → FBX → Unity, captures sur PC)
 - [ ] 2 flux vidéo 360p affichés en textures dans la scène
 - [ ] Un cadeau légendaire (particules + caméra)
 - [ ] Unity intégré dans Flutter, messages dans les deux sens

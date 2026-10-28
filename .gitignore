@@ -32,6 +32,9 @@ apps/arena/[Ll]ogs/
 apps/arena/[Uu]ser[Ss]ettings/
 apps/arena/*.csproj
 apps/arena/*.sln
+apps/arena/*.slnx
+apps/arena/Captures/
+apps/arena/.vscode/
 
 # Blender
 *.blend1

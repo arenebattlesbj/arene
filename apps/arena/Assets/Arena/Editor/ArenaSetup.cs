@@ -43,7 +43,8 @@ namespace Arene.Arena.EditorTools
             var arena = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath));
             arena.name = "Arena";
             var camera = CreateCamera(arena.transform);
-            CreateLegendaryGift(arena.transform, camera);
+            var gift = CreateLegendaryGift(arena.transform, camera);
+            CreateDiagnostics(gift);
             CreateLights();
             CreateVolume();
             RenderSettings.skybox = null;
@@ -139,7 +140,18 @@ namespace Arene.Arena.EditorTools
             Debug.Log($"Arène : {frames} images du cadeau dans {folder}");
         }
 
-        static void CreateLegendaryGift(Transform arena, Camera camera)
+        /// <summary>Pour l'APK de test : mesures à l'écran et cadeau rejoué toutes les 15 s.</summary>
+        static void CreateDiagnostics(LegendaryGift gift)
+        {
+            var go = new GameObject("Diagnostics");
+            go.AddComponent<PerfOverlay>();
+            var loop = go.AddComponent<GiftDemoLoop>();
+            var so = new SerializedObject(loop);
+            so.FindProperty("gift").objectReferenceValue = gift;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static LegendaryGift CreateLegendaryGift(Transform arena, Camera camera)
         {
             var root = new GameObject("LegendaryGift");
             var gift = root.AddComponent<LegendaryGift>();
@@ -181,6 +193,7 @@ namespace Arene.Arena.EditorTools
             so.FindProperty("giftLine").objectReferenceValue = CreateText(root.transform, "GiftLine", 0.105f);
             so.ApplyModifiedPropertiesWithoutUndo();
             gift.Evaluate(-1f);
+            return gift;
         }
 
         static TextMesh CreateText(Transform parent, string name, float characterSize)

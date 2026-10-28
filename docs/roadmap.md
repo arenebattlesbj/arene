@@ -26,7 +26,7 @@ Sur le téléphone de référence :
 
 ## Sprint 2 — Fondations backend
 
-- [ ] `packages/contracts` : schéma des événements, génération Dart et C#
+- [x] `packages/contracts` : schéma des événements, génération Dart et C# (vérificateur et 12 tests)
 - [ ] `apps/api` : connexion par numéro de téléphone (code SMS), comptes, rôles
 - [ ] Moteur de bataille : états, manches, événements numérotés, resynchronisation
 - [ ] Votes (fenêtre serveur, unicité) et jury

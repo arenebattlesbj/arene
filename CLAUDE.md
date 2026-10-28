@@ -85,3 +85,6 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
   `adb -e shell am start -n com.arene.arena/com.unity3d.player.UnityPlayerGameActivity -e unity "-force-gles"`
   (Vulkan bloque dans l'émulateur ; ses images/s ne valent pas une mesure sur téléphone).
 - Mesures sur téléphone : `adb logcat -s Unity | grep ARENE_PERF` ; écran du téléphone sur le PC : `scrcpy`.
+- Contrats d'événements (après modification de `packages/contracts/src/schema.ts`) :
+  `pnpm --filter @arene/contracts generate`, puis `pnpm --filter @arene/contracts test` et `pnpm --filter @arene/contracts check`.
+- Hors connexion : `pnpm install --offline` et `flutter pub get --offline` utilisent les caches déjà remplis.

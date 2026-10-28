@@ -1,0 +1,18 @@
+{
+  "name": "@arene/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Serveur Arène : règles métier, temps réel, jetons vidéo, paiements. Source de vérité.",
+  "scripts": {
+    "test": "node --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@arene/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^7.0.2"
+  }
+}

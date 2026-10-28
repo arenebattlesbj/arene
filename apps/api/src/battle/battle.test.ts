@@ -246,6 +246,21 @@ test("pause pendant le vote : votes conservés, fenêtre rouverte pour la durée
   assert.equal(battle.reveal().publicShareA, 2500); // 1 voix A gardée + 3 voix B
 });
 
+test("pendant une pause, la manche n'avance pas : ni passage suivant, ni ouverture du vote", () => {
+  const clock = new Clock();
+  const battle = liveBattle(clock);
+  battle.startRound();
+  battle.startPerformance("A");
+  battle.pause("Coupure de la vidéo de Bio");
+  assert.throws(() => battle.startPerformance("B"), { code: "ROUND_PAUSED" });
+  battle.resume();
+  battle.startPerformance("B");
+  battle.pause("Coupure de la vidéo de Sèna");
+  assert.throws(() => battle.openVote(), { code: "ROUND_PAUSED" });
+  battle.resume();
+  battle.openVote();
+});
+
 test("rejouer une manche efface ses votes et ses notes (D-019)", () => {
   const clock = new Clock();
   const battle = liveBattle(clock);

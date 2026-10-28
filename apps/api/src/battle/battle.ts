@@ -167,6 +167,7 @@ export class Battle {
   /** A passe toujours avant B. */
   startPerformance(side: Side): void {
     const round = this.activeRound();
+    this.requireNotPaused(round);
     const expected: RoundPhase = side === "A" ? "READY" : "PERFORMING_A";
     if (round.phase !== expected) {
       throw new RuleViolation("PERFORMANCE_ORDER", `Le passage de ${side} ne peut pas commencer maintenant (${round.phase}).`);
@@ -186,6 +187,7 @@ export class Battle {
 
   openVote(): void {
     const round = this.activeRound();
+    this.requireNotPaused(round);
     if (round.phase !== "PERFORMING_B") {
       throw new RuleViolation("VOTE_TOO_EARLY", "Le vote s'ouvre après le passage des deux créateurs.");
     }
@@ -390,6 +392,11 @@ export class Battle {
     const round = this.rounds.at(-1);
     if (!round) throw new RuleViolation("NO_ROUND", "Aucune manche n'a commencé.");
     return round;
+  }
+
+  /** Pendant une pause, la manche n'avance pas : la régie reprend ou rejoue d'abord. */
+  private requireNotPaused(round: RoundState): void {
+    if (round.paused) throw new RuleViolation("ROUND_PAUSED", "La manche est en pause : la reprendre ou la rejouer d'abord.");
   }
 
   private requireStatus(expected: BattleStatus): void {

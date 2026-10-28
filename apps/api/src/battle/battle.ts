@@ -105,6 +105,11 @@ export class Battle {
     return this.log.lastSeq;
   }
 
+  /** Numéro de la manche en cours (0 avant la première). */
+  get currentRound(): number {
+    return this.rounds.at(-1)?.number ?? 0;
+  }
+
   /** Événements officiels de numéro supérieur à seq : un client qui a vu un trou se resynchronise. */
   eventsAfter(seq: number): readonly OfficialEvent[] {
     return this.log.after(seq);
@@ -204,6 +209,14 @@ export class Battle {
     round.votes.set(voter.userId, side);
     round.devices.add(voter.deviceId);
     return { accepted: true };
+  }
+
+  /** Annule un vote accepté que le serveur n'a pas pu enregistrer en base : un vote n'existe qu'une fois écrit. */
+  withdrawVote(voter: Voter): void {
+    const round = this.rounds.at(-1);
+    if (!round || !round.votes.has(voter.userId)) return;
+    round.votes.delete(voter.userId);
+    round.devices.delete(voter.deviceId);
   }
 
   /** Appelé par le minuteur du serveur : ferme le vote quand son heure est passée. */

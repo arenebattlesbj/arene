@@ -1,0 +1,51 @@
+import { Inject, Injectable, Module, ValidationPipe, type DynamicModule, type INestApplication, type OnApplicationShutdown } from "@nestjs/common";
+import type { Pool } from "pg";
+import { BattleRepository } from "./battle/battle.repository.ts";
+import { BattlesController } from "./battle/battles.controller.ts";
+import { BattlesGateway } from "./battle/battles.gateway.ts";
+import { BattlesService } from "./battle/battles.service.ts";
+import { CLOCK, systemClock, type Clock } from "./clock.ts";
+import { CONFIG, type AppConfig } from "./config.ts";
+import { createPool, DB_POOL } from "./db/database.ts";
+import { RegieGuard } from "./regie.guard.ts";
+import { RuleViolationFilter } from "./rule-violation.filter.ts";
+
+@Injectable()
+class PoolShutdown implements OnApplicationShutdown {
+  private readonly pool: Pool;
+
+  constructor(@Inject(DB_POOL) pool: Pool) {
+    this.pool = pool;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.pool.end();
+  }
+}
+
+@Module({})
+export class AppModule {
+  /** La configuration et l'horloge sont passées de l'extérieur : les tests y mettent les leurs. */
+  static register(config: AppConfig, clock: Clock = systemClock): DynamicModule {
+    return {
+      module: AppModule,
+      controllers: [BattlesController],
+      providers: [
+        { provide: CONFIG, useValue: config },
+        { provide: CLOCK, useValue: clock },
+        { provide: DB_POOL, useFactory: () => createPool(config) },
+        PoolShutdown,
+        BattleRepository,
+        BattlesService,
+        BattlesGateway,
+        RegieGuard,
+      ],
+    };
+  }
+}
+
+/** Réglages communs au serveur et aux tests : validation des requêtes, erreurs du règlement en 409. */
+export function configureApp(app: INestApplication): void {
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalFilters(new RuleViolationFilter());
+}

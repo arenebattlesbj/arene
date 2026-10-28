@@ -28,8 +28,8 @@ Sur le téléphone de référence :
 
 - [x] `packages/contracts` : schéma des événements, génération Dart et C# (vérificateur et 12 tests)
 - [ ] `apps/api` : connexion par numéro de téléphone (code SMS), comptes, rôles
-- [ ] Moteur de bataille : états, manches, événements numérotés, resynchronisation
-- [ ] Votes (fenêtre serveur, unicité) et jury
+- [x] Moteur de bataille : états, manches, événements numérotés, resynchronisation (moteur en mémoire et 24 tests ; base PostgreSQL et Socket.IO à brancher)
+- [x] Votes (fenêtre serveur, unicité) et jury (dans le moteur ; contrainte `unique(battle_id, round, user_id)` à poser en base)
 - [ ] Jetons vidéo
 - [ ] `apps/regie` v0 : créer une bataille, lancer les manches, ouvrir les votes
 

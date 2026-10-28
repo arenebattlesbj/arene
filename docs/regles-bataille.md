@@ -47,6 +47,6 @@
 
 ## Points encore ouverts
 
-- Manche rejouée : les votes déjà exprimés sont-ils annulés ou conservés ?
+- Manche rejouée, égalités de manche, Coupe à égalité : règles par défaut proposées dans D-019, à valider.
 - Défis choisis par le public : nombre d'options et règle en cas d'égalité.
 - Valeurs exactes de l'énergie (tambour, chaque cadeau) et seuil de participation du palier 100 %.

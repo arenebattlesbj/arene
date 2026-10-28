@@ -122,3 +122,18 @@ Pourquoi : un stade de nuit fait ressortir la vidéo des créateurs et les lumi�
 **Statut :** Prise — 2026-10-28
 
 Le prototype du sprint 1 utilise Unity 6.6 (6000.6.7f1), version « Supported » installée par Unity Hub. On passe à la prochaine version LTS (annoncée comme 6.7 LTS) dès sa sortie : le saut depuis 6.6 est petit, alors que revenir à la 6.3 LTS imposerait un nouveau téléchargement puis un gros saut plus tard. D-003 (Unity pour l'écran de bataille) reste à confirmer par le test sur téléphone.
+
+## D-019 — Règles par défaut du moteur de bataille
+**Statut :** Proposée — 2026-10-28, à valider par le fondateur
+
+Le règlement v0.1 ne tranche pas ces cas ; le moteur (`apps/api/src/battle`) applique pour l'instant :
+
+1. **Manche à score égal** : elle revient au camp qui a le plus de voix du public, puis au plus de points du jury ; sinon elle est nulle et ne rapporte aucun point.
+2. **Manche décisive nulle** : on la rejoue. Jamais de vainqueur tiré au sort.
+3. **Manche rejouée** : ses votes et ses notes du jury sont effacés, puisque les passages recommencent.
+4. **Créateurs et jurés** ne votent pas dans leur propre bataille.
+5. **Coupe des supporters à égalité d'énergie** : au camp qui a le plus de supporters différents ; sinon, pas de Coupe.
+6. **Pause pendant un vote** : aucun vote n'est accepté pendant la pause ; à la reprise, la fenêtre rouvre pour le temps qui restait (les votes déjà reçus sont conservés, comme le prévoit le règlement).
+7. **Tambour** : 2 points d'énergie sur 10 000 par coup, limite de fréquence appliquée en amont (valeur à régler pendant le pilote).
+
+Le vainqueur d'une manche est décidé par un calcul exact en entiers ; les scores affichés sont arrondis sans jamais contredire le vainqueur.

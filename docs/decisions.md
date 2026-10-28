@@ -123,10 +123,10 @@ Pourquoi : un stade de nuit fait ressortir la vidéo des créateurs et les lumi�
 
 Le prototype du sprint 1 utilise Unity 6.6 (6000.6.7f1), version « Supported » installée par Unity Hub. On passe à la prochaine version LTS (annoncée comme 6.7 LTS) dès sa sortie : le saut depuis 6.6 est petit, alors que revenir à la 6.3 LTS imposerait un nouveau téléchargement puis un gros saut plus tard. D-003 (Unity pour l'écran de bataille) reste à confirmer par le test sur téléphone.
 
-## D-019 — Règles par défaut du moteur de bataille
-**Statut :** Proposée — 2026-10-28, à valider par le fondateur
+## D-019 — Règles complémentaires du moteur de bataille
+**Statut :** Prise — 2026-10-28
 
-Le règlement v0.1 ne tranche pas ces cas ; le moteur (`apps/api/src/battle`) applique pour l'instant :
+Ces cas n'étaient pas tranchés par le règlement v0.1 ; ils entrent dans le règlement v0.2 et le moteur (`apps/api/src/battle`) les applique :
 
 1. **Manche à score égal** : elle revient au camp qui a le plus de voix du public, puis au plus de points du jury ; sinon elle est nulle et ne rapporte aucun point.
 2. **Manche décisive nulle** : on la rejoue. Jamais de vainqueur tiré au sort.

@@ -24,6 +24,7 @@ namespace Arene.Arena.EditorTools
         {
             Build();
             Capture();
+            CaptureGift();
         }
 
         [MenuItem("Arène/Construire la scène")]
@@ -41,7 +42,8 @@ namespace Arene.Arena.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var arena = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath));
             arena.name = "Arena";
-            CreateCamera(arena.transform);
+            var camera = CreateCamera(arena.transform);
+            CreateLegendaryGift(arena.transform, camera);
             CreateLights();
             CreateVolume();
             RenderSettings.skybox = null;
@@ -112,7 +114,140 @@ namespace Arene.Arena.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        static void CreateCamera(Transform arena)
+        /// <summary>Filme le cadeau légendaire image par image (20 i/s) dans Captures/gift.</summary>
+        [MenuItem("Arène/Capturer le cadeau légendaire")]
+        public static void CaptureGift()
+        {
+            const int fps = 20;
+            EditorSceneManager.OpenScene(ScenePath);
+            QualitySettings.SetQualityLevel(GraphicsTier.Immersive, true);
+            var camera = Object.FindFirstObjectByType<Camera>();
+            GraphicsTier.Apply(camera, GraphicsTier.Immersive);
+            var gift = Object.FindFirstObjectByType<LegendaryGift>();
+            gift.Configure("Aïcha", Camp.B, "Lion royal");
+
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Captures", "gift"));
+            Directory.CreateDirectory(folder);
+            foreach (var old in Directory.GetFiles(folder, "frame_*.png")) File.Delete(old);
+            int frames = Mathf.CeilToInt((LegendaryGift.Duration + 0.5f) * fps);
+            for (int i = 0; i < frames; i++)
+            {
+                gift.Evaluate(i / (float)fps - 0.25f);
+                RenderToFile(camera, Path.Combine(folder, $"frame_{i:000}.png"), 960, 540);
+            }
+            gift.Evaluate(-1f);
+            Debug.Log($"Arène : {frames} images du cadeau dans {folder}");
+        }
+
+        static void CreateLegendaryGift(Transform arena, Camera camera)
+        {
+            var root = new GameObject("LegendaryGift");
+            var gift = root.AddComponent<LegendaryGift>();
+
+            var sparks = new GameObject("Sparks").AddComponent<ParticleSystem>();
+            sparks.transform.SetParent(root.transform, false);
+            var main = sparks.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.startSpeed = 0f;
+            main.maxParticles = 1200;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = sparks.emission;
+            emission.enabled = false;
+            var shape = sparks.shape;
+            shape.enabled = false;
+            var particles = sparks.GetComponent<ParticleSystemRenderer>();
+            particles.sharedMaterial = GiftMaterial("GiftSpark", "Universal Render Pipeline/Particles/Unlit", SoftDot());
+            particles.renderMode = ParticleSystemRenderMode.Stretch;
+            particles.velocityScale = 0.06f;
+            particles.lengthScale = 1f;
+            particles.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            var shockwave = new GameObject("Shockwave");
+            shockwave.transform.SetParent(root.transform, false);
+            shockwave.AddComponent<MeshFilter>();
+            var ring = shockwave.AddComponent<MeshRenderer>();
+            ring.sharedMaterial = GiftMaterial("GiftRing", "Universal Render Pipeline/Unlit", null);
+            ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            var so = new SerializedObject(gift);
+            so.FindProperty("arenaCamera").objectReferenceValue = camera;
+            so.FindProperty("screenA").objectReferenceValue = FindDeep(arena, "ScreenA");
+            so.FindProperty("screenB").objectReferenceValue = FindDeep(arena, "ScreenB");
+            so.FindProperty("crowd").objectReferenceValue = FindDeep(arena, "Crowd").GetComponent<Renderer>();
+            so.FindProperty("sparks").objectReferenceValue = sparks;
+            so.FindProperty("shockwave").objectReferenceValue = ring;
+            so.FindProperty("donorLine").objectReferenceValue = CreateText(root.transform, "DonorLine", 0.26f);
+            so.FindProperty("giftLine").objectReferenceValue = CreateText(root.transform, "GiftLine", 0.105f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            gift.Evaluate(-1f);
+        }
+
+        static TextMesh CreateText(Transform parent, string name, float characterSize)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var text = go.AddComponent<TextMesh>();
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = font;
+            text.fontSize = 120;
+            text.characterSize = characterSize;
+            text.anchor = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignment.Center;
+            go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            return text;
+        }
+
+        /// <summary>Matériau additif transparent (les étincelles s'additionnent et brillent).</summary>
+        static Material GiftMaterial(string name, string shader, Texture2D texture)
+        {
+            const string folder = "Assets/Arena/Materials";
+            Directory.CreateDirectory(folder);
+            string path = $"{folder}/{name}.mat";
+            AssetDatabase.DeleteAsset(path);
+            var material = new Material(Shader.Find(shader)) { name = name };
+            if (texture != null) material.SetTexture("_BaseMap", texture);
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 2f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.One);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        /// <summary>Petit point lumineux dégradé, texture des étincelles.</summary>
+        static Texture2D SoftDot()
+        {
+            const string path = "Assets/Arena/Textures/SoftDot.png";
+            if (!File.Exists(path))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+                for (int y = 0; y < 64; y++)
+                for (int x = 0; x < 64; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(32f, 32f)) / 32f;
+                    float a = Mathf.Clamp01(1f - d);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+                Object.DestroyImmediate(texture);
+                AssetDatabase.ImportAsset(path);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        static Camera CreateCamera(Transform arena)
         {
             var screenA = FindDeep(arena, "ScreenA");
             var screenB = FindDeep(arena, "ScreenB");
@@ -139,6 +274,7 @@ namespace Arene.Arena.EditorTools
             camera.allowHDR = true;
             go.AddComponent<GraphicsTier>();
             GraphicsTier.Apply(camera, GraphicsTier.Advanced);
+            return camera;
         }
 
         static void CreateLights()
@@ -179,9 +315,9 @@ namespace Arene.Arena.EditorTools
             volume.sharedProfile = profile;
         }
 
-        static void RenderToFile(Camera camera, string file)
+        static void RenderToFile(Camera camera, string file, int width = CaptureWidth, int height = CaptureHeight)
         {
-            var target = new RenderTexture(CaptureWidth, CaptureHeight, 24, RenderTextureFormat.ARGB32);
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
             var request = new RenderPipeline.StandardRequest { destination = target };
             if (RenderPipeline.SupportsRenderRequest(camera, request))
             {
@@ -196,8 +332,8 @@ namespace Arene.Arena.EditorTools
 
             var previous = RenderTexture.active;
             RenderTexture.active = target;
-            var image = new Texture2D(CaptureWidth, CaptureHeight, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, CaptureWidth, CaptureHeight), 0, 0);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             image.Apply();
             RenderTexture.active = previous;
             File.WriteAllBytes(file, image.EncodeToPNG());

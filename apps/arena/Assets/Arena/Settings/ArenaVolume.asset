@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: ArenaVolume
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 3184378552319189238}
-  - {fileID: 3349429987197610234}
---- !u!114 &3184378552319189238
+  - {fileID: 2043921144878360979}
+  - {fileID: 4632300159154314918}
+--- !u!114 &2043921144878360979
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -54,10 +54,10 @@ MonoBehaviour:
     m_Value: 0
   downscale:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: 1
   maxIterations:
     m_OverrideState: 1
-    m_Value: 6
+    m_Value: 5
   dirtTexture:
     m_OverrideState: 1
     m_Value: {fileID: 0}
@@ -65,7 +65,7 @@ MonoBehaviour:
   dirtIntensity:
     m_OverrideState: 1
     m_Value: 0
---- !u!114 &3349429987197610234
+--- !u!114 &4632300159154314918
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

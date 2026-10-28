@@ -35,13 +35,15 @@ namespace Arene.Arena.EditorTools
             AssetDatabase.Refresh();
 
             ConfigureQualityLevels(
-                Tier("Accessible", "Assets/Settings/Mobile_RPAsset.asset", 0.75f, hdr: false, msaa: 1, shadows: false),
-                Tier("Immersif", "Assets/Settings/Mobile_RPAsset.asset", 1f, hdr: true, msaa: 1, shadows: false),
-                Tier("Avance", "Assets/Settings/PC_RPAsset.asset", 1f, hdr: true, msaa: 4, shadows: true));
+                Tier("Accessible", "Assets/Settings/Mobile_RPAsset.asset", 0.6f, hdr: false, msaa: 1, shadows: false, additionalLights: LightsOff),
+                Tier("Immersif", "Assets/Settings/Mobile_RPAsset.asset", 0.75f, hdr: true, msaa: 1, shadows: false, additionalLights: LightsPerVertex),
+                Tier("Avance", "Assets/Settings/PC_RPAsset.asset", 0.9f, hdr: true, msaa: 4, shadows: true, additionalLights: LightsPerPixel));
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var arena = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath));
             arena.name = "Arena";
+            foreach (var part in arena.GetComponentsInChildren<Transform>())
+                if (part.name.StartsWith("Beam")) part.gameObject.AddComponent<HiddenBelowTier>();
             var camera = CreateCamera(arena.transform);
             var gift = CreateLegendaryGift(arena.transform, camera);
             CreateDiagnostics(gift);
@@ -74,7 +76,10 @@ namespace Arene.Arena.EditorTools
             }
         }
 
-        static UniversalRenderPipelineAsset Tier(string name, string source, float renderScale, bool hdr, int msaa, bool shadows)
+        // Valeurs de LightRenderingMode dans l'asset URP.
+        const int LightsOff = 0, LightsPerPixel = 1, LightsPerVertex = 2;
+
+        static UniversalRenderPipelineAsset Tier(string name, string source, float renderScale, bool hdr, int msaa, bool shadows, int additionalLights)
         {
             string path = $"{SettingsFolder}/{name}_RPAsset.asset";
             if (AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path) == null)
@@ -85,6 +90,9 @@ namespace Arene.Arena.EditorTools
             Field(so, "m_SupportsHDR")?.SetBool(hdr);
             Field(so, "m_MSAA")?.SetInt(msaa);
             Field(so, "m_MainLightShadowsSupported")?.SetBool(shadows);
+            Field(so, "m_AdditionalLightsRenderingMode")?.SetInt(additionalLights);
+            Field(so, "m_RequireDepthTexture")?.SetBool(false);
+            Field(so, "m_RequireOpaqueTexture")?.SetBool(false);
             so.ApplyModifiedPropertiesWithoutUndo();
             return asset;
         }
@@ -319,6 +327,9 @@ namespace Arene.Arena.EditorTools
             bloom.threshold.Override(0.55f);
             bloom.intensity.Override(1.6f);
             bloom.scatter.Override(0.75f);
+            bloom.downscale.Override(BloomDownscaleMode.Quarter); // halo calculé au quart : gros gain sur mobile
+            bloom.maxIterations.Override(5);
+            bloom.highQualityFiltering.Override(false);
             profile.Add<Vignette>(true).intensity.Override(0.3f);
             foreach (var component in profile.components) AssetDatabase.AddObjectToAsset(component, profile);
             AssetDatabase.SaveAssets();

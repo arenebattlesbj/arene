@@ -46,13 +46,31 @@ namespace Arene.Arena
         float sign = 1f;
         float startTime = -1f;
         bool ready;
+        bool ghost;        // préchauffage : tout est dessiné, mais invisible
+        int prewarmFrames;
 
         Color CampColor => sign > 0f ? ArenaPalette.CampB : ArenaPalette.CampA;
 
         void Awake() => Evaluate(-1f);
 
+        // Dessine l'effet invisible pendant deux images au démarrage : les shaders sont compilés
+        // avant le premier vrai cadeau, qui ne provoque plus d'à-coup.
+        void Start()
+        {
+            ghost = true;
+            prewarmFrames = 2;
+            Evaluate(ImpactAt + 0.3f);
+        }
+
         void Update()
         {
+            if (prewarmFrames > 0)
+            {
+                if (--prewarmFrames > 0) return;
+                ghost = false;
+                Evaluate(-1f);
+                return;
+            }
             var keyboard = Keyboard.current;
             if (keyboard != null && keyboard.gKey.wasPressedThisFrame) Play("Aïcha", Camp.B, "Lion royal"); // démo
             if (startTime < 0f) return;
@@ -219,7 +237,7 @@ namespace Arene.Arena
         {
             buffer[n].position = position;
             buffer[n].velocity = velocity;
-            buffer[n].startColor = color;
+            buffer[n].startColor = ghost ? Color.clear : color;
             buffer[n].startSize = size;
             buffer[n].startLifetime = 1f;
             buffer[n].remainingLifetime = 1f;
@@ -237,7 +255,7 @@ namespace Arene.Arena
             shockwave.transform.SetPositionAndRotation(new Vector3(stage.x, 0.06f, stage.z), Quaternion.identity);
             shockwave.transform.localScale = new Vector3(radius, 1f, radius);
             var color = ArenaPalette.Gold;
-            color.a = 1f - k;
+            color.a = ghost ? 0f : 1f - k;
             block.Clear();
             block.SetColor("_BaseColor", color);
             shockwave.SetPropertyBlock(block);
@@ -245,7 +263,7 @@ namespace Arene.Arena
 
         void CrowdPulse(float t)
         {
-            float k = Bump(t, ImpactAt + 0.05f, 0.35f, 1.6f);
+            float k = ghost ? 0f : Bump(t, ImpactAt + 0.05f, 0.35f, 1.6f);
             for (int i = 0; i < campMaterials.Count; i++)
             {
                 if (k <= 0f)
@@ -267,7 +285,7 @@ namespace Arene.Arena
             giftLine.gameObject.SetActive(on);
             if (!on) return;
             float scale = BackOut(Mathf.Clamp01((t - appear) / 0.3f));
-            float alpha = 1f - Mathf.Clamp01((t - leave) / fade);
+            float alpha = ghost ? 0f : 1f - Mathf.Clamp01((t - leave) / fade);
             var anchor = stage + Vector3.up * 15f + toCamera;
             Place(donorLine, anchor, scale, ArenaPalette.Gold, alpha);
             Place(giftLine, anchor - Vector3.up * 1.8f, scale, ArenaPalette.Ivory, alpha);
@@ -283,7 +301,7 @@ namespace Arene.Arena
 
         void MoveCamera(float t)
         {
-            float w = t < 0f || t > Duration
+            float w = ghost || t < 0f || t > Duration
                 ? 0f
                 : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 1.2f, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(4.3f, Duration, t)));
             float angle = 14f * Mathf.Deg2Rad;

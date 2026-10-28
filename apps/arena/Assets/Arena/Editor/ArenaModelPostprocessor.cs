@@ -65,7 +65,7 @@ namespace Arene.Arena.EditorTools
         public override int GetPostprocessOrder() => 100;
 
         // À incrémenter à chaque changement de Looks : Unity réimporte alors le modèle.
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
 
         void OnPreprocessModel()
         {
@@ -96,10 +96,15 @@ namespace Arene.Arena.EditorTools
             switch (look.Kind)
             {
                 case Kind.Surface:
-                    material.shader = Shader.Find("Universal Render Pipeline/Lit");
+                    // Simple Lit : éclairage simplifié, bien moins coûteux sur mobile que Lit.
+                    material.shader = Shader.Find("Universal Render Pipeline/Simple Lit");
                     material.SetColor("_BaseColor", look.Color);
                     material.SetFloat("_Smoothness", look.Value);
-                    material.SetFloat("_Metallic", look.Metallic);
+                    if (look.Metallic > 0f)
+                    {
+                        material.SetColor("_SpecColor", Color.Lerp(Color.black, ArenaPalette.Ivory, look.Metallic * 0.5f));
+                        material.EnableKeyword("_SPECULAR_COLOR");
+                    }
                     break;
                 case Kind.Glow:
                     material.shader = Shader.Find("Universal Render Pipeline/Unlit");

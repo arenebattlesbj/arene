@@ -17,6 +17,7 @@ namespace Arene.Arena.EditorTools
         public static void SceneAndAndroid()
         {
             ArenaSetup.Build();
+            ArenaSetup.Capture();
             Android();
         }
 

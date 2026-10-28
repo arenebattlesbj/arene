@@ -137,3 +137,11 @@ Ces cas n'étaient pas tranchés par le règlement v0.1 ; ils entrent dans le r�
 7. **Tambour** : 2 points d'énergie sur 10 000 par coup, limite de fréquence appliquée en amont (valeur à régler pendant le pilote).
 
 Le vainqueur d'une manche est décidé par un calcul exact en entiers ; les scores affichés sont arrondis sans jamais contredire le vainqueur.
+
+## D-020 — Le serveur temps réel du MVP
+**Statut :** Proposée — 2026-10-28
+
+1. **Enregistrer d'abord, diffuser ensuite.** Un événement officiel part vers les écrans seulement après son écriture dans PostgreSQL. Un vote n'est confirmé au spectateur qu'une fois écrit ; si la base le refuse (contrainte d'unicité) ou ne répond pas, il est retiré et ne compte pas.
+2. **Une seule instance du serveur pour le MVP.** Les batailles en direct vivent en mémoire dans ce serveur, la base garde le journal. Conséquence : un redémarrage pendant une bataille la coupe, jusqu'à ce que la reprise depuis le journal soit faite (tâche ajoutée au sprint 2). Plusieurs instances viendront si l'audience l'exige (adaptateur Redis pour Socket.IO).
+3. **Accès provisoires, à remplacer avant tout public.** La régie utilise un jeton partagé (`REGIE_TOKEN`) ; les téléphones déclarent leur identité seulement si `ARENE_DEV_IDENTITY=1`. Les deux disparaissent avec la connexion par code SMS et les comptes de la régie.
+4. **Base de développement** : PostgreSQL 17 dans Docker, port 5435.

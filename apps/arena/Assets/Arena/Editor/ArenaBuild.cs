@@ -29,6 +29,7 @@ namespace Arene.Arena.EditorTools
             PlayerSettings.productName = "Arène";
             PlayerSettings.SetApplicationIdentifier(target, "com.arene.arena");
             PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
+            // ARM64 seulement : l'émulateur du PC fait tourner ARM64 par traduction.
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             EditorUserBuildSettings.buildAppBundle = false;

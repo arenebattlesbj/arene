@@ -78,3 +78,10 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
   `blender -b --factory-startup -P art/blender/arena.py -- --no-render --fbx apps/arena/Assets/Arena/Models/Arena.fbx`
 - Construire la scène Unity et capturer les 3 niveaux graphiques dans `apps/arena/Captures/` (ignoré par Git) :
   `~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -projectPath apps/arena -executeMethod Arene.Arena.EditorTools.ArenaSetup.BuildAndCapture -quit -logFile -`
+- APK de test de l'arène (`apps/arena/Builds/arena-test.apk`, ignoré par Git) :
+  `~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -buildTarget Android -projectPath apps/arena -executeMethod Arene.Arena.EditorTools.ArenaBuild.SceneAndAndroid -quit -logFile -`
+- Émulateur Android (déjà installé, AVD `phone`) : `~/Android/Sdk/emulator/emulator -avd phone -no-snapshot-save -gpu host &`,
+  puis `adb -e install -r apps/arena/Builds/arena-test.apk` et
+  `adb -e shell am start -n com.arene.arena/com.unity3d.player.UnityPlayerGameActivity -e unity "-force-gles"`
+  (Vulkan bloque dans l'émulateur ; ses images/s ne valent pas une mesure sur téléphone).
+- Mesures sur téléphone : `adb logcat -s Unity | grep ARENE_PERF` ; écran du téléphone sur le PC : `scrcpy`.

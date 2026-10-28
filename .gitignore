@@ -1,0 +1,42 @@
+# Node
+node_modules/
+dist/
+.next/
+.turbo/
+*.log
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Flutter / Dart
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Android
+.gradle/
+local.properties
+*.jks
+*.keystore
+
+# Unity
+apps/arena/[Ll]ibrary/
+apps/arena/[Tt]emp/
+apps/arena/[Oo]bj/
+apps/arena/[Bb]uild/
+apps/arena/[Bb]uilds/
+apps/arena/[Ll]ogs/
+apps/arena/[Uu]ser[Ss]ettings/
+apps/arena/*.csproj
+apps/arena/*.sln
+
+# Blender
+*.blend1
+art/blender/out/
+
+# OS / IDE
+.DS_Store
+.idea/

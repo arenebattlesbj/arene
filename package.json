@@ -1,0 +1,9 @@
+{
+  "name": "arene",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "contracts": "pnpm --filter @arene/contracts generate",
+    "test": "pnpm -r test"
+  }
+}

@@ -24,8 +24,25 @@ Ouverture de l'écran Android : 0,8 s (le temps jusqu'à l'arène affichée rest
 
 Niveaux Avancé et Accessible : non mesurés, le câble USB a décroché (erreurs USB « -71 » côté PC : câble ou port en cause).
 
+## Résultats après optimisation (28 octobre 2026, 21 h 15, niveau Immersif)
+
+Optimisations : résolution de calcul adaptative (60 / 75 / 90 % selon le niveau, ajustée en direct), halo au quart de la résolution, surfaces en Simple Lit, lumières secondaires allégées, faisceaux masqués en Accessible, Lion royal préchauffé au démarrage.
+
+| Période | Images/s | Pire image | Résolution de calcul |
+|---|---|---|---|
+| 0–5 s | 7,8 | 2,2 s | 65 % (chargement de la scène) |
+| 5–10 s | 29,9 | 34 ms | 65 % |
+| 10–15 s | 30,0 | 34 ms | 70 % |
+| 15–20 s | 30,0 | 34 ms | 75 % |
+| 20–25 s | 29,9 | 34 ms | 80 % |
+
+Le Lion royal passe à 6 s et à 21 s : aucune baisse. La résolution remonte seule quand le téléphone est à l'aise.
+Mémoire de l'application : 323 Mo (PSS), 440 Mo (RSS). Batterie : 36,2 °C. Ouverture de l'écran Android : 1,0 s.
+
+**Objectif « 30 images/s stables » atteint en Immersif sur Helio G88.** Restent à mesurer : Accessible et Avancé, 30 minutes de chauffe, le temps jusqu'à l'arène affichée (l'à-coup de 2 s au chargement sera caché par l'écran d'entrée), et un vrai téléphone de 3 Go.
+
 ## Lecture
 
-- Proche de l'objectif, pas encore « 30 stables » en Immersif sur Helio G88.
+- Première mesure : proche de l'objectif, pas encore « 30 stables » ; corrigé par l'optimisation ci-dessus.
 - Pistes d'optimisation : halo (bloom) en demi-résolution, faisceaux transparents plus légers, préchauffage des shaders au chargement, encadré de mesures (OnGUI) retiré hors test.
 - À faire : mesurer les trois niveaux, 30 minutes de chauffe, temps jusqu'à l'arène affichée.

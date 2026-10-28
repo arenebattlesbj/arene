@@ -74,3 +74,7 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
 - Arène Blender (génère la scène et un rendu d'aperçu dans `art/blender/out/`, ignoré par Git) :
   `blender -b --factory-startup -P art/blender/arena.py -- --out art/blender/out/arena.png`
 - Halo lumineux sur le rendu : `python3 art/blender/postfx.py art/blender/out/arena.png`
+- Exporter l'arène vers Unity :
+  `blender -b --factory-startup -P art/blender/arena.py -- --no-render --fbx apps/arena/Assets/Arena/Models/Arena.fbx`
+- Construire la scène Unity et capturer les 3 niveaux graphiques dans `apps/arena/Captures/` (ignoré par Git) :
+  `~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -projectPath apps/arena -executeMethod Arene.Arena.EditorTools.ArenaSetup.BuildAndCapture -quit -logFile -`

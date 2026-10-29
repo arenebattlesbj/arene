@@ -86,3 +86,16 @@ Le cœur reste le même : chaque défi finit en vote.
 | Quêtes du jour | Trois petites missions (voter, pronostiquer, partager) ; réussies, elles donnent du flair et un gel de série | La série de Duolingo : plus de 10 millions d'utilisateurs avec 365 jours d'affilée ([Pocket Gamer](https://www.pocketgamer.biz/more-than-10-million-duolingo-users-have-a-365-day-streak)) |
 | Rendez-vous photo du dimanche | Tout le monde poste à la même heure sur le même thème | Rollcall de Locket : plus d'un quart des utilisateurs actifs postent chaque semaine ([TechCrunch](https://techcrunch.com/2025/11/03/lockets-social-app-is-picking-up-steam-with-gen-alpha)) |
 | Choisis ton camp | Une rivalité de la semaine (Team Afrobeats contre Team Zinli) ; tes votes comptent pour ton camp. Jamais pays, ethnie ni religion (D-013) | Rivalité « Pick a team » Nigeria contre Afrique du Sud ([Legit](https://www.legit.ng/people/family-relationship/1536403-pick-a-team-reactions-nigeria-south-africa-battle-moves-video-trends/)) |
+
+## Ce qu'aucun réseau social ne peut offrir (29 octobre 2026)
+
+Sur les autres réseaux, un « j'aime » ne décide de rien. Chez nous, chaque voix pèse : ces idées en tirent des émotions que personne d'autre ne peut créer.
+
+| Idée | Principe | Dans le prototype |
+|---|---|---|
+| **Le générique de fin de saison** | À la finale, un générique de cinéma défile dans l'arène : créateurs, jury, Jury du Peuple, records… puis les noms de tous ceux qui ont voté. Le tien passe en or. Partageable : « mon nom est dans le générique » | Oui |
+| **La voix décisive** | Le serveur connaît l'écart exact. « Il a manqué 214 voix à Afi : la tienne fait partie de celles qui ont tenu. » Le profil compte les voix décisives | Oui |
+| **Le Jury du Peuple** | Chaque samedi, 7 spectateurs tirés au sort parmi les meilleurs flairs montent sur scène, visage et avis affichés dans l'arène. Le règlement ne change pas : leur voix compte comme les autres, mais toute l'arène la voit | Oui |
+| **Les tribunes des maquis** | Les maquis et bars s'inscrivent comme tribunes ; leurs clients tapent ensemble ; le maquis qui crie le plus fort gagne un prix du sponsor. Le vote quitte l'écran et descend dans la rue | Non |
+| **Devine le pourcentage** | Avant le verdict, on devine le score du public (« Sèna à 57 % ») ; plus on est proche, plus on gagne de flair. Lire la foule devient un talent | Non |
+| **Le créateur te voit** | Chaque spectateur a son siège dans la tribune virtuelle ; le créateur voit les sièges qui crient et peut remercier en direct « Afiavi, siège 4 812 » | Non |

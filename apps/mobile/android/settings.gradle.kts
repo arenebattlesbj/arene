@@ -24,5 +24,3 @@ plugins {
 }
 
 include(":app")
-// Arène Unity exportée par ArenaBuild.FlutterLibrary (flutter_embed_unity), non versionnée.
-include(":unityLibrary")

@@ -113,4 +113,6 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
 - Tests du serveur (moteur + bout en bout contre PostgreSQL) :
   `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` (sans la variable, le bout en bout est ignoré).
 - Régie (Next.js 16, port 3001) : `pnpm --filter @arene/regie dev` ; vérification complète : `pnpm --filter @arene/regie build`.
+- PC de développement : 14 Go de RAM. Une seule construction Gradle à la fois ; pour l'émulateur, une seule architecture : `flutter build apk --release --target-platform android-x64` (téléphone : `android-arm64`). Gradle est plafonné à 3 Go (`apps/mobile/android/gradle.properties`) et les extensions Java, Gradle et C# de VS Code n'importent plus les projets (`.vscode/settings.json`, non versionné) : elles faisaient planter le PC.
+- Studio Arène (test caméra) sur l'émulateur avec la webcam du PC : `~/Android/Sdk/emulator/emulator -avd phone -no-snapshot-save -gpu host -camera-front webcam0 &`, puis `adb -e install -r apps/mobile/build/app/outputs/flutter-apk/app-release.apk` ; mesures : `adb logcat | grep STUDIO_PERF`.
 - Hors connexion : `pnpm install --offline` et `flutter pub get --offline` utilisent les caches déjà remplis.

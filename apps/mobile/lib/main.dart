@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'arena/arena_screen.dart';
+import 'studio/studio_screen.dart';
 import 'theme.dart';
 
 void main() {
@@ -16,7 +16,7 @@ class AreneApp extends StatelessWidget {
   }
 }
 
-/// Accueil provisoire du test d'intégration : une seule entrée, vers l'arène.
+/// Accueil provisoire des tests : une seule entrée, vers le Studio Arène.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -32,14 +32,12 @@ class HomeScreen extends StatelessWidget {
             children: [
               Text('ARÈNE', style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              const Text("Test d'intégration : l'arène Unity dans l'application.",
+              const Text('Test Studio Arène : tu filmes dans ta chambre, tu brilles dans l\'arène.',
                   style: TextStyle(color: AreneColors.muted)),
               const SizedBox(height: 32),
               FilledButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => ArenaScreen(openedAt: DateTime.now())),
-                ),
-                child: const Padding(padding: EdgeInsets.all(14), child: Text("Entrer dans l'arène")),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StudioScreen())),
+                child: const Padding(padding: EdgeInsets.all(14), child: Text('Ouvrir le Studio Arène')),
               ),
             ],
           ),

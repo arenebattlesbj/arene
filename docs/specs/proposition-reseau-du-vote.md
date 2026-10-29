@@ -74,3 +74,15 @@ Leçons de HQ Trivia à respecter : renouveler les formats (saisons, catégories
 Plus de décompte 3-2-1. Après les nominés et les notes du jury, les deux candidats passent dans l'ombre ; une lumière va de l'un à l'autre, s'emballe, ralentit, s'attarde sur le perdant, puis tombe sur le vainqueur ; une seconde de silence et de noir ; puis l'éclair, le nom, la photo (la réaction du gagnant en direct) et les confettis d'or. Le perdant sort sous les applaudissements, jamais humilié (D-013).
 Pendant toute la séquence, le spectateur garde le doigt sur son favori ; le téléphone vibre à chaque passage de la lumière ; s'il a tenu jusqu'au bout pour le vainqueur, il gagne du flair.
 Le serveur envoie l'heure de départ et le résultat ; chaque téléphone joue la même séquence au même instant, pour que tout le monde crie en même temps.
+
+## Des défis partout (29 octobre 2026)
+
+Le cœur reste le même : chaque défi finit en vote.
+
+| Défi | Principe | Appui |
+|---|---|---|
+| Duel photo, défi photo à quatre | Les photos se votent comme les vidéos (couchers de soleil, plats, créations) ; on touche ou on glisse vers sa préférée | |
+| Défi flash | Dix minutes pour répondre (« ta meilleure danse sur Gbê ») ; les trois meilleures réponses passent au vote du grand direct | Les défis de danse africains dépassent les millions de vidéos ([TechCabal](https://techcabal.com/zu/?p=86700)) |
+| Quêtes du jour | Trois petites missions (voter, pronostiquer, partager) ; réussies, elles donnent du flair et un gel de série | La série de Duolingo : plus de 10 millions d'utilisateurs avec 365 jours d'affilée ([Pocket Gamer](https://www.pocketgamer.biz/more-than-10-million-duolingo-users-have-a-365-day-streak)) |
+| Rendez-vous photo du dimanche | Tout le monde poste à la même heure sur le même thème | Rollcall de Locket : plus d'un quart des utilisateurs actifs postent chaque semaine ([TechCrunch](https://techcrunch.com/2025/11/03/lockets-social-app-is-picking-up-steam-with-gen-alpha)) |
+| Choisis ton camp | Une rivalité de la semaine (Team Afrobeats contre Team Zinli) ; tes votes comptent pour ton camp. Jamais pays, ethnie ni religion (D-013) | Rivalité « Pick a team » Nigeria contre Afrique du Sud ([Legit](https://www.legit.ng/people/family-relationship/1536403-pick-a-team-reactions-nigeria-south-africa-battle-moves-video-trends/)) |

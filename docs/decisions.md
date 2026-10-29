@@ -166,3 +166,10 @@ Pourquoi : le fondateur veut qu'on voie vraiment la personne qui danse ou chante
 Arène s'élargit : ce n'est plus seulement une application de batailles, mais un réseau social dont chaque format est un vote qui compte. Cinq formats : Duels (fil quotidien de vidéos courtes en duel), Grands directs (les batailles, D-022), Flair (réputation gagnée par les bons pronostics, sans argent en jeu), Concours (sur plusieurs jours, pour des organisateurs), Votes officiels (organisations, vote secret avec reçu). Quatre règles d'or : une personne, une voix ; l'argent fait vibrer l'arène, jamais gagner ; chaque voix a son reçu ; l'humain d'abord.
 
 Détail, constats du marché et sources : [specs/proposition-reseau-du-vote.md](specs/proposition-reseau-du-vote.md). Trois choix restent au fondateur : valider le concept ; Duels dès la Saison 1 (début avril 2027 au lieu du 6 mars) ou à l'été ; votes payants (recommandation : jamais pour décider d'un résultat).
+
+## D-024 — Flutter partout, Unity en pause
+**Statut :** Prise — 2026-10-29 (le fondateur laisse le choix de la technologie : « peu importe la technologie »)
+
+Toute l'application est en Flutter, y compris le grand direct et la cérémonie du verdict : vidéo plein écran (D-022) et animations dessinées par Flutter. Unity est mis en pause ; son intégration dans Flutter a pourtant été validée sur l'émulateur.
+
+Pourquoi : avec le créateur en plein écran, la 3D devient un cadre et des moments, que Flutter dessine très bien. Unity alourdissait tout : APK de test de 175 Mo, environ 10 s d'ouverture sur l'émulateur, deux mondes à maintenir. Le public visé utilise des données mobiles et des téléphones de 3 Go. Remplace D-003. Architecture cible : [architecture.md](architecture.md).

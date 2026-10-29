@@ -68,3 +68,9 @@ Le fondateur valide la direction ; le prototype cliquable de l'application sert 
 | **Regarder en tribu** | Salon de tribu : on voit les réactions de ses amis pendant le direct | Les 18-24 ans sont ceux qui regardent le plus à plusieurs ([StreamTV Insider](https://www.streamtvinsider.com/video/co-viewing-gaining-popularity-but-mostly-younger-viewers)) |
 
 Leçons de HQ Trivia à respecter : renouveler les formats (saisons, catégories), un direct qui ne plante jamais (test de charge, reprise après panne), des récompenses qui ne se diluent pas.
+
+### La révélation, version 2 (demandée par le fondateur)
+
+Plus de décompte 3-2-1. Après les nominés et les notes du jury, les deux candidats passent dans l'ombre ; une lumière va de l'un à l'autre, s'emballe, ralentit, s'attarde sur le perdant, puis tombe sur le vainqueur ; une seconde de silence et de noir ; puis l'éclair, le nom, la photo (la réaction du gagnant en direct) et les confettis d'or. Le perdant sort sous les applaudissements, jamais humilié (D-013).
+Pendant toute la séquence, le spectateur garde le doigt sur son favori ; le téléphone vibre à chaque passage de la lumière ; s'il a tenu jusqu'au bout pour le vainqueur, il gagne du flair.
+Le serveur envoie l'heure de départ et le résultat ; chaque téléphone joue la même séquence au même instant, pour que tout le monde crie en même temps.

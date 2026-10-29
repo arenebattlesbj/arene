@@ -157,6 +157,13 @@ namespace Arene.Arena.EditorTools
             var so = new SerializedObject(loop);
             so.FindProperty("gift").objectReferenceValue = gift;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Nom fixe : Flutter adresse ses messages à cet objet.
+            var bridge = new GameObject(FlutterBridge.ObjectName).AddComponent<FlutterBridge>();
+            var bridgeSo = new SerializedObject(bridge);
+            bridgeSo.FindProperty("gift").objectReferenceValue = gift;
+            bridgeSo.FindProperty("demoLoop").objectReferenceValue = loop;
+            bridgeSo.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static LegendaryGift CreateLegendaryGift(Transform arena, Camera camera)

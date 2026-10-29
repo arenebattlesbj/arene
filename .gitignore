@@ -49,3 +49,7 @@ art/blender/out/
 # Next.js (apps/regie)
 apps/regie/next-env.d.ts
 *.tsbuildinfo
+
+# Arène Unity exportée pour Flutter (ArenaBuild.FlutterLibrary)
+apps/mobile/android/unityLibrary/
+apps/mobile/android/Il2CppBackup/

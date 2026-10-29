@@ -22,7 +22,7 @@ Sur le téléphone de référence :
 - [x] Arène simple générée par script, URP, 3 niveaux de qualité (Blender → FBX → Unity, captures sur PC)
 - [ ] 2 flux vidéo 360p affichés en textures dans la scène
 - [x] Un cadeau légendaire (particules + caméra) — Lion royal provisoire, sans modèle 3D (D-002)
-- [ ] Unity intégré dans Flutter, messages dans les deux sens (Unity 6.6 ; s'il est refusé, Unity 6.3 LTS)
+- [x] Unity intégré dans Flutter, messages dans les deux sens : validé sur l'émulateur le 29 octobre (flutter_embed_unity 2.0 accepte Unity 6.6, pas besoin de la 6.3). Reste : test sur téléphone, temps d'ouverture réel, état de l'arène dans un service de l'application (l'écran Flutter a été reconstruit une fois)
 - [ ] Mesures : images/s, RAM, chauffe après 30 min, temps d'ouverture (< 4 s)
 - [ ] Décisions D-003, D-004 et D-018 confirmées ou révisées
 

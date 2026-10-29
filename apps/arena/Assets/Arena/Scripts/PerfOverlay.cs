@@ -41,9 +41,11 @@ namespace Arene.Arena
             string tier = QualitySettings.names[QualitySettings.GetQualityLevel()];
             int scale = Mathf.RoundToInt(GraphicsTier.RenderScale * 100f);
             Debug.Log($"ARENE_PERF t={sinceStart:0} fps={fps:0.0} worst_ms={worstMs:0} tier={tier} scale={scale}");
+            FlutterBridge.SendPerf(fps, worstMs, tier, scale);
             label = $"{fps:0} i/s · pire image {worstMs:0} ms\n{tier} · résolution {scale} %\nToucher pour changer de niveau";
         }
 
+#if !ARENE_EMBEDDED // dans l'application, c'est Flutter qui affiche les mesures (ARENA_PERF)
         void OnGUI()
         {
             style ??= new GUIStyle(GUI.skin.button) { fontSize = Screen.height / 32, alignment = TextAnchor.UpperLeft };
@@ -53,5 +55,6 @@ namespace Arene.Arena
             GraphicsTier.Apply(arenaCamera, next);
             label = $"Niveau : {QualitySettings.names[next]}\nMesure dans 5 s…";
         }
+#endif
     }
 }

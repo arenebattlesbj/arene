@@ -56,7 +56,7 @@ Lancer la **Saison 1** au Bénin, sur Android : 8 créateurs, une bataille en di
 | Brique | Fait | Reste |
 |---|---|---|
 | Serveur `apps/api` | Moteur de bataille, temps réel Socket.IO, PostgreSQL, votes uniques en base, 29 tests | Comptes SMS, rôles, reprise après redémarrage, jetons vidéo, cadeaux, paiements, modération, notifications, mesures |
-| Contrats `packages/contracts` | 20 événements, générés en TypeScript, Dart et C# | Événements des cadeaux gratuits, du gage, des réactions |
+| Contrats `packages/contracts` | 20 événements, générés en TypeScript, Dart et C# | Événements des cadeaux gratuits et des réactions |
 | Régie `apps/regie` | Maquette interactive validée, squelette Next.js 16 | Tout l'écran réel |
 | Application `apps/mobile` | Squelette Flutter, dépendances installées | Tout |
 | Arène `apps/arena` | Arène générée par script, 3 niveaux, Lion royal provisoire, 30 i/s mesurés | Vidéos, branchement aux événements, foule vivante, moments, intégration dans Flutter |

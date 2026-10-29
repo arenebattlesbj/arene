@@ -80,6 +80,9 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
   `~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -projectPath apps/arena -executeMethod Arene.Arena.EditorTools.ArenaSetup.BuildAndCapture -quit -logFile -`
 - APK de test de l'arène (`apps/arena/Builds/arena-test.apk`, ignoré par Git) :
   `~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -buildTarget Android -projectPath apps/arena -executeMethod Arene.Arena.EditorTools.ArenaBuild.SceneAndAndroid -quit -logFile -`
+- Exporter l'arène pour l'application Flutter (flutter_embed_unity, dans `apps/mobile/android/unityLibrary`, ignoré par Git ; à refaire après chaque changement Unity) :
+  `~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -buildTarget Android -projectPath apps/arena -executeMethod Arene.Arena.EditorTools.ArenaBuild.FlutterLibrary -exportPath $PWD/apps/mobile/android/unityLibrary -quit -logFile -`
+- Application Flutter avec l'arène sur le téléphone : `cd apps/mobile && flutter run --release` (ou `flutter build apk --release`).
 - Émulateur Android (déjà installé, AVD `phone`) : `~/Android/Sdk/emulator/emulator -avd phone -no-snapshot-save -gpu host &`,
   puis `adb -e install -r apps/arena/Builds/arena-test.apk` et
   `adb -e shell am start -n com.arene.arena/com.unity3d.player.UnityPlayerGameActivity -e unity "-force-gles"`

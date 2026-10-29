@@ -46,6 +46,20 @@ Téléphones (Flutter)                         Serveur (NestJS, monolithe modula
 - **Mode léger** : photos d'abord, vidéos au toucher, préchargement seulement en Wi-Fi ; indicateur de données consommées.
 - **Partage** : chaque verdict, carte ou duel se partage au format Statut WhatsApp, avec le lien vers l'application.
 
+## Qualité vidéo : « tu filmes dans ta chambre, tu brilles dans l'arène »
+
+Une chaîne en cinq étapes, pour qu'un créateur filmé avec un téléphone ordinaire, dans une pièce sombre, paraisse sur scène :
+
+1. **Coach studio** avant chaque direct : l'application analyse quelques secondes d'image (lumière, cadrage, bruit) et guide (« tourne-toi vers la fenêtre », « recule d'un pas »). Kit lampe annulaire et trépied pour les créateurs de saison.
+2. **Correction automatique** : éclaircissement des vidéos sous-exposées, réduction du grain, couleurs ; Agora le propose, en mode adaptatif ([amélioration vidéo](https://docs.agora.io/en/help/integration-issues/video_enhancement), [image sous-exposée](https://docs.agora.io/en/api-reference/faq/integration/video_enhancement)) ; à couper sur les petits téléphones si besoin. **Exposition réglée sur le visage, juste pour les peaux foncées** : les appareils photo se trompent davantage sur ces peaux ([Imatest](https://www.imatest.com/equity)) ; on corrige l'exposition sans jamais éclaircir la peau ([principes Real Tone](https://store.google.com/intl/en/ideas/real-tone/)).
+3. **Détourage et scène virtuelle** : la personne est détourée en temps réel ([ML Kit, environ 20 images/s sur la plupart des téléphones récents](https://developers.google.com/ml-kit/vision/selfie-segmentation/android?authuser=8), paquet Flutter [google_mlkit_selfie_segmentation](https://pub.dev/packages/google_mlkit_selfie_segmentation)), posée sur la scène, avec un liseré lumineux à la couleur de son camp, un projecteur et le reflet de la scène. Calcul chez le créateur ou sur nos serveurs, jamais chez le spectateur. Plus tard, vrai rééclairage par IA pour les grands créateurs ([Qualcomm EdgeRelight360](https://arxiv.org/abs/2404.09918v1), [RRNet, 2026](https://arxiv.org/html/2601.01865v1)).
+4. **Son nettoyé** : suppression des bruits de fond ; un bon son compte autant qu'une belle image.
+5. **Diffusion adaptée** : chaque spectateur reçoit la qualité que permet son réseau (360p à 720p).
+
+Les **vidéos courtes** (duels, défis) ne sont pas en direct : nos serveurs les nettoient, les stabilisent, règlent les couleurs et la lumière, pour une qualité studio.
+
+**Preuve à faire** : le test « Studio Arène », une petite application Flutter qui ouvre la caméra, détoure la personne, la place sur la scène avec les lumières du camp et mesure les images par seconde, sur un vrai téléphone.
+
 ## Robustesse
 
 - **Votes** : clé d'idempotence par vote, contraintes d'unicité en base, fenêtre fixée par l'horloge du serveur ; un vote n'est confirmé qu'une fois écrit.

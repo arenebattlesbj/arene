@@ -3,6 +3,14 @@
 Sprints de 2 semaines. Chaque sprint se termine par une démo sur un vrai téléphone.
 Le but, le périmètre, les dates et les risques sont dans [plan-mvp.md](plan-mvp.md) (D-021).
 
+## À faire ensuite (29 octobre 2026)
+
+Le produit s'est élargi (D-022, D-023, D-024) : le plan D-021 et les sprints ci-dessous sont à refaire avec le nouveau périmètre.
+
+- [ ] Test « Studio Arène » sur un vrai téléphone : caméra, détourage, scène virtuelle et lumières du camp, images par seconde (preuve de la qualité vidéo, voir [architecture.md](architecture.md))
+- [ ] Refaire le plan du MVP (D-021) : défis et votes, duels vidéo et photo, cérémonie du verdict, Flutter partout, Unity en pause
+- [ ] Construire la vraie application à partir du prototype ([prototypes/arene-app.html](prototypes/arene-app.html)) : d'abord le fil des duels et le vote
+
 ## Sprint 0 — Mise en place (2 à 3 jours)
 
 - [x] Créer le dépôt `~/arene`, `CLAUDE.md`, docs, décisions, brouillon du règlement

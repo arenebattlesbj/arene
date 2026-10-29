@@ -161,7 +161,7 @@ Pendant un passage, la vidéo du créateur occupe tout l'écran du téléphone, 
 Pourquoi : le fondateur veut qu'on voie vraiment la personne qui danse ou chante ; dans un stade 3D, la vidéo paraissait petite. Applique le principe « le spectacle sert la bataille » de la vision.
 
 ## D-023 — Le réseau social où le public décide
-**Statut :** Proposée — 2026-10-29
+**Statut :** Prise pour la direction — 2026-10-29 (le fondateur valide la direction et l'interface du prototype ; restent ouverts : Duels dès la Saison 1 ou à l'été, votes payants)
 
 Arène s'élargit : ce n'est plus seulement une application de batailles, mais un réseau social dont chaque format est un vote qui compte. Cinq formats : Duels (fil quotidien de vidéos courtes en duel), Grands directs (les batailles, D-022), Flair (réputation gagnée par les bons pronostics, sans argent en jeu), Concours (sur plusieurs jours, pour des organisateurs), Votes officiels (organisations, vote secret avec reçu). Quatre règles d'or : une personne, une voix ; l'argent fait vibrer l'arène, jamais gagner ; chaque voix a son reçu ; l'humain d'abord.
 

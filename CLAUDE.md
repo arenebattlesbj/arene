@@ -1,6 +1,6 @@
 # Arène — mémoire du projet
 
-Application mobile de batailles en direct entre créateurs, dans une arène 3D qui réagit au public. Marché de départ : Bénin, Android d'abord.
+Le réseau social où le public décide : des défis et des votes qui comptent, des duels vidéo et photo, des grands directs entre créateurs dans une arène qui réagit au public, une cérémonie du verdict vécue par tous à la même seconde. Marché de départ : Bénin, Android d'abord.
 
 ## Comment on travaille
 
@@ -14,8 +14,10 @@ Application mobile de batailles en direct entre créateurs, dans une arène 3D q
 
 1. [docs/decisions.md](docs/decisions.md) : décisions prises, elles priment sur tout le reste.
 2. [docs/regles-bataille.md](docs/regles-bataille.md) : règlement officiel d'une bataille.
-3. [docs/specs/vision-v1.1.md](docs/specs/vision-v1.1.md) : principes d'expérience (« le spectacle sert la bataille »).
-4. [docs/specs/cahier-des-charges-v1.0.txt](docs/specs/cahier-des-charges-v1.0.txt) et [docs/specs/dossier-complet-v1.0.txt](docs/specs/dossier-complet-v1.0.txt) : spécifications d'origine, parfois contradictoires entre elles.
+3. [docs/specs/proposition-reseau-du-vote.md](docs/specs/proposition-reseau-du-vote.md) (D-023) : le produit, ses formats, ses moments forts, constats du marché et sources. Interface de référence : le prototype cliquable [docs/prototypes/arene-app.html](docs/prototypes/arene-app.html).
+4. [docs/architecture.md](docs/architecture.md) (D-024) : architecture cible, qualité vidéo, robustesse, cibles de performance.
+5. [docs/specs/vision-v1.1.md](docs/specs/vision-v1.1.md) : principes d'expérience (« le spectacle sert la bataille »).
+6. [docs/specs/cahier-des-charges-v1.0.txt](docs/specs/cahier-des-charges-v1.0.txt) et [docs/specs/dossier-complet-v1.0.txt](docs/specs/dossier-complet-v1.0.txt) : spécifications d'origine, parfois contradictoires entre elles.
 
 ## Architecture
 
@@ -23,10 +25,25 @@ Application mobile de batailles en direct entre créateurs, dans une arène 3D q
 |---|---|---|
 | `apps/api` | NestJS + PostgreSQL + Socket.IO | Règles métier, temps réel, jetons vidéo, paiements. Source de vérité. |
 | `apps/regie` | Next.js | Régie live (lancer manches, votes, moments) + admin + modération |
-| `apps/mobile` | Flutter | Accueil, comptes, profils, boutique, liste des batailles, carte de légende |
-| `apps/arena` | Unity (URP) | Écran de bataille plein écran : arène, foule, cadeaux, vidéos des créateurs, caméra |
+| `apps/mobile` | Flutter | Toute l'application (D-024) : fil des duels, défis, saisons, grand direct en plein écran, cérémonie du verdict, concours, profil et flair, boutique |
+| `apps/arena` | Unity (URP) | **En pause (D-024).** Arène 3D ; son intégration dans Flutter fonctionne. Gardée pour un futur mode 3D sur téléphones puissants |
 | `packages/contracts` | TypeScript | Schéma unique des événements, généré vers Dart et C# |
 | `art/blender` | Python (bpy) | Arène et décors générés par script |
+| `docs/prototypes` | HTML | Prototypes cliquables : l'application (référence d'interface) et la proposition produit |
+
+## Le produit en bref (D-022, D-023, D-024)
+
+Le cœur : **des défis et des votes**. Chaque défi finit en vote, chaque vote compte, chaque verdict est un moment.
+
+- **Formats** : Duels (vidéo ou photo, tous les jours, on touche ou on glisse vers son préféré) ; Grands directs (batailles entre créateurs, créateur en plein écran, l'arène en cadre, D-022) ; Flair (réputation gagnée par les bons pronostics, jamais d'argent en jeu) ; Concours (sur plusieurs jours, pour des organisateurs) ; Votes officiels (organisations, vote secret avec reçu).
+- **Défis partout** : défi flash de 10 minutes, quêtes du jour, série de jours avec gel de série, rendez-vous photo du dimanche, « choisis ton camp » de la semaine.
+- **Moments forts** :
+  - Cérémonie du verdict façon Ballon d'Or : présentée par le sponsor, nominés, notes du jury, vote du public scellé ; les deux candidats dans l'ombre, la lumière passe de l'un à l'autre, s'emballe, ralentit, hésite ; une seconde de silence ; boum (éclair, nom, photo et réaction en direct du gagnant, confettis d'or). Le spectateur garde le doigt sur son favori, le téléphone vibre. Même seconde sur tous les écrans ; le verdict arrive chiffré, la clé au boum.
+  - L'Heure du Verdict, chaque soir à 21 h : tous les duels du jour révélés d'un coup.
+  - La voix décisive (« il a manqué 214 voix, la tienne a tenu »), le générique de fin de saison avec le nom de chaque votant, le Jury du Peuple (7 spectateurs tirés au sort parmi les meilleurs flairs), les cartes « J'y étais », « Crie avec l'arène ».
+- **Saisons** : tableau à élimination directe, une élimination par semaine, classement des tribus.
+- **Garde-fous** : jamais de duel sur le physique d'une personne, jamais d'argent dans les pronostics (jeux d'argent interdits au Bénin hors Loterie nationale), jamais pays, ethnie ni religion (D-013), le perdant sort la tête haute.
+- **Qualité vidéo, « tu filmes dans ta chambre, tu brilles dans l'arène »** : coach studio avant le direct (lumière, cadrage) et kit lampe et trépied pour les créateurs de saison ; correction automatique (exposition réglée sur le visage, juste pour les peaux foncées, grain, couleurs) ; détourage et scène virtuelle avec liseré lumineux du camp et projecteur, calculés chez le créateur, jamais chez le spectateur ; son nettoyé ; diffusion adaptée au réseau ; vidéos courtes traitées en qualité studio par nos serveurs. Détails : [docs/architecture.md](docs/architecture.md).
 
 ## Règles non négociables
 
@@ -63,7 +80,7 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
 
 ## Cibles techniques
 
-- Téléphone de référence : Android d'entrée de gamme, 3 Go de RAM. Objectif 30 images/s stables dans l'arène.
+- Téléphone de référence : Android d'entrée de gamme, 3 Go de RAM. Application de moins de 40 Mo, ouverture en moins de 3 s, fil à 60 images/s (30 au minimum), moins de 300 Mo de mémoire, mode léger pour les données mobiles.
 - Trois niveaux graphiques, mêmes événements et mêmes règles pour tous.
 - Langue : interface et docs en français ; code (identifiants, commits) en anglais.
 
@@ -74,6 +91,7 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
 - Arène Blender (génère la scène et un rendu d'aperçu dans `art/blender/out/`, ignoré par Git) :
   `blender -b --factory-startup -P art/blender/arena.py -- --out art/blender/out/arena.png`
 - Halo lumineux sur le rendu : `python3 art/blender/postfx.py art/blender/out/arena.png`
+- Les commandes Unity ci-dessous concernent l'arène mise en pause (D-024).
 - Exporter l'arène vers Unity :
   `blender -b --factory-startup -P art/blender/arena.py -- --no-render --fbx apps/arena/Assets/Arena/Models/Arena.fbx`
 - Construire la scène Unity et capturer les 3 niveaux graphiques dans `apps/arena/Captures/` (ignoré par Git) :

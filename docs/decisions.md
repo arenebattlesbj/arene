@@ -145,3 +145,10 @@ Le vainqueur d'une manche est décidé par un calcul exact en entiers ; les scor
 2. **Une seule instance du serveur pour le MVP.** Les batailles en direct vivent en mémoire dans ce serveur, la base garde le journal. Conséquence : un redémarrage pendant une bataille la coupe, jusqu'à ce que la reprise depuis le journal soit faite (tâche ajoutée au sprint 2). Plusieurs instances viendront si l'audience l'exige (adaptateur Redis pour Socket.IO).
 3. **Accès provisoires, à remplacer avant tout public.** La régie utilise un jeton partagé (`REGIE_TOKEN`) ; les téléphones déclarent leur identité seulement si `ARENE_DEV_IDENTITY=1`. Les deux disparaissent avec la connexion par code SMS et les comptes de la régie.
 4. **Base de développement** : PostgreSQL 17 dans Docker, port 5435.
+
+## D-021 — Plan du MVP : périmètre et calendrier de la Saison 1
+**Statut :** Proposée — 2026-10-29
+
+Le MVP vise une Saison 1 de 8 créateurs, une bataille chaque samedi soir du 6 mars au 17 avril 2027, financée par un sponsor. Sept sprints mènent à une répétition et à un test fermé Google Play à partir du 15 février. Le périmètre, les dates, les actions du fondateur, les cibles et les plans B sont dans [plan-mvp.md](plan-mvp.md).
+
+Choix de périmètre proposés : pas de chat libre (réactions prédéfinies seulement, pour une modération à la portée de l'équipe), pas de promoteurs externes, pas d'iPhone, pas de rediffusions vidéo avant la fin du pilote.

@@ -53,3 +53,18 @@ Jamais de duel sur le physique d'une personne ; jamais d'argent dans les pronost
 ## Impact sur le plan (si validé)
 
 Duels et Flair dans la Saison 1 : environ deux sprints de plus, début de saison vers début avril 2027 au lieu du 6 mars. Le moteur de vote, le serveur temps réel, la régie et l'arène sont réutilisés tels quels.
+
+## Idées ajoutées le 29 octobre 2026 (après le prototype de l'interface)
+
+Le fondateur valide la direction ; le prototype cliquable de l'application sert de référence pour l'interface.
+
+| Idée | Principe | Appui |
+|---|---|---|
+| **La Cérémonie du verdict** (façon Ballon d'Or) | Présentée par le sponsor ; les nominés ; le jury montre ses notes ; le vote du public reste scellé ; décompte 3-2-1 avec le téléphone qui vibre ; le nom et la photo du vainqueur surgissent à la même seconde sur tous les écrans (heure fixée par l'horloge du serveur), confettis d'or, clameur | Le rendez-vous partagé rassemble : HQ Trivia a réuni 2,38 millions de joueurs en même temps ([TechCrunch](https://techcrunch.com/2020/02/14/hq-trivia-shuts-down)) |
+| **« Crie avec l'arène »** | Pendant la révélation, chacun tape pour faire monter le cri collectif ; record de la saison | |
+| **La Scène virtuelle** | Le créateur filme depuis chez lui ; son téléphone détoure la personne et la place sur la scène de l'arène. Le calcul se fait chez le créateur (ou sur nos serveurs), jamais chez le spectateur : un téléphone de 3 Go reçoit une vidéo déjà enrichie | Agora propose le fond virtuel en Flutter, avec vérification de l'appareil ([doc Agora](https://docs.agora.io/en/realtime-media/video/build/apply-video-effects/virtual-background/flutter.md)) ; les téléphones d'entrée de gamme ne le gèrent pas tous ([Zego](https://www.zegocloud.com/docs/live-streaming-ios/video/object-segmentation)) |
+| **L'Heure du Verdict** | Chaque soir à 21 h, tous les duels du jour sont révélés d'un coup, en une minute de cérémonie : un rituel quotidien | Rituel quotidien de BeReal, 40 millions d'utilisateurs par mois, 85 % de génération Z ([TechCrunch](https://techcrunch.com/2025/04/10/bereal-which-says-it-has-40m-monthly-users-is-rolling-out-ads-in-the-u-s)) |
+| **Cartes « J'y étais »** | Les spectateurs présents en direct reçoivent une carte à collectionner (match, siège dans l'arène) ; impossible à obtenir après coup | |
+| **Regarder en tribu** | Salon de tribu : on voit les réactions de ses amis pendant le direct | Les 18-24 ans sont ceux qui regardent le plus à plusieurs ([StreamTV Insider](https://www.streamtvinsider.com/video/co-viewing-gaining-popularity-but-mostly-younger-viewers)) |
+
+Leçons de HQ Trivia à respecter : renouveler les formats (saisons, catégories), un direct qui ne plante jamais (test de charge, reprise après panne), des récompenses qui ne se diluent pas.

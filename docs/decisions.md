@@ -152,3 +152,17 @@ Le vainqueur d'une manche est décidé par un calcul exact en entiers ; les scor
 Le MVP vise une Saison 1 de 8 créateurs, une bataille chaque samedi soir du 6 mars au 17 avril 2027, financée par un sponsor. Sept sprints mènent à une répétition et à un test fermé Google Play à partir du 15 février. Le périmètre, les dates, les actions du fondateur, les cibles et les plans B sont dans [plan-mvp.md](plan-mvp.md).
 
 Choix de périmètre proposés : pas de chat libre (réactions prédéfinies seulement, pour une modération à la portée de l'équipe), pas de promoteurs externes, pas d'iPhone, pas de rediffusions vidéo avant la fin du pilote.
+
+## D-022 — Le créateur en plein écran, l'arène en cadre
+**Statut :** Prise — 2026-10-29
+
+Pendant un passage, la vidéo du créateur occupe tout l'écran du téléphone, comme sur TikTok. L'arène 3D devient le cadre (tribunes lumineuses, énergie, score) et ne prend tout l'écran que quelques secondes pour les grands moments : entrée des créateurs, moment de vérité, cadeau légendaire.
+
+Pourquoi : le fondateur veut qu'on voie vraiment la personne qui danse ou chante ; dans un stade 3D, la vidéo paraissait petite. Applique le principe « le spectacle sert la bataille » de la vision.
+
+## D-023 — Le réseau social où le public décide
+**Statut :** Proposée — 2026-10-29
+
+Arène s'élargit : ce n'est plus seulement une application de batailles, mais un réseau social dont chaque format est un vote qui compte. Cinq formats : Duels (fil quotidien de vidéos courtes en duel), Grands directs (les batailles, D-022), Flair (réputation gagnée par les bons pronostics, sans argent en jeu), Concours (sur plusieurs jours, pour des organisateurs), Votes officiels (organisations, vote secret avec reçu). Quatre règles d'or : une personne, une voix ; l'argent fait vibrer l'arène, jamais gagner ; chaque voix a son reçu ; l'humain d'abord.
+
+Détail, constats du marché et sources : [specs/proposition-reseau-du-vote.md](specs/proposition-reseau-du-vote.md). Trois choix restent au fondateur : valider le concept ; Duels dès la Saison 1 (début avril 2027 au lieu du 6 mars) ou à l'été ; votes payants (recommandation : jamais pour décider d'un résultat).

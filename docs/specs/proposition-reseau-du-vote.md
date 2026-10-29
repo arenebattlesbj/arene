@@ -1,0 +1,55 @@
+# Proposition : le réseau social où le public décide
+
+> Proposée le 29 octobre 2026 (D-023), à valider par le fondateur. Version visuelle et interactive partagée avec lui.
+> Ce document garde l'essentiel pour les prochaines sessions.
+
+## L'idée
+
+TikTok te fait regarder ; ici, chaque vidéo pose une question et ta réponse compte. Une voix par personne, un reçu pour chaque voix, un verdict révélé en direct. La personne filmée prend tout l'écran (D-022) ; l'arène 3D est la foule rendue visible.
+
+## Ce que le marché dit (recherche du 29 octobre 2026)
+
+| Constat | Le manque | Source |
+|---|---|---|
+| 58 % des cadeaux TikTok LIVE sont offerts pendant les batailles en tête-à-tête | Chez TikTok, l'argent décide du vainqueur | [Voxbooster, données Sensor Tower](https://voxbooster.com/de/blog/virtual-gifting-statistics-2026/) |
+| 1,53 milliard de votes en une saison de Big Brother Naija | Totaux ni publiés à chaque saison ni vérifiés de façon indépendante | [MarketingEdge](https://marketingedge.com.ng/multichoice-invests-n5-5bn-gets-1-53bn-votes-in-bbn-allstars-season-8/), [Techeconomy](https://techeconomy.ng/bbnaija-153-billion-votes-160m-prize-and-a-reputation-question-that-remains-unanswered) |
+| 32 % des comptes Kalshi (pronostics) sont de la génération Z | Au Bénin, les jeux d'argent sont interdits hors Loterie nationale | [Sigma](https://sigma.world/news/young-adults-trade-5b-kalshi/), [loi béninoise](https://sgg.gouv.bj/doc/loi-2002-28/download) |
+| Aucune application de sondage « à la TikTok » n'a percé à grande échelle (Zoplo, Polly, Loop) | Un vote sans spectacle ni enjeu ne retient personne | [Zoplo](https://app.welcometothejungle.com/companies/Zoplo), [Polly](https://www.ycombinator.com/companies/polly) |
+
+Ce qui n'existe nulle part : vidéo courte, grands directs, vote infalsifiable et Mobile Money dans une seule application.
+
+## Les cinq formats
+
+| Format | Rythme | Principe |
+|---|---|---|
+| Duels | Chaque jour | Fil vertical ; chaque publication oppose deux vidéos autour d'une question ; résultat visible après son vote ; les créateurs se défient |
+| Grands directs | Chaque semaine | Les batailles déjà construites (moteur, temps réel, régie, arène), créateur en plein écran |
+| Flair | Permanent | Pronostic avant chaque verdict ; points, badges, classements, invitation à être juré ; jamais d'argent en jeu |
+| Concours | Plusieurs jours | Créés par des organisateurs (Miss, artistes, maquis, écoles) ; vote gratuit quotidien ; classement masqué les 48 dernières heures ; finale en direct |
+| Votes officiels | À la demande | Organisations seulement ; liste de votants vérifiée ; vote secret ; reçu pour vérifier que sa voix a compté |
+
+## Règles d'or
+
+1. Une personne, une voix (SMS, un vote par téléphone, présence).
+2. L'argent fait vibrer l'arène, jamais gagner (D-007, D-012).
+3. Chaque voix a son reçu (journal en ajout seul, déjà en place pour les batailles).
+4. L'humain d'abord (D-022).
+
+## Argent
+
+Saison 1 : cadeaux et soutiens pendant les directs, sponsors. Phase 2 : concours clés en main pour organisateurs, duels et sondages de marque avec tableau des résultats. Phase 3 : votes officiels, abonnement super-fan (jamais de voix en plus).
+Jamais : voix à acheter, paris d'argent, publicité qui coupe un moment décisif.
+
+## Étapes
+
+- **Saison 1, printemps 2027, Bénin** : grands directs, duels lancés par les créateurs invités, flair, sondages pendant les directs.
+- **Phase 2, été 2027** : duels ouverts à tous avec modération, concours, duels de marque.
+- **Phase 3, fin 2027** : votes officiels, Togo, Côte d'Ivoire, Nigeria, abonnement.
+
+## Garde-fous
+
+Jamais de duel sur le physique d'une personne ; jamais d'argent dans les pronostics ; jamais de politique (D-013) ; votes officiels réservés aux organisations, pas aux élections publiques ; avis juridique sur les concours avec prix et les données d'opinion (APDP).
+
+## Impact sur le plan (si validé)
+
+Duels et Flair dans la Saison 1 : environ deux sprints de plus, début de saison vers début avril 2027 au lieu du 6 mars. Le moteur de vote, le serveur temps réel, la régie et l'arène sont réutilisés tels quels.

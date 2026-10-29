@@ -45,3 +45,7 @@ art/blender/out/
 .DS_Store
 .idea/
 .vscode/
+
+# Next.js (apps/regie)
+apps/regie/next-env.d.ts
+*.tsbuildinfo

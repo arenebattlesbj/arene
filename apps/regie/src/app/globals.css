@@ -1,0 +1,21 @@
+/* Palette « nuit de stade » (D-017) : interface sombre et neutre, la couleur appartient aux camps. */
+:root {
+  color-scheme: dark;
+  --night: #10121b;
+  --surface: #1a1d2a;
+  --line: #2c3042;
+  --ivory: #f5f0e6;
+  --muted: #a3a6b5;
+  --camp-a: #f29a38;
+  --camp-b: #4ba3f2;
+  --gold: #f2c14e;
+  --ok: #3fbf8f;
+  --err: #ff6b5e;
+}
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--ivory);
+  font: 15px/1.5 system-ui, sans-serif;
+}

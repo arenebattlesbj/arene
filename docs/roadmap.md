@@ -33,7 +33,7 @@ Sur le téléphone de référence :
 - [x] Moteur branché dans NestJS : régie en HTTP (jeton), spectateurs en Socket.IO, journal officiel en ajout seul dans PostgreSQL, diffusion seulement après enregistrement (4 tests de bout en bout, D-020)
 - [ ] Reprise d'une bataille en direct après un redémarrage du serveur (relire le journal en base)
 - [ ] Jetons vidéo
-- [ ] `apps/regie` v0 : créer une bataille, lancer les manches, ouvrir les votes
+- [ ] `apps/regie` v0 : créer une bataille, lancer les manches, ouvrir les votes (squelette Next.js 16 en place, branché sur les contrats ; maquette interactive validée)
 
 ## Sprint 3 — Une bataille complète de bout en bout
 

@@ -53,3 +53,7 @@ apps/regie/next-env.d.ts
 # Arène Unity exportée pour Flutter (ArenaBuild.FlutterLibrary)
 apps/mobile/android/unityLibrary/
 apps/mobile/android/Il2CppBackup/
+
+# Cache de Python
+__pycache__/
+*.pyc

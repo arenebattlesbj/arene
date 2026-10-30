@@ -240,3 +240,11 @@ Un jury qui pèse 50 % contredit la promesse « le réseau social où le public 
 - Une recharge de 1 000 FCFA donne 1 000 crédits. Les crédits restent une monnaie de jeu : ils ne se retirent pas et ne sont pas un compte d'argent (D-009, D-014).
 - Pas de bonus qui casserait l'égalité (« +10 % offerts ») : un geste commercial se fait par un cadeau gratuit.
 - Écartées : « seulement des FCFA » (un solde en francs ressemble à de la monnaie électronique, réglementée par la BCEAO) et « deux unités » (deux nombres à chaque écran).
+
+## D-031 — Les publications libres, pour parler à ses fans
+**Statut :** Prise — 2026-10-30 (demande du fondateur)
+
+- Les créateurs, et tout membre, peuvent publier librement : une vidéo, une photo ou un simple texte, sans vote. Par exemple, un créateur qui dit à ses fans : « Ce n'est pas encore fini, on prépare du lourd ! ».
+- Une publication porte J'aime, Commenter et Partager (dont WhatsApp). Pour un créateur, elle porte aussi « Rejoindre sa tribu ». « Défier » devient une action en plus, pas obligatoire.
+- Le bouton + propose trois choix : Publication, Duel, Répondre à un défi.
+- Le vote reste le cœur par le mélange du fil (F-012) : les publications libres sont entourées de duels, de défis et de pronostics. Elles suivent les mêmes règles que le reste : modération avant mise en ligne, jamais de contenu sur le physique d'une personne pour un vote, D-013.

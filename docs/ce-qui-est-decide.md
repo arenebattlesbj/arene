@@ -17,6 +17,9 @@ Arène est le réseau social où le public décide. Ce n'est plus seulement une 
 
 **Quatre règles d'or :** une personne, une voix ; l'argent fait vibrer l'arène, jamais gagner ; chaque voix a son reçu ; l'humain d'abord.
 
+### Les publications libres (D-031)
+Les créateurs et les membres publient aussi librement (vidéo, photo, texte) pour parler à leurs fans, avec J'aime, Commenter, Partager et, pour un créateur, « Rejoindre sa tribu ». Le bouton + propose : Publication, Duel, Répondre à un défi.
+
 ### Des défis partout
 Chaque défi finit en vote.
 - **Duel photo** et **défi photo à quatre** : les photos se votent comme les vidéos.

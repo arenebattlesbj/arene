@@ -63,14 +63,14 @@ Inspire-toi de leur mise en page et de leur éclat. Les photos sont remplacées 
 | Coche bleue « vérifié » à côté des noms | L'emblème d'Arène (`<arene-emblem>`) |
 | Cadeaux Rose, Lion, Galaxy | Des cadeaux originaux d'Arène (ces noms viennent d'une autre application) |
 | Onglet « Cadeaux » dans la barre du bas | La barre d'Arène : Accueil, Duels, +, Défis, Profil (un onglet Cadeaux pousserait à acheter) |
-| Publication « J'aime / Commenter / Partager » | Chaque publication finit en vote, ou propose « Défier » |
+| Publication « J'aime / Commenter / Partager » | Permise telle quelle (D-031) : une vidéo, une photo ou un texte pour parler à ses fans. Pour un créateur, on ajoute « Rejoindre sa tribu », et « Défier » en action facultative. |
 | « Qui mérite la victoire ? » entre deux portraits | On vote pour une performance ou une création (la tenue, la danse, le plat), jamais pour le physique |
 | « Mes revenus (créateurs) » | Pas avant l'avis du juriste (D-014) |
 
 ## Mettre le vote en avant
 
 Sur chaque écran concerné :
-- **Chaque carte du fil finit en vote** : un duel, un défi ou un pronostic. Une simple publication propose « Défier ».
+- **Le vote au cœur du fil** : duels, défis et pronostics dominent le mélange. Les publications libres (D-031) y ont leur place, entourées de votes.
 - **Toujours visibles :** le nombre de votants, et le vrai temps restant avant le verdict (« verdict à 21 h », « encore 7 min »).
 - **Le duel :** le « VS » au centre et les deux candidats de même taille. La règle est rappelée en une ligne : « Gratuit · une voix par personne · le résultat ne s'achète pas ».
 - **Après son vote :**

@@ -128,20 +128,29 @@ class AuthBackButton extends StatelessWidget {
   }
 }
 
-class SocialAuthButton extends StatelessWidget {
-  const SocialAuthButton({
+enum SignInBrand { google, facebook }
+
+class BrandSignInButton extends StatelessWidget {
+  const BrandSignInButton({
     super.key,
-    required this.provider,
+    required this.brand,
     required this.onPressed,
   });
 
-  final String provider;
+  final SignInBrand brand;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final initial = provider == 'Google' ? 'G' : 'f';
+    final provider = brand == SignInBrand.google ? 'Google' : 'Facebook';
+    final image = brand == SignInBrand.google
+        ? AreneImages.googleBrand
+        : AreneImages.facebookBrand;
+    final key = brand == SignInBrand.google ? 'google' : 'facebook';
+
     return SizedBox(
+      key: ValueKey('brand-sign-in-$key'),
+      width: double.infinity,
       height: AreneTokens.buttonHeight,
       child: OutlinedButton(
         onPressed: onPressed,
@@ -150,25 +159,37 @@ class SocialAuthButton extends StatelessWidget {
           backgroundColor: AreneColors.surface,
           side: const BorderSide(color: AreneColors.line),
           shape: const StadiumBorder(),
+          padding: EdgeInsets.zero,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            CircleAvatar(
-              radius: AreneTokens.space16,
-              backgroundColor: AreneColors.ivory,
+            Center(
               child: Text(
-                initial,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: provider == 'Google'
-                      ? AreneColors.campB
-                      : AreneColors.action,
-                  fontWeight: FontWeight.w700,
+                'Continuer avec $provider',
+                key: ValueKey('brand-sign-in-label-$key'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AreneColors.ivory,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-            const SizedBox(width: AreneTokens.space12),
-            Text('Continuer avec $provider'),
+            Positioned(
+              left: 20,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Image.asset(
+                  image,
+                  key: ValueKey('brand-sign-in-logo-$key'),
+                  width: 24,
+                  height: 24,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
           ],
         ),
       ),

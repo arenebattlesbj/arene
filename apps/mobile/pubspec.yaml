@@ -30,6 +30,7 @@ flutter:
     - assets/images/icones/
     - assets/images/emblemes/
     - assets/images/fonds/
+    - assets/marques/
   fonts:
     - family: Poppins
       fonts:

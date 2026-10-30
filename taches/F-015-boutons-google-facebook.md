@@ -1,6 +1,6 @@
 # F-015 — Les vrais logos Google et Facebook, boutons alignés
 
-- **Statut :** À faire
+- **Statut :** Validée par Claude (30 octobre)
 - **Outil :** Copilot
 - **Fichiers autorisés :** `apps/mobile/lib/features/auth/presentation/` (les boutons de connexion), `apps/mobile/lib/core/design/arene_images.dart`, `apps/mobile/pubspec.yaml` (section `assets` seulement) et `apps/mobile/test/`.
 - **Ne modifie pas** `apps/mobile/assets/marques/` : Claude y a déposé les logos officiels.
@@ -26,4 +26,8 @@ Sur les écrans de connexion et d'inscription, les boutons « Continuer avec Goo
 - **Régénère** `connexion.png` et `inscription.png`.
 
 ## Compte rendu
-_(À remplir par Copilot.)_
+- Boutons Google/Facebook regroupés dans `BrandSignInButton`, avec les logos officiels inchangés à 24 px, placés à 20 px du bord gauche ; libellés centrés, hauteur de 52 px sur connexion et inscription.
+- Ajout du test d’égalité des dimensions et d’alignement des logos et textes. Mise à jour du décompte du test d’inventaire des assets (36, après ajout des deux logos).
+- Goldens `connexion.png` et `inscription.png` régénérés et vérifiés.
+- Vérifications : `flutter analyze` réussi ; `flutter test --update-goldens --concurrency=1 test/auth_test.dart` réussi (5 tests) ; `flutter test --concurrency=1` réussi (94 tests).
+- Aucun changement apporté aux règles de connexion ni aux logos sources.

@@ -102,13 +102,13 @@ class _SignupScreenState extends State<SignupScreen> {
                 padding: EdgeInsets.symmetric(vertical: AreneTokens.space8),
                 child: AuthDivider(),
               ),
-              SocialAuthButton(
-                provider: 'Google',
+              BrandSignInButton(
+                brand: SignInBrand.google,
                 onPressed: () => context.go('/accueil'),
               ),
               const SizedBox(height: AreneTokens.space8),
-              SocialAuthButton(
-                provider: 'Facebook',
+              BrandSignInButton(
+                brand: SignInBrand.facebook,
                 onPressed: () => context.go('/accueil'),
               ),
               const SizedBox(height: AreneTokens.space12),

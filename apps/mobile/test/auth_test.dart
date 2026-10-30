@@ -12,6 +12,57 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('les boutons de marque gardent logo et texte alignés', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    for (final location in ['/connexion', '/inscription']) {
+      final router = createAreneRouter(initialLocation: location);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          child: AreneApp(router: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final googleButton = tester.getRect(
+        find.byKey(const ValueKey('brand-sign-in-google')),
+      );
+      final facebookButton = tester.getRect(
+        find.byKey(const ValueKey('brand-sign-in-facebook')),
+      );
+      final googleLogo = tester.getRect(
+        find.byKey(const ValueKey('brand-sign-in-logo-google')),
+      );
+      final facebookLogo = tester.getRect(
+        find.byKey(const ValueKey('brand-sign-in-logo-facebook')),
+      );
+      final googleText = tester.getRect(
+        find.byKey(const ValueKey('brand-sign-in-label-google')),
+      );
+      final facebookText = tester.getRect(
+        find.byKey(const ValueKey('brand-sign-in-label-facebook')),
+      );
+
+      expect(googleButton.size, const Size(358, 52));
+      expect(facebookButton.size, googleButton.size);
+      expect(googleLogo.left, closeTo(googleButton.left + 20, 1));
+      expect(facebookLogo.left, closeTo(googleLogo.left, 0));
+      expect(googleLogo.size, const Size(24, 24));
+      expect(facebookLogo.size, googleLogo.size);
+      expect(googleText.center.dx, closeTo(googleButton.center.dx, 1));
+      expect(facebookText.center.dx, closeTo(facebookButton.center.dx, 1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+    }
+  });
+
   testWidgets('les trois écrans d’authentification ont leurs goldens', (
     tester,
   ) async {

@@ -94,13 +94,13 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const AuthDivider(),
               const SizedBox(height: AreneTokens.space12),
-              SocialAuthButton(
-                provider: 'Google',
+              BrandSignInButton(
+                brand: SignInBrand.google,
                 onPressed: () => context.go('/accueil'),
               ),
               const SizedBox(height: AreneTokens.space8),
-              SocialAuthButton(
-                provider: 'Facebook',
+              BrandSignInButton(
+                brand: SignInBrand.facebook,
                 onPressed: () => context.go('/accueil'),
               ),
               const SizedBox(height: AreneTokens.space16),

@@ -18,6 +18,7 @@
 | 12 | [F-012](F-012-fil-sans-fin.md) | Le fil sans fin : paquets, tirer pour actualiser, « Nouveaux duels », mélange et cartes sponsorisées | Copilot |
 | 13 | [F-013](F-013-publications-et-profils.md) | Publications libres (carte, détail, commentaires, publier) et profils avec photo de couverture | Copilot |
 | 14 | [F-014](F-014-communautes-et-reglages.md) | Communautés, abonnés, notifications, recherche, paramètres, centre d'aide, signalement | Copilot |
+| 15 | [F-015](F-015-boutons-google-facebook.md) | Vrais logos Google et Facebook, boutons identiques et alignés | Copilot |
 
 ## Ancienne maquette HTML
 

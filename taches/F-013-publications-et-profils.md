@@ -62,7 +62,10 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
 
 **5. Un seul profil, deux vues** (précision du fondateur, 30 octobre). **Ne casse rien de l'existant :** le fondateur aime le profil actuel de F-007 et ses onglets. On **ajoute** seulement la couverture, « Modifier » et « Enregistrements ».
 - **Ma vue** (je regarde mon propre profil) : l'en-tête actuel, avec en plus la photo de couverture et « Modifier ». Les onglets actuels sont **gardés tels quels : Ma vitrine · Mes badges · Mes votes · Publications**, et on ajoute **Enregistrements** à la fin. Le portefeuille reste en haut à droite.
-- **La vue publique** (quelqu'un visite un profil) : le même en-tête avec la couverture, puis « S'abonner » et « Défier ». Les onglets **Vitrine · Badges · Publications · Duels · À propos** : les visiteurs voient la gloire (coupes et badges). **Mes votes n'apparaît jamais dans la vue publique.**
+- **La vue publique** (quelqu'un visite un profil) : le même en-tête avec la couverture, puis « S'abonner » et « Défier ».
+  - **Sous les chiffres, une mini-vitrine toujours visible** : une rangée des 3 plus belles coupes du profil, en petit, avec leur lueur or. La gloire se voit dès la première seconde.
+  - **Les onglets, le contenu d'abord comme sur les autres réseaux : Publications · Duels · Badges · Vitrine · À propos.**
+  - **Mes votes n'apparaît jamais dans la vue publique.**
 - **Un simple membre** (qui vote sans créer) : pas d'onglet Duels, mais sa vitrine et ses badges de votant, et son flair.
 
 ## Vérification

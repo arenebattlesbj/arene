@@ -1,0 +1,53 @@
+# B-001c — La sécurité du compte : paramètres, appareils, vérifications
+
+- **Statut :** À faire (après B-001 et B-001b)
+- **Outil :** Copilot
+- **Fichiers autorisés :**
+  - `apps/api/src/auth/` et une nouvelle migration `apps/api/migrations/004_securite.sql` ;
+  - `apps/mobile/lib/features/settings/` ;
+  - `apps/mobile/lib/app/router.dart` (ajout des routes) ;
+  - les tests du serveur et de l'application.
+- **À lire :** AGENTS.md ; `docs/backend/plan.md` (section 5) ; D-028 et D-032 dans `docs/decisions.md` ; l'écran `o2-11-parametres.png` à joindre.
+
+## Objectif
+Chacun garde la main sur la sécurité de son compte, simplement. Les créateurs, plus exposés (faux comptes, piratage), sont mieux protégés. Côté serveur, ce sont de vraies routes protégées par le jeton de B-001. Côté application, ce sont de vrais écrans, branchés sur des données simulées tant que B-002 n'a pas relié l'application au serveur.
+
+## Contenu attendu
+
+**1. La page « Compte et sécurité »** (ouverte par la ligne des paramètres)
+- **Mon e-mail :** affiché avec « Vérifié » et une coche, ou « Renvoyer le code ». « Changer d'e-mail » envoie un code à la nouvelle adresse.
+- **Mon téléphone :** facultatif ; « Ajouter » ou « Changer ».
+- **Mot de passe :** « Changer », qui demande l'ancien et le nouveau. Si le compte vient de Google ou de Facebook, « Créer un mot de passe ».
+- **Comptes liés :** Google et Facebook, chacun avec « Lier » ou « Délier ». **Il reste toujours au moins un moyen de se connecter** : on ne peut pas tout délier.
+- **Appareils connectés :** la liste des appareils (le modèle, « cet appareil », la dernière connexion), avec « Déconnecter » pour chacun et « Déconnecter tous les autres appareils ». Cela révoque leurs jetons de renouvellement.
+- **Vérification en deux étapes :** à la connexion sur un **nouvel appareil**, un code est envoyé par e-mail. Elle est **activée d'office pour les créateurs vérifiés, la régie et les administrateurs**, et facultative pour les membres.
+- **Les alertes :** une notification « Nouvelle connexion sur un Tecno… : est-ce toi ? », avec « Ce n'est pas moi », qui déconnecte l'appareil et demande de changer le mot de passe.
+
+**2. La vérification des créateurs (le bouclier, D-032)**
+- Le bouton « Demander la vérification » apparaît dans le profil d'un créateur. Il ouvre un petit formulaire : les liens vers ses autres réseaux, le nombre d'abonnés, une phrase de présentation.
+- **On ne demande et on ne garde aucune pièce d'identité dans l'application** (données sensibles, loi APDP). Arène vérifie l'identité en dehors de l'application : lors de la signature du contrat, ou par un appel vidéo avec l'équipe.
+- Après vérification, un administrateur donne le rôle `createur_verifie`, et le bouclier apparaît. Côté serveur, il faut la route d'administration protégée par le rôle `admin`. L'écran de la régie viendra plus tard.
+- Les états visibles par le créateur : « Demande envoyée », « Vérifié », ou « Refusée », avec la raison.
+
+**3. Supprimer mon compte** (droit prévu par la loi sur les données personnelles)
+- Il faut une confirmation : retaper son pseudo, puis le mot de passe ou un code.
+- Le compte est désactivé tout de suite, puis supprimé définitivement après **30 jours** (on peut revenir avant).
+- **Ce qui est gardé et rendu anonyme :** les voix déjà comptées dans les verdicts et le journal de l'argent. Les règles de l'argent et des votes l'exigent : on ne réécrit jamais l'histoire.
+
+**4. Côté serveur**
+- Les routes, sous `/moi/securite/...` : changer l'e-mail, le téléphone et le mot de passe ; lier et délier ; la liste et la déconnexion des appareils ; la vérification en deux étapes ; la demande de vérification ; la suppression.
+- Chacune exige le jeton. Les actions sensibles (mot de passe, e-mail, délier, supprimer) redemandent le mot de passe ou un code.
+- **Chaque action de sécurité est inscrite** dans un journal d'audit en ajout seul : qui, quoi, quand, depuis quel appareil.
+
+## Vérification
+- **Serveur :** les tests de bout en bout passent contre PostgreSQL. On vérifie en particulier :
+  - délier le dernier moyen de connexion est refusé ;
+  - « Déconnecter » rend le jeton de l'appareil inutilisable ;
+  - un nouvel appareil d'un créateur vérifié exige le code ;
+  - un compte supprimé ne peut plus se connecter, et ses voix passées restent comptées ;
+  - seul un administrateur peut donner le bouclier.
+- **Application :** `flutter test --concurrency=1`, plus les goldens `securite.png` et `verification-createur.png`.
+- Une seule chose lourde à la fois. Aucune commande Git.
+
+## Compte rendu
+_(À remplir par Copilot.)_

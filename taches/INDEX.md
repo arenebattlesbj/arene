@@ -6,6 +6,7 @@
 |---|---|---|---|
 | 1 | [B-001](B-001-comptes.md) | Comptes : inscription par e-mail vérifié, Google, Facebook, sessions, appareils, rôles ; directs branchés sur les vrais comptes | Copilot |
 | 2 | [B-001b](B-001b-jury-facultatif.md) | Moteur des directs à jour avec D-025 : le public décide seul, jury facultatif pour un événement spécial | Copilot |
+| 3 | [B-001c](B-001c-securite-du-compte.md) | Sécurité du compte : e-mail, mot de passe, comptes liés, appareils, vérification en deux étapes, bouclier créateur, suppression | Copilot |
 
 ## Code Flutter (front fini le 30 octobre) : Copilot code, Claude relit, le fondateur valide
 

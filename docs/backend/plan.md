@@ -86,7 +86,7 @@ Après la validation de la transaction : envoyer le verdict chiffré à tous ; *
 | **B-005** | Publications, J'aime, commentaires, enregistrements, stories | Fil, détail, stories |
 | **B-006** | Duels du quotidien, votes, pronostics, fil « Pour toi » par curseur, cartes sponsorisées | Accueil, fil des duels |
 | **B-007** | Le verdict : la transaction, le sceau chiffré, l'Heure du Verdict, la voix décisive | Verdict, cérémonie |
-| **B-008** | La gloire : flair, badges, coupes, titres, séries | Profil, vitrine, badges |
+| **B-008** | La gloire : flair, badges, coupes, titres, séries ; **le Jury du Peuple** (tirage au sort vérifiable de 7 spectateurs parmi les meilleurs flairs, invitation, acceptation ou refus, remplacement ; une voix chacun, seulement plus visible) | Profil, vitrine, badges, cérémonie |
 | **B-009** | Défis, quêtes, camps de la semaine ; saisons, tableau, tribus, générique | Défis, saisons |
 | **B-010** | Le portefeuille : journal, Google Play vérifié, recharge Mobile Money (site web), plafond, cadeaux | Boutique, portefeuille |
 | **B-011** | Les grands directs branchés : moteur existant, fournisseur vidéo, régie réelle | Grand direct |

@@ -1,4 +1,4 @@
-# Règlement d'une bataille — brouillon v0.2
+# Règlement d'une bataille — brouillon v0.3
 
 > Validé par le fondateur le 28 octobre 2026 (D-010 à D-013, D-019). Les valeurs (durées, pondérations, paliers) sont des points de départ à ajuster après les premiers tests.
 
@@ -12,11 +12,10 @@
 ## Score officiel
 
 - Chaque manche est gagnée par le créateur qui obtient le meilleur score de manche.
-- **Score de manche = 50 % vote du public + 50 % jury.**
-  - Public : part des votes reçus pendant la fenêtre de vote.
-  - Jury : 2 ou 3 personnes indépendantes, chacune note A et B sur 10. La part du jury de A = total des notes de A ÷ (total des notes de A + total des notes de B).
+- **Score de manche = vote du public (100 %)** : la part des votes reçus pendant la fenêtre de vote (D-025).
+- **Événement spécial avec jury** (finale de saison, concours d'un organisateur, D-025) : 2 ou 3 jurés indépendants notent A et B sur 10, et le jury pèse alors 50 %, annoncé avant l'événement. La part du jury de A = total des notes de A ÷ (total des notes de A + total des notes de B).
   - Les scores sont calculés en entiers sur 10 000.
-- Score de manche égal : la manche revient au camp qui a le plus de voix du public, puis au plus de points du jury ; sinon elle est nulle et ne rapporte aucun point. Les scores affichés ne contredisent jamais le vainqueur.
+- Score de manche égal : sans jury, une égalité de voix rend la manche nulle (aucun point). Avec un jury, la manche revient au camp qui a le plus de voix du public, puis au plus de points du jury ; sinon elle est nulle. Les scores affichés ne contredisent jamais le vainqueur.
 - Score final : manche 1 (1 point) + manche 2 (1 point) + manche 3 (2 points). Le plus haut total gagne.
 - **Égalité :** une manche décisive d'une minute, vote public seul, 30 secondes. Si elle est nulle, elle est rejouée : jamais de tirage au sort.
 

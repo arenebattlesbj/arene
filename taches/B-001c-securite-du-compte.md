@@ -1,10 +1,11 @@
 # B-001c — La sécurité du compte : paramètres, appareils, vérifications
 
-- **Statut :** À faire (après B-001 et B-001b)
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Fichiers autorisés :**
   - `apps/api/src/auth/` et une nouvelle migration `apps/api/migrations/004_securite.sql` ;
   - `apps/mobile/lib/features/settings/` ;
+  - `apps/mobile/lib/features/profile/presentation/creator_profile_page.dart` et son test (le bouton « Demander la vérification ») ;
   - `apps/mobile/lib/app/router.dart` (ajout des routes) ;
   - les tests du serveur et de l'application.
 - **À lire :** AGENTS.md ; `docs/backend/plan.md` (section 5) ; D-028 et D-032 dans `docs/decisions.md` ; l'écran `o2-11-parametres.png` à joindre.

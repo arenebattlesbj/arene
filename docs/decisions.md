@@ -13,7 +13,7 @@ API, régie, application mobile, arène Unity, contrats d'événements et script
 Le fondateur code avec Claude Code. Achats ponctuels uniquement là où Claude ne peut pas agir : modèles 3D de créatures sous licence commerciale, banque de sons puis séance d'enregistrement de percussions, consultation juridique avant le lancement public.
 
 ## D-003 — Unity pour l'écran de bataille, Flutter pour le reste
-**Statut :** Proposée — à confirmer par le test du sprint 1
+**Statut :** Remplacée par D-024 — 2026-10-29
 
 Flutter gère l'application ; Unity gère l'écran de bataille en plein écran (arène, foule, cadeaux, caméra cinématique). Les vidéos des créateurs sont des textures dans la scène Unity, donc le SDK vidéo tourne dans Unity.
 Si le téléphone de référence ne tient pas 30 images/s : Unity reste pour les téléphones moyens et puissants, un mode léger est prévu pour les plus faibles.
@@ -64,7 +64,7 @@ Conditions :
 Pendant une manche, la barre qui bouge en direct est l'énergie des équipes, pas le vote. Le vote officiel reste caché jusqu'au « moment de vérité », où le résultat est révélé avec une mise en scène. Le suspense remplace la barre de score de TikTok, et un vote caché évite que le public vote pour celui qui mène.
 
 ## D-011 — Protéger le score de la seule popularité
-**Statut :** Prise — 2026-10-28
+**Statut :** Prise — 2026-10-28 ; le poids du jury (50 %) est remplacé par D-025
 
 - Les batailles opposent des créateurs de notoriété comparable, comme les catégories de poids en boxe.
 - Un vote ne compte que si le spectateur était présent pendant les deux passages de la manche.
@@ -74,7 +74,7 @@ Pendant une manche, la barre qui bouge en direct est l'énergie des équipes, pa
 - 50 % public / 50 % jury pendant le pilote ; on mesure l'écart entre public et jury manche par manche avant de changer les poids.
 
 ## D-012 — Énergie et Coupe des supporters
-**Statut :** Prise — 2026-10-28
+**Statut :** Prise — 2026-10-28 ; depuis D-025, le vainqueur est désigné par le vote du public seul (avec le jury lors d'un événement spécial)
 
 Chaque bataille décerne deux trophées :
 - **Vainqueur de la bataille** : le meilleur talent, désigné par le jury et le vote gratuit (score officiel).
@@ -104,7 +104,7 @@ Un cachet par bataille et un prix pour le vainqueur de la saison, payés par Ar�
 Ordre d'importance : sponsors d'abord (ils financent la Saison 1), puis cadeaux et soutiens payants. Plus tard : éléments décoratifs, abonnement supporter, location de l'arène aux promoteurs. Jamais de votes payants, jamais de publicité qui coupe un moment décisif. Indicateurs à prouver pendant le pilote : part des spectateurs qui reviennent la semaine suivante, part qui paient.
 
 ## D-016 — Choix de modélisation du MVP
-**Statut :** Prise — 2026-10-28
+**Statut :** Prise — 2026-10-28 ; la vérification par SMS est remplacée par D-028 (e-mail, Facebook ou Google)
 
 - On peut regarder une bataille sans compte ; voter, encourager et envoyer un cadeau exigent un compte vérifié par SMS.
 - L'équipe de supporters appartient au créateur et persiste d'une bataille à l'autre ; on la rejoint pour une bataille donnée.
@@ -112,7 +112,7 @@ Ordre d'importance : sponsors d'abord (ils financent la Saison 1), puis cadeaux 
 - Les scores sont des entiers sur 10 000, jamais des flottants.
 
 ## D-017 — Palette « nuit de stade »
-**Statut :** Prise — 2026-10-28
+**Statut :** Prise — 2026-10-28 ; couleurs remplacées par D-027 (palette « néon de Cotonou »), règles d'usage toujours valables
 
 Interface sombre et neutre ; la couleur appartient aux camps. Fond `#10121B`, surface `#1A1D2A`, ligne `#2C3042`, ivoire `#F5F0E6`, texte secondaire `#A3A6B5`, camp A orange `#F29A38`, camp B bleu `#4BA3F2`, or `#F2C14E`, succès `#3FBF8F`, erreur `#FF6B5E`. Règles d'usage dans `CLAUDE.md`.
 
@@ -173,3 +173,70 @@ Détail, constats du marché et sources : [specs/proposition-reseau-du-vote.md](
 Toute l'application est en Flutter, y compris le grand direct et la cérémonie du verdict : vidéo plein écran (D-022) et animations dessinées par Flutter. Unity est mis en pause ; son intégration dans Flutter a pourtant été validée sur l'émulateur.
 
 Pourquoi : avec le créateur en plein écran, la 3D devient un cadre et des moments, que Flutter dessine très bien. Unity alourdissait tout : APK de test de 175 Mo, environ 10 s d'ouverture sur l'émulateur, deux mondes à maintenir. Le public visé utilise des données mobiles et des téléphones de 3 Go. Remplace D-003. Architecture cible : [architecture.md](architecture.md).
+
+## D-025 — Le public décide seul ; le jury pour les événements spéciaux
+**Statut :** Prise — 2026-10-29 (remplace le poids du jury de D-011)
+
+Un jury qui pèse 50 % contredit la promesse « le réseau social où le public décide » et attire les soupçons de favoritisme dans un petit milieu où les jurés connaissent les créateurs.
+
+- **Résultat officiel = vote du public, à 100 %**, pour les Duels et les Grands directs ordinaires. Une manche à égalité de voix est nulle (D-019) ; la manche décisive reste au public seul.
+- **Jury seulement pour un événement spécial** (finale de saison, concours d'un organisateur) : 2 ou 3 jurés indépendants, poids de 50 % annoncé avant l'événement et jamais modifié ensuite.
+- **Arène invite les jurés** : l'équipe pour ses événements ; pour un concours, l'organisateur propose et Arène valide ou refuse. Le juré accepte avec un compte vérifié et signe une charte (indépendance, aucun contact avec les candidats, notes publiques). Les noms sont annoncés avant l'événement ; un créateur peut contester un juré pour une bonne raison, Arène tranche.
+- **Mode juré dans la même application**, ouvert seulement pour l'événement : il note A et B sur 10 après les deux passages et peut corriger jusqu'au moment de vérité. Il note seul, sans voir les autres notes ni communiquer avec les autres jurés ou les créateurs. Notes scellées (la régie voit seulement qui a noté), révélées avec le nom du juré pendant la cérémonie. Il ne vote pas avec le public.
+- **Cérémonie** : le Jury du Peuple remplace les « notes du jury » ; ses 7 membres montrent leur choix juste avant le boum, et leur voix compte comme les autres.
+- **Conséquence** : sans jury, rien n'amortit la triche. Avant toute bataille ouverte au public : connexion vérifiée (depuis D-028 : e-mail, Facebook ou Google) avec un plafond de comptes par appareil, Google Play Integrity, détection des votes anormaux avec quarantaine selon des règles publiées, disqualification pour achat de votes, bilan publié après chaque bataille.
+- Le code garde le jury en option (aucun juré, ou 2 à 3) ; la table `jury_scores` est conservée. Modification du moteur à faire (étape 2.5 de [mvp-v1-etapes.txt](mvp-v1-etapes.txt)).
+
+## D-026 — La gloire se mérite : emblème, badges, coupes et titres
+**Statut :** Prise — 2026-10-29 (idée du fondateur : un emblème personnalisé devant le nom, des coupes sur le profil)
+
+- **Emblème à côté du nom**, partout (profil, commentaires, fil, cérémonie) : un signe propre à Arène qui montre le plus haut rang, sans copier un autre réseau. Formes provisoires : bouclier (créateur), médaille (votant), couronne d'or (champion).
+- **Vitrine éclairée sur le profil** pour les coupes et les badges gagnés.
+- **Trois niveaux** : les coupes, rares (Vainqueur de bataille, Coupe des supporters, Champion de saison) ; les badges, une forme par famille (créateurs, votants, tribus) ; le titre à côté du nom, choisi parmi ceux qu'on a gagnés.
+- **Règles** : tout se gagne, rien ne s'achète (la boutique vend du style, jamais de la gloire) ; une vingtaine de badges au départ ; rareté affichée ; daté par saison et gardé pour toujours ; perdu seulement en cas de triche. Gagner un badge est un petit moment (ombre, lumière, vibration).
+- Coupes et trophées en images préparées avec Blender, pas en 3D calculée en direct (téléphones de 3 Go).
+
+## D-027 — Palette « néon de Cotonou » (remplace les couleurs de D-017)
+**Statut :** Prise — 2026-10-29 (le fondateur choisit les couleurs des maquettes faites avec GPT, dans `__Maquette__/`)
+
+| Rôle | Code |
+|---|---|
+| Fond (nuit bleu marine) | `#020C18` |
+| Fond profond | `#01070F` |
+| Surface (cartes) | `#071A2C` |
+| Surface en relief | `#0D2540` |
+| Ligne | `#173352` |
+| Texte principal (presque blanc) | `#F5F7FA` |
+| Texte secondaire | `#93A4B8` |
+| Orange d'Arène : actions, onglet actif, bouton +, et camp A | `#F25F14` |
+| Bleu : camp B | `#2489E8` |
+| Or : gloire seulement (coupes, verdict, titres de champion) | `#FFC23D` |
+| Succès | `#3FBF8F` |
+| Erreur | `#FF5A4E` |
+
+- L'orange des maquettes (`#FC6014`) est approfondi en `#F25F14` : du texte blanc sur l'orange des maquettes n'a que 2,8:1 de contraste, illisible au soleil. Le texte blanc sur orange ou sur bleu est réservé aux boutons, en gras et en grand (3,3:1 au moins) ; ailleurs, texte foncé sur orange.
+- **Équité au moment du vote.** L'orange étant aussi la couleur du camp A, un bouton « Voter » orange pousserait vers ce camp. Sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme le créateur (« Voter pour Nova », en bleu).
+- Restent valables de D-017 : une couleur n'est jamais seule (un camp = couleur + nom et photo), l'or est rare, contraste du texte de 4,5:1 au moins, un seul thème sombre, le sponsor garde ses couleurs dans ses emplacements.
+- Appliqué au socle de la maquette (`docs/maquette/socle/`) et au thème Flutter (`apps/mobile/lib/theme.dart`). Le prototype `docs/prototypes/arene-app.html` garde l'ancienne palette ; la référence visuelle devient les maquettes de `__Maquette__/`, corrigées par les règles d'Arène (voir `docs/maquette/GUIDE.md`).
+
+## D-028 — Connexion par e-mail, Facebook ou Google ; téléphone facultatif
+**Statut :** Prise — 2026-10-29 (le fondateur refuse le numéro de téléphone obligatoire ; remplace la vérification par SMS de D-016)
+
+- Pour créer un compte : **e-mail obligatoire** (vérifié par un lien ou un code), ou **Facebook**, ou **Google**. Le numéro de téléphone est un champ facultatif.
+- Regarder reste possible sans compte ; voter, encourager et envoyer un cadeau exigent un compte vérifié.
+- Conséquence : une adresse e-mail se crée plus facilement qu'un numéro. « Une personne, une voix » repose donc sur l'appareil et le comportement : un vote par appareil et par manche (déjà en base), un plafond de comptes par appareil, Google Play Integrity, une ancienneté de 3 jours, les e-mails jetables refusés, la détection des votes anormaux avec quarantaine.
+- Pour un vote à fort enjeu (concours avec prix, votes officiels), l'organisateur pourra exiger une vérification de plus (téléphone ou liste de votants) : à décider avec ces formats.
+
+## D-029 — Le plafond du jour porte sur les recharges ; « prix tout compris »
+**Statut :** Prise — 2026-10-30 (complète D-013)
+
+- Le plafond de dépense du jour (5 000 FCFA, valeur provisoire) s'applique aux **recharges**, c'est-à-dire à l'argent réel mis dans l'application dans la journée, tous moyens de paiement confondus. Les cadeaux se paient avec les crédits déjà rechargés.
+- Tant que les créateurs ne reçoivent pas de part des cadeaux (D-014, après l'avis du juriste), la boutique affiche « Prix tout compris, en FCFA » : la part de Google Play est incluse et il n'y a aucun frais caché. Le partage avec les créateurs sera annoncé quand il existera.
+
+## D-030 — 1 crédit = 1 FCFA
+**Statut :** Prise — 2026-10-30 (le fondateur a choisi l'option 1 après avoir vu les trois scénarios)
+
+- Le portefeuille compte en **crédits**, et **1 crédit vaut 1 FCFA**, partout et toujours. Un Tambour coûte 50 crédits, soit 50 FCFA ; un solde de 4 250 crédits vaut 4 250 FCFA. Il n'y a aucun calcul à faire.
+- Une recharge de 1 000 FCFA donne 1 000 crédits. Les crédits restent une monnaie de jeu : ils ne se retirent pas et ne sont pas un compte d'argent (D-009, D-014).
+- Pas de bonus qui casserait l'égalité (« +10 % offerts ») : un geste commercial se fait par un cadeau gratuit.
+- Écartées : « seulement des FCFA » (un solde en francs ressemble à de la monnaie électronique, réglementée par la BCEAO) et « deux unités » (deux nombres à chaque écran).

@@ -48,3 +48,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Détourage de la personne (Studio Arène), appelé directement depuis Kotlin (StudioSegmenter).
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+}

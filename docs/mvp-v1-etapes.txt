@@ -86,6 +86,11 @@ PHASE 2 — SERVEUR : COMPTES, CONFIANCE ET FONDATIONS
          Vérif : tests ; une image interdite est bloquée
 [ ] 2.9  Notifications (Firebase Cloud Messaging) : rappels, défis flash, verdicts, réglables
          Vérif : reçues sur un vrai téléphone, et coupées quand on les désactive
+[ ] 2.11 Faire venir ses amis : carnet d'adresses comparé de façon chiffrée, avec l'accord de la personne
+         (écran d'explication, APDP, règles Google Play, aucun numéro de non-inscrit gardé) ; invitation
+         WhatsApp avec lien personnel et flair pour l'invitant ; lien de profil arene.app/<pseudo>.
+         Facebook et TikTok ne donnent pas la liste des contacts (seulement les amis déjà inscrits, pour Facebook).
+         Vérif : tests ; une invitation réelle reçue sur WhatsApp ouvre le bon profil
 [ ] 2.10 Mesures et rapports de plantage
          Vérif : un plantage provoqué apparaît dans le tableau de suivi
 

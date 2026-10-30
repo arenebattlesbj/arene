@@ -11,6 +11,8 @@ import '../../../core/widgets/badge_earned_overlay.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../duels/duels.dart';
+import '../../posts/presentation/post_providers.dart';
+import '../../posts/posts.dart';
 import '../domain/profile.dart';
 import 'profile_providers.dart';
 
@@ -30,14 +32,26 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     return Scaffold(
       backgroundColor: AreneColors.night,
       appBar: AppBar(
-        title: const Text('Mon profil'),
-        actions: [
-          IconButton(
-            tooltip: 'Portefeuille',
-            onPressed: () => context.push('/portefeuille'),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-          ),
-        ],
+        title: Text(
+          _selectedTab == ProfileTab.badges ? 'Mes badges' : 'Mon profil',
+        ),
+        leading: _selectedTab == ProfileTab.badges
+            ? IconButton(
+                tooltip: 'Retour au profil',
+                onPressed: () =>
+                    setState(() => _selectedTab = ProfileTab.showcase),
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
+        actions: _selectedTab == ProfileTab.badges
+            ? null
+            : [
+                IconButton(
+                  tooltip: 'Portefeuille',
+                  onPressed: () => context.push('/portefeuille'),
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                ),
+              ],
       ),
       body: SafeArea(
         top: false,
@@ -66,6 +80,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Widget _buildProfile(BuildContext context, UserProfile profile) {
+    if (_selectedTab == ProfileTab.badges) {
+      return _BadgesTab(badges: profile.badges, onShowEarned: _showEarnedBadge);
+    }
+
     return Column(
       children: [
         _ProfileHeader(
@@ -81,12 +99,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             index: _selectedTab.index,
             children: [
               _ShowcaseTab(trophies: profile.trophies),
-              _BadgesTab(
-                badges: profile.badges,
-                onShowEarned: _showEarnedBadge,
-              ),
+              const SizedBox.shrink(),
               _VotesTab(profile: profile),
               const _PublicationsTab(),
+              const _SavedPostsTab(),
             ],
           ),
         ),
@@ -161,65 +177,131 @@ class _ProfileHeader extends StatelessWidget {
         ? AreneColors.gold
         : AreneColors.muted;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AreneTokens.space16,
-        AreneTokens.space4,
-        AreneTokens.space16,
-        AreneTokens.space8,
-      ),
+      padding: const EdgeInsets.only(bottom: AreneTokens.space8),
       child: Column(
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [AreneColors.gold, AreneColors.action],
-                  ),
-                ),
-                child: CircleAvatar(
-                  radius: 34,
-                  backgroundColor: AreneColors.raised,
-                  child: Text(
-                    profile.initial,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(color: AreneColors.ivory),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AreneTokens.space12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+          SizedBox(
+            height: 224,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 160,
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(AreneTokens.radiusCard),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Text(
-                          profile.name,
-                          style: Theme.of(context).textTheme.titleLarge,
+                        DuelMedia(initial: '', camp: DuelCamp.a, height: 160),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.center,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, AreneColors.abyss],
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: AreneTokens.space6),
-                        const CreatorEmblem(rank: CreatorRank.creator),
+                        Positioned(
+                          right: AreneTokens.space8,
+                          top: AreneTokens.space8,
+                          child: TextButton.icon(
+                            onPressed: () => ScaffoldMessenger.of(context)
+                                .showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'La modification de la couverture sera bientôt disponible.',
+                                    ),
+                                  ),
+                                ),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('Modifier'),
+                          ),
+                        ),
                       ],
                     ),
-                    TextButton(
-                      onPressed: onChooseTitle,
-                      style: TextButton.styleFrom(
-                        foregroundColor: titleColor,
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(profile.title.name),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                Positioned(
+                  left: AreneTokens.space16,
+                  top: 108,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [AreneColors.gold, AreneColors.action],
+                      ),
+                    ),
+                    child: CircleAvatar(
+                      radius: 48,
+                      backgroundColor: AreneColors.raised,
+                      child: Text(
+                        profile.initial,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(color: AreneColors.ivory),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 128,
+                  right: AreneTokens.space16,
+                  top: 172,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              profile.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                          if (profile.verified) ...[
+                            const SizedBox(width: AreneTokens.space6),
+                            const CreatorEmblem(rank: CreatorRank.creator),
+                          ],
+                        ],
+                      ),
+                      TextButton(
+                        onPressed: onChooseTitle,
+                        style: TextButton.styleFrom(
+                          foregroundColor: titleColor,
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(profile.title.name),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AreneTokens.space12),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AreneTokens.space16,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${profile.tribeName} · ${_grouped(profile.tribeSupporters)} supporters',
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: AreneColors.muted),
+              ),
+            ),
+          ),
+          const SizedBox(height: AreneTokens.space8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
@@ -272,6 +354,7 @@ class _ProfileTabs extends StatelessWidget {
     ProfileTab.badges: 'Mes badges',
     ProfileTab.votes: 'Mes votes',
     ProfileTab.publications: 'Publications',
+    ProfileTab.savedPosts: 'Enregistrements',
   };
 
   @override
@@ -329,7 +412,10 @@ class _ShowcaseTab extends StatelessWidget {
               ),
               const SizedBox(height: AreneTokens.space8),
               Container(
-                padding: const EdgeInsets.all(AreneTokens.space8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AreneTokens.space8,
+                  vertical: AreneTokens.space24,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     begin: Alignment.topCenter,
@@ -366,8 +452,8 @@ class _TrophyItem extends StatelessWidget {
       children: [
         GlowImage(
           image: trophy.image,
-          size: 78,
-          intensite: .52,
+          size: 132,
+          intensite: .72,
           verrouille: !trophy.earned,
           semanticLabel: trophy.name,
           animations: trophy.earned
@@ -418,17 +504,6 @@ class _BadgesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AreneTokens.space12),
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () {
-              final earned = badges.where((badge) => badge.earned);
-              if (earned.isNotEmpty) onShowEarned(earned.first);
-            },
-            icon: const Icon(Icons.auto_awesome, size: 18),
-            label: const Text('Voir un badge gagné'),
-          ),
-        ),
         for (final family in BadgeFamily.values) ...[
           Padding(
             padding: const EdgeInsets.only(
@@ -446,10 +521,10 @@ class _BadgesTab extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: AreneTokens.space8,
             crossAxisSpacing: AreneTokens.space8,
-            childAspectRatio: .95,
+            childAspectRatio: .75,
             children: [
               for (final badge in badges.where((item) => item.family == family))
-                _BadgeTile(badge: badge),
+                _BadgeTile(badge: badge, onShowEarned: onShowEarned),
             ],
           ),
           const SizedBox(height: AreneTokens.space12),
@@ -460,19 +535,22 @@ class _BadgesTab extends StatelessWidget {
 }
 
 class _BadgeTile extends StatelessWidget {
-  const _BadgeTile({required this.badge});
+  const _BadgeTile({required this.badge, required this.onShowEarned});
 
   final ProfileBadge badge;
+  final ValueChanged<ProfileBadge> onShowEarned;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      button: !badge.earned,
+      button: true,
       label: badge.earned
           ? '${badge.name}, ${badge.rarity}'
           : '${badge.name}, verrouillé. Comment le gagner.',
       child: GestureDetector(
-        onTap: badge.earned ? null : () => _showCondition(context),
+        onTap: badge.earned
+            ? () => onShowEarned(badge)
+            : () => _showCondition(context),
         child: AreneCard(
           padding: const EdgeInsets.all(AreneTokens.space4),
           child: Column(
@@ -483,8 +561,13 @@ class _BadgeTile extends StatelessWidget {
                 children: [
                   GlowImage(
                     image: badge.image,
-                    size: 54,
-                    intensite: .35,
+                    size: 70,
+                    intensite: .7,
+                    glowColor: switch (badge.family) {
+                      BadgeFamily.creator => AreneColors.action,
+                      BadgeFamily.voter => AreneColors.campB,
+                      BadgeFamily.tribe => AreneColors.gold,
+                    },
                     verrouille: !badge.earned,
                     semanticLabel: badge.name,
                   ),
@@ -505,18 +588,18 @@ class _BadgeTile extends StatelessWidget {
               ),
               Text(
                 badge.name,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall,
               ),
               Text(
                 badge.rarity,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: AreneColors.muted, fontSize: 9),
+                    ?.copyWith(color: AreneColors.muted),
               ),
             ],
           ),
@@ -628,6 +711,21 @@ class _VoteHistoryTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AreneTokens.space8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
+            child: SizedBox(
+              width: 76,
+              height: 72,
+              child: DuelMedia(
+                initial: vote.candidateA.isEmpty
+                    ? '?'
+                    : vote.candidateA.substring(0, 1),
+                camp: DuelCamp.a,
+                height: 72,
+              ),
+            ),
+          ),
+          const SizedBox(width: AreneTokens.space8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -658,22 +756,48 @@ class _VoteHistoryTile extends StatelessWidget {
   }
 }
 
-class _PublicationsTab extends StatelessWidget {
+class _PublicationsTab extends ConsumerWidget {
   const _PublicationsTab();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final posts = ref.watch(postRepositoryProvider).posts;
     return GridView.count(
       padding: const EdgeInsets.all(AreneTokens.space12),
       crossAxisCount: 3,
       crossAxisSpacing: AreneTokens.space6,
       mainAxisSpacing: AreneTokens.space6,
-      children: ['M', 'A', 'S', 'Z', 'N', 'M']
-          .map(
-            (initial) =>
-                DuelMedia(initial: initial, camp: DuelCamp.a, height: 112),
-          )
-          .toList(growable: false),
+      children: [
+        for (final post in posts)
+          InkWell(
+            onTap: () => context.push('/publication/${post.id}', extra: post),
+            child: DuelMedia(
+              initial: post.initial,
+              camp: DuelCamp.a,
+              height: 112,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SavedPostsTab extends ConsumerWidget {
+  const _SavedPostsTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final posts = ref.watch(postRepositoryProvider).savedPosts;
+    if (posts.isEmpty) {
+      return const Center(
+        child: Text('Tes publications enregistrées apparaîtront ici.'),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(AreneTokens.space12),
+      itemCount: posts.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AreneTokens.space12),
+      itemBuilder: (context, index) => PublicationCard(post: posts[index]),
     );
   }
 }
@@ -684,7 +808,12 @@ String _compact(int value) {
     final formatted = tenths == tenths.roundToDouble()
         ? tenths.toStringAsFixed(0)
         : tenths.toStringAsFixed(1);
-    return '$formatted K';
+    return '${formatted}K';
   }
   return value.toString();
 }
+
+String _grouped(int value) => value.toString().replaceAllMapped(
+  RegExp(r'\B(?=(\d{3})+(?!\d))'),
+  (_) => ' ',
+);

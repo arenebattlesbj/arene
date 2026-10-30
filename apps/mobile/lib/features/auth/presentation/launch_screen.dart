@@ -20,7 +20,7 @@ class LaunchScreen extends StatelessWidget {
           child: Column(
             children: [
               const Spacer(),
-              AuthLogoHeader(logoSize: logoSize),
+              AuthLogoHeader(logoSize: logoSize, logoGlow: true),
               const SizedBox(height: AreneTokens.space16),
               Text(
                 'Le réseau social où le public décide',

@@ -8,12 +8,12 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_logo.dart';
-import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
-import '../../../core/widgets/neon_button.dart';
 import '../../duels/data/feed_repository.dart';
 import '../../duels/duels.dart';
 import '../../duels/presentation/feed_controller.dart';
+import '../../posts/presentation/post_providers.dart';
+import '../../posts/posts.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -90,6 +90,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                               _selectedTab = value;
                             }),
                           ),
+                          const SizedBox(height: AreneTokens.space8),
+                          const StoriesStrip(),
                           const SizedBox(height: AreneTokens.space12),
                           const _LiveBanner(),
                         ],
@@ -159,19 +161,16 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 }
 
-class _HomeFeedCard extends StatelessWidget {
+class _HomeFeedCard extends ConsumerWidget {
   const _HomeFeedCard({super.key, required this.entry});
 
   final FeedEntry entry;
 
   @override
-  Widget build(BuildContext context) => switch (entry.type) {
+  Widget build(BuildContext context, WidgetRef ref) => switch (entry.type) {
     FeedItemType.duel => _duelCard(sponsored: false),
     FeedItemType.sponsorise => _duelCard(sponsored: true),
-    FeedItemType.publication => _CommunityPost(
-      creatorName: entry.title ?? 'Créateur',
-      description: entry.description ?? 'Une nouvelle création à découvrir.',
-    ),
+    FeedItemType.publication => _publicationCard(ref),
     FeedItemType.pronostic => _pronosticCard(),
     FeedItemType.defiFlash => _SimpleFeedCard(
       icon: Icons.bolt,
@@ -196,6 +195,37 @@ class _HomeFeedCard extends StatelessWidget {
       action: 'Voir',
     ),
   };
+
+  Widget _publicationCard(WidgetRef ref) {
+    final repository = ref.watch(postRepositoryProvider);
+    final post = repository.findPost(entry.id);
+    if (post != null) return PublicationCard(post: post);
+    final creatorName = entry.title ?? 'Créateur';
+    final initial = creatorName.isEmpty ? '?' : creatorName.characters.first;
+    final matchingPosts = repository.posts
+        .where((post) => post.creatorName == creatorName)
+        .toList(growable: false);
+    final creatorPost = matchingPosts.isEmpty ? null : matchingPosts.first;
+    final newPost = Post(
+      id: entry.id,
+      creatorId: creatorPost?.creatorId ?? entry.id,
+      creatorName: creatorName,
+      initial: initial,
+      description: entry.description ?? '',
+      media: [initial],
+      likeCount: creatorPost?.likeCount ?? 0,
+      commentCount: creatorPost?.commentCount ?? 0,
+      createdAt: DateTime.now(),
+      creatorVerified: creatorPost?.creatorVerified ?? false,
+      isCreator: creatorPost?.isCreator ?? true,
+      isFollowing: creatorPost?.isFollowing ?? false,
+      isSaved: creatorPost?.isSaved ?? false,
+      tribeName: creatorPost?.tribeName ?? 'Tribu Zenith',
+      tribeSupporters: creatorPost?.tribeSupporters ?? 12418,
+    );
+    repository.ensurePost(newPost);
+    return PublicationCard(post: newPost);
+  }
 
   Widget _duelCard({required bool sponsored}) {
     final duel = entry.duel;
@@ -440,15 +470,15 @@ class _HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Expanded(child: AreneLogo(size: AreneTokens.space20)),
+        const Expanded(child: AreneLogo(size: AreneTokens.logoSize)),
         IconButton(
           tooltip: 'Rechercher',
-          onPressed: () {},
+          onPressed: () => context.push('/recherche'),
           icon: const Icon(Icons.search),
         ),
         IconButton(
           tooltip: 'Notifications',
-          onPressed: () {},
+          onPressed: () => context.push('/notifications'),
           icon: const Icon(Icons.notifications_none),
         ),
       ],
@@ -627,85 +657,6 @@ class _LiveBanner extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _CommunityPost extends StatelessWidget {
-  const _CommunityPost({
-    this.creatorName = 'MayaStyle',
-    this.description = 'Nouvelle collection, qu’en pensez-vous ?',
-  });
-
-  final String creatorName;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AreneTokens.space12),
-      decoration: BoxDecoration(
-        color: AreneColors.surface,
-        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-        border: Border.all(color: AreneColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                backgroundColor: AreneColors.raised,
-                child: Text('M'),
-              ),
-              const SizedBox(width: AreneTokens.space8),
-              Text(creatorName, style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(width: AreneTokens.space4),
-              const CreatorEmblem(rank: CreatorRank.creator),
-              const Spacer(),
-              Text('2 h', style: Theme.of(context).textTheme.labelMedium),
-            ],
-          ),
-          const SizedBox(height: AreneTokens.space8),
-          Text(description, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: AreneTokens.space8),
-          Container(
-            height: 96,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-              gradient: const LinearGradient(
-                colors: [
-                  AreneColors.raised,
-                  AreneColors.campB,
-                  AreneColors.campA,
-                ],
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'Nouvelle création',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          const SizedBox(height: AreneTokens.space8),
-          Row(
-            children: [
-              const Icon(Icons.favorite_border, color: AreneColors.muted),
-              const SizedBox(width: AreneTokens.space4),
-              Text('128', style: Theme.of(context).textTheme.labelMedium),
-              const SizedBox(width: AreneTokens.space16),
-              const Icon(Icons.mode_comment_outlined, color: AreneColors.muted),
-              const SizedBox(width: AreneTokens.space4),
-              Text('24', style: Theme.of(context).textTheme.labelMedium),
-              const Spacer(),
-              SizedBox(
-                width: 112,
-                child: NeonButton(label: 'Défier', onPressed: () {}),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

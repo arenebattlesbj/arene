@@ -102,7 +102,7 @@ class _ChallengesFeed extends StatelessWidget {
         AreneTokens.space12,
         AreneTokens.space8,
         AreneTokens.space12,
-        AreneTokens.space24,
+        AreneTokens.space32,
       ),
       children: [
         _FlashChallengeCard(challenge: challenges.flash, now: now),
@@ -146,10 +146,59 @@ class _FlashChallengeCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-                child: const DuelMedia(
-                  initial: 'G',
-                  camp: DuelCamp.a,
-                  height: 154,
+                child: Stack(
+                  children: [
+                    const DuelMedia(
+                      initial: 'G',
+                      camp: DuelCamp.a,
+                      height: 320,
+                    ),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              AreneColors.abyss.withValues(alpha: .15),
+                              AreneColors.abyss.withValues(alpha: .95),
+                            ],
+                            stops: const [0, .48, 1],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: AreneTokens.space12,
+                      right: AreneTokens.space12,
+                      bottom: AreneTokens.space12,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            challenge.title,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: AreneTokens.space4),
+                          Text(
+                            'Les 3 meilleures réponses passent au vote du grand direct',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AreneColors.muted),
+                          ),
+                          const SizedBox(height: AreneTokens.space8),
+                          NeonButton(
+                            label: ended ? 'Défi terminé' : 'Relever le défi',
+                            onPressed: ended
+                                ? null
+                                : () => context.push('/publier'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Positioned(
@@ -183,29 +232,6 @@ class _FlashChallengeCard extends StatelessWidget {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.all(AreneTokens.space8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  challenge.title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AreneTokens.space4),
-                Text(
-                  'Les 3 meilleures réponses passent au vote du grand direct',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AreneColors.muted),
-                ),
-                const SizedBox(height: AreneTokens.space8),
-                NeonButton(
-                  label: ended ? 'Défi terminé' : 'Relever le défi',
-                  onPressed: ended ? null : () => context.push('/publier'),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -224,7 +250,10 @@ class _DailyQuestsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Quêtes du jour', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            'Quêtes du jour',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: AreneTokens.space8),
           for (final quest in quests) ...[
             _QuestRow(quest: quest),
@@ -256,9 +285,14 @@ class _QuestRow extends StatelessWidget {
         : AreneColors.campB;
     return Row(
       children: [
-        SizedBox.square(
-          dimension: AreneTokens.space24,
-          child: Image.asset(quest.icon, fit: BoxFit.contain),
+        GlowImage(
+          image: quest.icon,
+          size: AreneTokens.space32,
+          glowColor: quest.label == 'Pronostiquer'
+              ? AreneColors.campB
+              : AreneColors.action,
+          intensite: .7,
+          semanticLabel: quest.label,
         ),
         const SizedBox(width: AreneTokens.space8),
         Expanded(
@@ -326,7 +360,7 @@ class _StreakCard extends StatelessWidget {
             children: [
               GlowImage(
                 image: AreneImages.icones.serie,
-                size: AreneTokens.space32,
+                size: 40,
                 glowColor: AreneColors.action,
                 intensite: .45,
                 semanticLabel: 'Icône de série',
@@ -340,7 +374,7 @@ class _StreakCard extends StatelessWidget {
               ),
               GlowImage(
                 image: AreneImages.icones.gelDeSerie,
-                size: AreneTokens.space24,
+                size: AreneTokens.space32,
                 glowColor: AreneColors.campB,
                 intensite: .3,
                 semanticLabel: 'Gel de série',

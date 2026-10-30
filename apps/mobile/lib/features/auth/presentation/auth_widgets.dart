@@ -76,10 +76,12 @@ class AuthLogoHeader extends StatelessWidget {
     super.key,
     this.title,
     this.logoSize = AreneTokens.space32,
+    this.logoGlow = false,
   });
 
   final String? title;
   final double logoSize;
+  final bool logoGlow;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +94,7 @@ class AuthLogoHeader extends StatelessWidget {
           child: Center(
             child: SizedBox(
               width: logoSize * 3.5,
-              child: AreneLogo(size: logoSize),
+              child: AreneLogo(size: logoSize, glow: logoGlow),
             ),
           ),
         ),

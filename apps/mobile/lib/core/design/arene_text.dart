@@ -15,6 +15,41 @@ abstract final class AreneText {
     fontWeight: FontWeight.w700,
     height: 1.2,
   );
+  static const momentTitle = TextStyle(
+    fontSize: 44,
+    fontWeight: FontWeight.w900,
+    height: 1,
+  );
+  static const momentBanner = TextStyle(
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
+    height: 1.3,
+  );
+  static const momentInstruction = TextStyle(
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+  static const momentWinner = TextStyle(
+    fontSize: 64,
+    fontWeight: FontWeight.w900,
+    height: 1,
+  );
+  static const decisiveWinner = TextStyle(
+    fontSize: 30,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+  static const decisiveMargin = TextStyle(
+    fontSize: 22,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+  );
+  static const resultMargin = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+  );
   static const titleLarge = TextStyle(
     fontSize: 22,
     fontWeight: FontWeight.w700,

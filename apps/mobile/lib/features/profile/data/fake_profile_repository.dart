@@ -135,9 +135,12 @@ class FakeProfileRepository implements ProfileRepository {
         isPending: true,
       ),
     ],
+    verified: true,
+    tribeName: 'Tribu Zenith',
+    tribeSupporters: 12418,
   );
 
-  static const _creators = <String, CreatorProfile>{
+  static final _creators = <String, CreatorProfile>{
     'maya': CreatorProfile(
       id: 'maya',
       name: 'MayaStyle',
@@ -148,6 +151,26 @@ class FakeProfileRepository implements ProfileRepository {
       likes: '3,4 K',
       presentation: 'La mode est une expression de soi. Rejoins l’aventure !',
       publications: ['M', 'A', 'S', 'Z', 'N', 'M'],
+      badges: _sampleProfile.badges,
+      trophies: [
+        ProfileTrophy(
+          name: 'Vainqueur de bataille',
+          image: AreneImages.coupes.vainqueurBataille,
+          seasonDate: 'Saison 1 · mars 2027',
+          earned: true,
+        ),
+        ProfileTrophy(
+          name: 'Coupe des supporters',
+          image: AreneImages.coupes.coupeSupporters,
+          seasonDate: 'Saison 1 · mars 2027',
+          earned: true,
+        ),
+      ],
+      verified: true,
+      tribeName: 'Tribu Zenith',
+      tribeSupporters: 12418,
+      duelCount: 142,
+      seasons: 8,
     ),
     'nova': CreatorProfile(
       id: 'nova',
@@ -159,6 +182,11 @@ class FakeProfileRepository implements ProfileRepository {
       likes: '12 K',
       presentation: 'Chaque mouvement raconte une histoire.',
       publications: ['N', 'D', 'A', 'Z', 'N', 'G'],
+      verified: false,
+      tribeName: 'Tribu Nova',
+      tribeSupporters: 8200,
+      duelCount: 96,
+      seasons: 2,
     ),
   };
 
@@ -186,6 +214,9 @@ class FakeProfileRepository implements ProfileRepository {
       trophies: _profile.trophies,
       badges: _profile.badges,
       votes: _profile.votes,
+      verified: _profile.verified,
+      tribeName: _profile.tribeName,
+      tribeSupporters: _profile.tribeSupporters,
     );
   }
 }

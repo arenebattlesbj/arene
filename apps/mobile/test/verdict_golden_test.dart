@@ -4,6 +4,7 @@ import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/widgets/arene_logo.dart';
 import 'package:arene_mobile/features/verdict/data/fake_verdict_repository.dart';
 import 'package:arene_mobile/features/verdict/presentation/ceremony_page.dart';
 import 'package:arene_mobile/features/verdict/presentation/decisive_voice_page.dart';
@@ -30,6 +31,16 @@ void main() {
       find.byType(VerdictHourPage),
     );
     expect(find.byType(VerdictHourPage), findsOneWidget);
+    expect(find.byType(AreneLogo), findsOneWidget);
+    _expectFontSize(tester, 'L’Heure du Verdict', 26);
+    _expectFontSize(tester, 'Mes duels du jour', 22);
+    _expectFontSize(tester, 'Danse', 13);
+    expect(
+      tester
+          .widgetList<CircleAvatar>(find.byType(CircleAvatar))
+          .every((avatar) => avatar.radius == 20),
+      isTrue,
+    );
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/verdict-heure.png'),
@@ -41,16 +52,32 @@ void main() {
       AreneImages.fonds.ceremonie,
       find.byType(CeremonyPage),
     );
+    _expectFontSize(tester, 'La cérémonie', 22);
+    _expectFontSize(tester, 'Le verdict, présenté par', 18);
+    _expectFontSize(tester, 'VOTRE MARQUE', 22);
+    _expectFontSize(tester, 'Camp Bleu', 13);
+    expect(
+      tester
+          .widgetList<CircleAvatar>(find.byType(CircleAvatar))
+          .every((avatar) => avatar.radius == 18),
+      isTrue,
+    );
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/ceremonie-nomines.png'),
     );
 
     await tester.pump(const Duration(seconds: 5));
+    _expectFontSize(tester, 'Garde le doigt sur ton favori', 26);
+    final gesture = await tester.startGesture(const Offset(290, 600));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('ceremony-finger-light')), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/ceremonie-ombre.png'),
     );
+    await gesture.up();
+    await tester.pump();
 
     await _pumpCeremony(tester);
     await _precache(
@@ -59,6 +86,8 @@ void main() {
       find.byType(CeremonyPage),
     );
     await tester.pump(const Duration(seconds: 13));
+    _expectFontSize(tester, 'NOVA', 64);
+    _expectFontSize(tester, 'Il a manqué 214 voix à Zenith', 20);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/ceremonie-boum.png'),
@@ -68,15 +97,35 @@ void main() {
     await tester.pumpAndSettle();
     await _precache(
       tester,
+      AreneImages.cadeaux.couronne,
+      find.byType(DecisiveVoicePage),
+    );
+    await _precache(
+      tester,
       AreneImages.badges.votantVoixDecisive,
       find.byType(DecisiveVoicePage),
     );
     expect(find.byType(DecisiveVoicePage), findsOneWidget);
+    expect(find.byType(AreneLogo), findsOneWidget);
+    _expectFontSize(tester, 'Nova gagne', 30);
+    _expectFontSize(tester, 'avec 214 voix d’avance !', 22);
+    _expectFontSize(tester, 'Ta voix a tenu.', 18);
+    _expectFontSize(tester, 'Voix décisive', 17);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/voix-decisive.png'),
     );
   });
+}
+
+void _expectFontSize(WidgetTester tester, String text, double fontSize) {
+  final finder = find.byWidgetPredicate(
+    (widget) =>
+        widget is Text &&
+        (widget.data == text || widget.textSpan?.toPlainText() == text),
+  );
+  expect(finder, findsOneWidget);
+  expect(tester.widget<Text>(finder).style?.fontSize, fontSize);
 }
 
 Future<void> _pumpRoute(WidgetTester tester, String location) async {

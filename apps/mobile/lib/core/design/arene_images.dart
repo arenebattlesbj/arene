@@ -1,4 +1,6 @@
 abstract final class AreneImages {
+  static const logo = 'assets/images/logo/arene-logo.webp';
+
   static const coupes = _Coupes(
     'assets/images/coupes/vainqueur-bataille.webp',
     'assets/images/coupes/coupe-supporters.webp',
@@ -46,6 +48,7 @@ abstract final class AreneImages {
   );
 
   static final all = List<String>.unmodifiable([
+    logo,
     coupes.vainqueurBataille,
     coupes.coupeSupporters,
     coupes.championSaison,

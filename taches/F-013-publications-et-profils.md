@@ -1,6 +1,6 @@
 # F-013 — Les publications (D-031) et les profils avec photo de couverture
 
-- **Statut :** En cours (Copilot)
+- **Statut :** Validée par Claude (30 octobre)
 - **Outil :** Copilot
 - **Fichiers autorisés :**
   - `apps/mobile/lib/features/posts/` (à créer) ;
@@ -85,4 +85,11 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
 - **Goldens à 390 × 844**, dans `test/goldens/` : `stories.png` (l'accueil avec la rangée de stories), `story-visionneuse.png`, `publication-fil.png`, `publication-detail.png`, `publier.png`, `profil-createur.png` (à régénérer) et `mon-profil.png`.
 
 ## Compte rendu
-_(À remplir par Copilot, avec les différences qui restent avec les images.)_
+- Publications, stories, visionneuse, commentaires, enregistrements et composition branchés sur le dépôt simulé ; les routes et les actions demandées sont en place.
+- D-032 : l’emblème de vérification dépend du champ explicite `verified` ; il est absent pour Nova, qui n’est pas vérifiée.
+- D-033 : les profils affichent le nom de tribu et le nombre de supporters formaté ; aucun camp de vote n’est affiché sur un profil.
+- Tests : `flutter analyze` sans problème ; `flutter test --concurrency=1` réussi (83 tests).
+- Goldens produits à 390 × 844 : `stories.png`, `story-visionneuse.png`, `publication-fil.png`, `publication-detail.png`, `publier.png`, `profil-createur.png` et `mon-profil.png`. Les goldens d’accueil et du fil ont également été actualisés pour la nouvelle rangée de stories.
+- Différences visuelles restantes : les photos de profil, de couverture, de story et de publication sont simulées par des dégradés/initiales plutôt que par les photos des maquettes ; `stories.png` capture `HomePage` sans la barre de navigation du shell ; certaines compositions de commentaires restent plus simples que les références. La vitrine de Maya ne montre que ses deux trophées réellement gagnés dans les données simulées, plutôt que trois.
+
+**Relecture finale de Claude (30 octobre) :** validée. Vérifié par Claude : `flutter analyze` sans problème, `flutter test --concurrency=1` avec 93 tests réussis ; goldens fidèles aux images jointes.

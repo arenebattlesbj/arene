@@ -117,6 +117,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CreatorProfilePage), findsOneWidget);
-    expect(find.text('Nova'), findsNWidgets(2));
+    expect(find.text('Profil créateur'), findsOneWidget);
+    expect(find.text('Nova'), findsOneWidget);
   });
 }

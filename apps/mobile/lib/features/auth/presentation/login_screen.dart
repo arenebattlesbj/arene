@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const AuthBackButton(),
-              const AuthLogoHeader(title: 'Se connecter'),
+              const AuthLogoHeader(title: 'Se connecter', logoGlow: true),
               const SizedBox(height: AreneTokens.space24),
               AreneTextField(
                 label: 'E-mail ou numéro de téléphone',

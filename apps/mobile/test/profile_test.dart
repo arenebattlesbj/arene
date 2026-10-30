@@ -29,24 +29,29 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/profil-vitrine.png'),
     );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/mon-profil.png'),
+    );
 
     await tester.tap(find.text('Mes badges'));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('Retour au profil'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/profil-badges.png'),
     );
 
-    await tester.tap(find.text('Voir un badge gagné'));
+    await tester.tap(find.text('Voix décisive'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     final overlayContext = tester.element(find.byType(BadgeEarnedOverlay));
-    final imageSize = (160 * MediaQuery.devicePixelRatioOf(overlayContext))
+    final imageSize = (220 * MediaQuery.devicePixelRatioOf(overlayContext))
         .round();
     await tester.runAsync(
       () => precacheImage(
         ResizeImage(
-          AssetImage(AreneImages.badges.createurPremiereVictoire),
+          AssetImage(AreneImages.badges.votantVoixDecisive),
           width: imageSize,
           height: imageSize,
         ),
@@ -56,15 +61,20 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(BadgeEarnedOverlay), findsOneWidget);
+    _expectOverlayFontSize(tester, '+1 badge', 40);
+    _expectOverlayFontSize(tester, 'Voix décisive', 26);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/badge-gagne.png'),
     );
-    await tester.tap(find.text('Touche pour continuer'));
+    await tester.tap(find.byType(BadgeEarnedOverlay));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Retour au profil'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mes votes'));
     await tester.pumpAndSettle();
+    _expectFontSize(tester, 'MayaStyle', 22);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/profil-votes.png'),
@@ -72,6 +82,8 @@ void main() {
 
     await _pumpCreator(tester);
     await tester.pumpAndSettle();
+    await _precacheCreatorTrophies(tester);
+    _expectFontSize(tester, 'MayaStyle', 22);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/profil-createur.png'),
@@ -130,6 +142,11 @@ void main() {
     await _pumpProfile(tester, FakeProfileRepository());
     await tester.tap(find.text('Mes votes'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('En attente · verdict à 21 h'),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
 
     final pendingVote = find.ancestor(
       of: find.text('En attente · verdict à 21 h'),
@@ -173,6 +190,21 @@ void main() {
   });
 }
 
+void _expectFontSize(WidgetTester tester, String text, double size) {
+  final finder = find.text(text);
+  expect(finder, findsOneWidget);
+  expect(tester.widget<Text>(finder).style?.fontSize, size);
+}
+
+void _expectOverlayFontSize(WidgetTester tester, String text, double size) {
+  final finder = find.descendant(
+    of: find.byType(BadgeEarnedOverlay),
+    matching: find.text(text),
+  );
+  expect(finder, findsOneWidget);
+  expect(tester.widget<Text>(finder).style?.fontSize, size);
+}
+
 Future<void> _pumpProfile(
   WidgetTester tester,
   FakeProfileRepository repository,
@@ -207,7 +239,7 @@ Future<void> _pumpCreator(WidgetTester tester) async {
         home: Builder(
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: const CreatorProfilePage(creatorId: 'nova'),
+            child: const CreatorProfilePage(creatorId: 'maya'),
           ),
         ),
       ),
@@ -223,25 +255,45 @@ void _setViewport(WidgetTester tester) {
 }
 
 Future<void> _precacheProfileImages(WidgetTester tester) async {
-  final images = [
-    AreneImages.coupes.vainqueurBataille,
-    AreneImages.coupes.coupeSupporters,
-    AreneImages.coupes.championSaison,
-    AreneImages.badges.createurPremiereVictoire,
-    AreneImages.badges.createurRemontee,
-    AreneImages.badges.createurInvaincu,
-    AreneImages.badges.votantVoixDecisive,
-    AreneImages.badges.votantSerie,
-    AreneImages.badges.votantOracle,
-    AreneImages.badges.tribuPlusGrandCri,
-    AreneImages.badges.tribuChampionne,
-    AreneImages.badges.tribuFidele,
-  ];
-  for (final image in images) {
+  final images = {
+    AreneImages.coupes.vainqueurBataille: 132,
+    AreneImages.coupes.coupeSupporters: 132,
+    AreneImages.coupes.championSaison: 132,
+    AreneImages.badges.createurPremiereVictoire: 70,
+    AreneImages.badges.createurRemontee: 70,
+    AreneImages.badges.createurInvaincu: 70,
+    AreneImages.badges.votantVoixDecisive: 70,
+    AreneImages.badges.votantSerie: 70,
+    AreneImages.badges.votantOracle: 70,
+    AreneImages.badges.tribuPlusGrandCri: 70,
+    AreneImages.badges.tribuChampionne: 70,
+    AreneImages.badges.tribuFidele: 70,
+  };
+  for (final entry in images.entries) {
     await tester.runAsync(
       () => precacheImage(
-        AssetImage(image),
+        ResizeImage(
+          AssetImage(entry.key),
+          width: entry.value,
+          height: entry.value,
+        ),
         tester.element(find.byType(ProfilePage)),
+      ),
+    );
+  }
+  await tester.pump();
+}
+
+Future<void> _precacheCreatorTrophies(WidgetTester tester) async {
+  final context = tester.element(find.byType(CreatorProfilePage));
+  for (final image in [
+    AreneImages.coupes.vainqueurBataille,
+    AreneImages.coupes.coupeSupporters,
+  ]) {
+    await tester.runAsync(
+      () => precacheImage(
+        ResizeImage(AssetImage(image), width: 68, height: 68),
+        context,
       ),
     );
   }

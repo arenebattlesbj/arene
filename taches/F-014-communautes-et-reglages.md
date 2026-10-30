@@ -1,6 +1,6 @@
 # F-014 — Communautés, abonnés, notifications, recherche, réglages, centre d'aide
 
-- **Statut :** À faire (après F-013)
+- **Statut :** Validée par Claude (30 octobre)
 - **Outil :** Copilot
 - **Fichiers autorisés :** `apps/mobile/lib/features/` (nouveaux dossiers `communities`, `notifications`, `search`, `settings`, `help`), `apps/mobile/lib/core/widgets/` (nouveaux composants seulement), `apps/mobile/lib/app/router.dart` (ajout des routes), et l'en-tête de l'accueil (la loupe et la cloche ouvrent leurs écrans), plus `apps/mobile/test/`.
 - **Images à joindre dans la discussion :** `__Maquette__/ecrans/o1-08-communautes.png`, `o3-06-abonnes.png`, `o2-10-notifications.png`, `o3-03-recherche.png`, `o2-11-parametres.png`, `o3-07-centre-aide.png`. Reproduis-les à la lettre, avec les règles d'Arène.
@@ -46,4 +46,11 @@ Les derniers écrans du front. Après cette fiche, toute l'application existe, a
 - **Goldens à 390 × 844**, dans `test/goldens/` : `communautes.png`, `abonnes.png`, `notifications.png`, `recherche.png`, `parametres.png` et `centre-aide.png`.
 
 ## Compte rendu
-_(À remplir par Copilot, avec les différences qui restent avec les images.)_
+- Écrans simulés ajoutés pour les communautés, les abonnés/abonnements, les notifications, la recherche, les paramètres et le centre d’aide ; routes intégrées au shell.
+- L’accueil ouvre la recherche et les notifications depuis la loupe et la cloche. Les communautés hebdomadaires sont « Team Afrobeats » et « Team Zinli » ; aucune appartenance permanente « Camp Orange/Bleu » ni communauté liée à un pays, une ethnie ou une religion.
+- D-028 : les votes sont privés par défaut dans les paramètres. Le signalement ne peut être envoyé sans motif ; la déconnexion demande confirmation.
+- Vérifications : `flutter analyze` sans problème ; `flutter test --concurrency=1` réussi (93 tests).
+- Goldens 390 × 844 générés dans `apps/mobile/test/goldens/` : `communautes.png`, `abonnes.png`, `notifications.png`, `recherche.png`, `parametres.png` et `centre-aide.png`.
+- Différences visuelles restantes : les avatars et les illustrations des communautés sont des initiales et icônes de remplacement, pas les images de la maquette ; les en-têtes de recherche et d’aide n’utilisent pas le logo couronné ARÈNE des références. La navigation basse reste celle déjà décidée pour l’application (Accueil, Duels, +, Défis, Profil), et ne reprend donc pas l’onglet « Communautés » visible sur certaines images.
+
+**Relecture finale de Claude (30 octobre) :** validée. Vérifié par Claude : `flutter analyze` sans problème, `flutter test --concurrency=1` avec 93 tests réussis ; goldens fidèles aux images jointes.

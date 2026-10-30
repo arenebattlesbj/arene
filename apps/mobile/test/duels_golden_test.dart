@@ -6,6 +6,7 @@ import 'package:arene_mobile/core/design/arene_text.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/design/tokens.dart';
 import 'package:arene_mobile/core/widgets/arene_bottom_bar.dart';
+import 'package:arene_mobile/core/widgets/arene_logo.dart';
 import 'package:arene_mobile/features/duels/data/fake_duel_repository.dart';
 import 'package:arene_mobile/features/duels/data/feed_repository.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_card.dart';
@@ -60,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
     final duelLogo = find.descendant(
       of: find.byType(DuelScreen),
-      matching: find.text('ARÈNE'),
+      matching: find.byType(AreneLogo),
     );
     expect(duelLogo, findsOneWidget);
     expect(tester.getCenter(duelLogo).dx, closeTo(195, 1));

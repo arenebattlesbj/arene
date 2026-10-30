@@ -1,4 +1,4 @@
-enum ProfileTab { showcase, badges, votes, publications }
+enum ProfileTab { showcase, badges, votes, publications, savedPosts }
 
 enum BadgeFamily { creator, voter, tribe }
 
@@ -71,6 +71,9 @@ class UserProfile {
     required this.trophies,
     required this.badges,
     required this.votes,
+    this.verified = false,
+    this.tribeName = 'Tribu Zenith',
+    this.tribeSupporters = 12418,
   });
 
   final String name;
@@ -85,6 +88,9 @@ class UserProfile {
   final List<ProfileTrophy> trophies;
   final List<ProfileBadge> badges;
   final List<ProfileVote> votes;
+  final bool verified;
+  final String tribeName;
+  final int tribeSupporters;
 }
 
 class CreatorProfile {
@@ -98,6 +104,13 @@ class CreatorProfile {
     required this.likes,
     required this.presentation,
     required this.publications,
+    this.badges = const [],
+    this.trophies = const [],
+    this.verified = false,
+    this.tribeName = 'Tribu Zenith',
+    this.tribeSupporters = 12418,
+    this.duelCount = 0,
+    this.seasons = 0,
   });
 
   final String id;
@@ -109,4 +122,11 @@ class CreatorProfile {
   final String likes;
   final String presentation;
   final List<String> publications;
+  final List<ProfileBadge> badges;
+  final List<ProfileTrophy> trophies;
+  final bool verified;
+  final String tribeName;
+  final int tribeSupporters;
+  final int duelCount;
+  final int seasons;
 }

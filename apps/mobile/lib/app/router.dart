@@ -12,8 +12,14 @@ import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/signup_screen.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/profile/presentation/creator_profile_page.dart';
+import '../features/posts/posts.dart';
 import '../features/shop/shop.dart';
 import '../features/publishing/presentation/publishing_page.dart';
+import '../features/communities/presentation/community_pages.dart';
+import '../features/help/presentation/help_page.dart';
+import '../features/notifications/presentation/notifications_page.dart';
+import '../features/search/presentation/search_page.dart';
+import '../features/settings/presentation/settings_pages.dart';
 import '../features/verdict/presentation/ceremony_page.dart';
 import '../features/verdict/presentation/verdict_hour_page.dart';
 import '../features/verdict/presentation/decisive_voice_page.dart';
@@ -53,6 +59,18 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
                 path: '/voix-decisive/:duelId',
                 builder: (context, state) =>
                     DecisiveVoicePage(duelId: state.pathParameters['duelId']!),
+              ),
+              GoRoute(
+                path: '/communautes',
+                builder: (context, state) => const CommunitiesPage(),
+              ),
+              GoRoute(
+                path: '/notifications',
+                builder: (context, state) => const NotificationsPage(),
+              ),
+              GoRoute(
+                path: '/recherche',
+                builder: (context, state) => const SearchPage(),
               ),
             ],
           ),
@@ -94,6 +112,18 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
                 path: '/boutique',
                 builder: (context, state) => const ShopPage(),
               ),
+              GoRoute(
+                path: '/abonnes',
+                builder: (context, state) => const FollowersPage(),
+              ),
+              GoRoute(
+                path: '/parametres',
+                builder: (context, state) => const SettingsPage(),
+              ),
+              GoRoute(
+                path: '/aide',
+                builder: (context, state) => const HelpPage(),
+              ),
             ],
           ),
         ],
@@ -101,6 +131,22 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
       GoRoute(
         path: '/publier',
         builder: (context, state) => const PublishingPage(),
+      ),
+      GoRoute(
+        path: '/stories/:id',
+        builder: (context, state) =>
+            StoryViewerPage(storyId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/publication/:id',
+        builder: (context, state) => PostDetailPage(
+          postId: state.pathParameters['id']!,
+          initialPost: state.extra is Post ? state.extra! as Post : null,
+        ),
+      ),
+      GoRoute(
+        path: '/mes-enregistrements',
+        builder: (context, state) => const SavedPostsPage(),
       ),
       GoRoute(
         path: '/direct/:id',

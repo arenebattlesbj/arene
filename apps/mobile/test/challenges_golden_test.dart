@@ -38,12 +38,21 @@ void main() {
     await _precache(tester, AreneImages.icones.gelDeSerie);
     expect(find.text('Défi flash · 7 min'), findsOneWidget);
     expect(find.text('Quêtes du jour'), findsOneWidget);
+    _expectFontSize(tester, 'Ta meilleure danse sur Gbê', 22);
+    _expectFontSize(tester, 'Quêtes du jour', 18);
+    _expectFontSize(tester, 'Relever le défi', 17);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/defis.png'),
     );
 
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    final sundayMeetup = find.text('Rendez-vous du dimanche · 18 h');
+    await tester.scrollUntilVisible(
+      sundayMeetup,
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    await Scrollable.ensureVisible(tester.element(sundayMeetup), alignment: .1);
     await tester.pumpAndSettle();
     expect(find.text('Rendez-vous du dimanche · 18 h'), findsOneWidget);
     expect(find.text('Choisis ton camp'), findsOneWidget);
@@ -52,6 +61,12 @@ void main() {
       matchesGoldenFile('goldens/defis-suite.png'),
     );
   });
+}
+
+void _expectFontSize(WidgetTester tester, String text, double size) {
+  final finder = find.text(text);
+  expect(finder, findsOneWidget);
+  expect(tester.widget<Text>(finder).style?.fontSize, size);
 }
 
 Future<void> _precache(WidgetTester tester, String image) async {

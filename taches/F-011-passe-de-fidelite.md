@@ -1,6 +1,6 @@
 # F-011 — Passe de fidélité visuelle sur les écrans déjà faits
 
-- **Statut :** Lot 2 à reprendre : mise en scène de cinéma (relecture de Claude ci-dessous)
+- **Statut :** Validée par Claude (30 octobre) : les 4 lots
 - **Outil :** Copilot
 - **Fichiers autorisés :** les dossiers `presentation/` de **toutes** les fonctionnalités (`apps/mobile/lib/features/*/presentation/`), `apps/mobile/lib/core/design/` et `apps/mobile/lib/core/widgets/`, plus `apps/mobile/test/`. Changer l'échelle dans le système de design touche tous les écrans : corrige tout débordement où qu'il apparaisse. Pas de changement de règle ni de domaine : seulement le rendu.
 - **À lire :** AGENTS.md (« Les maquettes et le code Flutter ») et `docs/maquette/relecture-planches.md`.
@@ -149,3 +149,37 @@ Les corrections vont dans le bon sens, mais **la cérémonie n'a pas encore l'ef
    - Des médias plus hauts, environ 50 % de l'écran, et des avatars du Jury du Peuple de 36 px.
 
 Régénère les 5 goldens. Pose chacun à côté de son image, à la même hauteur, avant de rendre.
+
+### Reprise du lot 2 — mise en scène de cinéma
+
+- **Ombre :** l’écran est maintenant une scène sombre plein écran, sans cartes. Les médias assombris reçoivent des silhouettes à liseré de camp ; un faisceau doré flouté suit la position de `CeremonyTimeline`. Le point de lumière pulse sous le doigt et le texte central est en 26 px. Le texte ne capture pas le toucher, afin que le maintien fonctionne même au centre.
+- **Boum :** le média du gagnant occupe tout l’écran, avec un dégradé inférieur, un éclair, le nom en or à 64 px avec lueur, la pilule orange, le texte du manque à 20 px, des confettis et « Continuer » en bas.
+- **Voix décisive :** couronne dorée avec lueur, « Nova gagne » en 30 px dans la couleur du camp, avance en 22 px, « Ta voix a tenu. » en 18 px, média du gagnant à environ 40 % de l’écran avec contour de camp, badge en pilule et partage vert avec icône.
+- **Heure du Verdict :** trophée de 96 px, titre de 26 px sur une ligne, lignes de 64 px et avatars de 40 px.
+- **Nominés :** cartes médias à 50 % de la hauteur d’écran et avatars du Jury du Peuple de 36 px.
+- **Comparaison après correction :** les cinq goldens ont été posés côte à côte avec leurs références à une hauteur commune de 844 px et vérifiés. Les différences restantes sont les photos réelles absentes (les médias et avatars sont des initiales/dégradés), les silhouettes et le doigt représentés par des formes lumineuses génériques, les trois verdicts simulés au lieu des quatre de la planche, et le cadre/barre d’état du téléphone non reproduits dans les goldens.
+- **Goldens régénérés :** `verdict-heure.png`, `voix-decisive.png`, `ceremonie-nomines.png`, `ceremonie-ombre.png`, `ceremonie-boum.png` (390 × 844).
+- **Tests et analyse :** `flutter analyze` sans problème ; `flutter test --concurrency=1` réussi (73 tests). Le test d’interaction vérifie aussi que le point lumineux apparaît sous le doigt. Aucun `flutter run`, hot reload ou hot restart ; aucune règle de vote modifiée.
+
+### Lot 3 — défis et profils
+
+- **Défis (`defis.png`, `defis-suite.png`)** — Le défi flash est devenu une grande carte média, avec le titre et le bouton superposés ; le texte expliquant le passage au vote est conservé. Les icônes de quête, la flamme de série et le gel ont été agrandis et reçoivent une lueur de leur couleur. Le deuxième golden montre le rendez-vous du dimanche et le choix de camp après défilement.
+- **Vitrine (`profil-vitrine.png`)** — Avatar agrandi, nombres compacts sans espace avant « K », trophées agrandis et scène enrichie d’un halo doré.
+- **Badges (`profil-badges.png`)** — Écran dédié « Mes badges » avec retour au profil, grandes icônes et lueurs orange/bleue/or. La rareté reste celle fournie par le modèle ; toucher un badge gagné ouvre sa mise en valeur, un badge verrouillé conserve sa condition.
+- **Mes votes (`profil-votes.png`)** — Ajout de vignettes `DuelMedia` aux trois entrées ; le vote en attente ne révèle toujours aucun pourcentage.
+- **Badge gagné (`badge-gagne.png`)** — Le golden met en avant « Voix décisive », avec médaille agrandie, « +1 badge » en 40 px, nom en 26 px, rayons dorés et confettis.
+- **Profil créateur (`profil-createur.png`)** — En-tête aligné comme la référence, avatar agrandi, titre « Profil créateur » et emblème bouclier. Le bouclier du créateur est conservé plutôt que la couronne de l’image, conformément à D-026.
+- **Tailles vérifiées par tests** — Titres 22 px, titre de section 18 px, bouton 17 px, annonce de badge 40 px et nom du badge 26 px. Les tests de profil vérifient également le titre créateur à 22 px.
+- **Comparaison des sept goldens** — Les captures et les références ont été posées côte à côte à 844 px de haut et examinées. Différences restantes : les photos et décors sont remplacés par des `DuelMedia`/initiales ou des assets unitaires ; l’écran du profil vitrine n’a pas le panneau composite ni les éclairages de la maquette ; les données de démonstration contiennent neuf badges au lieu des douze illustrés ; le golden `defis-suite` reste une position du fil défilant, avec la quête et la série au-dessus du rendez-vous, contrairement à la page isolée de la référence. Le cadre, la barre d’état et la navigation basse des planches ne sont pas inclus dans les captures.
+- **Goldens régénérés** — `defis.png`, `defis-suite.png`, `profil-vitrine.png`, `profil-badges.png`, `profil-votes.png`, `badge-gagne.png` et `profil-createur.png` (390 × 844).
+- **Vérifications** — `flutter analyze` réussi ; `flutter test --concurrency=1` réussi (73 tests). Tests ciblés des défis, profils et routes réussis. Aucun `flutter run`, hot reload/restart ni commande Git ; aucune règle métier du vote modifiée.
+
+### Lot 4 — grand direct, lancement, connexion et logo officiel
+
+- **Grand direct (`direct-passage.png`, `direct-vote.png`)** — L’en-tête affiche maintenant le logo officiel centré, le retour et le nombre de spectateurs ; le statut « EN DIRECT » reste visible, ainsi que les manches, scores et jauges d’énergie. Le direct reste plein écran, sans barre de navigation basse, et le panneau de vote ne montre que le nombre de votants, jamais de tendance.
+- **Logo officiel** — `AreneLogo` affiche `assets/images/logo/arene-logo.webp` au lieu du texte et de la couronne dessinés. Le répertoire est déclaré dans `pubspec.yaml`, le chemin ajouté à `AreneImages` et couvert par le test de chargement des assets. Une lueur radiale orange est activée pour les logos grand format du lancement et de la connexion.
+- **Comparaison des références** — Les écrans lancement, connexion, direct et vote direct ont été comparés aux quatre images de `__Maquette__/ecrans/`. Le logo correspond désormais à l’asset fourni et l’en-tête du direct est centré. Écarts visuels restants : les références montrent des créateurs en photo/vidéo alors que le direct de démonstration affiche un fond `DuelMedia` et des initiales ; la capture ne comprend pas le cadre du téléphone ni sa barre d’état. Les actions et jauges latérales du direct restent une version simplifiée de la mise en scène des planches.
+- **Goldens régénérés** — Écrans d’authentification (`lancement`, `connexion`, `inscription`), direct (`direct-passage`, `direct-cadeaux`, `direct-vote`), fils et duel (`accueil`, `fil-melange`, `fil-nouveaux`, `duel-avant`, `duel-choix`, `duel-vote`, `fil-duels`, `pronostic`), verdict (`verdict-heure`, `voix-decisive`, `ceremonie-nomines`, `ceremonie-ombre`, `ceremonie-boum`) et composants (`composants`), tous à 390 × 844 lorsqu’il s’agit d’un écran.
+- **Vérifications** — `flutter analyze` sans anomalie ; la régénération ciblée a réussi (17 tests), puis `flutter test --concurrency=1` a réussi (**73 tests**). Aucun `flutter run`, hot reload/restart ni commande Git ; aucune règle métier du vote n’a été modifiée.
+
+**Relecture finale de Claude (30 octobre) :** validée. Vérifié par Claude : `flutter analyze` sans problème, `flutter test --concurrency=1` avec 93 tests réussis ; goldens fidèles aux images jointes.

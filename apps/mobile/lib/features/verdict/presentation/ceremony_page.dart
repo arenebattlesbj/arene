@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
+import '../../../core/design/arene_text.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/neon_button.dart';
@@ -86,6 +87,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   var _holding = false;
   var _heldCamp = DuelCamp.a;
   var _heldForWinner = false;
+  Offset? _fingerPosition;
   int? _lastLightSide;
 
   @override
@@ -137,18 +139,32 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
       : (_controller.value * CeremonyTokens.fullDuration.inMilliseconds)
             .round();
 
-  void _hold(DuelCamp camp) {
+  void _hold(DuelCamp camp, Offset position) {
     final frame = ceremonyTimeline(_elapsedMilliseconds, widget.verdict);
-    if (_reducedMotion || frame.phase != CeremonyPhase.shadow) return;
+    if (_reducedMotion ||
+        frame.phase == CeremonyPhase.silence ||
+        frame.phase == CeremonyPhase.boom ||
+        frame.phase == CeremonyPhase.finish) {
+      return;
+    }
     setState(() {
       _holding = true;
       _heldCamp = camp;
+      _fingerPosition = position;
     });
+  }
+
+  void _moveFinger(DuelCamp camp, Offset position) {
+    if (!_holding || _heldCamp != camp) return;
+    setState(() => _fingerPosition = position);
   }
 
   void _release() {
     if (!_holding) return;
-    setState(() => _holding = false);
+    setState(() {
+      _holding = false;
+      _fingerPosition = null;
+    });
   }
 
   @override
@@ -183,8 +199,9 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   }
 
   Widget _buildNominees(BuildContext context, CeremonyFrame frame) {
-    final inShadow = frame.phase == CeremonyPhase.shadow;
-    final progress = frame.lightPosition;
+    if (frame.phase == CeremonyPhase.shadow) {
+      return _buildShadow(frame);
+    }
     return SafeArea(
       child: Stack(
         children: [
@@ -197,6 +214,17 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
             ),
             child: Column(
               children: [
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Retour',
+                      onPressed: () => context.pop(),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    Text('La cérémonie', style: AreneText.titleLarge),
+                  ],
+                ),
+                const SizedBox(height: AreneTokens.space8),
                 Text(
                   'Le verdict, présenté par',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -215,7 +243,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                   ),
                   child: Text(
                     'VOTRE MARQUE',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    style: AreneText.titleLarge.copyWith(
                       color: AreneColors.ivory,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2,
@@ -223,162 +251,249 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                   ),
                 ),
                 const SizedBox(height: AreneTokens.space20),
-                Expanded(
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * .5,
                   child: Row(
                     children: [
-                      _nomineeCard(
-                        widget.verdict.duel.campA,
-                        inShadow,
-                        progress,
-                      ),
+                      _nomineeCard(widget.verdict.duel.campA),
                       const SizedBox(width: AreneTokens.space8),
-                      _nomineeCard(
-                        widget.verdict.duel.campB,
-                        inShadow,
-                        progress,
-                      ),
+                      _nomineeCard(widget.verdict.duel.campB),
                     ],
                   ),
                 ),
                 const SizedBox(height: AreneTokens.space12),
-                if (inShadow) ...[
-                  Text(
-                    'Garde le doigt sur ton favori',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AreneColors.ivory,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AreneTokens.space4),
-                  Text(
-                    'La lumière passe sur les finalistes.',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AreneColors.muted),
-                  ),
-                ] else ...[
-                  Text(
-                    'Le Jury du Peuple a choisi',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: AreneTokens.space8),
-                  const _PeopleJury(),
-                ],
-                const Spacer(),
+                Text(
+                  'Le Jury du Peuple a choisi',
+                  style: AreneText.titleMedium,
+                ),
+                const SizedBox(height: AreneTokens.space8),
+                const _PeopleJury(),
               ],
             ),
           ),
-          if (inShadow && progress != null)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Align(
-                  alignment: Alignment(progress - .5, -.02),
-                  child: Container(
-                    width: 220,
-                    height: 380,
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        colors: [
-                          AreneColors.gold.withValues(alpha: .68),
-                          AreneColors.gold.withValues(alpha: .32),
-                          AreneColors.gold.withValues(alpha: 0),
-                        ],
-                        stops: const [0, .3, 1],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _nomineeCard(
-    DuelCandidate candidate,
-    bool inShadow,
-    double? lightPosition,
-  ) {
+  Widget _buildShadow(CeremonyFrame frame) {
+    final position = frame.lightPosition ?? .5;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(
+          color: AreneColors.abyss,
+          child: Row(
+            children: [
+              _shadowCandidate(widget.verdict.duel.campA),
+              _shadowCandidate(widget.verdict.duel.campB),
+            ],
+          ),
+        ),
+        IgnorePointer(child: CustomPaint(painter: _GoldBeamPainter(position))),
+        IgnorePointer(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AreneTokens.space16,
+              ),
+              child: Text(
+                'Garde le doigt sur ton favori',
+                textAlign: TextAlign.center,
+                style: AreneText.momentInstruction.copyWith(
+                  color: AreneColors.ivory,
+                  shadows: [
+                    Shadow(
+                      color: AreneColors.abyss.withValues(alpha: .9),
+                      blurRadius: AreneTokens.space12,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _shadowCandidate(DuelCandidate candidate) {
     final campColor = candidate.camp == DuelCamp.a
         ? AreneColors.campA
         : AreneColors.campB;
-    final isLit =
-        inShadow &&
-        lightPosition != null &&
-        (lightPosition < .5) == (candidate.camp == DuelCamp.a);
+    final isHeld = _holding && _heldCamp == candidate.camp;
+    final fingerPosition = isHeld ? _fingerPosition : null;
+    final pulse = .8 + (math.sin(_elapsedMilliseconds / 240) + 1) * .18;
     return Expanded(
       child: Listener(
         key: ValueKey('candidate-${candidate.camp.name}'),
         behavior: HitTestBehavior.opaque,
-        onPointerDown: (_) => _hold(candidate.camp),
+        onPointerDown: (event) => _hold(candidate.camp, event.localPosition),
+        onPointerMove: (event) =>
+            _moveFinger(candidate.camp, event.localPosition),
         onPointerUp: (_) => _release(),
         onPointerCancel: (_) => _release(),
-        child: AnimatedOpacity(
-          duration: AreneTokens.motionFast,
-          opacity: inShadow && !isLit ? .25 : 1,
-          child: Container(
-            padding: const EdgeInsets.all(AreneTokens.space8),
-            decoration: BoxDecoration(
-              color: AreneColors.surface.withValues(alpha: .86),
-              border: Border.all(color: campColor, width: 1.4),
-              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-              boxShadow: isLit
-                  ? [
-                      BoxShadow(
-                        color: AreneColors.gold.withValues(alpha: .58),
-                        blurRadius: AreneTokens.space20,
-                        spreadRadius: AreneTokens.space2,
-                      ),
-                    ]
-                  : null,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColorFiltered(
+              colorFilter: const ColorFilter.matrix([
+                .06,
+                0,
+                0,
+                0,
+                0,
+                0,
+                .06,
+                0,
+                0,
+                0,
+                0,
+                0,
+                .06,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+              ]),
+              child: DuelMedia(
+                initial: candidate.initial,
+                camp: candidate.camp,
+                expand: true,
+              ),
             ),
-            child: Column(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      AreneTokens.radiusSmall,
-                    ),
-                    child: DuelMedia(
-                      initial: candidate.initial,
-                      camp: candidate.camp,
-                      height: 220,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: candidate.camp == DuelCamp.a
+                      ? Alignment.centerLeft
+                      : Alignment.centerRight,
+                  end: candidate.camp == DuelCamp.a
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  colors: [
+                    campColor.withValues(alpha: .18),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _NomineeSilhouettePainter(
+                    campColor: campColor,
+                    facesCenter: candidate.camp == DuelCamp.a,
+                  ),
+                ),
+              ),
+            ),
+            if (fingerPosition != null)
+              Positioned(
+                left: fingerPosition.dx - 28,
+                top: fingerPosition.dy - 28,
+                child: IgnorePointer(
+                  child: Transform.scale(
+                    scale: pulse,
+                    child: Container(
+                      key: const ValueKey('ceremony-finger-light'),
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            AreneColors.gold.withValues(alpha: .9),
+                            AreneColors.gold.withValues(alpha: .4),
+                            AreneColors.gold.withValues(alpha: 0),
+                          ],
+                          stops: const [0, .24, 1],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AreneColors.gold.withValues(alpha: .75),
+                            blurRadius: AreneTokens.space20,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: AreneTokens.space8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        candidate.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: AreneColors.ivory,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ),
-                    const SizedBox(width: AreneTokens.space4),
-                    CreatorEmblem(
-                      rank: candidate.emblem == DuelEmblem.champion
-                          ? CreatorRank.champion
-                          : CreatorRank.creator,
-                      size: AreneTokens.space12,
-                    ),
-                  ],
-                ),
-                Text(
-                  candidate.camp == DuelCamp.a ? 'Camp Orange' : 'Camp Bleu',
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: campColor),
-                ),
-              ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _nomineeCard(DuelCandidate candidate) {
+    final campColor = candidate.camp == DuelCamp.a
+        ? AreneColors.campA
+        : AreneColors.campB;
+    return Expanded(
+      child: Container(
+        decoration: BoxDecoration(
+          color: AreneColors.surface.withValues(alpha: .86),
+          border: Border.all(color: campColor, width: 1.4),
+          borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DuelMedia(
+              initial: candidate.initial,
+              camp: candidate.camp,
+              expand: true,
             ),
-          ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, AreneColors.abyss],
+                  stops: [.35, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              left: AreneTokens.space8,
+              right: AreneTokens.space8,
+              bottom: AreneTokens.space8,
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          candidate.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: AreneText.labelLarge.copyWith(
+                            color: AreneColors.ivory,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AreneTokens.space4),
+                      CreatorEmblem(
+                        rank: candidate.emblem == DuelEmblem.champion
+                            ? CreatorRank.champion
+                            : CreatorRank.creator,
+                        size: AreneTokens.space12,
+                      ),
+                    ],
+                  ),
+                  Text(
+                    candidate.camp == DuelCamp.a ? 'Camp Orange' : 'Camp Bleu',
+                    style: AreneText.labelMedium.copyWith(color: campColor),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -386,9 +501,8 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
 
   Widget _buildResult(BuildContext context, CeremonyFrame frame) {
     final winner = widget.verdict.winner;
-    final campColor = winner.camp == DuelCamp.a
-        ? AreneColors.campA
-        : AreneColors.campB;
+    final heldForWinner =
+        _heldForWinner || (_holding && _heldCamp == winner.camp);
     final flash =
         frame.phase == CeremonyPhase.boom &&
         _elapsedMilliseconds -
@@ -399,111 +513,120 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
     return AnimatedOpacity(
       opacity: _reducedMotion ? _reducedMotionOpacity : 1,
       duration: _reducedMotion ? AreneTokens.motionFast : Duration.zero,
-      child: SafeArea(
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AreneTokens.space20),
-              child: Column(
-                children: [
-                  const Spacer(),
-                  Icon(Icons.bolt, size: 48, color: AreneColors.gold),
-                  Text(
-                    winner.name.toUpperCase(),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                      color: AreneColors.gold,
-                      fontWeight: FontWeight.w900,
-                      shadows: [
-                        Shadow(
-                          color: AreneColors.gold.withValues(alpha: .75),
-                          blurRadius: AreneTokens.space12,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AreneTokens.space8),
-                  Container(
-                    height: 240,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: campColor, width: 2),
-                      borderRadius: BorderRadius.circular(
-                        AreneTokens.radiusCard,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DuelMedia(initial: winner.initial, camp: winner.camp, expand: true),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AreneColors.abyss.withValues(alpha: .14),
+                  Colors.transparent,
+                  AreneColors.abyss.withValues(alpha: .94),
+                ],
+                stops: [0, .45, 1],
+              ),
+            ),
+          ),
+          Align(
+            alignment: const Alignment(0, .28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.bolt, size: 64, color: AreneColors.gold),
+                Text(
+                  winner.name.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  style: AreneText.momentWinner.copyWith(
+                    color: AreneColors.gold,
+                    shadows: [
+                      Shadow(
+                        color: AreneColors.gold.withValues(alpha: .85),
+                        blurRadius: AreneTokens.space20,
                       ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: DuelMedia(
-                      initial: winner.initial,
-                      camp: winner.camp,
-                      height: 240,
-                    ),
-                  ),
-                  const SizedBox(height: AreneTokens.space8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AreneTokens.space16,
-                      vertical: AreneTokens.space8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AreneColors.action,
-                      borderRadius: BorderRadius.circular(
-                        AreneTokens.radiusPill,
+                      Shadow(
+                        color: AreneColors.gold.withValues(alpha: .55),
+                        blurRadius: AreneTokens.space12,
                       ),
-                    ),
-                    child: Text(
-                      'Réaction en direct',
-                      style: Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(color: AreneColors.ivory),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AreneTokens.space16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AreneTokens.space16,
+                    vertical: AreneTokens.space8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AreneColors.action,
+                    borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+                  ),
+                  child: Text(
+                    'Réaction en direct',
+                    style: AreneText.labelLarge.copyWith(
+                      color: AreneColors.ivory,
                     ),
                   ),
-                  const SizedBox(height: AreneTokens.space16),
-                  Text(
+                ),
+                const SizedBox(height: AreneTokens.space16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AreneTokens.space24,
+                  ),
+                  child: Text(
                     'Il a manqué ${widget.verdict.voteMargin} voix '
                     'à ${widget.verdict.loser.name}',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: AreneText.resultMargin,
                   ),
-                  if (_heldForWinner) ...[
-                    const SizedBox(height: AreneTokens.space8),
-                    Text(
-                      'Tu y as cru jusqu’au bout · +40 flair',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleSmall
-                          ?.copyWith(color: AreneColors.gold),
-                    ),
-                  ],
-                  const Spacer(),
-                  if (frame.phase == CeremonyPhase.finish ||
-                      frame.phase == CeremonyPhase.boom)
-                    NeonButton(
-                      label: 'Continuer',
-                      onPressed: () => context.go(
-                        widget.verdict.viewerVotedForWinner
-                            ? '/voix-decisive/${widget.verdict.duel.id}'
-                            : '/verdict',
-                      ),
-                    ),
+                ),
+                if (heldForWinner) ...[
+                  const SizedBox(height: AreneTokens.space8),
+                  Text(
+                    'Tu y as cru jusqu’au bout · +40 flair',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(color: AreneColors.gold),
+                  ),
                 ],
+              ],
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _ConfettiPainter()),
               ),
             ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: RepaintBoundary(
-                  child: CustomPaint(painter: _ConfettiPainter()),
-                ),
-              ),
-            ),
-            if (flash)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    color: AreneColors.ivory.withValues(alpha: .72),
+          ),
+          if (frame.phase == CeremonyPhase.finish ||
+              frame.phase == CeremonyPhase.boom)
+            Positioned(
+              left: AreneTokens.space20,
+              right: AreneTokens.space20,
+              bottom: AreneTokens.space16,
+              child: SafeArea(
+                top: false,
+                child: NeonButton(
+                  label: 'Continuer',
+                  onPressed: () => context.go(
+                    widget.verdict.viewerVotedForWinner
+                        ? '/voix-decisive/${widget.verdict.duel.id}'
+                        : '/verdict',
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+          if (flash)
+            IgnorePointer(
+              child: ColoredBox(
+                color: AreneColors.ivory.withValues(alpha: .72),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -523,20 +646,146 @@ class _PeopleJury extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: CircleAvatar(
-              radius: 16,
+              radius: 18,
               backgroundColor: index.isEven
                   ? AreneColors.raised
                   : AreneColors.line,
               child: Text(
                 initial,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: AreneColors.ivory),
+                style: AreneText.labelMedium.copyWith(color: AreneColors.ivory),
               ),
             ),
           ),
       ],
     );
   }
+}
+
+class _GoldBeamPainter extends CustomPainter {
+  const _GoldBeamPainter(this.position);
+
+  final double position;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerX = size.width * (.25 + position * .5);
+    final haze = Paint()
+      ..shader = RadialGradient(
+        center: Alignment((centerX / size.width) * 2 - 1, -1),
+        radius: 1.15,
+        colors: [
+          AreneColors.gold.withValues(alpha: .24),
+          AreneColors.gold.withValues(alpha: .08),
+          Colors.transparent,
+        ],
+        stops: const [0, .35, 1],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, haze);
+
+    final beam = Path()
+      ..moveTo(centerX - 10, 0)
+      ..lineTo(centerX + 10, 0)
+      ..cubicTo(
+        centerX + size.width * .08,
+        size.height * .28,
+        centerX + size.width * .22,
+        size.height * .7,
+        centerX + size.width * .34,
+        size.height,
+      )
+      ..lineTo(centerX - size.width * .34, size.height)
+      ..cubicTo(
+        centerX - size.width * .22,
+        size.height * .7,
+        centerX - size.width * .08,
+        size.height * .28,
+        centerX - 10,
+        0,
+      )
+      ..close();
+    final beamPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          AreneColors.gold.withValues(alpha: .72),
+          AreneColors.gold.withValues(alpha: .38),
+          AreneColors.gold.withValues(alpha: .04),
+        ],
+        stops: const [0, .24, 1],
+      ).createShader(Offset.zero & size)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14);
+    canvas.drawPath(beam, beamPaint);
+    final lamp = Paint()
+      ..color = AreneColors.gold.withValues(alpha: .72)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+    canvas.drawCircle(Offset(centerX, 2), 12, lamp);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoldBeamPainter oldDelegate) =>
+      oldDelegate.position != position;
+}
+
+class _NomineeSilhouettePainter extends CustomPainter {
+  const _NomineeSilhouettePainter({
+    required this.campColor,
+    required this.facesCenter,
+  });
+
+  final Color campColor;
+  final bool facesCenter;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centerX = size.width * (facesCenter ? .62 : .38);
+    final headCenter = Offset(centerX, size.height * .32);
+    final headRadius = size.width * .2;
+    final silhouette = Paint()..color = AreneColors.abyss;
+    final rim = Paint()
+      ..color = campColor.withValues(alpha: .54)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+
+    final head = Rect.fromCenter(
+      center: headCenter,
+      width: headRadius * 1.75,
+      height: headRadius * 2.15,
+    );
+    canvas.drawOval(head, silhouette);
+    canvas.drawOval(head, rim);
+
+    final neckTop = headCenter.dy + headRadius * .72;
+    final shoulders = Path()
+      ..moveTo(centerX - headRadius * 2.35, size.height)
+      ..lineTo(centerX - headRadius * 1.75, neckTop + headRadius * 1.3)
+      ..cubicTo(
+        centerX - headRadius * 1.15,
+        neckTop + headRadius * .2,
+        centerX - headRadius * .55,
+        neckTop,
+        centerX,
+        neckTop,
+      )
+      ..cubicTo(
+        centerX + headRadius * .55,
+        neckTop,
+        centerX + headRadius * 1.15,
+        neckTop + headRadius * .2,
+        centerX + headRadius * 1.75,
+        neckTop + headRadius * 1.3,
+      )
+      ..lineTo(centerX + headRadius * 2.35, size.height)
+      ..close();
+    canvas.drawPath(shoulders, silhouette);
+    canvas.drawPath(shoulders, rim);
+  }
+
+  @override
+  bool shouldRepaint(covariant _NomineeSilhouettePainter oldDelegate) =>
+      oldDelegate.campColor != campColor ||
+      oldDelegate.facesCenter != facesCenter;
 }
 
 class _ConfettiPainter extends CustomPainter {

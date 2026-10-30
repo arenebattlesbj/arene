@@ -10,7 +10,7 @@ void main() {
   testWidgets('chaque chemin AreneImages existe dans les assets', (
     tester,
   ) async {
-    expect(AreneImages.all, hasLength(33));
+    expect(AreneImages.all, hasLength(34));
     for (final image in AreneImages.all) {
       await rootBundle.load(image);
     }

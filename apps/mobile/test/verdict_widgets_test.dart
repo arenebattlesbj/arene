@@ -46,6 +46,8 @@ void main() {
       find.byKey(const ValueKey('candidate-b')),
     );
     final gesture = await tester.startGesture(position);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('ceremony-finger-light')), findsOneWidget);
     await tester.pump(const Duration(seconds: 12));
 
     expect(find.text('Tu y as cru jusqu’au bout · +40 flair'), findsOneWidget);

@@ -144,8 +144,8 @@ PHASE 6 — PROFIL ET RECONNAISSANCE (D-026)
          Vérif : tests ; impossible de les acheter
 [~] 6.5  Vitrine éclairée des coupes
 [~] 6.6  Le moment où l'on gagne un badge (ombre, lumière, vibration)
-[ ] 6.7  S'abonner à un créateur et être prévenu de ses publications
-[ ] 6.8  Commentaires libres ou réactions prédéfinies (selon la décision à prendre)
+[~] 6.7  S'abonner à un créateur et être prévenu de ses publications
+[~] 6.8  Commentaires libres ou réactions prédéfinies (selon la décision à prendre)
          Vérif de la phase : parcourue sur téléphone, validée par le fondateur
 
 
@@ -186,7 +186,7 @@ PHASE 9 — L'ARGENT
 
 
 PHASE 10 — CONFIANCE ET SÉCURITÉ
-[ ] 10.1 Signaler, bloquer, masquer
+[~] 10.1 Signaler, bloquer, masquer
 [ ] 10.2 Détection des votes anormaux et quarantaine, selon des règles publiées
 [ ] 10.3 Bilan publié après chaque bataille ; reçu de vote pour chaque votant
 [ ] 10.4 Journal d'audit de la régie

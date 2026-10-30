@@ -10,6 +10,7 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/nombres.dart';
 import '../../../core/widgets/arene_card.dart';
+import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
@@ -408,39 +409,60 @@ class _LiveTopBar extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            IconButton(
-              onPressed: onBack,
-              tooltip: 'Retour',
-              icon: const Icon(Icons.arrow_back, color: AreneColors.ivory),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AreneTokens.space8,
-                vertical: AreneTokens.space4,
-              ),
-              decoration: BoxDecoration(
-                color: AreneColors.error,
-                borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
-              ),
-              child: Text(
-                'EN DIRECT',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: AreneColors.ivory,
-                  fontWeight: FontWeight.w800,
+        SizedBox(
+          height: AreneTokens.space32 + AreneTokens.space12,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton(
+                  onPressed: onBack,
+                  tooltip: 'Retour',
+                  icon: const Icon(Icons.arrow_back, color: AreneColors.ivory),
                 ),
               ),
+              const Center(child: AreneLogo(size: AreneTokens.space24)),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.remove_red_eye_outlined,
+                      color: AreneColors.ivory,
+                    ),
+                    const SizedBox(width: AreneTokens.space4),
+                    Text(
+                      formatCompact(spectatorCount),
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(width: AreneTokens.space8),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AreneTokens.space8,
+              vertical: AreneTokens.space4,
             ),
-            const Spacer(),
-            const Icon(Icons.remove_red_eye_outlined, color: AreneColors.ivory),
-            const SizedBox(width: AreneTokens.space4),
-            Text(
-              formatCompact(spectatorCount),
-              style: Theme.of(context).textTheme.labelLarge,
+            decoration: BoxDecoration(
+              color: AreneColors.error,
+              borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
             ),
-            const SizedBox(width: AreneTokens.space8),
-          ],
+            child: Text(
+              'EN DIRECT',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AreneColors.ivory,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
         ),
         Row(
           children: [

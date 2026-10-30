@@ -60,6 +60,17 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
 - **Les onglets** Publications · Duels · À propos, et une grille de médias avec le nombre de vues (« ▷ 124 k »).
 - **« Mon profil »** reçoit la même couverture, avec un bouton « Modifier ». Il garde ses onglets de vitrine, badges et votes (F-007).
 
+**5. Un seul profil, deux vues** (précision du fondateur, 30 octobre). C'est le même widget d'en-tête et la même base, avec une vue choisie selon la personne qui regarde :
+- **La vue publique** (un autre membre regarde) :
+  - la couverture, l'avatar, la tribu, les chiffres, « S'abonner » et « Défier » ;
+  - les onglets **Publications · Duels · Vitrine · À propos**. La vitrine montre les coupes et les badges : la gloire se voit.
+- **Ma vue** (je regarde mon propre profil) :
+  - le même en-tête, avec « Modifier » à la place de « S'abonner » ;
+  - les onglets **Publications · Vitrine · Mes votes · Enregistrements** ;
+  - l'accès au portefeuille et aux réglages en haut.
+  - **Mes votes ne sont jamais visibles par les autres.**
+- **Un simple membre** (qui vote sans créer) : pas d'onglet Duels, mais sa vitrine de badges de votant et son flair.
+
 ## Vérification
 - `flutter analyze` sans problème, puis `flutter test --concurrency=1`. Jamais `flutter run`.
 - **Tests :**

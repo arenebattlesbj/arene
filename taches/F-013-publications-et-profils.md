@@ -53,7 +53,8 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
 - **Une grande couverture** sur toute la largeur, d'environ 160 px de haut, avec un dégradé sombre en bas. Pour l'instant, c'est un `DuelMedia` large.
 - **L'avatar rond**, grand, entouré d'un anneau, qui chevauche le bas de la couverture.
 - **Le nom avec l'emblème d'Arène, à la place de la coche bleue**, puis la catégorie (« Créateur de contenu · Musique »).
-  - **N'écris pas « Camp Orange »** sur un profil : la question des camps permanents n'est pas tranchée.
+  - **Sous le nom, la tribu du créateur** : « Tribu Zenith · 12 418 supporters » (D-033). Jamais « Camp Orange » sur un profil.
+  - **Le bouclier** ne s'affiche que pour un créateur vérifié (D-032). Prévois un champ `verifie` dans le modèle.
 - **Les chiffres :** abonnés, duels et saisons.
 - **Les actions :** « S'abonner » (bouton plein, qui devient « Abonné »), puis « + » ou « Défier ». La présentation, avec ses emojis.
 - **Les onglets** Publications · Duels · À propos, et une grille de médias avec le nombre de vues (« ▷ 124 k »).

@@ -13,7 +13,8 @@ Les derniers écrans du front. Après cette fiche, toute l'application existe, a
 1. **Communautés** (`o1-08-communautes.png`)
    - Les onglets « Mes communautés » · « Découvrir ».
    - Chaque ligne : l'image, le nom, le nombre de membres, et « Rejoindre » ou « Membre ».
-   - Les communautés sont des talents (Danse, Musique, Humour, Mode, Cuisine, Créateurs Bénin) et des tribus de créateurs. **Jamais de pays contre pays, d'ethnie ni de religion** (D-013).
+   - Les communautés sont des talents (Danse, Musique, Humour, Mode, Cuisine, Créateurs Bénin) et des tribus de créateurs (« Tribu Zenith »). **Jamais de pays contre pays, d'ethnie ni de religion** (D-013).
+   - **En tête, les deux camps de la semaine** (D-033) : « Team Afrobeats » en orange contre « Team Zinli » en bleu, à la place du « Camp Orange » et du « Camp Bleu » de la maquette. Avec le nombre de membres et « Rejoindre ce camp » ; on peut en changer la semaine suivante.
 2. **Abonnés et abonnements** (`o3-06-abonnes.png`)
    - Les deux onglets, chaque ligne avec l'avatar, le nom, l'emblème et « 1,2 k abonnés en commun ».
    - Le bouton « Suivre », orange, ou « Suivi », sobre.

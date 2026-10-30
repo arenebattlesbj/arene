@@ -60,7 +60,7 @@ PHASE 1 — MAQUETTES COMPLÈTES (FAITES PAR LE FONDATEUR AVEC GPT), AVANT TOUT 
          par le fondateur
 [ ] 1.6  Emblèmes, badges et coupes dessinés pour l'application (SVG ; coupes rendues avec Blender)
 [ ] 1.7  Catalogue de cadeaux originaux validé (proposition : thème du stade, dans prompt-gpt.md)
-[ ] 1.8  Décider : « Camp Orange » et « Camp Bleu » sont-ils des communautés permanentes (comme dans
+[x] 1.8  Décidé (D-033) : « Camp Orange » et « Camp Bleu » sont-ils des communautés permanentes (comme dans
          les maquettes) ou les deux côtés de chaque duel (modèle actuel) ?
 (La maquette HTML de docs/maquette/ et les fiches T-001 à T-012 sont arrêtées : remplacées par les planches GPT.)
 

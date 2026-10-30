@@ -249,3 +249,15 @@ Un jury qui pèse 50 % contredit la promesse « le réseau social où le public 
 - Le bouton + propose trois choix : Publication, Duel, Répondre à un défi.
 - **Les stories** (ajout du 30 octobre) : une rangée en haut de l'accueil (« Mon story », puis les créateurs suivis), des photos et vidéos qui durent 24 h, une visionneuse plein écran, et des réponses par réaction rapide seulement. Une publication peut contenir plusieurs photos, et on peut l'enregistrer.
 - Le vote reste le cœur par le mélange du fil (F-012) : les publications libres sont entourées de duels, de défis et de pronostics. Elles suivent les mêmes règles que le reste : modération avant mise en ligne, jamais de contenu sur le physique d'une personne pour un vote, D-013.
+
+## D-032 — Le bouclier d'Arène vaut vérification
+**Statut :** Prise — 2026-10-30 (précise D-026)
+
+Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a **vérifié l'identité**. Il remplace la coche bleue des autres réseaux, que l'on ne copie pas, et protège des faux comptes de stars. La couronne dorée s'y ajoute pour un champion de saison. Un membre non vérifié n'a pas de bouclier.
+
+## D-033 — Les couleurs de camp le temps d'un duel ; les tribus pour toujours ; les camps de la semaine
+**Statut :** Prise — 2026-10-30 (tranche l'étape 1.8 du MVP)
+
+- **Dans un duel**, orange à gauche et bleu à droite, le temps du duel seulement. Un créateur n'est pas « orange » ou « bleu » pour toujours : sinon, deux créateurs du même camp face à face rendraient le duel illisible et casseraient l'équité du vote.
+- **L'appartenance permanente, c'est la tribu du créateur** : « Tribu Zenith · 12 418 supporters ». Un profil affiche sa tribu, jamais « Camp Orange ».
+- **Les camps de la semaine** : « Choisis ton camp » oppose chaque semaine deux équipes (par exemple Team Afrobeats en orange contre Team Zinli en bleu). Les communautés « Camp Orange » et « Camp Bleu » des maquettes deviennent ces deux camps de la semaine. On peut en changer la semaine suivante. Jamais pays, ethnie ni religion (D-013).

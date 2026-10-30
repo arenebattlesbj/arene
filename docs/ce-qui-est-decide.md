@@ -96,6 +96,8 @@ Pendant un passage, la vidéo du créateur occupe tout l'écran. L'arène devien
 
 - **La gloire se mérite, elle ne s'achète jamais.** Emblèmes, badges, coupes et titres se gagnent. La boutique vend du style (cadres, couleurs de profil), jamais de la gloire.
 - **L'emblème à côté du nom**, partout : profil, commentaires, fil, cérémonie. C'est un petit signe propre à Arène qui montre le plus haut rang. Il ne copie aucun autre réseau. Formes provisoires : un bouclier pour un créateur, une médaille pour un votant, une couronne d'or pour un champion.
+- **Le bouclier vaut vérification (D-032)** : seuls les créateurs dont Arène a vérifié l'identité l'ont, comme une coche bleue mais à notre façon.
+- **Les camps (D-033)** : orange et bleu le temps d'un duel ; l'appartenance permanente, c'est la tribu du créateur (« Tribu Zenith ») ; chaque semaine, deux camps à rejoindre dans « Choisis ton camp ».
 - **La vitrine éclairée sur le profil**, comme chez un joaillier, expose les coupes et les badges gagnés.
 - **Trois niveaux :**
   - les **coupes**, rares : Vainqueur de bataille, Coupe des supporters, Champion de saison ;

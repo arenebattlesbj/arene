@@ -261,3 +261,11 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - **Dans un duel**, orange à gauche et bleu à droite, le temps du duel seulement. Un créateur n'est pas « orange » ou « bleu » pour toujours : sinon, deux créateurs du même camp face à face rendraient le duel illisible et casseraient l'équité du vote.
 - **L'appartenance permanente, c'est la tribu du créateur** : « Tribu Zenith · 12 418 supporters ». Un profil affiche sa tribu, jamais « Camp Orange ».
 - **Les camps de la semaine** : « Choisis ton camp » oppose chaque semaine deux équipes (par exemple Team Afrobeats en orange contre Team Zinli en bleu). Les communautés « Camp Orange » et « Camp Bleu » des maquettes deviennent ces deux camps de la semaine. On peut en changer la semaine suivante. Jamais pays, ethnie ni religion (D-013).
+
+## D-034 — L'architecture du backend
+**Statut :** Prise — 2026-10-30 (choix technique délégué à Claude ; plan dans `docs/backend/plan.md`)
+
+- Un monolithe modulaire NestJS (un service à déployer, des modules par domaine aux frontières strictes), PostgreSQL comme source de vérité, Redis pour la limite de fréquence, Socket.IO sur plusieurs serveurs et les files de tâches (BullMQ), stockage d'objets compatible S3 derrière un CDN avec envoi direct par URL signée, un processus ouvrier FFmpeg.
+- L'API REST est décrite en OpenAPI et le client Dart est généré à partir d'elle ; les événements temps réel restent dans `packages/contracts`.
+- **Un verdict = une seule transaction** : le résultat, le tableau de la saison, les coupes, les titres, les badges « Voix décisive », le flair et les tribus changent ensemble, puis sont diffusés. Le verdict part chiffré à l'avance et la clé arrive au boum.
+- Ordre de réalisation : fiches B-001 (comptes) à B-012 (notifications et modération). Restent au fondateur : l'hébergement, le stockage, l'envoi d'e-mails, le fournisseur vidéo et le juriste.

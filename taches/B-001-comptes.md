@@ -1,12 +1,12 @@
 # B-001 — Les comptes : inscription, connexion, sessions, appareils
 
-- **Statut :** À faire
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Fichiers autorisés :**
   - `apps/api/src/auth/` (à créer) et `apps/api/migrations/002_comptes.sql` (à créer) ;
   - `apps/api/src/app.module.ts` et `apps/api/src/config.ts` (brancher le module et ses réglages) ;
   - `apps/api/src/battle/` : seulement le point 5 ;
-  - `apps/api/.env.example` ;
+  - `.env.example` à la racine, le fichier d'exemple réellement utilisé par le projet ;
   - `apps/api/package.json` : **seulement** les dépendances `argon2` et `jose`, autorisées par Claude.
 - **À lire :** AGENTS.md ; `docs/backend/plan.md` (sections 1, 2, 3 et 5) ; D-016, D-020 et D-028 dans `docs/decisions.md` ; le module `apps/api/src/battle/`, **le modèle à suivre** (règles pures, service, dépôt SQL, transport).
 

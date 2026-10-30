@@ -170,10 +170,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _showAccountInfo() {
-    _showInfoDialog(
-      'Compte et sécurité',
-      'Ton adresse e-mail vérifiée protège ton compte Arène.',
-    );
+    context.push('/securite');
   }
 
   void _showBlockedAccounts() {

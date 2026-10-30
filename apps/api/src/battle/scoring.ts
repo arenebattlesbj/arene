@@ -16,7 +16,7 @@ export interface RoundTally {
   /** Somme des notes du jury (chaque juré note A et B sur 10). */
   juryA: number;
   juryB: number;
-  /** Manche décisive : vote du public seul. */
+  /** Vote du public seul : manche décisive ou bataille sans jury. */
   publicOnly: boolean;
 }
 
@@ -27,12 +27,11 @@ export function shareA(a: number, b: number): number {
 }
 
 /**
- * Score de manche = 50 % vote du public + 50 % jury (règlement v0.1).
+ * Le public décide seul par défaut ; le jury pèse 50 % uniquement pour un événement spécial (D-025).
  *
  * Le vainqueur est décidé par une comparaison exacte en nombres entiers, sans arrondi ; les scores
- * affichés sont ensuite arrondis sans jamais contredire le vainqueur. À égalité parfaite, la manche
- * revient au camp qui a le plus de voix du public, puis au plus de points du jury ; sinon elle est
- * nulle et ne rapporte aucun point (règle par défaut, voir D-019).
+ * affichés sont ensuite arrondis sans jamais contredire le vainqueur. En mode public seul, les voix
+ * départagent la manche ; dans un événement spécial, les notes du jury départagent ensuite (D-019).
  */
 export function roundResult(tally: RoundTally): RoundResult {
   const { votesA, votesB, juryA, juryB, publicOnly } = tally;

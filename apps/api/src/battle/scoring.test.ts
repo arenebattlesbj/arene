@@ -45,3 +45,10 @@ test("manche décisive : le vote du public seul, le jury est ignoré", () => {
   assert.equal(result.scoreA, 3000);
   assert.equal(result.juryShareA, 5000);
 });
+
+test("sans jury, une égalité des voix laisse la manche nulle (D-019)", () => {
+  const result = roundResult({ votesA: 50, votesB: 50, juryA: 0, juryB: 0, publicOnly: true });
+  assert.equal(result.winner, null);
+  assert.equal(result.scoreA, 5000);
+  assert.equal(result.scoreB, 5000);
+});

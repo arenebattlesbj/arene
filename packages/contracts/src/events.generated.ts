@@ -106,6 +106,7 @@ export interface RoundRevealed {
   readonly winner: RoundWinner;
   readonly publicShareA: number;
   readonly juryShareA: number;
+  readonly juryCounted: boolean;
   readonly scoreA: number;
   readonly scoreB: number;
   readonly pointsA: number;

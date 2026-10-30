@@ -4,26 +4,36 @@ export interface AppConfig {
   databaseUrl: string;
   /** Schéma PostgreSQL à utiliser (les tests en créent un par passage). */
   databaseSchema: string;
-  /** Jeton partagé de la régie. Vide : toutes les commandes de régie sont refusées. */
+  /** Jeton partagé de secours, autorisé uniquement en développement. */
   regieToken: string;
   /**
-   * TEMPORAIRE, développement seulement : accepte l'identité envoyée par le téléphone à la connexion.
-   * À remplacer par la connexion par code SMS (sprint 2) ; désactivé par défaut.
+   * Identité déclarée autorisée uniquement dans les tests, jamais en production.
    */
   devIdentity: boolean;
   /** Intervalle du minuteur (fermeture des votes, ticks d'énergie), en ms. 0 : désactivé (tests). */
   tickMs: number;
+  nodeEnv: string;
+  jwtSecret: string;
+  googleClientIds: string[];
+  facebookAppId: string;
+  facebookAppSecret: string;
 }
 
 export const CONFIG = Symbol("CONFIG");
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const nodeEnv = env.NODE_ENV ?? "";
   return {
     port: Number(env.API_PORT ?? 3000),
     databaseUrl: env.DATABASE_URL ?? "postgres://arene:arene@localhost:5435/arene",
     databaseSchema: env.DATABASE_SCHEMA ?? "public",
     regieToken: env.REGIE_TOKEN ?? "",
-    devIdentity: env.ARENE_DEV_IDENTITY === "1",
+    devIdentity: nodeEnv === "test" && env.ARENE_DEV_IDENTITY === "1",
     tickMs: Number(env.TICK_MS ?? 250),
+    nodeEnv,
+    jwtSecret: env.JWT_SECRET ?? "",
+    googleClientIds: (env.GOOGLE_CLIENT_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean),
+    facebookAppId: env.FACEBOOK_APP_ID ?? "",
+    facebookAppSecret: env.FACEBOOK_APP_SECRET ?? "",
   };
 }

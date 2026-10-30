@@ -156,6 +156,7 @@ namespace Arene.Contracts
         public string winner;
         public int publicShareA;
         public int juryShareA;
+        public bool juryCounted;
         public int scoreA;
         public int scoreB;
         public int pointsA;

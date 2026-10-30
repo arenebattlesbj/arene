@@ -74,6 +74,7 @@ test("un événement éphémère ne porte jamais de seq", () => {
 test("le décompte des votes n'est jamais diffusé en direct (D-010)", () => {
   for (const [type, spec] of Object.entries(events)) {
     for (const field of Object.keys(spec.fields)) {
+      if (field === "juryCounted") continue; // N'indique pas le décompte des votes.
       assert.doesNotMatch(field, /vote|tally|count/i, `${type}.${field} exposerait le décompte des votes`);
     }
   }

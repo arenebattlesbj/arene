@@ -4,6 +4,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { SignJWT } from "jose";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import pg from "pg";
@@ -17,8 +18,9 @@ import * as rules from "./rules.ts";
 // Bout en bout contre un vrai PostgreSQL, dans un schéma jetable. Exemple :
 // DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test
 const databaseUrl = process.env.DATABASE_URL_TEST;
-const TOKEN = "regie-test";
+let TOKEN = "";
 const DAY = 24 * 3600 * 1000;
+const JWT_SECRET_FOR_TESTS = "arene-test-secret-0123456789abcdef";
 
 describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_TEST absent" }, () => {
   const schema = `test_${randomBytes(4).toString("hex")}`;
@@ -33,7 +35,37 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
   before(async () => {
     await admin.query(`create schema ${schema}`);
     await migrate(db);
-    const config: AppConfig = { port: 0, databaseUrl: databaseUrl ?? "", databaseSchema: schema, regieToken: TOKEN, devIdentity: true, tickMs: 0 };
+    const regieUser = await db.query<{ id: string }>(
+      "insert into users (email, email_verified_at, pseudo) values ('regie@example.test', now(), 'RegieE2e') returning id",
+    );
+    const regieUserId = regieUser.rows[0]!.id;
+    await db.query("insert into user_roles (user_id, role) values ($1, 'regie')", [regieUserId]);
+    await db.query("insert into devices (user_id, device_key, platform) values ($1, 'regie-device', 'web')", [regieUserId]);
+    TOKEN = await new SignJWT({
+      roles: ["regie"],
+      accountVerified: true,
+      accountCreatedAt: new Date(clock - 10 * DAY).toISOString(),
+      deviceId: "regie-device",
+      deviceVersion: 0,
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(regieUserId)
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode(JWT_SECRET_FOR_TESTS));
+    const config: AppConfig = {
+      port: 0,
+      databaseUrl: databaseUrl ?? "",
+      databaseSchema: schema,
+      regieToken: "regie-test",
+      devIdentity: true,
+      tickMs: 0,
+      nodeEnv: "test",
+      jwtSecret: JWT_SECRET_FOR_TESTS,
+      googleClientIds: [],
+      facebookAppId: "",
+      facebookAppSecret: "",
+    };
     const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config, { now: () => new Date(clock) })] }).compile();
     app = moduleRef.createNestApplication({ logger: false });
     configureApp(app);
@@ -62,7 +94,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     return res;
   }
 
-  /** Un téléphone de spectateur, compte créé il y a 10 jours. */
+  /** Un spectateur, avec un compte créé il y a 10 jours. */
   async function phone(userId: string, deviceId: string): Promise<{ socket: Socket; received: ArenaEvent[] }> {
     const socket = io(url, { auth: { userId, deviceId, accountCreatedAt: new Date(clock - 10 * DAY).toISOString() }, transports: ["websocket"] });
     sockets.push(socket);
@@ -97,7 +129,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     const id = await newBattle();
     const p1 = await phone("u1", "d1");
     const p2 = await phone("u2", "d2");
-    const p3 = await phone("u3", "d1"); // même téléphone que u1
+    const p3 = await phone("u3", "d1"); // même appareil que u1
     for (const { socket } of [p1, p2, p3]) {
       assert.deepEqual(await send(socket, "battle:join", { battleId: id, lastSeq: 0 }), { ok: true, events: [] });
     }
@@ -192,10 +224,50 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.equal(result.winner, null, "le vote refusé par la base ne compte pas : manche nulle");
   });
 
+  it("une bataille sans jury se joue au vote public seul de bout en bout", async () => {
+    const created = await ok(regie("/battles", { creatorA: "crea-a", creatorB: "crea-b", finalTierMinSupporters: 3 }));
+    const id = ((await created.json()) as { id: string }).id;
+    const storedBattle = await db.query<{ jurors: string[] }>("select jurors from battles where id = $1", [id]);
+    assert.deepEqual(storedBattle.rows[0]?.jurors, []);
+
+    const spectator = await phone("public-only-user", "public-only-device");
+    assert.deepEqual(await send(spectator.socket, "battle:join", { battleId: id, lastSeq: 0 }), { ok: true, events: [] });
+    for (const step of ["preparation", "start", "rounds"]) await ok(regie(`/battles/${id}/${step}`));
+    await toVote(id, [spectator.socket]);
+    assert.deepEqual(await send(spectator.socket, "battle:vote", { battleId: id, side: "A" }), { accepted: true });
+
+    const juryResponse = await regie(`/battles/${id}/jury`, { jurorId: "j1", scoreA: 0, scoreB: 10 });
+    assert.equal(juryResponse.status, 409);
+    assert.match(await juryResponse.text(), /Cette bataille se joue au vote du public seul/u);
+
+    clock += rules.VOTE_WINDOW_MS;
+    await service.tick();
+    const reveal = await ok(regie(`/battles/${id}/reveal`));
+    assert.equal(((await reveal.json()) as { winner: string }).winner, "A");
+    const events = await db.query<{ event: OfficialEvent }>(
+      "select event from battle_events where battle_id = $1 and type = 'ROUND_REVEALED'",
+      [id],
+    );
+    const revealed = events.rows[0]?.event;
+    assert.ok(revealed?.type === "ROUND_REVEALED");
+    assert.equal(revealed.juryCounted, false);
+  });
+
+  it("refuse la création avec un seul juré", async () => {
+    const response = await regie("/battles", {
+      creatorA: "crea-a",
+      creatorB: "crea-b",
+      jurors: ["j1"],
+      finalTierMinSupporters: 3,
+    });
+    assert.equal(response.status, 400);
+  });
+
   it("la régie est fermée sans jeton, les requêtes invalides sont refusées", async () => {
     const id = await newBattle();
     assert.equal((await regie(`/battles/${id}/preparation`, {}, null)).status, 401);
     assert.equal((await regie(`/battles/${id}/preparation`, {}, "mauvais-jeton")).status, 401);
+    assert.equal((await regie(`/battles/${id}/preparation`, {}, "regie-test")).status, 401);
     assert.equal((await regie("/battles/inconnue/preparation")).status, 404);
     assert.equal((await regie(`/battles/${id}/performances`, { side: "C" })).status, 400);
     assert.equal((await regie("/battles", { creatorA: "a", creatorB: "b", jurors: ["j1"], finalTierMinSupporters: 3 })).status, 400);

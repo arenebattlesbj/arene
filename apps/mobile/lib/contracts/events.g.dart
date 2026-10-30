@@ -380,6 +380,7 @@ final class RoundRevealed extends OfficialEvent {
     required this.winner,
     required this.publicShareA,
     required this.juryShareA,
+    required this.juryCounted,
     required this.scoreA,
     required this.scoreB,
     required this.pointsA,
@@ -394,6 +395,7 @@ final class RoundRevealed extends OfficialEvent {
         winner: RoundWinner.parse(json['winner'] as String),
         publicShareA: json['publicShareA'] as int,
         juryShareA: json['juryShareA'] as int,
+        juryCounted: json['juryCounted'] as bool,
         scoreA: json['scoreA'] as int,
         scoreB: json['scoreB'] as int,
         pointsA: json['pointsA'] as int,
@@ -407,6 +409,7 @@ final class RoundRevealed extends OfficialEvent {
   final RoundWinner winner;
   final int publicShareA;
   final int juryShareA;
+  final bool juryCounted;
   final int scoreA;
   final int scoreB;
   final int pointsA;

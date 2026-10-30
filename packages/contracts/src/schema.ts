@@ -109,6 +109,7 @@ export const events = {
       winner: { enum: "RoundWinner" },
       publicShareA: "int",
       juryShareA: "int",
+      juryCounted: "bool",
       scoreA: "int",
       scoreB: "int",
       pointsA: "int",

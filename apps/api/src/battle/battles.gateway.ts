@@ -1,5 +1,5 @@
 import type { OfficialEvent, Side } from "@arene/contracts";
-import { HttpException, Inject } from "@nestjs/common";
+import { HttpException, Inject, UnauthorizedException } from "@nestjs/common";
 import {
   ConnectedSocket,
   MessageBody,
@@ -11,6 +11,7 @@ import {
 } from "@nestjs/websockets";
 import type { Server, Socket } from "socket.io";
 import { CONFIG, type AppConfig } from "../config.ts";
+import { AuthService } from "../auth/auth.service.ts";
 import type { Voter } from "./battle.ts";
 import { RuleViolation } from "./errors.ts";
 import { BattlesService, type VoteAck } from "./battles.service.ts";
@@ -46,19 +47,37 @@ export class BattlesGateway implements OnGatewayInit, OnGatewayConnection {
 
   private readonly battles: BattlesService;
   private readonly config: AppConfig;
+  private readonly auth: AuthService;
 
-  constructor(battles: BattlesService, @Inject(CONFIG) config: AppConfig) {
+  constructor(battles: BattlesService, @Inject(CONFIG) config: AppConfig, auth: AuthService) {
     this.battles = battles;
     this.config = config;
+    this.auth = auth;
   }
 
   afterInit(): void {
     this.battles.broadcasts.subscribe(({ battleId, event }) => this.server.to(room(battleId)).emit("event", event));
   }
 
-  handleConnection(socket: Socket): void {
-    const state: SocketState = { voter: this.identify(socket), battles: new Set(), drumWindow: { startedAt: 0, count: 0 } };
+  async handleConnection(socket: Socket): Promise<void> {
+    const state: SocketState = { voter: null, battles: new Set(), drumWindow: { startedAt: 0, count: 0 } };
     socket.data = state;
+    const auth = socket.handshake.auth as Record<string, unknown>;
+    if (typeof auth.token === "string") {
+      try {
+        const identity = await this.auth.verifyAccessToken(auth.token);
+        state.voter = {
+          userId: identity.userId,
+          deviceId: identity.deviceId,
+          accountVerified: identity.accountVerified,
+          accountCreatedAt: identity.accountCreatedAt,
+        };
+        return;
+      } catch (error) {
+        if (!(error instanceof UnauthorizedException)) throw error;
+      }
+    }
+    state.voter = this.identifyForTests(socket);
   }
 
   @SubscribeMessage("battle:join")
@@ -136,18 +155,17 @@ export class BattlesGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   /**
-   * TEMPORAIRE : identité déclarée par le téléphone (`auth` de la connexion), acceptée seulement si
-   * ARENE_DEV_IDENTITY=1. Sera remplacée par le jeton de la connexion par code SMS.
+   * Compatibilité des seuls tests de bataille historiques : l'application en production doit fournir un JWT.
    */
-  private identify(socket: Socket): Voter | null {
-    if (!this.config.devIdentity) return null;
+  private identifyForTests(socket: Socket): Voter | null {
+    if (!this.config.devIdentity || this.config.nodeEnv !== "test") return null;
     const auth = socket.handshake.auth as Record<string, unknown>;
     if (!isId(auth.userId) || !isId(auth.deviceId)) return null;
     const createdAt = typeof auth.accountCreatedAt === "string" ? new Date(auth.accountCreatedAt) : new Date(0);
     return {
       userId: auth.userId,
       deviceId: auth.deviceId,
-      phoneVerified: auth.phoneVerified !== false,
+      accountVerified: auth.accountVerified !== false,
       accountCreatedAt: Number.isNaN(createdAt.getTime()) ? new Date(0) : createdAt,
     };
   }

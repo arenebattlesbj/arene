@@ -1,6 +1,6 @@
 # B-001b — Mettre le moteur des directs à jour : le public décide seul (D-025)
 
-- **Statut :** À faire (après B-001, qui touche aussi `battle/`)
+- **Statut :** Validée par Claude (30 octobre)
 - **Outil :** Copilot
 - **Fichiers autorisés :** `apps/api/src/battle/`, `apps/api/migrations/003_jury_facultatif.sql` (à créer), `packages/contracts/src/schema.ts` (un champ, point 4) et les fichiers qu'il génère, et les tests.
 - **À lire :** D-025 dans `docs/decisions.md` (le public décide seul ; le jury seulement pour un événement spécial) et `docs/regles-bataille.md`.
@@ -29,4 +29,15 @@ Le moteur des grands directs date d'avant D-025 : il **exige** encore 2 ou 3 jur
 - `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` : tout passe. Aucune commande Git.
 
 ## Compte rendu
-_(À remplir par Copilot.)_
+
+- Le moteur accepte désormais zéro juré ou 2 à 3 jurés distincts. Sans jury, une manche normale est calculée au vote du public seul ; une égalité des voix reste nulle. L'envoi d'une note est refusé avec `NO_JURY` et le message demandé.
+- La migration `003_jury_facultatif.sql` remplace la contrainte de taille sans modifier `001_init.sql`. L'API accepte l'absence de `jurors` (liste vide par défaut) et refuse un seul juré.
+- `ROUND_REVEALED` transporte `juryCounted`, faux sans jury ou pour une manche décisive, vrai lorsque le jury d'un événement spécial est compté. Le contrat TypeScript, Dart et C# a été régénéré.
+- Tests réussis :
+  - `pnpm --filter @arene/contracts generate`
+  - `pnpm --filter @arene/contracts test` — 12 réussis ;
+  - `pnpm --filter @arene/contracts check` — réussi ;
+  - `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` — compilation réussie, **53 tests réussis, 0 échec, 0 test ignoré**, contre PostgreSQL.
+- À relire : `docs/regles-bataille.md` conserve une ancienne règle de score 50 % public / 50 % jury ; D-025 la remplace pour les batailles ordinaires. Ce document n'est pas dans les fichiers autorisés et n'a pas été modifié.
+
+**Relecture de Claude (30 octobre) :** validée. Sécurité relue dans le code (argon2id, empreintes HMAC, rotation avec révocation de famille, vérification Google et Facebook côté serveur, clé de 32 caractères au moins). Vérifié par Claude : contrats 12/12, serveur 59/59 contre PostgreSQL, application 103 tests, analyse sans problème.

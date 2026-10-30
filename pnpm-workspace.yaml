@@ -2,3 +2,5 @@ packages:
   - "packages/*"
   - "apps/api"
   - "apps/regie"
+allowBuilds:
+  argon2: true

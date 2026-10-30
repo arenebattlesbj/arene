@@ -1,6 +1,6 @@
 # B-001c — La sécurité du compte : paramètres, appareils, vérifications
 
-- **Statut :** En cours (Copilot)
+- **Statut :** Validée par Claude (30 octobre)
 - **Outil :** Copilot
 - **Fichiers autorisés :**
   - `apps/api/src/auth/` et une nouvelle migration `apps/api/migrations/004_securite.sql` ;
@@ -51,4 +51,11 @@ Chacun garde la main sur la sécurité de son compte, simplement. Les créateurs
 - Une seule chose lourde à la fois. Aucune commande Git.
 
 ## Compte rendu
-_(À remplir par Copilot.)_
+- Migration `004_securite.sql` et routes protégées de sécurité : coordonnées et mot de passe, comptes liés avec garde du dernier moyen de connexion, double vérification, appareils et alertes, demande de bouclier, suppression différée et restauration. Les actions sont inscrites dans le journal d'audit, y compris la restauration.
+- L'application ouvre la page « Compte et sécurité » depuis les paramètres. Les données restent simulées jusqu'à B-002. Le profil créateur non vérifié ouvre le formulaire de demande ; les états « Demande envoyée », « Vérifié » et « Refusée » sont affichables, avec le motif de refus. Aucun document d'identité n'est demandé dans l'application.
+- Goldens ajoutés : `apps/mobile/test/goldens/securite.png` et `apps/mobile/test/goldens/verification-createur.png` (390 × 844). L'image `o2-11-parametres.png` montre le menu des paramètres, pas l'écran intérieur de sécurité ; il n'existe donc pas de référence visuelle dédiée pour comparer ce nouvel écran.
+- Vérifications : `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` — 59 réussis, 0 échec ; `cd apps/mobile && flutter analyze` — aucun diagnostic ; `cd apps/mobile && flutter test --concurrency=1` — 103 réussis.
+- Limite à traiter avant livraison réelle : aucun fournisseur d'e-mail n'est configuré. Le mailer de production renvoie une indisponibilité, et le mailer de développement ne livre pas les codes. Les écrans Flutter sont simulés conformément à la fiche, en attente du raccordement prévu en B-002.
+
+**Relecture de Claude (30 octobre) :** validée. Sécurité relue dans le code (argon2id, empreintes HMAC, rotation avec révocation de famille, vérification Google et Facebook côté serveur, clé de 32 caractères au moins). Vérifié par Claude : contrats 12/12, serveur 59/59 contre PostgreSQL, application 103 tests, analyse sans problème.
+Reste pour une prochaine fiche : à côté de « Vérifié », un caractère s'affiche en carré vide (symbole absent de la police) ; utiliser une icône. Les lignes Google et Facebook pourraient montrer leurs logos officiels.

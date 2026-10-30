@@ -20,6 +20,7 @@ import '../features/help/presentation/help_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/search/presentation/search_page.dart';
 import '../features/settings/presentation/settings_pages.dart';
+import '../features/settings/presentation/security_pages.dart';
 import '../features/verdict/presentation/ceremony_page.dart';
 import '../features/verdict/presentation/verdict_hour_page.dart';
 import '../features/verdict/presentation/decisive_voice_page.dart';
@@ -121,6 +122,14 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
                 builder: (context, state) => const SettingsPage(),
               ),
               GoRoute(
+                path: '/securite',
+                builder: (context, state) => AccountSecurityPage(
+                  hasPassword: state.extra is bool
+                      ? state.extra! as bool
+                      : true,
+                ),
+              ),
+              GoRoute(
                 path: '/aide',
                 builder: (context, state) => const HelpPage(),
               ),
@@ -172,6 +181,15 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
         path: '/createur/:id',
         builder: (context, state) =>
             CreatorProfilePage(creatorId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/verification-createur',
+        builder: (context, state) => CreatorVerificationPage(
+          initialStatus: state.extra is CreatorVerificationStatus
+              ? state.extra! as CreatorVerificationStatus
+              : CreatorVerificationStatus.notRequested,
+          refusalReason: state.uri.queryParameters['reason'],
+        ),
       ),
       GoRoute(
         path: '/ceremonie/:duelId',

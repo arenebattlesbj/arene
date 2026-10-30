@@ -9,7 +9,7 @@ export interface BattleSetup {
   battleId: string;
   /** Identifiants des deux créateurs. */
   creators: Readonly<Record<Side, string>>;
-  /** 2 ou 3 jurés indépendants (D-011). */
+  /** Aucun juré, ou 2 à 3 jurés pour un événement spécial (D-025). */
   jurors: readonly string[];
   /** Supporters différents exigés pour ouvrir le palier 100 % d'une tribune (D-012). */
   finalTierMinSupporters: number;
@@ -20,7 +20,7 @@ export interface BattleSetup {
 export interface Voter {
   userId: string;
   deviceId: string;
-  phoneVerified: boolean;
+  accountVerified: boolean;
   accountCreatedAt: Date;
 }
 
@@ -85,8 +85,11 @@ export class Battle {
 
   constructor(setup: BattleSetup) {
     const juryCount = setup.jurors.length;
-    if (juryCount < rules.JURY_MIN || juryCount > rules.JURY_MAX || new Set(setup.jurors).size !== juryCount) {
-      throw new RuleViolation("JURY_SIZE", `Le jury compte 2 ou 3 personnes différentes, pas ${juryCount}.`);
+    if (
+      (juryCount !== 0 && (juryCount < rules.JURY_MIN || juryCount > rules.JURY_MAX)) ||
+      new Set(setup.jurors).size !== juryCount
+    ) {
+      throw new RuleViolation("JURY_SIZE", `Il faut aucun juré, ou 2 ou 3 personnes différentes ; reçu ${juryCount}.`);
     }
     this.setup = setup;
     this.log = new EventLog(setup.battleId, setup.now);
@@ -201,7 +204,7 @@ export class Battle {
   submitVote(voter: Voter, side: Side): VoteResult {
     const round = this.rounds.at(-1);
     const refuse = (reason: VoteRefusal): VoteResult => ({ accepted: false, reason });
-    if (!voter.phoneVerified) return refuse("NOT_VERIFIED");
+    if (!voter.accountVerified) return refuse("NOT_VERIFIED");
     if (this.nowMs() - voter.accountCreatedAt.getTime() < rules.MIN_ACCOUNT_AGE_MS) return refuse("ACCOUNT_TOO_RECENT");
     if (this.isParticipant(voter.userId)) return refuse("PARTICIPANT");
     if (!round || round.phase !== "VOTING" || round.paused || this.nowMs() >= (round.voteClosesAt ?? 0)) return refuse("VOTE_CLOSED");
@@ -233,6 +236,9 @@ export class Battle {
   /** Notes du jury sur 10, après les deux passages ; un juré peut corriger jusqu'au moment de vérité. */
   submitJuryScore(jurorId: string, scoreA: number, scoreB: number): void {
     const round = this.activeRound();
+    if (this.setup.jurors.length === 0) {
+      throw new RuleViolation("NO_JURY", "Cette bataille se joue au vote du public seul.");
+    }
     if (!this.setup.jurors.includes(jurorId)) throw new RuleViolation("NOT_A_JUROR", `${jurorId} ne fait pas partie du jury.`);
     if (round.kind === "TIEBREAK") throw new RuleViolation("NO_JURY_IN_TIEBREAK", "La manche décisive se joue au vote du public seul.");
     if (round.phase !== "VOTING" && round.phase !== "VOTE_CLOSED") {
@@ -250,7 +256,7 @@ export class Battle {
   reveal(): RoundResult {
     const round = this.activeRound();
     if (round.phase !== "VOTE_CLOSED") throw new RuleViolation("VOTE_NOT_CLOSED", "Le résultat se révèle après la fermeture du vote.");
-    if (round.kind === "NORMAL" && round.jury.size < this.setup.jurors.length) {
+    if (round.kind === "NORMAL" && this.setup.jurors.length > 0 && round.jury.size < this.setup.jurors.length) {
       throw new RuleViolation("JURY_INCOMPLETE", `Il manque ${this.setup.jurors.length - round.jury.size} note(s) du jury.`);
     }
     const votes = [...round.votes.values()];
@@ -260,7 +266,7 @@ export class Battle {
       votesB: votes.filter((s) => s === "B").length,
       juryA: notes.reduce((sum, n) => sum + n.a, 0),
       juryB: notes.reduce((sum, n) => sum + n.b, 0),
-      publicOnly: round.kind === "TIEBREAK",
+      publicOnly: round.kind === "TIEBREAK" || this.setup.jurors.length === 0,
     });
     if (result.winner) this.points[result.winner] += round.weight;
     round.result = result;
@@ -270,6 +276,7 @@ export class Battle {
       winner: result.winner ?? "DRAW",
       publicShareA: result.publicShareA,
       juryShareA: result.juryShareA,
+      juryCounted: round.kind === "NORMAL" && this.setup.jurors.length > 0,
       scoreA: result.scoreA,
       scoreB: result.scoreB,
       pointsA: this.points.A,

@@ -89,6 +89,21 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
                         ),
                       ],
                     ),
+                    if (!profile.verified) ...[
+                      const SizedBox(height: AreneTokens.space8),
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/verification-createur'),
+                        icon: const Icon(Icons.shield_outlined),
+                        label: const Text('Demander la vérification'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(
+                            AreneTokens.buttonHeight,
+                          ),
+                          foregroundColor: AreneColors.ivory,
+                          side: const BorderSide(color: AreneColors.line),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AreneTokens.space16),
                     Padding(
                       padding: const EdgeInsets.symmetric(

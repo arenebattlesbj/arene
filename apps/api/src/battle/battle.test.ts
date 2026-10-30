@@ -17,7 +17,7 @@ const longAgo = new Date("2026-01-01T00:00:00Z");
 const voter = (i: number, extra: Partial<Voter> = {}): Voter => ({
   userId: `u${i}`,
   deviceId: `d${i}`,
-  phoneVerified: true,
+  accountVerified: true,
   accountCreatedAt: longAgo,
   ...extra,
 });
@@ -126,7 +126,7 @@ test("le vote est caché : voter n'émet aucun événement (D-010)", () => {
   assert.equal(battle.lastSeq, before);
 });
 
-test("les votes refusés : non vérifié, compte récent, participant, doublon, même téléphone, passage manqué", () => {
+test("les votes refusés : compte non vérifié, compte récent, participant, doublon, même appareil, passage manqué", () => {
   const clock = new Clock();
   const battle = liveBattle(clock);
   const regular = crowd(3);
@@ -144,7 +144,7 @@ test("les votes refusés : non vérifié, compte récent, participant, doublon, 
     const result = battle.submitVote(v, "A");
     return result.accepted ? "accepted" : result.reason;
   };
-  assert.equal(refusal(voter(20, { phoneVerified: false })), "NOT_VERIFIED");
+  assert.equal(refusal(voter(20, { accountVerified: false })), "NOT_VERIFIED");
   assert.equal(refusal(voter(21, { accountCreatedAt: new Date(clock.now().getTime() - 60_000) })), "ACCOUNT_TOO_RECENT");
   assert.equal(refusal(voter(22, { userId: "sena" })), "PARTICIPANT");
   assert.equal(refusal(voter(23, { userId: "j2" })), "PARTICIPANT");
@@ -183,6 +183,27 @@ test("le jury : membres seulement, notes entières de 0 à 10, toutes requises a
   clock.advance(rules.VOTE_WINDOW_MS);
   battle.closeVoteIfDue();
   assert.throws(() => battle.reveal(), { code: "JURY_INCOMPLETE" });
+});
+
+test("sans jury, le public décide seul et les notes de jury sont refusées", () => {
+  const clock = new Clock();
+  const battle = liveBattle(clock, { jurors: [] });
+  const voters = crowd(4);
+  battle.startRound();
+  performances(battle, clock, voters);
+  battle.openVote();
+  voters.forEach((voter, index) => battle.submitVote(voter, index < 3 ? "A" : "B"));
+  assert.throws(
+    () => battle.submitJuryScore("j1", 0, 10),
+    { code: "NO_JURY", message: "Cette bataille se joue au vote du public seul." },
+  );
+  clock.advance(rules.VOTE_WINDOW_MS);
+  assert.ok(battle.closeVoteIfDue());
+  const result = battle.reveal();
+  assert.deepEqual(result, { winner: "A", publicShareA: 7500, juryShareA: 5000, scoreA: 7500, scoreB: 2500 });
+  const revealed = battle.eventsAfter(0).find((event) => event.type === "ROUND_REVEALED");
+  assert.ok(revealed && parseEvent(revealed));
+  assert.equal(revealed.juryCounted, false);
 });
 
 test("égalité 2 à 2 : manche décisive au vote du public seul, puis fin de la bataille", () => {
@@ -300,6 +321,8 @@ test("événements numérotés 1, 2, 3… sans trou, tous conformes au contrat ;
   const all = battle.eventsAfter(0);
   assert.deepEqual(all.map((e) => e.seq), all.map((_, i) => i + 1));
   for (const event of all) parseEvent(event);
+  const revealed = all.find((event) => event.type === "ROUND_REVEALED");
+  assert.ok(revealed && revealed.juryCounted);
   assert.equal(battle.eventsAfter(5)[0]?.seq, 6);
   assert.equal(battle.eventsAfter(battle.lastSeq).length, 0);
 });
@@ -316,8 +339,11 @@ test("ordre imposé : statut LIVE pour jouer, A avant B, pas de nouvelle manche 
   assert.throws(() => battle.startRound(), { code: "ROUND_IN_PROGRESS" });
 });
 
-test("le jury compte 2 ou 3 personnes différentes", () => {
+test("le jury est facultatif, sinon compte 2 ou 3 personnes différentes", () => {
   const clock = new Clock();
+  assert.doesNotThrow(
+    () => new Battle({ battleId: "b", creators: { A: "a", B: "b" }, jurors: [], finalTierMinSupporters: 1, now: clock.now }),
+  );
   for (const jurors of [["j1"], ["j1", "j2", "j3", "j4"], ["j1", "j1"]]) {
     assert.throws(
       () => new Battle({ battleId: "b", creators: { A: "a", B: "b" }, jurors, finalTierMinSupporters: 1, now: clock.now }),

@@ -1,6 +1,6 @@
 # B-001 — Les comptes : inscription, connexion, sessions, appareils
 
-- **Statut :** En cours (Copilot)
+- **Statut :** Validée par Claude (30 octobre)
 - **Outil :** Copilot
 - **Fichiers autorisés :**
   - `apps/api/src/auth/` (à créer) et `apps/api/migrations/002_comptes.sql` (à créer) ;
@@ -68,4 +68,12 @@ Remplacer l'identité de développement par de vrais comptes. On s'inscrit par *
 - Une seule chose lourde à la fois (le PC a 14 Go). Aucune commande Git.
 
 ## Compte rendu
-_(À remplir par Copilot : ce qui est fait, les tests, les questions.)_
+
+- Comptes par e-mail vérifié, connexion par e-mail ou téléphone, OAuth Google/Facebook vérifié côté serveur, renouvellement rotatif, déconnexion, mot de passe oublié/réinitialisé et consultation de `/moi` implémentés.
+- Migration `002_comptes.sql`, règles pures, dépôts PostgreSQL, contrôleurs et gardes ajoutés. Les directs utilisent désormais les comptes vérifiés ; les commandes de régie exigent le rôle `regie` ou `admin`. Le jeton partagé reste limité au développement.
+- Sécurité : mots de passe Argon2id ; codes et jetons de renouvellement stockés sous forme d’empreintes ; limitation des tentatives et des requêtes d’authentification ; le statut et les rôles sont revérifiés en base à l’authentification.
+- Configuration ajoutée au `.env.example` racine, utilisé par le projet. Aucun secret réel n’a été ajouté.
+- Vérification finale : `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` — compilation réussie, **49 tests réussis, 0 échec, 0 test ignoré**.
+- Point à arbitrer : le point 3 demande à `ConsoleMailer` de journaliser le code, alors que le point 4 interdit explicitement tout code dans les journaux. La règle de sécurité a prévalu : `ConsoleMailer` n’écrit qu’un message générique. Un vrai fournisseur d’e-mail sera nécessaire pour permettre la vérification hors tests.
+
+**Relecture de Claude (30 octobre) :** validée. Sécurité relue dans le code (argon2id, empreintes HMAC, rotation avec révocation de famille, vérification Google et Facebook côté serveur, clé de 32 caractères au moins). Vérifié par Claude : contrats 12/12, serveur 59/59 contre PostgreSQL, application 103 tests, analyse sans problème.

@@ -66,16 +66,16 @@ PHASE 1 — MAQUETTES COMPLÈTES (FAITES PAR LE FONDATEUR AVEC GPT), AVANT TOUT 
 
 
 PHASE 2 — SERVEUR : COMPTES, CONFIANCE ET FONDATIONS
-[ ] 2.1  Connexion par e-mail vérifié, Facebook ou Google (téléphone facultatif, D-028) ; comptes,
+[~] 2.1  Connexion par e-mail vérifié, Facebook ou Google (téléphone facultatif, D-028) ; comptes,
          appareils, rôles (spectateur, créateur, régie, admin ; juré seulement sur invitation)
          Vérif : tests de bout en bout ; une vraie connexion par chacun des trois moyens
-[ ] 2.2  Plafond de comptes par appareil ; ancienneté de 3 jours avant de voter ; e-mails jetables refusés
+[~] 2.2  Plafond de comptes par appareil ; ancienneté de 3 jours avant de voter ; e-mails jetables refusés
          Vérif : tests
 [ ] 2.3  Google Play Integrity vérifié par le serveur
          Vérif : un émulateur ou une application modifiée est refusé, un vrai téléphone est accepté
-[ ] 2.4  Fin de l'identité de développement et du jeton partagé de la régie (D-020)
+[~] 2.4  Fin de l'identité de développement et du jeton partagé de la régie (D-020)
          Vérif : test, sans compte vérifié, aucun vote n'est accepté
-[ ] 2.5  Jury facultatif dans le moteur (D-025) : aucun juré, ou 2 à 3 ; nouvelle migration ;
+[~] 2.5  Jury facultatif dans le moteur (D-025) : aucun juré, ou 2 à 3 ; nouvelle migration ;
          champ « le jury a compté » dans le résultat de manche
          Vérif : tests du moteur et de bout en bout ; la table jury_scores est conservée
 [ ] 2.6  Profils, abonnements, tribus

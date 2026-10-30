@@ -60,16 +60,10 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
 - **Les onglets** Publications · Duels · À propos, et une grille de médias avec le nombre de vues (« ▷ 124 k »).
 - **« Mon profil »** reçoit la même couverture, avec un bouton « Modifier ». Il garde ses onglets de vitrine, badges et votes (F-007).
 
-**5. Un seul profil, deux vues** (précision du fondateur, 30 octobre). C'est le même widget d'en-tête et la même base, avec une vue choisie selon la personne qui regarde :
-- **La vue publique** (un autre membre regarde) :
-  - la couverture, l'avatar, la tribu, les chiffres, « S'abonner » et « Défier » ;
-  - les onglets **Publications · Duels · Vitrine · À propos**. La vitrine montre les coupes et les badges : la gloire se voit.
-- **Ma vue** (je regarde mon propre profil) :
-  - le même en-tête, avec « Modifier » à la place de « S'abonner » ;
-  - les onglets **Publications · Vitrine · Mes votes · Enregistrements** ;
-  - l'accès au portefeuille et aux réglages en haut.
-  - **Mes votes ne sont jamais visibles par les autres.**
-- **Un simple membre** (qui vote sans créer) : pas d'onglet Duels, mais sa vitrine de badges de votant et son flair.
+**5. Un seul profil, deux vues** (précision du fondateur, 30 octobre). **Ne casse rien de l'existant :** le fondateur aime le profil actuel de F-007 et ses onglets. On **ajoute** seulement la couverture, « Modifier » et « Enregistrements ».
+- **Ma vue** (je regarde mon propre profil) : l'en-tête actuel, avec en plus la photo de couverture et « Modifier ». Les onglets actuels sont **gardés tels quels : Ma vitrine · Mes badges · Mes votes · Publications**, et on ajoute **Enregistrements** à la fin. Le portefeuille reste en haut à droite.
+- **La vue publique** (quelqu'un visite un profil) : le même en-tête avec la couverture, puis « S'abonner » et « Défier ». Les onglets **Vitrine · Badges · Publications · Duels · À propos** : les visiteurs voient la gloire (coupes et badges). **Mes votes n'apparaît jamais dans la vue publique.**
+- **Un simple membre** (qui vote sans créer) : pas d'onglet Duels, mais sa vitrine et ses badges de votant, et son flair.
 
 ## Vérification
 - `flutter analyze` sans problème, puis `flutter test --concurrency=1`. Jamais `flutter run`.

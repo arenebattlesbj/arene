@@ -1,6 +1,12 @@
 # Qui fait quoi
 
-## Code Flutter (en cours) : Copilot code, Claude relit, le fondateur valide
+## Backend (en cours) : plan dans docs/backend/plan.md (D-034)
+
+| Ordre | Fiche | Contenu | Outil |
+|---|---|---|---|
+| 1 | [B-001](B-001-comptes.md) | Comptes : inscription par e-mail vérifié, Google, Facebook, sessions, appareils, rôles ; directs branchés sur les vrais comptes | Copilot |
+
+## Code Flutter (front fini le 30 octobre) : Copilot code, Claude relit, le fondateur valide
 
 | Ordre | Fiche | Contenu | Outil |
 |---|---|---|---|

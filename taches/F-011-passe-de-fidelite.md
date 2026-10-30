@@ -1,6 +1,6 @@
 # F-011 — Passe de fidélité visuelle sur les écrans déjà faits
 
-- **Statut :** En cours (Copilot)
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Fichiers autorisés :** les dossiers `presentation/` de **toutes** les fonctionnalités (`apps/mobile/lib/features/*/presentation/`), `apps/mobile/lib/core/design/` et `apps/mobile/lib/core/widgets/`, plus `apps/mobile/test/`. Changer l'échelle dans le système de design touche tous les écrans : corrige tout débordement où qu'il apparaisse. Pas de changement de règle ni de domaine : seulement le rendu.
 - **À lire :** AGENTS.md (« Les maquettes et le code Flutter ») et `docs/maquette/relecture-planches.md`.
@@ -110,3 +110,16 @@ Ajoute un golden `fil-duels.png` (un duel en plein écran dans le fil) et un tes
 **Seconde relecture de Claude, lot 1 (30 octobre) :** validé. Les écrans de duel sont en plein écran, fidèles à la planche 2 : barre avec le logo, carte « Duel en cours », grands médias sur la moitié de l'écran, VS à cheval, noms posés sur les médias, grand bouton. Pour les lots suivants, vérifie encore la taille des textes : ils restent un peu plus petits que sur les maquettes.
 
 **4. Le logo officiel (30 octobre).** Le fondateur a fourni le vrai logo, préparé par Claude dans `assets/images/logo/arene-logo.webp` (lettres blanches et couronne orange en 3D, fond transparent). `AreneLogo` doit **afficher cette image** à la place du logo dessiné en code, à la même taille, avec une légère lueur orange derrière la couronne en grand format (lancement, connexion). Déclare le dossier `assets/images/logo/` dans `pubspec.yaml`, ajoute le chemin à `AreneImages`, et régénère tous les goldens où le logo apparaît. À faire avec le lot 4 (lancement, connexion), ou dès le lot 2 si c'est plus simple.
+
+### Lot 2 — Verdict et cérémonie
+
+- **Différences repérées avant correction — Heure du Verdict :** en-tête logo/retour/options absent, trophée et bannière plus petits que la référence, titre du bandeau trop serré, bilan de flair isolé au bas de l’écran ; la maquette montre quatre duels alors que le dépôt simulé en fournit trois.
+- **Corrections — Heure du Verdict :** ajout de l’en-tête, agrandissement du trophée et de la bannière, titre remis à 22 px, bilan replacé sous les duels. Les trois verdicts disponibles sont affichés, sans inventer un quatrième.
+- **Différences repérées avant correction — Voix décisive :** en-tête absent ; le badge était seul, sans grand visuel du gagnant ; dimensions du badge et présence visuelle du vainqueur insuffisantes.
+- **Corrections — Voix décisive :** ajout de l’en-tête, grande zone héro avec `DuelMedia` en attente des photos, badge agrandi et étiquette « Voix décisive ». L’action de partage reste présente.
+- **Différences repérées avant correction — Cérémonie :** titre « La cérémonie » absent à l’étape des nominés, portraits de démonstration et avatars du Jury du Peuple trop petits, titre du gagnant trop discret et visuel du verdict trop court.
+- **Corrections — Cérémonie :** ajout du retour et du titre sur l’écran des nominés, avatars du jury agrandis, titre de révélation et média renforcés. La hauteur du média s’adapte aux écrans plus courts pour éviter les débordements.
+- **Taille des textes vérifiée par test :** titre 22 px, texte secondaire courant 15 px, libellé important 17 px, sous-titre 18 px, petite mention 13 px ; titre du moment de révélation 44 px.
+- **Différences visuelles restantes :** les photos réelles sont remplacées par les initiales et dégradés de `DuelMedia`. La référence de l’Heure du Verdict comporte un duel de plus que les trois verdicts simulés. Pendant l’ombre, les deux cartes de finalistes restent visibles et assombries pour conserver le geste de maintien sur un candidat ; la maquette montre des silhouettes.
+- **Goldens :** les cinq captures `verdict-heure.png`, `voix-decisive.png`, `ceremonie-nomines.png`, `ceremonie-ombre.png` et `ceremonie-boum.png` ont été régénérées en 390 × 844 et comparées à leurs références.
+- **Vérifications :** `flutter analyze` réussi ; `flutter test --concurrency=1` réussi (73 tests). Aucun changement aux règles du vote ; aucun `flutter run` ni hot reload.

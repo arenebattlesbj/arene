@@ -1,6 +1,6 @@
 # F-011 — Passe de fidélité visuelle sur les écrans déjà faits
 
-- **Statut :** À relire
+- **Statut :** Lot 2 à reprendre : mise en scène de cinéma (relecture de Claude ci-dessous)
 - **Outil :** Copilot
 - **Fichiers autorisés :** les dossiers `presentation/` de **toutes** les fonctionnalités (`apps/mobile/lib/features/*/presentation/`), `apps/mobile/lib/core/design/` et `apps/mobile/lib/core/widgets/`, plus `apps/mobile/test/`. Changer l'échelle dans le système de design touche tous les écrans : corrige tout débordement où qu'il apparaisse. Pas de changement de règle ni de domaine : seulement le rendu.
 - **À lire :** AGENTS.md (« Les maquettes et le code Flutter ») et `docs/maquette/relecture-planches.md`.
@@ -123,3 +123,29 @@ Ajoute un golden `fil-duels.png` (un duel en plein écran dans le fil) et un tes
 - **Différences visuelles restantes :** les photos réelles sont remplacées par les initiales et dégradés de `DuelMedia`. La référence de l’Heure du Verdict comporte un duel de plus que les trois verdicts simulés. Pendant l’ombre, les deux cartes de finalistes restent visibles et assombries pour conserver le geste de maintien sur un candidat ; la maquette montre des silhouettes.
 - **Goldens :** les cinq captures `verdict-heure.png`, `voix-decisive.png`, `ceremonie-nomines.png`, `ceremonie-ombre.png` et `ceremonie-boum.png` ont été régénérées en 390 × 844 et comparées à leurs références.
 - **Vérifications :** `flutter analyze` réussi ; `flutter test --concurrency=1` réussi (73 tests). Aucun changement aux règles du vote ; aucun `flutter run` ni hot reload.
+
+## Relecture de Claude, lot 2 (30 octobre)
+Les corrections vont dans le bon sens, mais **la cérémonie n'a pas encore l'effet cinéma** des images jointes. C'est le moment le plus fort de l'application : il mérite des tailles de cinéma, pas des tailles d'interface.
+
+1. **Dans l'ombre** (`p3-04-ceremonie-ombre.png`)
+   - L'écran entier est une **scène noire**, plus des cartes.
+   - Les deux candidats deviennent des **silhouettes** : leur `DuelMedia`, plein cadre, est assombri presque au noir (`ColorFilter`), avec seulement un fin liseré de lumière sur les contours.
+   - Un **faisceau doré** descend d'en haut (un dégradé en cône, avec un peu de brume) sur le candidat que la `CeremonyTimeline` éclaire, et il se déplace avec elle.
+   - Là où le doigt est posé, un **point de lumière dorée** pulse.
+   - « Garde le doigt sur ton favori » en grand (26 px), au centre.
+2. **Le boum** (`p3-05-ceremonie-verdict.png`)
+   - Le média du gagnant **remplit tout l'écran**, avec un dégradé sombre en bas.
+   - Par-dessus : l'éclair doré, puis le nom en **lettres d'or géantes (64 px) avec une lueur**, la pilule orange « Réaction en direct », puis « Il a manqué 214 voix à Zenith » en 20 px.
+   - Des confettis dorés sur tout l'écran, et le bouton « Continuer » en bas.
+3. **La voix décisive** (`p2-08-voix-decisive.png`)
+   - En haut, la couronne `AreneImages` avec sa lueur or.
+   - « Nova gagne » en 30 px (le nom en couleur de son camp), « avec 214 voix d'avance ! » en 22 px, puis « Ta voix a tenu. » en 18 px.
+   - Une **grande carte média du gagnant** (environ 40 % de l'écran), avec le contour de son camp. Dessous, la pilule « Voix décisive » avec l'icône du badge.
+   - Le bouton **vert** « Partager sur WhatsApp » (`AreneColors.success`), avec l'icône de partage.
+4. **L'Heure du Verdict** (`p2-07-heure-du-verdict.png`)
+   - Une bannière plus haute : trophée de 96 px et titre de 26 px.
+   - Des lignes de duel plus hautes (64 px), avec l'avatar rond du gagnant (40 px) à gauche.
+5. **Les nominés** (`p3-03-ceremonie-nomines.png`)
+   - Des médias plus hauts, environ 50 % de l'écran, et des avatars du Jury du Peuple de 36 px.
+
+Régénère les 5 goldens. Pose chacun à côté de son image, à la même hauteur, avant de rendre.

@@ -1,6 +1,6 @@
 # F-013 — Les publications (D-031) et les profils avec photo de couverture
 
-- **Statut :** À faire (après F-011)
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Fichiers autorisés :**
   - `apps/mobile/lib/features/posts/` (à créer) ;
@@ -67,6 +67,11 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
   - **Les onglets, le contenu d'abord comme sur les autres réseaux : Publications · Duels · Badges · Vitrine · À propos.**
   - **Mes votes n'apparaît jamais dans la vue publique.**
 - **Un simple membre** (qui vote sans créer) : pas d'onglet Duels, mais sa vitrine et ses badges de votant, et son flair.
+
+**6. Ne pas ressembler à Instagram** (demande du fondateur) :
+- l'anneau des stories est **orange uni** (avec une légère lueur), jamais un dégradé rose-violet ;
+- l'icône de partage est une **flèche**, jamais un avion en papier ;
+- en haut de l'accueil, toujours le logo ARÈNE couronné, jamais une écriture manuscrite.
 
 ## Vérification
 - `flutter analyze` sans problème, puis `flutter test --concurrency=1`. Jamais `flutter run`.

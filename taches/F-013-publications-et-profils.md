@@ -10,7 +10,7 @@
   - `apps/mobile/lib/core/widgets/` (nouveaux composants seulement) ;
   - `apps/mobile/lib/app/router.dart` (ajout des routes) ;
   - `apps/mobile/test/`.
-- **Images à joindre dans la discussion :** `__Maquette__/ecrans/o1-03-accueil.png`, `o1-04-profil-createur.png`, `o2-03-creer-publication.png`, `o2-09-details-publication.png`, `o3-04-commentaires.png`, `o2-12-createur-detail.png`. Reproduis-les **à la lettre**, avec les règles d'Arène.
+- **Images à joindre dans la discussion :** `__Maquette__/ecrans/o1-03-accueil.png`, `o1-04-profil-createur.png`, `o2-03-creer-publication.png`, `o2-09-details-publication.png`, `o3-04-commentaires.png`, `o2-12-createur-detail.png`, `o2-01-accueil.png` (stories et publication avec « Suivre ») et `o2-07-profil-createur.png`. Reproduis-les **à la lettre**, avec les règles d'Arène.
 - **À lire :** AGENTS.md, et D-031 dans `docs/decisions.md` (les publications libres).
 
 ## Objectif
@@ -18,14 +18,26 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
 
 ## Contenu attendu
 
-**1. La carte de publication** dans le fil (`o1-03-accueil.png`)
-- **En haut :** l'avatar, le nom, l'emblème d'Arène, « il y a 2 h » et le menu « ⋮ ».
+**0. Les stories** en haut de l'accueil (`o2-01-accueil.png`), demandées par le fondateur
+- **La rangée horizontale**, sous les onglets Pour toi · Tendances · Suivis : d'abord « Mon story » (mon avatar avec un petit + orange), puis les créateurs suivis.
+- **Chaque cercle** a un anneau orange dégradé s'il y a une story non vue, gris si elle est déjà vue, et le pseudo en dessous.
+- **Toucher un cercle** ouvre la visionneuse en plein écran :
+  - des barres de progression en haut, une par élément, 5 s chacune ;
+  - toucher à droite passe au suivant, à gauche revient en arrière, garder le doigt met en pause ;
+  - glisser vers le bas ferme.
+- **Une story dure 24 h.** On peut y répondre par une réaction rapide, sans discussion libre.
+- **« Mon story »** ouvre la création, en photo ou en vidéo, comme le bouton + avec l'onglet Publication.
+
+**1. La carte de publication** dans le fil (`o1-03-accueil.png`, `o2-01-accueil.png`)
+- **En haut :** l'avatar, le nom, l'emblème d'Arène, « il y a 2 h », le bouton **« Suivre »** (si on ne suit pas encore) et le menu « ⋮ ».
 - **Le texte**, puis le média en grand, aux coins arrondis.
 - **En bas :** J'aime (le compteur grandit au toucher, le cœur se remplit), Commentaires (avec le nombre) et Partager.
 - **Pour un créateur**, le bouton « Rejoindre sa tribu », et « Défier » dans le menu « ⋮ ».
 
 **2. Le détail d'une publication et les commentaires** (`o2-09-details-publication.png`, `o3-04-commentaires.png`)
-- Le média en grand, le texte et les mots-clés (« #mode #style »).
+- **Le média en grand.** S'il y en a plusieurs, on les fait défiler à l'horizontale avec l'indicateur « 1/3 » en haut à droite.
+- **La barre d'actions :** J'aime, Commentaires, Partager et, à droite, **Enregistrer** (un signet, qui range la publication dans « Mes enregistrements » du profil).
+- Le texte et les mots-clés en orange (« #mode #style #afrique »).
 - La liste des commentaires : l'avatar, le nom, l'heure, le texte, J'aime et « Répondre ».
 - En bas, le champ « Écrire un commentaire… » avec le bouton d'envoi orange.
 - Le menu d'un commentaire permet de le signaler.
@@ -51,10 +63,12 @@ Les créateurs parlent à leurs fans comme sur Facebook : une vidéo, une photo 
 - `flutter analyze` sans problème, puis `flutter test --concurrency=1`. Jamais `flutter run`.
 - **Tests :**
   - J'aime et retirer son J'aime ;
+  - Enregistrer, puis retrouver la publication enregistrée ;
+  - une story vue change d'anneau ; toucher à droite passe à la suivante ;
   - un commentaire ajouté apparaît ;
   - « Publier » est impossible sans texte ni média ;
   - « S'abonner » devient « Abonné ».
-- **Goldens à 390 × 844**, dans `test/goldens/` : `publication-fil.png`, `publication-detail.png`, `publier.png`, `profil-createur.png` (à régénérer) et `mon-profil.png`.
+- **Goldens à 390 × 844**, dans `test/goldens/` : `stories.png` (l'accueil avec la rangée de stories), `story-visionneuse.png`, `publication-fil.png`, `publication-detail.png`, `publier.png`, `profil-createur.png` (à régénérer) et `mon-profil.png`.
 
 ## Compte rendu
 _(À remplir par Copilot, avec les différences qui restent avec les images.)_

@@ -247,4 +247,5 @@ Un jury qui pèse 50 % contredit la promesse « le réseau social où le public 
 - Les créateurs, et tout membre, peuvent publier librement : une vidéo, une photo ou un simple texte, sans vote. Par exemple, un créateur qui dit à ses fans : « Ce n'est pas encore fini, on prépare du lourd ! ».
 - Une publication porte J'aime, Commenter et Partager (dont WhatsApp). Pour un créateur, elle porte aussi « Rejoindre sa tribu ». « Défier » devient une action en plus, pas obligatoire.
 - Le bouton + propose trois choix : Publication, Duel, Répondre à un défi.
+- **Les stories** (ajout du 30 octobre) : une rangée en haut de l'accueil (« Mon story », puis les créateurs suivis), des photos et vidéos qui durent 24 h, une visionneuse plein écran, et des réponses par réaction rapide seulement. Une publication peut contenir plusieurs photos, et on peut l'enregistrer.
 - Le vote reste le cœur par le mélange du fil (F-012) : les publications libres sont entourées de duels, de défis et de pronostics. Elles suivent les mêmes règles que le reste : modération avant mise en ligne, jamais de contenu sur le physique d'une personne pour un vote, D-013.

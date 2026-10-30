@@ -1,6 +1,6 @@
 # F-011 — Passe de fidélité visuelle sur les écrans déjà faits
 
-- **Statut :** Lot 1 validé par Claude (30 octobre) ; lots 2 à 4 à faire
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Fichiers autorisés :** les dossiers `presentation/` de **toutes** les fonctionnalités (`apps/mobile/lib/features/*/presentation/`), `apps/mobile/lib/core/design/` et `apps/mobile/lib/core/widgets/`, plus `apps/mobile/test/`. Changer l'échelle dans le système de design touche tous les écrans : corrige tout débordement où qu'il apparaisse. Pas de changement de règle ni de domaine : seulement le rendu.
 - **À lire :** AGENTS.md (« Les maquettes et le code Flutter ») et `docs/maquette/relecture-planches.md`.
@@ -108,3 +108,5 @@ Ajoute un golden `fil-duels.png` (un duel en plein écran dans le fil) et un tes
 - **Vote** — Aucune règle ni logique métier du vote n’a été modifiée.
 
 **Seconde relecture de Claude, lot 1 (30 octobre) :** validé. Les écrans de duel sont en plein écran, fidèles à la planche 2 : barre avec le logo, carte « Duel en cours », grands médias sur la moitié de l'écran, VS à cheval, noms posés sur les médias, grand bouton. Pour les lots suivants, vérifie encore la taille des textes : ils restent un peu plus petits que sur les maquettes.
+
+**4. Le logo officiel (30 octobre).** Le fondateur a fourni le vrai logo, préparé par Claude dans `assets/images/logo/arene-logo.webp` (lettres blanches et couronne orange en 3D, fond transparent). `AreneLogo` doit **afficher cette image** à la place du logo dessiné en code, à la même taille, avec une légère lueur orange derrière la couronne en grand format (lancement, connexion). Déclare le dossier `assets/images/logo/` dans `pubspec.yaml`, ajoute le chemin à `AreneImages`, et régénère tous les goldens où le logo apparaît. À faire avec le lot 4 (lancement, connexion), ou dès le lot 2 si c'est plus simple.

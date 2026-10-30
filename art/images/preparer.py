@@ -72,6 +72,25 @@ def recadrer(rgba: Image.Image, taille: int) -> Image.Image:
     return carre.resize((taille, taille), Image.LANCZOS)
 
 
+def preparer_logo(source: Path, cible: Path) -> None:
+    """Logo : ne garde que les lettres claires et la couronne colorée ; les taches sombres du fond disparaissent."""
+    rgba = np.asarray(Image.open(source).convert("RGBA")).astype(float) / 255
+    rgb, alpha = rgba[..., :3], rgba[..., 3]
+    v = rgb.max(axis=2)
+    s = np.where(v > 0, (v - rgb.min(axis=2)) / np.maximum(v, 1e-6), 0)
+    garde = (v > 0.55) | ((s > 0.45) & (v > 0.30))
+    masque = Image.fromarray((garde * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1.2))
+    a = alpha * np.asarray(masque) / 255
+    image = Image.fromarray(np.dstack([rgb * 255, a * 255]).astype(np.uint8), "RGBA")
+    boite = image.getchannel("A").point(lambda x: 255 if x > 40 else 0).getbbox()
+    image = image.crop(boite)
+    marge = int(image.height * 0.08)
+    cadre = Image.new("RGBA", (image.width + 2 * marge, image.height + 2 * marge), (0, 0, 0, 0))
+    cadre.paste(image, (marge, marge))
+    cadre.thumbnail((1200, 1200), Image.LANCZOS)
+    cadre.save(cible, "WEBP", quality=92, method=6)
+
+
 def main() -> None:
     for planche, (cols, rangs, noms, dossier, taille) in PLANCHES.items():
         image = Image.open(SOURCE / f"{planche}.png").convert("RGB")
@@ -117,6 +136,9 @@ def main() -> None:
     print("fonds : 2 images → assets/images/fonds/")
 
     (CIBLE / "logo").mkdir(parents=True, exist_ok=True)
+    if (SOURCE / "arene-logo.png").exists():
+        preparer_logo(SOURCE / "arene-logo.png", CIBLE / "logo" / "arene-logo.webp")
+        print("logo : assets/images/logo/arene-logo.webp")
     Image.open(SOURCE / "arene-icone-app.png").convert("RGB").resize((1024, 1024), Image.LANCZOS).save(CIBLE / "logo" / "icone-app.png")
     print("icône de l'application : assets/images/logo/icone-app.png (1024 × 1024)")
 

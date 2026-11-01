@@ -1,24 +1,35 @@
 import "reflect-metadata";
 import type { ArenaEvent, OfficialEvent } from "@arene/contracts";
-import type { INestApplication } from "@nestjs/common";
+import { NotFoundException, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { SignJWT } from "jose";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import pg from "pg";
 import { io, type Socket } from "socket.io-client";
 import { AppModule, configureApp } from "../app.module.ts";
+import { CLOCK } from "../clock.ts";
+import { CONFIG } from "../config.ts";
 import type { AppConfig } from "../config.ts";
 import { createPool, migrate } from "../db/database.ts";
 import { BattlesService } from "./battles.service.ts";
+import { DuelsRepository } from "../duels/duels.repository.ts";
+import { DuelsService } from "../duels/duels.service.ts";
+import { GloryService } from "../glory/glory.service.ts";
+import { MediaRepository } from "../media/media.repository.ts";
+import { SeasonsService } from "../seasons/seasons.service.ts";
+import { VerdictRepository } from "../verdict/verdict.repository.ts";
+import { VerdictService } from "../verdict/verdict.service.ts";
+import { NotificationsService } from "../notifications/push-sender.ts";
 import * as rules from "./rules.ts";
 
 // Bout en bout contre un vrai PostgreSQL, dans un schéma jetable. Exemple :
 // DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test
 const databaseUrl = process.env.DATABASE_URL_TEST;
 let TOKEN = "";
+let REGIE_USER_ID = "";
 const DAY = 24 * 3600 * 1000;
 const JWT_SECRET_FOR_TESTS = "arene-test-secret-0123456789abcdef";
 
@@ -29,6 +40,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
   let clock = Date.parse("2026-11-01T18:00:00Z");
   let app: INestApplication;
   let service: BattlesService;
+  let verdictService: VerdictService;
   let url = "";
   const sockets: Socket[] = [];
 
@@ -39,6 +51,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
       "insert into users (email, email_verified_at, pseudo) values ('regie@example.test', now(), 'RegieE2e') returning id",
     );
     const regieUserId = regieUser.rows[0]!.id;
+    REGIE_USER_ID = regieUserId;
     await db.query("insert into user_roles (user_id, role) values ($1, 'regie')", [regieUserId]);
     await db.query("insert into devices (user_id, device_key, platform) values ($1, 'regie-device', 'web')", [regieUserId]);
     TOKEN = await new SignJWT({
@@ -57,6 +70,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
       port: 0,
       databaseUrl: databaseUrl ?? "",
       databaseSchema: schema,
+      redisUrl: "redis://localhost:6379",
       regieToken: "regie-test",
       devIdentity: true,
       tickMs: 0,
@@ -72,6 +86,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     await app.listen(0);
     url = `http://localhost:${(app.getHttpServer().address() as AddressInfo).port}`;
     service = app.get(BattlesService);
+    verdictService = app.get(VerdictService);
   });
 
   after(async () => {
@@ -86,6 +101,12 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (token) headers.authorization = `Bearer ${token}`;
     return fetch(url + path, { method: "POST", headers, body: JSON.stringify(body ?? {}) });
+  }
+
+  function regieGet(path: string, token: string | null = TOKEN): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (token) headers.authorization = `Bearer ${token}`;
+    return fetch(url + path, { headers });
   }
 
   async function ok(response: Promise<Response>): Promise<Response> {
@@ -112,7 +133,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
   }
 
   async function newBattle(): Promise<string> {
-    const res = await ok(regie("/battles", { creatorA: "crea-a", creatorB: "crea-b", jurors: ["j1", "j2"], finalTierMinSupporters: 3 }));
+    const res = await ok(regie("/battles", { creatorA: "crea-a", creatorB: "crea-b", specialEvent: true, jurors: ["j1", "j2"], finalTierMinSupporters: 3 }));
     return ((await res.json()) as { id: string }).id;
   }
 
@@ -166,6 +187,17 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     const stored = (await db.query<{ event: OfficialEvent }>("select event from battle_events where battle_id = $1 order by seq", [id])).rows.map(
       (r) => r.event,
     );
+    assert.equal(stored[0]?.type, "BATTLE_CONFIGURED");
+    if (stored[0]?.type === "BATTLE_CONFIGURED") {
+      assert.deepEqual(
+        {
+          specialEvent: stored[0].specialEvent,
+          publicWeightPercent: stored[0].publicWeightPercent,
+          juryWeightPercent: stored[0].juryWeightPercent,
+        },
+        { specialEvent: true, publicWeightPercent: 50, juryWeightPercent: 50 },
+      );
+    }
     assert.deepEqual(
       stored.map((e) => e.seq),
       stored.map((_, i) => i + 1),
@@ -225,7 +257,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
   });
 
   it("une bataille sans jury se joue au vote public seul de bout en bout", async () => {
-    const created = await ok(regie("/battles", { creatorA: "crea-a", creatorB: "crea-b", finalTierMinSupporters: 3 }));
+    const created = await ok(regie("/battles", { creatorA: "crea-a", creatorB: "crea-b", specialEvent: false, finalTierMinSupporters: 3 }));
     const id = ((await created.json()) as { id: string }).id;
     const storedBattle = await db.query<{ jurors: string[] }>("select jurors from battles where id = $1", [id]);
     assert.deepEqual(storedBattle.rows[0]?.jurors, []);
@@ -244,6 +276,20 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     await service.tick();
     const reveal = await ok(regie(`/battles/${id}/reveal`));
     assert.equal(((await reveal.json()) as { winner: string }).winner, "A");
+    const configuration = await db.query<{ event: OfficialEvent }>(
+      "select event from battle_events where battle_id = $1 and type = 'BATTLE_CONFIGURED'",
+      [id],
+    );
+    const configured = configuration.rows[0]?.event;
+    assert.ok(configured?.type === "BATTLE_CONFIGURED");
+    assert.deepEqual(
+      {
+        specialEvent: configured.specialEvent,
+        publicWeightPercent: configured.publicWeightPercent,
+        juryWeightPercent: configured.juryWeightPercent,
+      },
+      { specialEvent: false, publicWeightPercent: 100, juryWeightPercent: 0 },
+    );
     const events = await db.query<{ event: OfficialEvent }>(
       "select event from battle_events where battle_id = $1 and type = 'ROUND_REVEALED'",
       [id],
@@ -253,11 +299,55 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.equal(revealed.juryCounted, false);
   });
 
+  it("un blocage réciproque refuse les nouvelles actions du direct sans ajouter de voix", async () => {
+    const createUser = async (label: string) => {
+      const suffix = randomUUID();
+      const result = await db.query<{ id: string }>(
+        "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+        [`${label.toLowerCase()}-${suffix}@example.test`, `${label}${suffix.slice(0, 8)}`],
+      );
+      return result.rows[0]!.id;
+    };
+    const creatorAId = await createUser("BlockCreatorA");
+    const creatorBId = await createUser("BlockCreatorB");
+    const viewerId = await createUser("BlockedViewer");
+    const id = await service.create({
+      creators: { A: creatorAId, B: creatorBId },
+      jurors: [],
+      specialEvent: false,
+      finalTierMinSupporters: 10,
+    });
+    await service.openPreparation(id);
+    await service.start(id);
+    await service.startRound(id);
+    await db.query("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [viewerId, creatorAId]);
+
+    const { socket } = await phone(viewerId, randomUUID());
+    assert.deepEqual(await send(socket, "battle:join", { battleId: id, lastSeq: 0 }), {
+      ok: false,
+      reason: "UNKNOWN_BATTLE",
+    });
+    const voter = {
+      userId: viewerId,
+      deviceId: randomUUID(),
+      accountVerified: true,
+      accountCreatedAt: new Date(clock - 10 * DAY),
+    };
+    await assert.rejects(service.markWatching(id, voter, "A"), NotFoundException);
+    await assert.rejects(service.submitVote(id, voter, "A"), NotFoundException);
+    await assert.rejects(service.drum(id, viewerId, "A"), NotFoundException);
+
+    const votes = await db.query("select 1 from votes where battle_id = $1", [id]);
+    assert.equal(votes.rowCount, 0);
+    socket.disconnect();
+  });
+
   it("refuse la création avec un seul juré", async () => {
     const response = await regie("/battles", {
       creatorA: "crea-a",
       creatorB: "crea-b",
       jurors: ["j1"],
+      specialEvent: true,
       finalTierMinSupporters: 3,
     });
     assert.equal(response.status, 400);
@@ -270,10 +360,453 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.equal((await regie(`/battles/${id}/preparation`, {}, "regie-test")).status, 401);
     assert.equal((await regie("/battles/inconnue/preparation")).status, 404);
     assert.equal((await regie(`/battles/${id}/performances`, { side: "C" })).status, 400);
-    assert.equal((await regie("/battles", { creatorA: "a", creatorB: "b", jurors: ["j1"], finalTierMinSupporters: 3 })).status, 400);
+    assert.equal((await regie("/battles", { creatorA: "a", creatorB: "b", specialEvent: true, jurors: ["j1"], finalTierMinSupporters: 3 })).status, 400);
 
     const stranger = await phone("u20", "d20");
     assert.deepEqual(await send(stranger.socket, "battle:vote", { battleId: id, side: "A" }), { accepted: false, reason: "NOT_JOINED" });
     assert.deepEqual(await send(stranger.socket, "battle:join", { battleId: "inconnue", lastSeq: 0 }), { ok: false, reason: "UNKNOWN_BATTLE" });
+  });
+
+  it("la régie lit l’état opérationnel sans exposer de décompte de votes", async () => {
+    const id = await newBattle();
+    const response = await ok(regieGet("/battles"));
+    const battles = (await response.json()) as Array<Record<string, unknown>>;
+    const battle = battles.find((entry) => entry.id === id);
+    assert.ok(battle);
+    assert.equal(battle.status, "SCHEDULED");
+    assert.equal(typeof battle.lastSeq, "number");
+    assert.ok(!("votesA" in battle));
+    assert.ok(!("votesB" in battle));
+    assert.equal((await regieGet("/battles", null)).status, 401);
+  });
+
+  it("envoie un cadeau de l’inventaire une seule fois, même lors de requêtes concurrentes", async () => {
+    const id = await newBattle();
+    await ok(regie(`/battles/${id}/preparation`));
+    await ok(regie(`/battles/${id}/start`));
+    await db.query(
+      `insert into wallet_gift_inventory (user_id, gift_id, quantity)
+       values ($1, 'tambour', 2)
+       on conflict (user_id, gift_id) do update set quantity = excluded.quantity`,
+      [REGIE_USER_ID],
+    );
+    const path = `/battles/${id}/gifts/send`;
+    const body = { giftId: "tambour", side: "A", idempotencyKey: "gift-concurrent-0001" };
+    const responses = await Promise.all([regie(path, body), regie(path, body)]);
+    for (const response of responses) assert.equal(response.status, 201, await response.clone().text());
+    const receipts = await Promise.all(
+      responses.map((response) =>
+        response.json() as Promise<{
+          transaction: { id: string; operation: string; creditDelta: number; amountFcfa: number };
+          replay: boolean;
+          energyGain: number;
+          eventSeq: number;
+        }>,
+      ),
+    );
+    assert.deepEqual(receipts.map((receipt) => receipt.replay).sort(), [false, true]);
+    assert.equal(receipts[0]?.transaction.id, receipts[1]?.transaction.id);
+    assert.equal(receipts[0]?.transaction.operation, "gift_send");
+    assert.equal(receipts[0]?.transaction.creditDelta, 0);
+    assert.equal(receipts[0]?.transaction.amountFcfa, 0);
+    assert.equal(receipts[0]?.energyGain, 5);
+    assert.equal(receipts[0]?.eventSeq, receipts[1]?.eventSeq);
+
+    const inventory = await db.query<{ quantity: number }>(
+      "select quantity from wallet_gift_inventory where user_id = $1 and gift_id = 'tambour'",
+      [REGIE_USER_ID],
+    );
+    assert.equal(inventory.rows[0]?.quantity, 1);
+    const sends = await db.query<{ side: string; energy_gain: number; event_seq: number }>(
+      "select side, energy_gain, event_seq from battle_gift_sends where battle_id = $1",
+      [id],
+    );
+    assert.deepEqual(sends.rows, [{ side: "A", energy_gain: 5, event_seq: receipts[0]?.eventSeq }]);
+    const giftEvent = await db.query<{ event: OfficialEvent }>(
+      "select event from battle_events where battle_id = $1 and type = 'GIFT_CONFIRMED'",
+      [id],
+    );
+    assert.equal(giftEvent.rows.length, 1);
+    assert.equal(giftEvent.rows[0]?.event.type, "GIFT_CONFIRMED");
+    if (giftEvent.rows[0]?.event.type === "GIFT_CONFIRMED") {
+      assert.equal(giftEvent.rows[0].event.donorName, "RegieE2e");
+      assert.equal(giftEvent.rows[0].event.side, "A");
+    }
+    const energy = await db.query<{ energy_a: number; energy_b: number }>(
+      "select energy_a::int as energy_a, energy_b::int as energy_b from battles where id = $1",
+      [id],
+    );
+    assert.deepEqual(energy.rows[0], { energy_a: 5, energy_b: 0 });
+
+    const mismatch = await regie(path, { ...body, side: "B" });
+    assert.equal(mismatch.status, 409);
+    const noInventory = await regie(path, {
+      giftId: "flamme",
+      side: "B",
+      idempotencyKey: "gift-empty-inventory",
+    });
+    assert.equal(noInventory.status, 409);
+    const stillOne = await db.query<{ quantity: number }>(
+      "select quantity from wallet_gift_inventory where user_id = $1 and gift_id = 'tambour'",
+      [REGIE_USER_ID],
+    );
+    assert.equal(stillOne.rows[0]?.quantity, 1);
+
+    const scheduled = await newBattle();
+    await db.query(
+      `insert into wallet_gift_inventory (user_id, gift_id, quantity)
+       values ($1, 'flamme', 1)
+       on conflict (user_id, gift_id) do update set quantity = wallet_gift_inventory.quantity + 1`,
+      [REGIE_USER_ID],
+    );
+    const inactive = await regie(`/battles/${scheduled}/gifts/send`, {
+      giftId: "flamme",
+      side: "A",
+      idempotencyKey: "gift-inactive-battle",
+    });
+    assert.equal(inactive.status, 409);
+    const untouched = await db.query<{ quantity: number }>(
+      "select quantity from wallet_gift_inventory where user_id = $1 and gift_id = 'flamme'",
+      [REGIE_USER_ID],
+    );
+    assert.equal(untouched.rows[0]?.quantity, 1);
+  });
+
+  it("annule inventaire, journal, énergie et événement si l’écriture du cadeau échoue", async () => {
+    const id = await newBattle();
+    await ok(regie(`/battles/${id}/preparation`));
+    await ok(regie(`/battles/${id}/start`));
+    await db.query(
+      `insert into wallet_gift_inventory (user_id, gift_id, quantity)
+       values ($1, 'tambour', 1)
+       on conflict (user_id, gift_id) do update set quantity = excluded.quantity`,
+      [REGIE_USER_ID],
+    );
+    const trigger = "test_fail_gift_energy";
+    await db.query(`
+      create function ${trigger}() returns trigger language plpgsql as $$
+      begin
+        if new.energy_a <> old.energy_a then raise exception 'test failure'; end if;
+        return new;
+      end
+      $$`);
+    await db.query(`create trigger ${trigger} before update of energy_a on battles for each row execute function ${trigger}()`);
+    const path = `/battles/${id}/gifts/send`;
+    const body = { giftId: "tambour", side: "A", idempotencyKey: "gift-rollback-0001" };
+    const failed = await regie(path, body);
+    assert.equal(failed.status, 503);
+    const rolledBack = await db.query<{ quantity: number }>(
+      "select quantity from wallet_gift_inventory where user_id = $1 and gift_id = 'tambour'",
+      [REGIE_USER_ID],
+    );
+    assert.equal(rolledBack.rows[0]?.quantity, 1);
+    assert.equal(
+      (await db.query("select 1 from wallet_ledger where user_id = $1 and idempotency_key = $2", [REGIE_USER_ID, body.idempotencyKey])).rowCount,
+      0,
+    );
+    assert.equal((await db.query("select 1 from battle_gift_sends where battle_id = $1", [id])).rowCount, 0);
+    assert.equal((await db.query("select 1 from battle_events where battle_id = $1 and type = 'GIFT_CONFIRMED'", [id])).rowCount, 0);
+    assert.equal(
+      (await db.query("select energy_a::int as energy_a from battles where id = $1", [id])).rows[0]?.energy_a,
+      0,
+    );
+
+    await db.query(`drop trigger ${trigger} on battles`);
+    await db.query(`drop function ${trigger}()`);
+    const retried = await ok(regie(path, body));
+    const receipt = (await retried.json()) as { replay: boolean; eventSeq: number };
+    assert.equal(receipt.replay, false);
+    assert.equal(
+      (await db.query("select count(*)::int as count from battle_events where battle_id = $1 and type = 'GIFT_CONFIRMED'", [id])).rows[0]?.count,
+      1,
+    );
+    assert.equal(
+      (await db.query("select energy_a::int as energy_a from battles where id = $1", [id])).rows[0]?.energy_a,
+      5,
+    );
+  });
+
+  it("interrompt durablement les directs en cours au redémarrage sans révéler de résultat", async () => {
+    const id = await newBattle();
+    await ok(regie(`/battles/${id}/preparation`));
+    await ok(regie(`/battles/${id}/start`));
+    const before = await service.eventsAfter(id, 0);
+    assert.ok(before);
+    const interrupted = await service.recoverInterruptedBattles();
+    assert.ok(interrupted.includes(id));
+
+    const battle = await db.query<{ status: string }>("select status from battles where id = $1", [id]);
+    assert.equal(battle.rows[0]?.status, "INTERRUPTED");
+    const events = await service.eventsAfter(id, before.length);
+    assert.deepEqual(events?.map((event) => event.type), ["BATTLE_STATUS_CHANGED"]);
+    const statusEvent = events?.at(0);
+    assert.ok(statusEvent?.type === "BATTLE_STATUS_CHANGED");
+    assert.equal(statusEvent.status, "INTERRUPTED");
+    assert.ok(!events?.some((event) => event.type === "ROUND_REVEALED" || event.type === "BATTLE_ENDED"));
+  });
+
+  it("persiste les supporters et l’énergie terminée, sans modifier le vainqueur", async () => {
+    const creatorAId = (
+      await db.query<{ id: string }>(
+        "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+        [`creator-a-${randomUUID()}@example.test`, `CreatorA${randomUUID().slice(0, 8)}`],
+      )
+    ).rows[0]!.id;
+    const creatorBId = (
+      await db.query<{ id: string }>(
+        "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+        [`creator-b-${randomUUID()}@example.test`, `CreatorB${randomUUID().slice(0, 8)}`],
+      )
+    ).rows[0]!.id;
+    const id = await service.create({
+      creators: { A: creatorAId, B: creatorBId },
+      jurors: [],
+      specialEvent: false,
+      finalTierMinSupporters: 10,
+    });
+    await service.openPreparation(id);
+    await service.start(id);
+    const activeAId = randomUUID();
+    const activeBId = randomUUID();
+    await service.drum(id, activeAId, "A");
+    await service.confirmGift(id, {
+      giftId: "gift-1",
+      side: "B",
+      donorId: activeBId,
+      donorName: "Supporter B",
+      itemCode: "cadeau-test",
+      giftTier: "LEGENDARY",
+      energyGain: 1000,
+    });
+
+    const voter = {
+      userId: randomUUID(),
+      deviceId: "season-voter-device",
+      accountVerified: true,
+      accountCreatedAt: new Date(clock - 10 * DAY),
+    };
+    const spectator = {
+      userId: randomUUID(),
+      deviceId: "active-spectator-device",
+      accountVerified: true,
+      accountCreatedAt: new Date(clock - 10 * DAY),
+    };
+    const verdictEvents: Array<{ type: string; seq: number; key?: string; resultJson?: string }> = [];
+    const verdictSubscription = verdictService.broadcasts.subscribe((event) => verdictEvents.push(event));
+    for (let round = 0; round < 3; round += 1) {
+      await service.startRound(id);
+      await service.startPerformance(id, "A");
+      assert.equal(await service.markWatching(id, spectator, "A"), true);
+      assert.equal(await service.markWatching(id, voter, "A"), true);
+      await service.startPerformance(id, "B");
+      assert.equal(await service.markWatching(id, voter, "B"), true);
+      assert.equal(await service.markWatching(id, voter, "B"), true);
+      await service.openVote(id);
+      assert.deepEqual(await service.submitVote(id, voter, "A"), { accepted: true });
+      clock += rules.VOTE_WINDOW_MS;
+      await service.tick();
+      if (round === 2) await ok(regie(`/verdicts/battles/${id}/truth`));
+      await service.reveal(id);
+    }
+
+    await service.end(id);
+    await verdictService.processDue();
+    verdictSubscription.unsubscribe();
+    const stored = await db.query<{ energy_a: string; energy_b: string }>(
+      "select energy_a::text, energy_b::text from battles where id = $1",
+      [id],
+    );
+    assert.deepEqual(stored.rows[0], { energy_a: String(rules.DRUM_ENERGY), energy_b: "1000" });
+    const supporters = await db.query<{ side: string; user_id: string }>(
+      "select side, user_id from battle_energy_supporters where battle_id = $1 order by side, user_id",
+      [id],
+    );
+    assert.deepEqual(supporters.rows, [
+      { side: "A", user_id: activeAId },
+      { side: "B", user_id: activeBId },
+    ]);
+    const activityMetrics = await service.seasonActivityMetrics([id]);
+    assert.deepEqual(activityMetrics, [
+      { creatorId: creatorAId, activeSupporters: 3, energy: String(rules.DRUM_ENERGY) },
+      { creatorId: creatorBId, activeSupporters: 2, energy: "1000" },
+    ].sort((left, right) => left.creatorId.localeCompare(right.creatorId)));
+    const ended = await db.query<{ event: OfficialEvent }>(
+      "select event from battle_events where battle_id = $1 and type = 'BATTLE_ENDED'",
+      [id],
+    );
+    assert.equal(ended.rows[0]?.event.type, "BATTLE_ENDED");
+    if (ended.rows[0]?.event.type === "BATTLE_ENDED") assert.equal(ended.rows[0].event.winner, "A");
+    assert.deepEqual(verdictEvents.map(({ type, seq }) => [type, seq]), [
+      ["VERDICT_SEALED", 1],
+      ["VERDICT_REVEALED", 2],
+    ]);
+    assert.equal("key" in verdictEvents[0]!, false);
+    assert.ok(verdictEvents[1]?.key);
+    assert.ok(verdictEvents[1]?.resultJson);
+    const officialResult = await db.query<{ winner_side: string; points_a: number; points_b: number }>(
+      "select winner_side, points_a, points_b from battle_official_results where battle_id = $1",
+      [id],
+    );
+    assert.deepEqual(officialResult.rows[0], { winner_side: "A", points_a: 4, points_b: 0 });
+    const returnedVerdict = await verdictService.getVerdictBySource("battle", id);
+    assert.equal(returnedVerdict.status, "revealed");
+    assert.equal((returnedVerdict as { result: { winnerId: string } }).result.winnerId, creatorAId);
+    const resynchronized = await fetch(`${url}/verdicts/source/battle/${id}`, {
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    assert.equal(resynchronized.status, 200);
+    const resynchronizedVerdict = (await resynchronized.json()) as { status: string; key?: string };
+    assert.equal(resynchronizedVerdict.status, "revealed");
+    assert.ok(resynchronizedVerdict.key);
+    await verdictService.processDue();
+    assert.equal(
+      (await db.query("select 1 from battle_official_results where battle_id = $1", [id])).rowCount,
+      1,
+    );
+  });
+
+  it("scelle le verdict du duel à la fermeture et ne révèle qu’à 21 h au Bénin", async () => {
+    const previousClock = clock;
+    const closesAt = new Date("2026-11-01T19:55:00Z");
+    const verdictAt = new Date("2026-11-01T20:00:00Z");
+    clock = closesAt.getTime() - 1;
+    const subscriptionEvents: Array<{ type: string; seq: number; key?: string; resultJson?: string }> = [];
+    const subscription = verdictService.broadcasts.subscribe((event) => subscriptionEvents.push(event));
+
+    try {
+      async function createUser(label: string): Promise<string> {
+        const suffix = randomUUID();
+        const result = await db.query<{ id: string }>(
+          "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+          [`${label}-${suffix}@example.test`, `${label}${suffix.slice(0, 8)}`],
+        );
+        return result.rows[0]!.id;
+      }
+
+      async function createApprovedMedia(ownerId: string): Promise<string> {
+        const id = randomUUID();
+        await db.query(
+          `insert into media_assets
+             (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+              source_key, variant_keys, status, delete_after)
+           values ($1, $2, $3, 'image', 'image/jpeg', 1, $4, $5, 'pending_moderation', now() + interval '1 day')`,
+          [
+            id,
+            ownerId,
+            `verdict-${id}`,
+            `originals/${id}/source`,
+            JSON.stringify({ image: `processed/${id}/image`, preview: `processed/${id}/preview` }),
+          ],
+        );
+        const approved = await app.get(MediaRepository).moderate(id, true, null, ownerId);
+        assert.equal(approved?.status, "ready");
+        return id;
+      }
+
+      const creatorAId = await createUser("verdict-a");
+      const creatorBId = await createUser("verdict-b");
+      const voterIds = await Promise.all([
+        createUser("verdict-voter-a1"),
+        createUser("verdict-voter-a2"),
+        createUser("verdict-voter-b"),
+      ]);
+      const mediaAId = await createApprovedMedia(creatorAId);
+      const mediaBId = await createApprovedMedia(creatorBId);
+      const duelId = randomUUID();
+      await app.get(DuelsRepository).create({
+        id: duelId,
+        question: "Quel passage convainc le plus ?",
+        category: "Création",
+        opensAt: new Date("2026-11-01T19:00:00Z"),
+        closesAt,
+        verdictAt,
+        createdBy: creatorAId,
+        creatorAId,
+        mediaAId,
+        creatorBId,
+        mediaBId,
+      });
+      await db.query(
+        `insert into duel_votes (duel_id, voter_id, device_id, candidate_id, idempotency_key)
+         values ($1, $2, 'verdict-device-a1', $3, 'verdict-vote-a1'),
+                ($1, $4, 'verdict-device-a2', $3, 'verdict-vote-a2'),
+                ($1, $5, 'verdict-device-b', $6, 'verdict-vote-b')`,
+        [duelId, voterIds[0], creatorAId, voterIds[1], voterIds[2], creatorBId],
+      );
+      await db.query(
+        "insert into duel_pronostics (duel_id, user_id, candidate_id) values ($1, $2, $3)",
+        [duelId, voterIds[2], creatorBId],
+      );
+
+      await verdictService.processDue();
+      assert.deepEqual(subscriptionEvents, []);
+
+      clock = closesAt.getTime();
+      await verdictService.processDue();
+      assert.deepEqual(subscriptionEvents.map(({ type, seq }) => [type, seq]), [["VERDICT_SEALED", 1]]);
+      assert.equal("key" in subscriptionEvents[0]!, false);
+      const sealedResponse = await fetch(`${url}/verdicts/source/duel/${duelId}`, {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      });
+      assert.equal(sealedResponse.status, 200);
+      const sealed = (await sealedResponse.json()) as Record<string, unknown>;
+      assert.equal(sealed.status, "sealed");
+      assert.equal("key" in sealed, false);
+      assert.equal("result" in sealed, false);
+      assert.equal(
+        (await db.query("select 1 from duel_official_results where duel_id = $1", [duelId])).rowCount,
+        0,
+      );
+      assert.equal(
+        (await db.query("select status from duels where id = $1", [duelId])).rows[0]?.status,
+        "published",
+      );
+
+      clock = verdictAt.getTime();
+      const restartedService = new VerdictService(
+        app.get(VerdictRepository),
+        app.get(DuelsService),
+        app.get(GloryService),
+        app.get(SeasonsService),
+        app.get(BattlesService),
+        app.get(CLOCK),
+        app.get(CONFIG),
+        app.get(NotificationsService),
+      );
+      const restartedEvents: Array<{ type: string; seq: number; key?: string; resultJson?: string }> = [];
+      const restartedSubscription = restartedService.broadcasts.subscribe((event) => restartedEvents.push(event));
+      await Promise.all([verdictService.processDue(), restartedService.processDue()]);
+      await verdictService.processDue();
+      restartedSubscription.unsubscribe();
+      const allEvents = [...subscriptionEvents, ...restartedEvents].sort((left, right) => left.seq - right.seq);
+      assert.deepEqual(allEvents.map(({ type, seq }) => [type, seq]), [
+        ["VERDICT_SEALED", 1],
+        ["VERDICT_REVEALED", 2],
+      ]);
+      const revealed = await verdictService.getVerdictBySource("duel", duelId) as {
+        status: string;
+        result: {
+          winnerId: string;
+          votesA: number;
+          votesB: number;
+          decisiveVoterIds: string[];
+          effects?: unknown;
+        };
+      };
+      assert.equal(revealed.status, "revealed");
+      assert.equal(revealed.result.effects, undefined);
+      assert.deepEqual(
+        { winnerId: revealed.result.winnerId, votesA: revealed.result.votesA, votesB: revealed.result.votesB },
+        { winnerId: creatorAId, votesA: 2, votesB: 1 },
+      );
+      assert.equal(revealed.result.decisiveVoterIds.length, 2);
+      assert.equal(
+        (await db.query("select 1 from duel_official_results where duel_id = $1", [duelId])).rowCount,
+        1,
+      );
+    } finally {
+      subscription.unsubscribe();
+      clock = previousClock;
+    }
   });
 });

@@ -1,0 +1,162 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'comment_response.dart';
+
+// **************************************************************************
+// CopyWithGenerator
+// **************************************************************************
+
+abstract class _$CommentResponseCWProxy {
+  CommentResponse id(String id);
+
+  CommentResponse postId(String postId);
+
+  CommentResponse userId(String userId);
+
+  CommentResponse body(String body);
+
+  CommentResponse status(CommentResponseStatusEnum status);
+
+  CommentResponse createdAt(DateTime createdAt);
+
+  /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `CommentResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
+  ///
+  /// Usage
+  /// ```dart
+  /// CommentResponse(...).copyWith(id: 12, name: "My name")
+  /// ````
+  CommentResponse call({
+    String id,
+    String postId,
+    String userId,
+    String body,
+    CommentResponseStatusEnum status,
+    DateTime createdAt,
+  });
+}
+
+/// Proxy class for `copyWith` functionality. This is a callable class and can be used as follows: `instanceOfCommentResponse.copyWith(...)`. Additionally contains functions for specific fields e.g. `instanceOfCommentResponse.copyWith.fieldName(...)`
+class _$CommentResponseCWProxyImpl implements _$CommentResponseCWProxy {
+  const _$CommentResponseCWProxyImpl(this._value);
+
+  final CommentResponse _value;
+
+  @override
+  CommentResponse id(String id) => this(id: id);
+
+  @override
+  CommentResponse postId(String postId) => this(postId: postId);
+
+  @override
+  CommentResponse userId(String userId) => this(userId: userId);
+
+  @override
+  CommentResponse body(String body) => this(body: body);
+
+  @override
+  CommentResponse status(CommentResponseStatusEnum status) =>
+      this(status: status);
+
+  @override
+  CommentResponse createdAt(DateTime createdAt) => this(createdAt: createdAt);
+
+  @override
+  /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `CommentResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
+  ///
+  /// Usage
+  /// ```dart
+  /// CommentResponse(...).copyWith(id: 12, name: "My name")
+  /// ````
+  CommentResponse call({
+    Object? id = const $CopyWithPlaceholder(),
+    Object? postId = const $CopyWithPlaceholder(),
+    Object? userId = const $CopyWithPlaceholder(),
+    Object? body = const $CopyWithPlaceholder(),
+    Object? status = const $CopyWithPlaceholder(),
+    Object? createdAt = const $CopyWithPlaceholder(),
+  }) {
+    return CommentResponse(
+      id: id == const $CopyWithPlaceholder()
+          ? _value.id
+          // ignore: cast_nullable_to_non_nullable
+          : id as String,
+      postId: postId == const $CopyWithPlaceholder()
+          ? _value.postId
+          // ignore: cast_nullable_to_non_nullable
+          : postId as String,
+      userId: userId == const $CopyWithPlaceholder()
+          ? _value.userId
+          // ignore: cast_nullable_to_non_nullable
+          : userId as String,
+      body: body == const $CopyWithPlaceholder()
+          ? _value.body
+          // ignore: cast_nullable_to_non_nullable
+          : body as String,
+      status: status == const $CopyWithPlaceholder()
+          ? _value.status
+          // ignore: cast_nullable_to_non_nullable
+          : status as CommentResponseStatusEnum,
+      createdAt: createdAt == const $CopyWithPlaceholder()
+          ? _value.createdAt
+          // ignore: cast_nullable_to_non_nullable
+          : createdAt as DateTime,
+    );
+  }
+}
+
+extension $CommentResponseCopyWith on CommentResponse {
+  /// Returns a callable class that can be used as follows: `instanceOfCommentResponse.copyWith(...)` or like so:`instanceOfCommentResponse.copyWith.fieldName(...)`.
+  // ignore: library_private_types_in_public_api
+  _$CommentResponseCWProxy get copyWith => _$CommentResponseCWProxyImpl(this);
+}
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+CommentResponse _$CommentResponseFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('CommentResponse', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        requiredKeys: const [
+          'id',
+          'postId',
+          'userId',
+          'body',
+          'status',
+          'createdAt',
+        ],
+      );
+      final val = CommentResponse(
+        id: $checkedConvert('id', (v) => v as String),
+        postId: $checkedConvert('postId', (v) => v as String),
+        userId: $checkedConvert('userId', (v) => v as String),
+        body: $checkedConvert('body', (v) => v as String),
+        status: $checkedConvert(
+          'status',
+          (v) => $enumDecode(_$CommentResponseStatusEnumEnumMap, v),
+        ),
+        createdAt: $checkedConvert(
+          'createdAt',
+          (v) => DateTime.parse(v as String),
+        ),
+      );
+      return val;
+    });
+
+Map<String, dynamic> _$CommentResponseToJson(CommentResponse instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'postId': instance.postId,
+      'userId': instance.userId,
+      'body': instance.body,
+      'status': _$CommentResponseStatusEnumEnumMap[instance.status]!,
+      'createdAt': instance.createdAt.toIso8601String(),
+    };
+
+const _$CommentResponseStatusEnumEnumMap = {
+  CommentResponseStatusEnum.pendingModeration: 'pending_moderation',
+  CommentResponseStatusEnum.published: 'published',
+  CommentResponseStatusEnum.rejected: 'rejected',
+  CommentResponseStatusEnum.withdrawn: 'withdrawn',
+};

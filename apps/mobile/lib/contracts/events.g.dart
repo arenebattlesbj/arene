@@ -103,11 +103,24 @@ enum GiftTier {
       );
 }
 
+enum VerdictSource {
+  duel('duel'),
+  battle('battle');
+
+  const VerdictSource(this.value);
+
+  /// Valeur telle qu'elle circule en JSON.
+  final String value;
+
+  static VerdictSource parse(String value) => values.firstWhere(
+        (e) => e.value == value,
+        orElse: () => throw FormatException('VerdictSource inconnu : $value'),
+      );
+}
+
 /// Événement envoyé par le serveur. Les officiels portent un numéro `seq`.
 sealed class ArenaEvent {
-  const ArenaEvent({required this.battleId, required this.at});
-
-  final String battleId;
+  const ArenaEvent({required this.at});
 
   /// Heure de l'horloge du serveur.
   final DateTime at;
@@ -115,6 +128,7 @@ sealed class ArenaEvent {
   String get type;
 
   static ArenaEvent fromJson(Map<String, dynamic> json) => switch (json['type']) {
+        'BATTLE_CONFIGURED' => BattleConfigured.fromJson(json),
         'BATTLE_STATUS_CHANGED' => BattleStatusChanged.fromJson(json),
         'MOMENT_TRIGGERED' => MomentTriggered.fromJson(json),
         'ROUND_STARTED' => RoundStarted.fromJson(json),
@@ -133,6 +147,8 @@ sealed class ArenaEvent {
         'SUPPORTERS_CUP_AWARDED' => SupportersCupAwarded.fromJson(json),
         'GAGE_SELECTED' => GageSelected.fromJson(json),
         'STREAM_CUT' => StreamCut.fromJson(json),
+        'VERDICT_SEALED' => VerdictSealed.fromJson(json),
+        'VERDICT_REVEALED' => VerdictRevealed.fromJson(json),
         'ENERGY_TICK' => EnergyTick.fromJson(json),
         'AUDIENCE_COUNT' => AudienceCount.fromJson(json),
         final unknown => throw FormatException('Événement inconnu : $unknown'),
@@ -141,22 +157,63 @@ sealed class ArenaEvent {
 
 /// Événement officiel : numéroté et enregistré. Un trou dans les numéros impose une resynchronisation.
 sealed class OfficialEvent extends ArenaEvent {
-  const OfficialEvent({required super.battleId, required super.at, required this.seq});
+  const OfficialEvent({required this.battleId, required super.at, required this.seq});
 
+  final String battleId;
+
+  final int seq;
+}
+
+/// Événement officiel rattaché à une source (duel ou bataille).
+sealed class VerdictEvent extends ArenaEvent {
+  const VerdictEvent({required this.sourceType, required this.sourceId, required super.at, required this.seq});
+
+  final VerdictSource sourceType;
+  final String sourceId;
   final int seq;
 }
 
 /// Événement éphémère : sans numéro, jamais enregistré.
 sealed class EphemeralEvent extends ArenaEvent {
-  const EphemeralEvent({required super.battleId, required super.at});
+  const EphemeralEvent({required this.battleId, required super.at});
+
+  final String battleId;
+}
+
+/// Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial.
+final class BattleConfigured extends OfficialEvent {
+  const BattleConfigured({
+    required super.battleId,
+    required super.seq,
+    required super.at,
+    required this.specialEvent,
+    required this.publicWeightPercent,
+    required this.juryWeightPercent,
+  });
+
+  factory BattleConfigured.fromJson(Map<String, dynamic> json) => BattleConfigured(
+        battleId: json['battleId'] as String,
+        seq: json['seq'] as int,
+        at: DateTime.parse(json['at'] as String),
+        specialEvent: json['specialEvent'] as bool,
+        publicWeightPercent: json['publicWeightPercent'] as int,
+        juryWeightPercent: json['juryWeightPercent'] as int,
+      );
+
+  @override
+  String get type => 'BATTLE_CONFIGURED';
+
+  final bool specialEvent;
+  final int publicWeightPercent;
+  final int juryWeightPercent;
 }
 
 /// La bataille change de statut. Seul le serveur valide un changement de statut.
 final class BattleStatusChanged extends OfficialEvent {
   const BattleStatusChanged({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.status,
   });
 
@@ -177,8 +234,8 @@ final class BattleStatusChanged extends OfficialEvent {
 final class MomentTriggered extends OfficialEvent {
   const MomentTriggered({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.moment,
   });
 
@@ -199,8 +256,8 @@ final class MomentTriggered extends OfficialEvent {
 final class RoundStarted extends OfficialEvent {
   const RoundStarted({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
     required this.weight,
     required this.kind,
@@ -227,8 +284,8 @@ final class RoundStarted extends OfficialEvent {
 final class PerformanceStarted extends OfficialEvent {
   const PerformanceStarted({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
     required this.side,
     required this.endsAt,
@@ -255,8 +312,8 @@ final class PerformanceStarted extends OfficialEvent {
 final class VoteOpened extends OfficialEvent {
   const VoteOpened({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
     required this.closesAt,
   });
@@ -280,8 +337,8 @@ final class VoteOpened extends OfficialEvent {
 final class VoteClosed extends OfficialEvent {
   const VoteClosed({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
   });
 
@@ -302,8 +359,8 @@ final class VoteClosed extends OfficialEvent {
 final class RoundPaused extends OfficialEvent {
   const RoundPaused({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
     required this.reason,
     required this.resumeBy,
@@ -330,8 +387,8 @@ final class RoundPaused extends OfficialEvent {
 final class RoundResumed extends OfficialEvent {
   const RoundResumed({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
   });
 
@@ -352,8 +409,8 @@ final class RoundResumed extends OfficialEvent {
 final class RoundReplayed extends OfficialEvent {
   const RoundReplayed({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
   });
 
@@ -374,8 +431,8 @@ final class RoundReplayed extends OfficialEvent {
 final class RoundRevealed extends OfficialEvent {
   const RoundRevealed({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.round,
     required this.winner,
     required this.publicShareA,
@@ -420,8 +477,8 @@ final class RoundRevealed extends OfficialEvent {
 final class ChallengePollOpened extends OfficialEvent {
   const ChallengePollOpened({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.pollId,
     required this.options,
     required this.closesAt,
@@ -448,8 +505,8 @@ final class ChallengePollOpened extends OfficialEvent {
 final class ChallengeSelected extends OfficialEvent {
   const ChallengeSelected({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.pollId,
     required this.option,
   });
@@ -473,8 +530,8 @@ final class ChallengeSelected extends OfficialEvent {
 final class ArenaTierReached extends OfficialEvent {
   const ArenaTierReached({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.side,
     required this.tier,
   });
@@ -498,8 +555,8 @@ final class ArenaTierReached extends OfficialEvent {
 final class GiftConfirmed extends OfficialEvent {
   const GiftConfirmed({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.giftId,
     required this.side,
     required this.donorName,
@@ -535,8 +592,8 @@ final class GiftConfirmed extends OfficialEvent {
 final class BattleEnded extends OfficialEvent {
   const BattleEnded({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.winner,
     required this.pointsA,
     required this.pointsB,
@@ -566,8 +623,8 @@ final class BattleEnded extends OfficialEvent {
 final class SupportersCupAwarded extends OfficialEvent {
   const SupportersCupAwarded({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.side,
     required this.energyA,
     required this.energyB,
@@ -594,8 +651,8 @@ final class SupportersCupAwarded extends OfficialEvent {
 final class GageSelected extends OfficialEvent {
   const GageSelected({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.label,
   });
 
@@ -616,8 +673,8 @@ final class GageSelected extends OfficialEvent {
 final class StreamCut extends OfficialEvent {
   const StreamCut({
     required super.battleId,
-    required super.at,
     required super.seq,
+    required super.at,
     required this.side,
     required this.reason,
   });
@@ -635,6 +692,75 @@ final class StreamCut extends OfficialEvent {
 
   final Side side;
   final String reason;
+}
+
+/// Paquet officiel chiffré d’un duel ou d’un Grand direct ; il ne révèle ni résultat ni clé.
+final class VerdictSealed extends VerdictEvent {
+  const VerdictSealed({
+    required super.sourceType,
+    required super.sourceId,
+    required super.seq,
+    required super.at,
+    required this.verdictId,
+    required this.revealAt,
+    required this.nonce,
+    required this.ciphertext,
+    required this.authTag,
+  });
+
+  factory VerdictSealed.fromJson(Map<String, dynamic> json) => VerdictSealed(
+        sourceType: VerdictSource.parse(json['sourceType'] as String),
+        sourceId: json['sourceId'] as String,
+        seq: json['seq'] as int,
+        at: DateTime.parse(json['at'] as String),
+        verdictId: json['verdictId'] as String,
+        revealAt: DateTime.parse(json['revealAt'] as String),
+        nonce: json['nonce'] as String,
+        ciphertext: json['ciphertext'] as String,
+        authTag: json['authTag'] as String,
+      );
+
+  @override
+  String get type => 'VERDICT_SEALED';
+
+  final String verdictId;
+  final DateTime revealAt;
+  final String nonce;
+  final String ciphertext;
+  final String authTag;
+}
+
+/// Clé et résultat officiel libérés au moment de vérité ; seq 2 suit le paquet scellé.
+final class VerdictRevealed extends VerdictEvent {
+  const VerdictRevealed({
+    required super.sourceType,
+    required super.sourceId,
+    required super.seq,
+    required super.at,
+    required this.verdictId,
+    required this.revealedAt,
+    required this.key,
+    required this.resultJson,
+  });
+
+  factory VerdictRevealed.fromJson(Map<String, dynamic> json) => VerdictRevealed(
+        sourceType: VerdictSource.parse(json['sourceType'] as String),
+        sourceId: json['sourceId'] as String,
+        seq: json['seq'] as int,
+        at: DateTime.parse(json['at'] as String),
+        verdictId: json['verdictId'] as String,
+        revealedAt: DateTime.parse(json['revealedAt'] as String),
+        key: json['key'] as String,
+        resultJson: json['resultJson'] as String,
+      );
+
+  @override
+  String get type => 'VERDICT_REVEALED';
+
+  final String verdictId;
+  final DateTime revealedAt;
+  final String key;
+  final String resultJson;
 }
 
 /// Énergie des deux camps, sur 10 000. Éphémère : envoyé plusieurs fois par seconde, jamais enregistré.

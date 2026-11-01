@@ -1,20 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_text_field.dart';
 import '../../../core/widgets/neon_button.dart';
+import '../auth_session_provider.dart';
+import '../domain/auth_session.dart';
 import 'auth_widgets.dart';
 
-class SignupScreen extends StatefulWidget {
+class SignupScreen extends ConsumerStatefulWidget {
   const SignupScreen({super.key});
 
   @override
-  State<SignupScreen> createState() => _SignupScreenState();
+  ConsumerState<SignupScreen> createState() => _SignupScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> {
+class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -33,25 +38,63 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   void _signup() {
+    final pseudo = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
     setState(() {
-      _nameError = _nameController.text.trim().isEmpty
-          ? 'Saisis ton pseudo.'
-          : null;
-      _emailError = _isValidEmail(_emailController.text.trim())
+      _nameError = _isValidPseudo(pseudo) ? null : 'Le pseudo doit contenir 3 à 24 lettres, chiffres, points ou tirets bas.';
+      _emailError = _isValidEmail(email)
           ? null
           : 'Saisis une adresse e-mail valide.';
-      _passwordError = _passwordController.text.length >= 8
+      _passwordError = password.length >= 8
           ? null
           : 'Le mot de passe doit contenir au moins 8 caractères.';
     });
 
     if (_nameError == null && _emailError == null && _passwordError == null) {
+      unawaited(_submitSignup(pseudo, email, password));
+    }
+  }
+
+  Future<void> _submitSignup(
+    String pseudo,
+    String email,
+    String password,
+  ) async {
+    await ref
+        .read(authSessionProvider.notifier)
+        .register(
+          pseudo: pseudo,
+          email: email,
+          password: password,
+          phone: _phoneController.text.trim().isEmpty
+              ? null
+              : _phoneController.text.trim(),
+        );
+    if (!mounted) return;
+
+    final session = ref.read(authSessionProvider);
+    if (session.pendingEmail != null) {
+      _passwordController.clear();
+      context.push('/verification-email', extra: session.pendingEmail);
+    }
+  }
+
+  Future<void> _signInWith(SocialProvider provider) async {
+    await ref.read(authSessionProvider.notifier).signInWithProvider(provider);
+    if (!mounted) return;
+
+    final session = ref.read(authSessionProvider);
+    if (session.user != null) {
       context.go('/accueil');
+    } else if (session.pendingChallenge case final challenge?) {
+      context.push('/verification-connexion', extra: challenge);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(authSessionProvider);
     return Scaffold(
       body: AuthBackground(
         child: SingleChildScrollView(
@@ -97,19 +140,24 @@ class _SignupScreenState extends State<SignupScreen> {
                 keyboardType: TextInputType.phone,
               ),
               const SizedBox(height: AreneTokens.space16),
-              NeonButton(label: 'Créer mon compte', onPressed: _signup),
+              NeonButton(
+                label: session.isLoading ? 'Création…' : 'Créer mon compte',
+                onPressed: _signup,
+              ),
+              AuthStatusMessage(message: session.errorMessage),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: AreneTokens.space8),
                 child: AuthDivider(),
               ),
               BrandSignInButton(
                 brand: SignInBrand.google,
-                onPressed: () => context.go('/accueil'),
+                onPressed: () => unawaited(_signInWith(SocialProvider.google)),
               ),
               const SizedBox(height: AreneTokens.space8),
               BrandSignInButton(
                 brand: SignInBrand.facebook,
-                onPressed: () => context.go('/accueil'),
+                onPressed: () =>
+                    unawaited(_signInWith(SocialProvider.facebook)),
               ),
               const SizedBox(height: AreneTokens.space12),
               const AuthFooterLink(
@@ -149,3 +197,6 @@ class _FieldError extends StatelessWidget {
 
 bool _isValidEmail(String value) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
+
+bool _isValidPseudo(String value) =>
+    RegExp(r'^[A-Za-z0-9._]{3,24}$').hasMatch(value);

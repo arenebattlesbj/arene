@@ -1,20 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_text_field.dart';
 import '../../../core/widgets/neon_button.dart';
+import '../auth_session_provider.dart';
+import '../domain/auth_session.dart';
 import 'auth_widgets.dart';
 
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _identityController = TextEditingController();
   final _passwordController = TextEditingController();
   String? _identityError;
@@ -43,12 +48,41 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (_identityError == null && _passwordError == null) {
+      unawaited(_submitLogin(identity, password));
+    }
+  }
+
+  Future<void> _submitLogin(String identity, String password) async {
+    await ref.read(authSessionProvider.notifier).login(identity, password);
+    if (!mounted) return;
+
+    final session = ref.read(authSessionProvider);
+    if (session.user != null) {
+      _passwordController.clear();
       context.go('/accueil');
+    } else if (session.pendingChallenge case final challenge?) {
+      _passwordController.clear();
+      context.push('/verification-connexion', extra: challenge);
+    }
+  }
+
+  Future<void> _signInWith(SocialProvider provider) async {
+    await ref.read(authSessionProvider.notifier).signInWithProvider(provider);
+    if (!mounted) return;
+
+    final session = ref.read(authSessionProvider);
+    if (session.user != null) {
+      _passwordController.clear();
+      context.go('/accueil');
+    } else if (session.pendingChallenge case final challenge?) {
+      _passwordController.clear();
+      context.push('/verification-connexion', extra: challenge);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final session = ref.watch(authSessionProvider);
     return Scaffold(
       body: AuthBackground(
         child: SingleChildScrollView(
@@ -80,7 +114,11 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               _FieldError(message: _passwordError),
               const SizedBox(height: AreneTokens.space16),
-              NeonButton(label: 'Se connecter', onPressed: _login),
+              NeonButton(
+                label: session.isLoading ? 'Connexion…' : 'Se connecter',
+                onPressed: _login,
+              ),
+              AuthStatusMessage(message: session.errorMessage),
               Align(
                 alignment: Alignment.center,
                 child: TextButton(
@@ -96,12 +134,13 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: AreneTokens.space12),
               BrandSignInButton(
                 brand: SignInBrand.google,
-                onPressed: () => context.go('/accueil'),
+                onPressed: () => unawaited(_signInWith(SocialProvider.google)),
               ),
               const SizedBox(height: AreneTokens.space8),
               BrandSignInButton(
                 brand: SignInBrand.facebook,
-                onPressed: () => context.go('/accueil'),
+                onPressed: () =>
+                    unawaited(_signInWith(SocialProvider.facebook)),
               ),
               const SizedBox(height: AreneTokens.space16),
               const AuthFooterLink(

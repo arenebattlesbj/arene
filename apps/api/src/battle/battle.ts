@@ -1,5 +1,5 @@
 import type { BattleStatus, EphemeralEvent, GiftTier, Moment, OfficialEvent, Side } from "@arene/contracts";
-import { EnergyGauge } from "./energy.ts";
+import { EnergyGauge, type EnergyGaugeSnapshot } from "./energy.ts";
 import { RuleViolation } from "./errors.ts";
 import { EventLog } from "./event-log.ts";
 import * as rules from "./rules.ts";
@@ -11,6 +11,8 @@ export interface BattleSetup {
   creators: Readonly<Record<Side, string>>;
   /** Aucun juré, ou 2 à 3 jurés pour un événement spécial (D-025). */
   jurors: readonly string[];
+  /** Le jury ne peut participer qu'à un événement spécial explicitement déclaré (D-025). */
+  specialEvent: boolean;
   /** Supporters différents exigés pour ouvrir le palier 100 % d'une tribune (D-012). */
   finalTierMinSupporters: number;
   /** Horloge du serveur : la seule qui compte. */
@@ -45,10 +47,24 @@ export interface ConfirmedGift {
   energyGain: number;
 }
 
+export interface GiftMutationSnapshot {
+  eventCount: number;
+  energy: EnergyGaugeSnapshot;
+}
+
 export interface Outcome {
   decided: boolean;
   winner: Side | null;
   needsTiebreak: boolean;
+}
+
+export interface BattleTruthPreview {
+  winnerSide: Side;
+  pointsA: number;
+  pointsB: number;
+  votesA: number;
+  votesB: number;
+  decidedAt: Date;
 }
 
 type RoundPhase = "READY" | "PERFORMING_A" | "PERFORMING_B" | "VOTING" | "VOTE_CLOSED" | "REVEALED";
@@ -82,6 +98,7 @@ export class Battle {
   private readonly energy: Record<Side, EnergyGauge>;
   private readonly points: Record<Side, number> = { A: 0, B: 0 };
   private readonly setup: BattleSetup;
+  private truthTriggered = false;
 
   constructor(setup: BattleSetup) {
     const juryCount = setup.jurors.length;
@@ -90,6 +107,9 @@ export class Battle {
       new Set(setup.jurors).size !== juryCount
     ) {
       throw new RuleViolation("JURY_SIZE", `Il faut aucun juré, ou 2 ou 3 personnes différentes ; reçu ${juryCount}.`);
+    }
+    if (typeof setup.specialEvent !== "boolean" || setup.specialEvent !== (juryCount > 0)) {
+      throw new RuleViolation("JURY_CONFIGURATION", "Un événement spécial doit déclarer 2 ou 3 jurés ; les autres batailles n’en ont pas.");
     }
     this.setup = setup;
     this.log = new EventLog(setup.battleId, setup.now);
@@ -102,6 +122,10 @@ export class Battle {
 
   get score(): Readonly<Record<Side, number>> {
     return { ...this.points };
+  }
+
+  get energyTotals(): Readonly<Record<Side, number>> {
+    return { A: this.energy.A.total, B: this.energy.B.total };
   }
 
   get lastSeq(): number {
@@ -122,6 +146,12 @@ export class Battle {
 
   openPreparation(): void {
     this.requireStatus("SCHEDULED");
+    const specialEvent = this.setup.specialEvent;
+    this.log.official("BATTLE_CONFIGURED", {
+      specialEvent,
+      publicWeightPercent: specialEvent ? 50 : 100,
+      juryWeightPercent: specialEvent ? 50 : 0,
+    });
     this.setStatus("PREPARATION");
   }
 
@@ -132,7 +162,34 @@ export class Battle {
 
   triggerMoment(moment: Moment): void {
     this.requireStatus("LIVE");
+    if (moment === "TRUTH") {
+      if (this.truthTriggered) return;
+      this.previewTruth();
+      this.truthTriggered = true;
+    }
     this.log.official("MOMENT_TRIGGERED", { moment });
+  }
+
+  previewTruth(): BattleTruthPreview {
+    const round = this.activeRound();
+    this.requireNotPaused(round);
+    if (round.phase !== "VOTE_CLOSED") {
+      throw new RuleViolation("TRUTH_TOO_EARLY", "Le moment de vérité arrive après la fermeture du vote final.");
+    }
+    const result = this.calculateRound(round);
+    const pointsA = this.points.A + (result.winner === "A" ? round.weight : 0);
+    const pointsB = this.points.B + (result.winner === "B" ? round.weight : 0);
+    if (this.rounds.length < rules.REGULAR_ROUNDS || pointsA === pointsB) {
+      throw new RuleViolation("BATTLE_NOT_DECIDED", "Le moment de vérité attend une bataille officiellement décidée.");
+    }
+    return {
+      winnerSide: pointsA > pointsB ? "A" : "B",
+      pointsA,
+      pointsB,
+      votesA: [...round.votes.values()].filter((side) => side === "A").length,
+      votesB: [...round.votes.values()].filter((side) => side === "B").length,
+      decidedAt: this.setup.now(),
+    };
   }
 
   // ---------------------------------------------------------------- manches
@@ -188,6 +245,14 @@ export class Battle {
     return true;
   }
 
+  isWatching(userId: string, side: Side): boolean {
+    return this.rounds.at(-1)?.watched[side].has(userId) ?? false;
+  }
+
+  unmarkWatching(userId: string, side: Side): void {
+    this.rounds.at(-1)?.watched[side].delete(userId);
+  }
+
   openVote(): void {
     const round = this.activeRound();
     this.requireNotPaused(round);
@@ -236,7 +301,10 @@ export class Battle {
   /** Notes du jury sur 10, après les deux passages ; un juré peut corriger jusqu'au moment de vérité. */
   submitJuryScore(jurorId: string, scoreA: number, scoreB: number): void {
     const round = this.activeRound();
-    if (this.setup.jurors.length === 0) {
+    if (this.truthTriggered) {
+      throw new RuleViolation("TRUTH_ALREADY_TRIGGERED", "Les notes du jury sont scellées au moment de vérité.");
+    }
+    if (!this.setup.specialEvent) {
       throw new RuleViolation("NO_JURY", "Cette bataille se joue au vote du public seul.");
     }
     if (!this.setup.jurors.includes(jurorId)) throw new RuleViolation("NOT_A_JUROR", `${jurorId} ne fait pas partie du jury.`);
@@ -256,18 +324,17 @@ export class Battle {
   reveal(): RoundResult {
     const round = this.activeRound();
     if (round.phase !== "VOTE_CLOSED") throw new RuleViolation("VOTE_NOT_CLOSED", "Le résultat se révèle après la fermeture du vote.");
-    if (round.kind === "NORMAL" && this.setup.jurors.length > 0 && round.jury.size < this.setup.jurors.length) {
+    if (round.kind === "NORMAL" && this.setup.specialEvent && round.jury.size < this.setup.jurors.length) {
       throw new RuleViolation("JURY_INCOMPLETE", `Il manque ${this.setup.jurors.length - round.jury.size} note(s) du jury.`);
     }
-    const votes = [...round.votes.values()];
-    const notes = [...round.jury.values()];
-    const result = roundResult({
-      votesA: votes.filter((s) => s === "A").length,
-      votesB: votes.filter((s) => s === "B").length,
-      juryA: notes.reduce((sum, n) => sum + n.a, 0),
-      juryB: notes.reduce((sum, n) => sum + n.b, 0),
-      publicOnly: round.kind === "TIEBREAK" || this.setup.jurors.length === 0,
-    });
+    const result = this.calculateRound(round);
+    const projectedPointsA = this.points.A + (result.winner === "A" ? round.weight : 0);
+    const projectedPointsB = this.points.B + (result.winner === "B" ? round.weight : 0);
+    const finalDecision =
+      this.rounds.length >= rules.REGULAR_ROUNDS && projectedPointsA !== projectedPointsB;
+    if (finalDecision && !this.truthTriggered) {
+      throw new RuleViolation("TRUTH_REQUIRED", "Le moment de vérité doit être diffusé avant le résultat final.");
+    }
     if (result.winner) this.points[result.winner] += round.weight;
     round.result = result;
     round.phase = "REVEALED";
@@ -276,7 +343,7 @@ export class Battle {
       winner: result.winner ?? "DRAW",
       publicShareA: result.publicShareA,
       juryShareA: result.juryShareA,
-      juryCounted: round.kind === "NORMAL" && this.setup.jurors.length > 0,
+      juryCounted: round.kind === "NORMAL" && this.setup.specialEvent,
       scoreA: result.scoreA,
       scoreB: result.scoreB,
       pointsA: this.points.A,
@@ -343,6 +410,15 @@ export class Battle {
     this.addEnergy(gift.side, donorId, gift.energyGain);
   }
 
+  captureGiftMutation(side: Side): GiftMutationSnapshot {
+    return { eventCount: this.log.lastSeq, energy: this.energy[side].snapshot() };
+  }
+
+  restoreGiftMutation(side: Side, snapshot: GiftMutationSnapshot): void {
+    this.log.truncate(snapshot.eventCount);
+    this.energy[side].restore(snapshot.energy);
+  }
+
   /** Niveau des deux jauges, à diffuser plusieurs fois par seconde (éphémère, sans numéro). */
   energyTick(): Extract<EphemeralEvent, { type: "ENERGY_TICK" }> {
     return this.log.ephemeral("ENERGY_TICK", { energyA: this.energy.A.value, energyB: this.energy.B.value });
@@ -363,6 +439,9 @@ export class Battle {
     this.requireStatus("LIVE");
     const { decided, winner } = this.outcome;
     if (!decided || !winner) throw new RuleViolation("BATTLE_NOT_DECIDED", "La bataille n'a pas encore de vainqueur.");
+    if (!this.truthTriggered) {
+      throw new RuleViolation("TRUTH_REQUIRED", "Le moment de vérité est nécessaire avant la fin officielle.");
+    }
     this.log.official("BATTLE_ENDED", {
       winner,
       pointsA: this.points.A,
@@ -382,6 +461,21 @@ export class Battle {
     if (A.total !== B.total) return A.total > B.total ? "A" : "B";
     if (A.supporters !== B.supporters) return A.supporters > B.supporters ? "A" : "B";
     return null;
+  }
+
+  private calculateRound(round: RoundState): RoundResult {
+    if (round.kind === "NORMAL" && this.setup.specialEvent && round.jury.size < this.setup.jurors.length) {
+      throw new RuleViolation("JURY_INCOMPLETE", `Il manque ${this.setup.jurors.length - round.jury.size} note(s) du jury.`);
+    }
+    const votes = [...round.votes.values()];
+    const notes = [...round.jury.values()];
+    return roundResult({
+      votesA: votes.filter((side) => side === "A").length,
+      votesB: votes.filter((side) => side === "B").length,
+      juryA: notes.reduce((sum, note) => sum + note.a, 0),
+      juryB: notes.reduce((sum, note) => sum + note.b, 0),
+      publicOnly: round.kind === "TIEBREAK" || !this.setup.specialEvent,
+    });
   }
 
   private addEnergy(side: Side, contributorId: string, amount: number): void {

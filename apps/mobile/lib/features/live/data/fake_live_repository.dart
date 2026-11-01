@@ -136,7 +136,12 @@ class FakeLiveRepository implements LiveRepository {
     final confirmation = (_giftConfirmation[battleId] ?? 0) + 1;
     _giftConfirmation[battleId] = confirmation;
     controller.add(
-      LiveGiftConfirmed(gift: gift, camp: camp, confirmation: confirmation),
+      LiveGiftConfirmed(
+        gift: gift,
+        camp: camp,
+        confirmation: confirmation,
+        donorName: 'Afiavi',
+      ),
     );
     final next = (_energyFor(battleId, camp) + gift.energyGain).clamp(0, 100);
     _setEnergy(battleId, camp, next);

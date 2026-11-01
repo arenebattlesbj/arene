@@ -1,5 +1,5 @@
 import type { ArenaEvent } from "./events.generated.ts";
-import { enums, ephemeralEnvelope, events, officialEnvelope, type FieldKind } from "./schema.ts";
+import { enums, ephemeralEnvelope, events, officialEnvelope, sourceEnvelope, type FieldKind } from "./schema.ts";
 
 /** Événement qui ne respecte pas le schéma. Le message est en français, pour les journaux. */
 export class ContractError extends Error {
@@ -26,7 +26,13 @@ export function parseEvent(input: unknown): ArenaEvent {
   if (!spec.official && "seq" in record) {
     throw new ContractError(`${type} est éphémère : il ne porte pas de seq`);
   }
-  const fields: Record<string, FieldKind> = { ...(spec.official ? officialEnvelope : ephemeralEnvelope), ...spec.fields };
+  const envelope =
+    ("envelope" in spec ? spec.envelope : undefined) === "source"
+      ? sourceEnvelope
+      : spec.official
+        ? officialEnvelope
+        : ephemeralEnvelope;
+  const fields: Record<string, FieldKind> = { ...envelope, ...spec.fields };
   for (const [name, kind] of Object.entries(fields)) {
     if (!(name in record)) throw new ContractError(`${type} : champ manquant « ${name} »`);
     check(type, name, kind, record[name]);

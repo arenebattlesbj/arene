@@ -86,6 +86,10 @@ export class BattlesGateway implements OnGatewayInit, OnGatewayConnection {
     if (!isId(body?.battleId) || typeof lastSeq !== "number" || !Number.isInteger(lastSeq) || lastSeq < 0) {
       return { ok: false, reason: "BAD_REQUEST" };
     }
+    const voter = this.state(socket).voter;
+    if (voter && await this.battles.isBlockedFromBattle(voter.userId, body.battleId)) {
+      return { ok: false, reason: "UNKNOWN_BATTLE" };
+    }
     // La salle d'abord, le journal ensuite : rien ne passe entre les deux (au pire un doublon, ignoré par seq).
     await socket.join(room(body.battleId));
     const events = await this.battles.eventsAfter(body.battleId, lastSeq);
@@ -99,10 +103,19 @@ export class BattlesGateway implements OnGatewayInit, OnGatewayConnection {
 
   /** Le spectateur regarde le passage en cours : condition pour que son vote compte (D-011). */
   @SubscribeMessage("battle:watching")
-  watching(@ConnectedSocket() socket: Socket, @MessageBody() body: { battleId?: unknown; side?: unknown }): ActionAck {
-    return this.act(socket, body, (battleId, voter, side) =>
-      this.battles.markWatching(battleId, voter.userId, side) ? { ok: true } : { ok: false, reason: "NOT_PERFORMING" },
-    );
+  async watching(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { battleId?: unknown; side?: unknown },
+  ): Promise<ActionAck> {
+    const checked = this.check(socket, body);
+    if ("reason" in checked) return { ok: false, reason: checked.reason };
+    try {
+      return await this.battles.markWatching(checked.battleId, checked.voter, checked.side)
+        ? { ok: true }
+        : { ok: false, reason: "NOT_PERFORMING" };
+    } catch (error) {
+      return { ok: false, reason: reasonOf(error) };
+    }
   }
 
   @SubscribeMessage("battle:vote")
@@ -123,24 +136,11 @@ export class BattlesGateway implements OnGatewayInit, OnGatewayConnection {
     const now = Date.now();
     if (now - window.startedAt >= 1000) Object.assign(window, { startedAt: now, count: 0 });
     if (++window.count > DRUMS_PER_SECOND) return;
-    this.act(socket, body, (battleId, voter, side) => {
-      this.battles.drum(battleId, voter.userId, side);
-      return { ok: true };
-    });
-  }
-
-  private act(
-    socket: Socket,
-    body: { battleId?: unknown; side?: unknown },
-    run: (battleId: string, voter: Voter, side: Side) => ActionAck,
-  ): ActionAck {
     const checked = this.check(socket, body);
-    if ("reason" in checked) return { ok: false, reason: checked.reason };
-    try {
-      return run(checked.battleId, checked.voter, checked.side);
-    } catch (error) {
-      return { ok: false, reason: reasonOf(error) };
-    }
+    if ("reason" in checked) return;
+    void this.battles.drum(checked.battleId, checked.voter.userId, checked.side).catch((error: unknown) => {
+      reasonOf(error);
+    });
   }
 
   private check(

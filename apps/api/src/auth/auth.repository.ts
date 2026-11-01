@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { timingSafeEqual } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { DB_POOL } from "../db/database.ts";
+import { DB_POOL, type DatabaseTransaction } from "../db/database.ts";
 import { hasAccountCapacity } from "./auth.ts";
 
 export type AuthRole = "membre" | "createur_verifie" | "regie" | "admin";
@@ -102,6 +102,24 @@ export class AuthRepository {
   async userById(userId: string): Promise<AuthUser | null> {
     const result = await this.pool.query<UserRow>("select * from users where id = $1", [userId]);
     return result.rows[0] ? this.withRoles(this.pool, result.rows[0]) : null;
+  }
+
+  async suspendInTransaction(tx: DatabaseTransaction, userId: string, suspendedUntil: Date): Promise<boolean> {
+    const result = await tx.query(
+      `update users set status = 'suspended', suspended_until = $2
+       where id = $1 and status = 'active'`,
+      [userId, suspendedUntil],
+    );
+    return result.rowCount === 1;
+  }
+
+  async expireModerationSuspensions(now: Date): Promise<number> {
+    const result = await this.pool.query(
+      `update users set status = 'active', suspended_until = null
+       where status = 'suspended' and suspended_until is not null and suspended_until <= $1`,
+      [now],
+    );
+    return result.rowCount ?? 0;
   }
 
   async createEmailCode(userId: string, purpose: EmailCodePurpose, codeHash: string): Promise<void> {

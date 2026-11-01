@@ -13,6 +13,18 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiExtraModels,
+  getSchemaPath,
+  ApiResponse,
+  ApiTags,
+} from "@nestjs/swagger";
+import {
   IsEmail,
   IsArray,
   ArrayMaxSize,
@@ -31,116 +43,182 @@ import {
 } from "class-validator";
 import { AuthGuard, AuthRateLimitGuard, CurrentIdentity, Roles, RolesGuard } from "./auth.guards.ts";
 import { AuthService, type AuthenticatedIdentity } from "./auth.service.ts";
-import type { IdentityProvider } from "./auth.repository.ts";
+import type { AuthDevice, AuthRole, IdentityProvider } from "./auth.repository.ts";
+
+class AuthTokensResponse {
+  @ApiProperty() accessToken!: string;
+  @ApiProperty() refreshToken!: string;
+  @ApiProperty({ type: "integer", description: "Durée de validité du jeton d’accès, en secondes." }) expiresIn!: number;
+}
+
+class LoginChallengeResponse {
+  @ApiProperty({ type: "boolean", enum: [true] }) requiresTwoFactor!: true;
+  @ApiProperty({ format: "uuid" }) challengeId!: string;
+  @ApiProperty() emailMasked!: string;
+}
+
+class MessageResponse {
+  @ApiProperty() message!: string;
+}
+
+class MeResponse {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty({ format: "email" }) email!: string;
+  @ApiProperty({ format: "date-time" }) emailVerifiedAt!: Date;
+  @ApiProperty() pseudo!: string;
+  @ApiProperty({ type: "string", nullable: true }) phone!: string | null;
+  @ApiProperty({ format: "date-time" }) createdAt!: Date;
+  @ApiProperty({ type: "array", items: { type: "string", enum: ["membre", "createur_verifie", "regie", "admin"] } }) roles!: AuthRole[];
+}
+
+class SecurityDeviceResponse implements AuthDevice {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() platform!: string;
+  @ApiProperty({ format: "date-time" }) firstSeenAt!: Date;
+  @ApiProperty({ format: "date-time" }) lastSeenAt!: Date;
+  @ApiProperty() current!: boolean;
+}
+
+class SecurityAlertResponse {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty() deviceName!: string;
+  @ApiProperty({ format: "date-time" }) createdAt!: Date;
+}
+
+class CreatorVerificationStateResponse {
+  @ApiProperty({ enum: ["pending", "verified", "refused", "none"] }) status!: "pending" | "verified" | "refused" | "none";
+  @ApiProperty({ type: "string", nullable: true }) refusalReason!: string | null;
+}
+
+class CreatorVerificationRequestResponse {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty() status!: string;
+}
+
+class SecurityOverviewResponse {
+  @ApiProperty({ format: "email" }) email!: string;
+  @ApiProperty() emailVerified!: boolean;
+  @ApiProperty({ type: "string", nullable: true }) phone!: string | null;
+  @ApiProperty() hasPassword!: boolean;
+  @ApiProperty({ type: "array", items: { type: "string", enum: ["google", "facebook"] } }) linkedProviders!: IdentityProvider[];
+  @ApiProperty() twoFactorEnabled!: boolean;
+  @ApiProperty() twoFactorRequired!: boolean;
+  @ApiProperty({ type: [SecurityDeviceResponse] }) devices!: SecurityDeviceResponse[];
+  @ApiProperty({ type: [SecurityAlertResponse] }) alerts!: SecurityAlertResponse[];
+  @ApiProperty({ type: CreatorVerificationStateResponse }) creatorVerification!: CreatorVerificationStateResponse;
+}
 
 class RegisterDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
-  @IsEmail() @MaxLength(254) email!: string;
-  @IsString() @MinLength(8) @MaxLength(128) password!: string;
-  @IsString() @Length(3, 24) pseudo!: string;
-  @IsOptional() @IsString() @Length(7, 16) phone?: string;
-  @IsString() @Length(8, 200) deviceKey!: string;
+  @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
+  @ApiProperty({ minLength: 8, maxLength: 128, writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) password!: string;
+  @ApiProperty({ minLength: 3, maxLength: 24 }) @IsString() @Length(3, 24) pseudo!: string;
+  @ApiPropertyOptional({ minLength: 7, maxLength: 16 }) @IsOptional() @IsString() @Length(7, 16) phone?: string;
+  @ApiProperty({ minLength: 8, maxLength: 200 }) @IsString() @Length(8, 200) deviceKey!: string;
 }
 
 class VerificationDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
-  @IsEmail() @MaxLength(254) email!: string;
-  @IsString() @Matches(/^\d{6}$/u) code!: string;
+  @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
+  @ApiProperty({ pattern: "^\\d{6}$" }) @IsString() @Matches(/^\d{6}$/u) code!: string;
 }
 
 class LoginDto {
-  @IsString() @Length(1, 254) identifier!: string;
-  @IsString() @MinLength(1) @MaxLength(128) password!: string;
-  @IsString() @Length(8, 200) deviceKey!: string;
-  @IsOptional() @IsString() @IsIn(["android", "ios", "web"]) platform?: string;
-  @IsOptional() @IsString() @MaxLength(80) deviceName?: string;
+  @ApiProperty({ minLength: 1, maxLength: 254 }) @IsString() @Length(1, 254) identifier!: string;
+  @ApiProperty({ minLength: 1, maxLength: 128, writeOnly: true }) @IsString() @MinLength(1) @MaxLength(128) password!: string;
+  @ApiProperty({ minLength: 8, maxLength: 200 }) @IsString() @Length(8, 200) deviceKey!: string;
+  @ApiPropertyOptional({ enum: ["android", "ios", "web"] }) @IsOptional() @IsString() @IsIn(["android", "ios", "web"]) platform?: string;
+  @ApiPropertyOptional({ maxLength: 80 }) @IsOptional() @IsString() @MaxLength(80) deviceName?: string;
 }
 
 class LoginChallengeDto {
-  @IsString() @Matches(/^[\da-f-]{36}$/iu) challengeId!: string;
-  @IsString() @Matches(/^\d{6}$/u) code!: string;
+  @ApiProperty({ format: "uuid" }) @IsString() @Matches(/^[\da-f-]{36}$/iu) challengeId!: string;
+  @ApiProperty({ pattern: "^\\d{6}$" }) @IsString() @Matches(/^\d{6}$/u) code!: string;
 }
 
 class SocialLoginDto {
-  @IsString() @MinLength(1) @MaxLength(8192) token!: string;
-  @IsString() @Length(8, 200) deviceKey!: string;
-  @IsOptional() @IsString() @IsIn(["android", "ios", "web"]) platform?: string;
-  @IsOptional() @IsString() @MaxLength(80) deviceName?: string;
+  @ApiProperty({ minLength: 1, maxLength: 8192, writeOnly: true }) @IsString() @MinLength(1) @MaxLength(8192) token!: string;
+  @ApiProperty({ minLength: 8, maxLength: 200 }) @IsString() @Length(8, 200) deviceKey!: string;
+  @ApiPropertyOptional({ enum: ["android", "ios", "web"] }) @IsOptional() @IsString() @IsIn(["android", "ios", "web"]) platform?: string;
+  @ApiPropertyOptional({ maxLength: 80 }) @IsOptional() @IsString() @MaxLength(80) deviceName?: string;
 }
 
 class RestoreAccountDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
-  @IsEmail() @MaxLength(254) email!: string;
-  @IsString() @MinLength(8) @MaxLength(128) password!: string;
-  @IsString() @Length(8, 200) deviceKey!: string;
-  @IsOptional() @IsString() @IsIn(["android", "ios", "web"]) platform?: string;
+  @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
+  @ApiProperty({ minLength: 8, maxLength: 128, writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) password!: string;
+  @ApiProperty({ minLength: 8, maxLength: 200 }) @IsString() @Length(8, 200) deviceKey!: string;
+  @ApiPropertyOptional({ enum: ["android", "ios", "web"] }) @IsOptional() @IsString() @IsIn(["android", "ios", "web"]) platform?: string;
 }
 
 class ReauthenticationDto {
-  @IsOptional() @IsString() @MaxLength(128) password?: string;
-  @IsOptional() @IsString() @Matches(/^\d{6}$/u) confirmationCode?: string;
+  @ApiPropertyOptional({ maxLength: 128, writeOnly: true }) @IsOptional() @IsString() @MaxLength(128) password?: string;
+  @ApiPropertyOptional({ pattern: "^\\d{6}$" }) @IsOptional() @IsString() @Matches(/^\d{6}$/u) confirmationCode?: string;
 }
 
 class EmailChangeDto extends ReauthenticationDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
-  @IsEmail() @MaxLength(254) email!: string;
+  @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
 }
 
 class CodeDto {
-  @IsString() @Matches(/^\d{6}$/u) code!: string;
+  @ApiProperty({ pattern: "^\\d{6}$" }) @IsString() @Matches(/^\d{6}$/u) code!: string;
 }
 
 class PhoneDto {
-  @IsOptional() @IsString() @Matches(/^\+[1-9]\d{6,14}$/u) phone?: string | null;
+  @ApiPropertyOptional({ nullable: true, pattern: "^\\+[1-9]\\d{6,14}$" }) @IsOptional() @IsString() @Matches(/^\+[1-9]\d{6,14}$/u) phone?: string | null;
 }
 
 class PasswordChangeDto extends ReauthenticationDto {
-  @IsString() @MinLength(8) @MaxLength(128) newPassword!: string;
+  @ApiProperty({ minLength: 8, maxLength: 128, writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) newPassword!: string;
 }
 
 class TwoFactorDto extends ReauthenticationDto {
-  @IsBoolean() enabled!: boolean;
+  @ApiProperty() @IsBoolean() enabled!: boolean;
 }
 
 class IdentityLinkDto extends ReauthenticationDto {
-  @IsString() @MinLength(1) @MaxLength(8192) token!: string;
+  @ApiProperty({ minLength: 1, maxLength: 8192, writeOnly: true }) @IsString() @MinLength(1) @MaxLength(8192) token!: string;
 }
 
 class CreatorVerificationDto {
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5) @IsString({ each: true }) @MaxLength(300, { each: true }) socialLinks!: string[];
-  @IsInt() @Min(0) @Max(100000000) followerCount!: number;
-  @IsString() @Length(1, 500) presentation!: string;
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 5, maxLength: 300 }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(5) @IsString({ each: true }) @MaxLength(300, { each: true }) socialLinks!: string[];
+  @ApiProperty({ minimum: 0, maximum: 100000000 }) @IsInt() @Min(0) @Max(100000000) followerCount!: number;
+  @ApiProperty({ minLength: 1, maxLength: 500 }) @IsString() @Length(1, 500) presentation!: string;
 }
 
 class CreatorDecisionDto {
-  @IsIn(["verified", "refused"]) decision!: "verified" | "refused";
-  @IsOptional() @IsString() @MaxLength(500) refusalReason?: string;
+  @ApiProperty({ enum: ["verified", "refused"] }) @IsIn(["verified", "refused"]) decision!: "verified" | "refused";
+  @ApiPropertyOptional({ maxLength: 500 }) @IsOptional() @IsString() @MaxLength(500) refusalReason?: string;
 }
 
 class DeleteAccountDto extends ReauthenticationDto {
-  @IsString() @Length(3, 24) pseudo!: string;
+  @ApiProperty({ minLength: 3, maxLength: 24 }) @IsString() @Length(3, 24) pseudo!: string;
 }
 
 class RefreshDto {
-  @IsString() @MinLength(1) @MaxLength(256) refreshToken!: string;
-  @IsString() @Length(8, 200) deviceKey!: string;
+  @ApiProperty({ minLength: 1, maxLength: 256, writeOnly: true }) @IsString() @MinLength(1) @MaxLength(256) refreshToken!: string;
+  @ApiProperty({ minLength: 8, maxLength: 200 }) @IsString() @Length(8, 200) deviceKey!: string;
 }
 
 class LogoutDto {
-  @IsString() @MinLength(1) @MaxLength(256) refreshToken!: string;
+  @ApiProperty({ minLength: 1, maxLength: 256, writeOnly: true }) @IsString() @MinLength(1) @MaxLength(256) refreshToken!: string;
 }
 
 class ForgotPasswordDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
-  @IsEmail() @MaxLength(254) email!: string;
+  @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
 }
 
 class ResetPasswordDto extends ForgotPasswordDto {
-  @IsString() @Matches(/^\d{6}$/u) code!: string;
-  @IsString() @MinLength(8) @MaxLength(128) newPassword!: string;
+  @ApiProperty({ pattern: "^\\d{6}$" }) @IsString() @Matches(/^\d{6}$/u) code!: string;
+  @ApiProperty({ minLength: 8, maxLength: 128, writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) newPassword!: string;
 }
 
 @Controller("auth")
+@ApiTags("Authentification")
+@ApiExtraModels(AuthTokensResponse, LoginChallengeResponse, MessageResponse)
 @UseGuards(AuthRateLimitGuard)
 export class AuthController {
   private readonly auth: AuthService;
@@ -151,17 +229,20 @@ export class AuthController {
 
   @Post("inscription")
   @HttpCode(202)
+  @ApiResponse({ status: 202, description: "Demande acceptée ; le code est envoyé par e-mail.", type: MessageResponse })
   async register(@Body() body: RegisterDto): Promise<{ message: string }> {
     await this.auth.register(body);
     return { message: "Un code de vérification a été envoyé." };
   }
 
   @Post("verification")
+  @ApiCreatedResponse({ description: "Adresse vérifiée ; jetons de session renvoyés.", type: AuthTokensResponse })
   async verify(@Body() body: VerificationDto) {
     return this.auth.verifyEmail(body.email, body.code);
   }
 
   @Post("connexion")
+  @ApiCreatedResponse({ description: "Jetons de session ou défi de double vérification.", schema: { oneOf: [{ $ref: getSchemaPath(AuthTokensResponse) }, { $ref: getSchemaPath(LoginChallengeResponse) }] } })
   async login(
     @Body() body: LoginDto,
     @Req() request: { ip?: string; socket: { remoteAddress?: string } },
@@ -177,38 +258,45 @@ export class AuthController {
   }
 
   @Post("google")
+  @ApiCreatedResponse({ description: "Jetons de session ou défi de double vérification.", schema: { oneOf: [{ $ref: getSchemaPath(AuthTokensResponse) }, { $ref: getSchemaPath(LoginChallengeResponse) }] } })
   async google(@Body() body: SocialLoginDto) {
     return this.auth.loginWithGoogle(body.token, body.deviceKey, body.platform ?? "unknown", body.deviceName);
   }
 
   @Post("facebook")
+  @ApiCreatedResponse({ description: "Jetons de session ou défi de double vérification.", schema: { oneOf: [{ $ref: getSchemaPath(AuthTokensResponse) }, { $ref: getSchemaPath(LoginChallengeResponse) }] } })
   async facebook(@Body() body: SocialLoginDto) {
     return this.auth.loginWithFacebook(body.token, body.deviceKey, body.platform ?? "unknown", body.deviceName);
   }
 
   @Post("connexion/verification")
+  @ApiCreatedResponse({ description: "Défi confirmé ; jetons de session renvoyés.", type: AuthTokensResponse })
   async verifyLoginChallenge(@Body() body: LoginChallengeDto) {
     return this.auth.verifyLoginChallenge(body.challengeId, body.code);
   }
 
   @Post("restaurer")
+  @ApiCreatedResponse({ description: "Compte restauré ; jetons de session renvoyés.", type: AuthTokensResponse })
   async restoreAccount(@Body() body: RestoreAccountDto) {
     return this.auth.restoreAccount(body.email, body.password, body.deviceKey, body.platform ?? "unknown");
   }
 
   @Post("renouveler")
+  @ApiCreatedResponse({ description: "Jetons renouvelés.", type: AuthTokensResponse })
   async refresh(@Body() body: RefreshDto) {
     return this.auth.rotate(body.refreshToken, body.deviceKey);
   }
 
   @Post("deconnexion")
   @HttpCode(204)
+  @ApiNoContentResponse({ description: "Session révoquée." })
   async logout(@Body() body: LogoutDto): Promise<void> {
     await this.auth.logout(body.refreshToken);
   }
 
   @Post("mot-de-passe-oublie")
   @HttpCode(202)
+  @ApiResponse({ status: 202, description: "Demande acceptée sans révéler si le compte existe.", type: MessageResponse })
   async forgotPassword(@Body() body: ForgotPasswordDto): Promise<{ message: string }> {
     await this.auth.requestPasswordReset(body.email);
     return { message: "Si ce compte existe, un code sera envoyé." };
@@ -216,12 +304,16 @@ export class AuthController {
 
   @Post("nouveau-mot-de-passe")
   @HttpCode(204)
+  @ApiNoContentResponse({ description: "Mot de passe modifié." })
   async resetPassword(@Body() body: ResetPasswordDto): Promise<void> {
     await this.auth.resetPassword(body.email, body.code, body.newPassword);
   }
 }
 
 @Controller("moi/securite")
+@ApiTags("Sécurité du compte")
+@ApiBearerAuth()
+@ApiExtraModels(SecurityOverviewResponse, SecurityDeviceResponse, SecurityAlertResponse, CreatorVerificationStateResponse, CreatorVerificationRequestResponse)
 @UseGuards(AuthGuard, AuthRateLimitGuard)
 export class AccountSecurityController {
   private readonly auth: AuthService;
@@ -231,6 +323,7 @@ export class AccountSecurityController {
   }
 
   @Get()
+  @ApiOkResponse({ type: SecurityOverviewResponse })
   overview(@CurrentIdentity() identity: AuthenticatedIdentity) {
     return this.auth.securityOverview(identity);
   }
@@ -284,6 +377,7 @@ export class AccountSecurityController {
   }
 
   @Get("appareils")
+  @ApiOkResponse({ type: SecurityDeviceResponse, isArray: true })
   async devices(@CurrentIdentity() identity: AuthenticatedIdentity) {
     return (await this.auth.securityOverview(identity)).devices;
   }
@@ -299,6 +393,7 @@ export class AccountSecurityController {
   }
 
   @Get("alertes")
+  @ApiOkResponse({ type: SecurityAlertResponse, isArray: true })
   async alerts(@CurrentIdentity() identity: AuthenticatedIdentity) {
     return (await this.auth.securityOverview(identity)).alerts;
   }
@@ -309,6 +404,7 @@ export class AccountSecurityController {
   }
 
   @Post("verification-createur") @HttpCode(201)
+  @ApiCreatedResponse({ type: CreatorVerificationRequestResponse })
   async requestCreatorVerification(
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Body() body: CreatorVerificationDto,
@@ -317,6 +413,7 @@ export class AccountSecurityController {
   }
 
   @Get("verification-createur")
+  @ApiOkResponse({ type: CreatorVerificationStateResponse })
   async creatorVerificationState(@CurrentIdentity() identity: AuthenticatedIdentity) {
     return (await this.auth.securityOverview(identity)).creatorVerification;
   }
@@ -333,6 +430,8 @@ export class AccountSecurityController {
 }
 
 @Controller("admin/createurs/verifications")
+@ApiTags("Administration")
+@ApiBearerAuth()
 @UseGuards(AuthGuard, RolesGuard)
 @Roles("admin")
 export class CreatorVerificationAdminController {
@@ -353,6 +452,9 @@ export class CreatorVerificationAdminController {
 }
 
 @Controller("moi")
+@ApiTags("Compte")
+@ApiBearerAuth()
+@ApiExtraModels(MeResponse)
 @UseGuards(AuthGuard)
 export class MeController {
   private readonly auth: AuthService;
@@ -362,6 +464,7 @@ export class MeController {
   }
 
   @Get()
+  @ApiOkResponse({ type: MeResponse })
   async me(@CurrentIdentity() identity: AuthenticatedIdentity) {
     return this.auth.me(identity);
   }

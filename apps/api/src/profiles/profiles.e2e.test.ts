@@ -1,0 +1,186 @@
+import "reflect-metadata";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { SignJWT } from "jose";
+import { after, before, describe, it } from "node:test";
+import pg from "pg";
+import { AppModule, configureApp } from "../app.module.ts";
+import type { AppConfig } from "../config.ts";
+import { createPool, migrate } from "../db/database.ts";
+
+const databaseUrl = process.env.DATABASE_URL_TEST;
+const jwtSecret = "arene-profiles-test-secret-0123456789";
+
+describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_TEST absent" }, () => {
+  const schema = `profiles_test_${randomBytes(4).toString("hex")}`;
+  const admin = new pg.Pool({ connectionString: databaseUrl });
+  const db = createPool({ databaseUrl: databaseUrl ?? "", databaseSchema: schema });
+  let app: INestApplication;
+  let url = "";
+  let creatorId = "";
+  let creatorToken = "";
+  let followerOneId = "";
+  let followerOneToken = "";
+  let followerTwoId = "";
+  let followerTwoToken = "";
+
+  async function createAccount(pseudo: string) {
+    const user = await db.query<{ id: string }>(
+      "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+      [`${pseudo.toLowerCase()}@example.test`, pseudo],
+    );
+    const id = user.rows[0]!.id;
+    const deviceKey = `device-${randomUUID()}`;
+    await db.query("insert into devices (user_id, device_key, platform) values ($1, $2, 'web')", [id, deviceKey]);
+    await db.query("insert into user_roles (user_id, role) values ($1, 'membre')", [id]);
+    const token = await new SignJWT({
+      deviceId: deviceKey,
+      deviceVersion: 0,
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(id)
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode(jwtSecret));
+    return { id, token };
+  }
+
+  async function request(path: string, method: string, token?: string, body?: unknown) {
+    const headers: Record<string, string> = {};
+    if (token) headers.authorization = `Bearer ${token}`;
+    if (body !== undefined) headers["content-type"] = "application/json";
+    return fetch(`${url}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  before(async () => {
+    await admin.query(`create schema ${schema}`);
+    await migrate(db);
+    const config: AppConfig = {
+      port: 0,
+      databaseUrl: databaseUrl ?? "",
+      databaseSchema: schema,
+      redisUrl: "redis://localhost:6379",
+      regieToken: "",
+      devIdentity: false,
+      tickMs: 0,
+      nodeEnv: "test",
+      jwtSecret,
+      googleClientIds: [],
+      facebookAppId: "",
+      facebookAppSecret: "",
+    };
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    configureApp(app);
+    await app.listen(0);
+    url = `http://localhost:${(app.getHttpServer().address() as AddressInfo).port}`;
+    const creator = await createAccount("ProfileCreator");
+    const first = await createAccount("FollowerOne");
+    const second = await createAccount("FollowerTwo");
+    creatorId = creator.id;
+    creatorToken = creator.token;
+    followerOneId = first.id;
+    followerOneToken = first.token;
+    followerTwoId = second.id;
+    followerTwoToken = second.token;
+    await db.query("insert into user_roles (user_id, role) values ($1, 'createur_verifie')", [creatorId]);
+  });
+
+  after(async () => {
+    await app?.close();
+    await db.end();
+    await admin.query(`drop schema ${schema} cascade`);
+    await admin.end();
+  });
+
+  it("réserve la lecture du profil aux utilisateurs connectés et expose les champs du front", async () => {
+    const anonymous = await request(`/profiles/${creatorId}`, "GET");
+    assert.equal(anonymous.status, 401);
+
+    const response = await request(`/profiles/${creatorId}`, "GET", followerOneToken);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      id: creatorId,
+      name: "ProfileCreator",
+      createdAt: (await db.query<{ created_at: Date }>("select created_at from users where id = $1", [creatorId])).rows[0]!.created_at.toISOString(),
+      category: null,
+      presentation: null,
+      verified: true,
+      followers: 0,
+      following: 0,
+      isFollowing: false,
+      tribe: { name: "Tribu ProfileCreator" },
+    });
+  });
+
+  it("modifie uniquement la catégorie et la présentation, avec possibilité de les effacer", async () => {
+    const response = await request(
+      "/profiles/me",
+      "PATCH",
+      creatorToken,
+      { category: "  Mode  ", presentation: "  La mode est une expression de soi.  " },
+    );
+    assert.equal(response.status, 200);
+    const profile = await response.json() as { name: string; category: string; presentation: string };
+    assert.equal(profile.name, "ProfileCreator");
+    assert.equal(profile.category, "Mode");
+    assert.equal(profile.presentation, "La mode est une expression de soi.");
+
+    const clear = await request("/profiles/me", "PATCH", creatorToken, { presentation: null });
+    assert.equal(clear.status, 200);
+    assert.equal((await clear.json() as { presentation: string | null }).presentation, null);
+  });
+
+  it("crée un abonnement de manière idempotente et retourne les compteurs calculés", async () => {
+    const first = await request(`/profiles/${creatorId}/follow`, "POST", followerOneToken);
+    assert.equal(first.status, 200);
+    const repeated = await request(`/profiles/${creatorId}/follow`, "POST", followerOneToken);
+    assert.equal(repeated.status, 200);
+    const result = await repeated.json() as { followers: number; isFollowing: boolean };
+    assert.equal(result.followers, 1);
+    assert.equal(result.isFollowing, true);
+
+    const another = await request(`/profiles/${creatorId}/follow`, "POST", followerTwoToken);
+    assert.equal(another.status, 200);
+    assert.equal((await another.json() as { followers: number }).followers, 2);
+  });
+
+  it("pagine les abonnés de façon stable et refuse l’auto-abonnement", async () => {
+    const firstPageResponse = await request(`/profiles/${creatorId}/followers?limit=1`, "GET", creatorToken);
+    assert.equal(firstPageResponse.status, 200);
+    const firstPage = await firstPageResponse.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+    assert.equal(firstPage.items.length, 1);
+    assert.ok(firstPage.nextCursor);
+    const nextPageResponse = await request(
+      `/profiles/${creatorId}/followers?limit=1&cursor=${encodeURIComponent(firstPage.nextCursor!)}`,
+      "GET",
+      creatorToken,
+    );
+    const nextPage = await nextPageResponse.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+    assert.equal(nextPage.items.length, 1);
+    assert.notEqual(nextPage.items[0]!.id, firstPage.items[0]!.id);
+    assert.equal(nextPage.nextCursor, null);
+
+    const selfFollow = await request(`/profiles/${creatorId}/follow`, "POST", creatorToken);
+    assert.equal(selfFollow.status, 409);
+
+    const invalidCursor = await request(`/profiles/${creatorId}/followers?cursor=incorrect`, "GET", creatorToken);
+    assert.equal(invalidCursor.status, 400);
+  });
+
+  it("retire un abonnement de façon idempotente", async () => {
+    const response = await request(`/profiles/${creatorId}/follow`, "DELETE", followerOneToken);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json() as { followers: number; isFollowing: boolean }).followers, 1);
+    const repeated = await request(`/profiles/${creatorId}/follow`, "DELETE", followerOneToken);
+    assert.equal(repeated.status, 200);
+    assert.equal((await repeated.json() as { followers: number }).followers, 1);
+  });
+});

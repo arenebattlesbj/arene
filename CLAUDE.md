@@ -57,6 +57,12 @@ Le cœur : **des défis et des votes**. Chaque défi finit en vote, chaque vote 
 - Argent : montants en entiers (unités mineures), jamais en flottants. Journal comptable en ajout seul, corrections par écritures compensatoires. Toute opération de paiement est idempotente.
 - Un achat n'est crédité qu'après vérification serveur auprès de son fournisseur (Google Play ou agrégateur Mobile Money, voir D-009).
 
+## Point à reprendre : validation en régie
+
+- La gestion des campagnes sponsorisées livrée dans B-006 permet de créer et gérer leur état de diffusion, mais ne constitue pas un processus d'examen et d'approbation éditoriale. « Active » ne signifie pas que le contenu ou la marque a été validé.
+- La modération des publications ordinaires est un parcours distinct ; ne pas supposer qu'un écran complet de validation est disponible dans la régie.
+- Lors de la reprise, définir et vérifier explicitement les deux parcours (publications et campagnes sponsorisées) avant de considérer la validation en régie comme couverte.
+
 ## Charte graphique : palette « néon de Cotonou » (D-027, remplace les couleurs de D-017)
 
 L'interface reste sombre et neutre ; la couleur appartient aux camps.

@@ -1,0 +1,307 @@
+# arene_api_client.api.ProfilsApi
+
+## Load the API package
+```dart
+import 'package:arene_api_client/api.dart';
+```
+
+All URIs are relative to *http://localhost*
+
+Method | HTTP request | Description
+------------- | ------------- | -------------
+[**profilesControllerById**](ProfilsApi.md#profilescontrollerbyid) | **GET** /profiles/{id} | 
+[**profilesControllerFollow**](ProfilsApi.md#profilescontrollerfollow) | **POST** /profiles/{id}/follow | 
+[**profilesControllerFollowers**](ProfilsApi.md#profilescontrollerfollowers) | **GET** /profiles/{id}/followers | 
+[**profilesControllerFollowing**](ProfilsApi.md#profilescontrollerfollowing) | **GET** /profiles/{id}/following | 
+[**profilesControllerMe**](ProfilsApi.md#profilescontrollerme) | **GET** /profiles/me | 
+[**profilesControllerUnfollow**](ProfilsApi.md#profilescontrollerunfollow) | **DELETE** /profiles/{id}/follow | 
+[**profilesControllerUpdate**](ProfilsApi.md#profilescontrollerupdate) | **PATCH** /profiles/me | 
+
+
+# **profilesControllerById**
+> ProfileResponse profilesControllerById(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final String id = id_example; // String | 
+
+try {
+    final response = api.profilesControllerById(id);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerById: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+[**ProfileResponse**](ProfileResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerFollow**
+> ProfileResponse profilesControllerFollow(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final String id = id_example; // String | 
+
+try {
+    final response = api.profilesControllerFollow(id);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerFollow: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+[**ProfileResponse**](ProfileResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerFollowers**
+> ProfileConnectionsPageResponse profilesControllerFollowers(id, limit)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final String id = id_example; // String | 
+final num limit = 8.14; // num | 
+
+try {
+    final response = api.profilesControllerFollowers(id, limit);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerFollowers: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **limit** | **num**|  | 
+
+### Return type
+
+[**ProfileConnectionsPageResponse**](ProfileConnectionsPageResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerFollowing**
+> ProfileConnectionsPageResponse profilesControllerFollowing(id, limit)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final String id = id_example; // String | 
+final num limit = 8.14; // num | 
+
+try {
+    final response = api.profilesControllerFollowing(id, limit);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerFollowing: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **limit** | **num**|  | 
+
+### Return type
+
+[**ProfileConnectionsPageResponse**](ProfileConnectionsPageResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerMe**
+> ProfileResponse profilesControllerMe()
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+
+try {
+    final response = api.profilesControllerMe();
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerMe: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ProfileResponse**](ProfileResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerUnfollow**
+> ProfileResponse profilesControllerUnfollow(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final String id = id_example; // String | 
+
+try {
+    final response = api.profilesControllerUnfollow(id);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerUnfollow: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+[**ProfileResponse**](ProfileResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerUpdate**
+> ProfileResponse profilesControllerUpdate(updateProfileDto)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final UpdateProfileDto updateProfileDto = ; // UpdateProfileDto | 
+
+try {
+    final response = api.profilesControllerUpdate(updateProfileDto);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerUpdate: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **updateProfileDto** | [**UpdateProfileDto**](UpdateProfileDto.md)|  | 
+
+### Return type
+
+[**ProfileResponse**](ProfileResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+

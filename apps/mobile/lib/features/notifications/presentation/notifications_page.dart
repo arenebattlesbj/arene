@@ -1,97 +1,52 @@
+import 'dart:async';
+
+import 'package:arene_api_client/arene_api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_card.dart';
+import '../notifications_provider.dart';
+import 'notification_destination.dart';
 
 enum _NotificationFilter { all, duels, communities, system }
 
-class _NotificationItem {
-  const _NotificationItem({
-    required this.title,
-    required this.time,
-    required this.filter,
-    required this.icon,
-    this.unread = false,
-  });
-
-  final String title;
-  final String time;
-  final _NotificationFilter filter;
-  final IconData icon;
-  final bool unread;
-}
-
-class NotificationsPage extends StatefulWidget {
+class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
 
   @override
-  State<NotificationsPage> createState() => _NotificationsPageState();
+  ConsumerState<NotificationsPage> createState() => _NotificationsPageState();
 }
 
-class _NotificationsPageState extends State<NotificationsPage> {
+class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   var _selectedFilter = _NotificationFilter.all;
-
-  static const _notifications = [
-    _NotificationItem(
-      title: 'L’Heure du Verdict commence à 21 h',
-      time: 'Il y a 5 min',
-      filter: _NotificationFilter.duels,
-      icon: Icons.emoji_events_outlined,
-      unread: true,
-    ),
-    _NotificationItem(
-      title: 'Ta voix a été décisive dans le duel de Maya',
-      time: 'Il y a 12 min',
-      filter: _NotificationFilter.duels,
-      icon: Icons.bolt,
-    ),
-    _NotificationItem(
-      title: 'Tu as gagné le badge Première victoire',
-      time: 'Il y a 28 min',
-      filter: _NotificationFilter.system,
-      icon: Icons.military_tech_outlined,
-    ),
-    _NotificationItem(
-      title: 'Un nouveau défi t’attend dans ta communauté',
-      time: 'Il y a 1 h',
-      filter: _NotificationFilter.communities,
-      icon: Icons.groups_outlined,
-      unread: true,
-    ),
-    _NotificationItem(
-      title: 'Zenith_Officiel a commencé à te suivre',
-      time: 'Il y a 2 h',
-      filter: _NotificationFilter.communities,
-      icon: Icons.person_add_alt_1,
-    ),
-    _NotificationItem(
-      title: 'Lina a commenté ta publication',
-      time: 'Il y a 3 h',
-      filter: _NotificationFilter.system,
-      icon: Icons.chat_bubble_outline,
-    ),
-    _NotificationItem(
-      title: 'Le duel de ce soir est en ligne',
-      time: 'Il y a 4 h',
-      filter: _NotificationFilter.duels,
-      icon: Icons.play_circle_outline,
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _selectedFilter == _NotificationFilter.all
-        ? _notifications
-        : _notifications
-              .where((item) => item.filter == _selectedFilter)
-              .toList();
-
+    final inbox = ref.watch(notificationInboxProvider);
+    final data = inbox.asData?.value;
     return Scaffold(
       backgroundColor: AreneColors.night,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Notifications'),
+        actions: [
+          if (data?.hasUnread == true)
+            IconButton(
+              tooltip: 'Tout marquer comme lu',
+              onPressed: data!.isMarkingAllRead ? null : _markAllRead,
+              icon: data.isMarkingAllRead
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.done_all),
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -131,14 +86,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
             ),
           ),
+          const _NotificationPreferencesSection(),
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(AreneTokens.space12),
-              itemCount: filtered.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AreneTokens.space8),
-              itemBuilder: (context, index) =>
-                  _NotificationRow(item: filtered[index]),
+            child: inbox.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => _ErrorState(
+                message: _errorMessage(error),
+                onRetry: () =>
+                    ref.read(notificationInboxProvider.notifier).retry(),
+              ),
+              data: _buildInbox,
             ),
           ),
         ],
@@ -146,8 +103,118 @@ class _NotificationsPageState extends State<NotificationsPage> {
     );
   }
 
+  Widget _buildInbox(NotificationInboxState state) {
+    final notifications = state.items
+        .where((notification) => _matchesFilter(notification.category))
+        .toList(growable: false);
+    final extraRows =
+        (state.nextCursor == null ? 0 : 1) +
+        (state.loadMoreError == null ? 0 : 1);
+    final visibleCount = notifications.isEmpty ? 1 : notifications.length;
+    final emptyMessage = state.items.isEmpty
+        ? 'Tu n’as pas encore de notification.'
+        : 'Aucune notification dans cette catégorie.';
+    return Column(
+      children: [
+        if (state.actionError case final error?) _InlineError(message: error),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.all(AreneTokens.space12),
+            itemCount: visibleCount + extraRows,
+            separatorBuilder: (context, index) =>
+                const SizedBox(height: AreneTokens.space8),
+            itemBuilder: (context, index) {
+              if (index < visibleCount) {
+                if (notifications.isEmpty) {
+                  return _EmptyState(message: emptyMessage);
+                }
+                final notification = notifications[index];
+                return _NotificationRow(
+                  notification: notification,
+                  isRead:
+                      notification.readAt != null ||
+                      state.locallyReadIds.contains(notification.id),
+                  onTap: () => unawaited(_open(notification)),
+                );
+              }
+              if (state.loadMoreError != null && index == visibleCount) {
+                return _LoadMoreError(
+                  message: state.loadMoreError!,
+                  onRetry: _loadMore,
+                );
+              }
+              return _LoadMoreButton(
+                isLoading: state.isLoadingMore,
+                onPressed: _loadMore,
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  bool _matchesFilter(NotificationResponseCategoryEnum category) {
+    final filter = switch (category) {
+      NotificationResponseCategoryEnum.duelVerdict ||
+      NotificationResponseCategoryEnum.decisiveVote =>
+        _NotificationFilter.duels,
+      NotificationResponseCategoryEnum.challenge ||
+      NotificationResponseCategoryEnum.follow ||
+      NotificationResponseCategoryEnum.comment =>
+        _NotificationFilter.communities,
+      NotificationResponseCategoryEnum.badge ||
+      NotificationResponseCategoryEnum.live ||
+      NotificationResponseCategoryEnum.moderation => _NotificationFilter.system,
+    };
+    return _selectedFilter == _NotificationFilter.all ||
+        _selectedFilter == filter;
+  }
+
   void _select(_NotificationFilter filter) {
     setState(() => _selectedFilter = filter);
+  }
+
+  Future<void> _open(NotificationResponse notification) async {
+    final destination = notificationDestination(
+      routeType: notification.routeType,
+      routeId: notification.routeId,
+    );
+    if (destination == null) {
+      _showMessage('Cette destination n’est pas disponible.');
+      return;
+    }
+    final marked = await ref
+        .read(notificationInboxProvider.notifier)
+        .markRead(notification.id);
+    if (!mounted) return;
+    if (!marked) {
+      _showMessage(
+        ref.read(notificationInboxProvider).asData?.value.actionError ??
+            'Impossible de marquer cette notification comme lue.',
+      );
+      return;
+    }
+    context.push(destination);
+  }
+
+  Future<void> _markAllRead() async {
+    final marked = await ref
+        .read(notificationInboxProvider.notifier)
+        .markAllRead();
+    if (!mounted || marked) return;
+    _showMessage(
+      ref.read(notificationInboxProvider).asData?.value.actionError ??
+          'Impossible de marquer la boîte comme lue.',
+    );
+  }
+
+  Future<void> _loadMore() =>
+      ref.read(notificationInboxProvider.notifier).loadMore();
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -202,48 +269,268 @@ class _FilterChip extends StatelessWidget {
 }
 
 class _NotificationRow extends StatelessWidget {
-  const _NotificationRow({required this.item});
+  const _NotificationRow({
+    required this.notification,
+    required this.isRead,
+    required this.onTap,
+  });
 
-  final _NotificationItem item;
+  final NotificationResponse notification;
+  final bool isRead;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return AreneCard(
       padding: const EdgeInsets.all(AreneTokens.space12),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: AreneColors.raised,
-            child: Icon(item.icon, color: AreneColors.action),
-          ),
-          const SizedBox(width: AreneTokens.space12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: item.unread ? FontWeight.bold : null,
-                  ),
-                ),
-                const SizedBox(height: AreneTokens.space4),
-                Text(
-                  item.time,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AreneColors.muted),
-                ),
-              ],
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+        onTap: onTap,
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 25,
+              backgroundColor: AreneColors.raised,
+              child: Icon(
+                _notificationIcon(notification.category),
+                color: AreneColors.action,
+              ),
             ),
-          ),
-          if (item.unread) ...[
-            const SizedBox(width: AreneTokens.space8),
-            const Icon(Icons.circle, size: 9, color: AreneColors.action),
+            const SizedBox(width: AreneTokens.space12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    notification.title,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: isRead ? null : FontWeight.bold),
+                  ),
+                  const SizedBox(height: AreneTokens.space4),
+                  Text(
+                    notification.body,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: AreneTokens.space4),
+                  Text(
+                    _timeLabel(notification.createdAt),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AreneColors.muted),
+                  ),
+                ],
+              ),
+            ),
+            if (!isRead) ...[
+              const SizedBox(width: AreneTokens.space8),
+              const Icon(Icons.circle, size: 9, color: AreneColors.action),
+            ],
+            const Icon(Icons.chevron_right, color: AreneColors.muted),
           ],
-          const Icon(Icons.chevron_right, color: AreneColors.muted),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _NotificationPreferencesSection extends ConsumerWidget {
+  const _NotificationPreferencesSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preferences = ref.watch(notificationPreferencesProvider);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space12),
+      child: AreneCard(
+        padding: EdgeInsets.zero,
+        child: Material(
+          color: AreneColors.surface,
+          borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+          child: ExpansionTile(
+            leading: const Icon(Icons.tune),
+            title: const Text('Préférences de notifications'),
+            children: [
+              preferences.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(AreneTokens.space16),
+                  child: CircularProgressIndicator(),
+                ),
+                error: (error, stackTrace) => _PreferenceError(
+                  message: _errorMessage(error),
+                  onRetry: () => ref
+                      .read(notificationPreferencesProvider.notifier)
+                      .retry(),
+                ),
+                data: (state) => Column(
+                  children: [
+                    if (state.errorMessage case final error?)
+                      _InlineError(message: error),
+                    for (final preference in state.items)
+                      SwitchListTile(
+                        title: Text(_preferenceLabel(preference.category)),
+                        value: preference.pushEnabled,
+                        onChanged: state.savingCategory == null
+                            ? (enabled) => unawaited(
+                                ref
+                                    .read(
+                                      notificationPreferencesProvider.notifier,
+                                    )
+                                    .setPreference(
+                                      category: preference.category,
+                                      pushEnabled: enabled,
+                                    ),
+                              )
+                            : null,
+                        secondary: state.savingCategory == preference.category
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AreneTokens.space24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: AreneTokens.space12),
+          FilledButton(onPressed: onRetry, child: const Text('Réessayer')),
+        ],
+      ),
+    ),
+  );
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(padding: const EdgeInsets.all(24), child: Text(message)),
+  );
+}
+
+class _InlineError extends StatelessWidget {
+  const _InlineError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AreneTokens.space12),
+    child: Text(
+      message,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: AreneColors.error),
+    ),
+  );
+}
+
+class _LoadMoreButton extends StatelessWidget {
+  const _LoadMoreButton({required this.isLoading, required this.onPressed});
+
+  final bool isLoading;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: TextButton(
+      onPressed: isLoading ? null : onPressed,
+      child: isLoading
+          ? const CircularProgressIndicator()
+          : const Text('Charger la suite'),
+    ),
+  );
+}
+
+class _LoadMoreError extends StatelessWidget {
+  const _LoadMoreError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      _InlineError(message: message),
+      TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+    ],
+  );
+}
+
+class _PreferenceError extends StatelessWidget {
+  const _PreferenceError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      _InlineError(message: message),
+      TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+    ],
+  );
+}
+
+String _errorMessage(Object error) => error is ApiFailure
+    ? error.message
+    : 'Impossible de charger les notifications. Réessaie.';
+
+String _preferenceLabel(String category) => switch (category) {
+  'duel_verdict' => 'Verdict des duels',
+  'decisive_vote' => 'Voix décisive',
+  'badge' => 'Badges',
+  'challenge' => 'Défis',
+  'follow' => 'Abonnements',
+  'comment' => 'Commentaires',
+  'live' => 'Directs',
+  'moderation' => 'Modération',
+  _ => category,
+};
+
+IconData _notificationIcon(NotificationResponseCategoryEnum category) =>
+    switch (category) {
+      NotificationResponseCategoryEnum.duelVerdict =>
+        Icons.emoji_events_outlined,
+      NotificationResponseCategoryEnum.decisiveVote => Icons.bolt,
+      NotificationResponseCategoryEnum.badge => Icons.military_tech_outlined,
+      NotificationResponseCategoryEnum.challenge => Icons.groups_outlined,
+      NotificationResponseCategoryEnum.follow => Icons.person_add_alt_1,
+      NotificationResponseCategoryEnum.comment => Icons.chat_bubble_outline,
+      NotificationResponseCategoryEnum.live => Icons.play_circle_outline,
+      NotificationResponseCategoryEnum.moderation => Icons.shield_outlined,
+    };
+
+String _timeLabel(DateTime createdAt) {
+  final elapsed = DateTime.now().difference(createdAt);
+  if (elapsed.isNegative || elapsed.inMinutes < 1) return 'À l’instant';
+  if (elapsed.inHours < 1) return 'Il y a ${elapsed.inMinutes} min';
+  if (elapsed.inDays < 1) return 'Il y a ${elapsed.inHours} h';
+  if (elapsed.inDays < 7) return 'Il y a ${elapsed.inDays} j';
+  return 'Le ${createdAt.toLocal().day}/${createdAt.toLocal().month}';
 }

@@ -1,8 +1,6 @@
 import {
   applyDecorators,
   createParamDecorator,
-  HttpException,
-  HttpStatus,
   Inject,
   Injectable,
   SetMetadata,
@@ -15,6 +13,7 @@ import { Reflector } from "@nestjs/core";
 import { timingSafeEqual } from "node:crypto";
 import { CONFIG, type AppConfig } from "../config.ts";
 import { AuthService, type AuthenticatedIdentity } from "./auth.service.ts";
+import { RATE_LIMIT_STORE, rateLimitExceeded, type RateLimitStore } from "../rate-limit.ts";
 
 const REQUIRED_ROLES = Symbol("REQUIRED_ROLES");
 
@@ -109,29 +108,25 @@ export class RegieAuthGuard implements CanActivate {
 
 @Injectable()
 export class AuthRateLimitGuard implements CanActivate {
-  private readonly requests = new Map<string, number[]>();
+  private readonly rateLimitStore: RateLimitStore;
   private readonly windowMs = 60_000;
   private readonly limit = 10;
 
-  reset(): void {
-    this.requests.clear();
+  constructor(@Inject(RATE_LIMIT_STORE) rateLimitStore: RateLimitStore) {
+    this.rateLimitStore = rateLimitStore;
   }
 
-  canActivate(context: ExecutionContext): boolean {
+  async reset(): Promise<void> {
+    await this.rateLimitStore.reset?.();
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<{ ip?: string; socket?: { remoteAddress?: string } }>();
     const address = request.ip ?? request.socket?.remoteAddress;
     if (!address) throw new UnauthorizedException("Adresse réseau indisponible.");
-    const now = Date.now();
-    for (const [knownAddress, timestamps] of this.requests) {
-      if (timestamps.every((timestamp) => now - timestamp >= this.windowMs)) this.requests.delete(knownAddress);
+    if (!(await this.rateLimitStore.consume(`rate:auth:${address}`, this.limit, this.windowMs))) {
+      throw rateLimitExceeded();
     }
-    const recent = (this.requests.get(address) ?? []).filter((timestamp) => now - timestamp < this.windowMs);
-    if (recent.length >= this.limit) {
-      this.requests.set(address, recent);
-      throw new HttpException("Trop de requêtes. Réessayez dans une minute.", HttpStatus.TOO_MANY_REQUESTS);
-    }
-    recent.push(now);
-    this.requests.set(address, recent);
     return true;
   }
 }

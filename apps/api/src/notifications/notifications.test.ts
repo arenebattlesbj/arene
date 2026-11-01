@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { decryptPushToken, encryptPushToken, hashPushToken, isNotificationCategory } from "./notifications.ts";
+
+const key = Buffer.alloc(32, 7).toString("base64");
+
+test("les jetons push sont chiffrés avec un nonce unique et récupérables", () => {
+  const token = "fcm-registration-token-that-must-not-be-returned";
+  const first = encryptPushToken(token, key);
+  const second = encryptPushToken(token, key);
+
+  assert.notEqual(first, second);
+  assert.equal(decryptPushToken(first, key), token);
+  assert.equal(hashPushToken(token).length, 64);
+});
+
+test("un jeton altéré ou une clé de taille incorrecte ne sont pas acceptés", () => {
+  const encrypted = encryptPushToken("secret", key);
+  const [nonce, tag, body] = encrypted.split(".");
+  assert.ok(nonce && tag && body);
+
+  const alteredBody = `${body.startsWith("A") ? "B" : "A"}${body.slice(1)}`;
+  assert.throws(() => decryptPushToken(`${nonce}.${tag}.${alteredBody}`, key));
+  assert.throws(() => encryptPushToken("secret", Buffer.alloc(16).toString("base64")));
+});
+
+test("les catégories de notification sont fermées", () => {
+  assert.equal(isNotificationCategory("duel_verdict"), true);
+  assert.equal(isNotificationCategory("payment"), false);
+});

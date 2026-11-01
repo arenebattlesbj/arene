@@ -1,8 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
-import pg, { type Pool } from "pg";
+import pg, { type Pool, type PoolClient } from "pg";
 import type { AppConfig } from "../config.ts";
 
 export const DB_POOL = Symbol("DB_POOL");
+export type DatabaseTransaction = Pick<PoolClient, "query">;
 
 const migrationsDir = new URL("../../migrations/", import.meta.url);
 

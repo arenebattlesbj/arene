@@ -7,6 +7,18 @@ export type BattleStatus = "DRAFT" | "SCHEDULED" | "PREPARATION" | "LIVE" | "END
 export type RoundKind = "NORMAL" | "TIEBREAK";
 export type Moment = "CREATORS_ENTRANCE" | "FINAL_COUNTDOWN" | "TRUTH";
 export type GiftTier = "STANDARD" | "RARE" | "LEGENDARY";
+export type VerdictSource = "duel" | "battle";
+
+/** Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial. */
+export interface BattleConfigured {
+  readonly type: "BATTLE_CONFIGURED";
+  readonly battleId: string;
+  readonly seq: number;
+  readonly at: string;
+  readonly specialEvent: boolean;
+  readonly publicWeightPercent: number;
+  readonly juryWeightPercent: number;
+}
 
 /** La bataille change de statut. Seul le serveur valide un changement de statut. */
 export interface BattleStatusChanged {
@@ -200,6 +212,33 @@ export interface StreamCut {
   readonly reason: string;
 }
 
+/** Paquet officiel chiffré d’un duel ou d’un Grand direct ; il ne révèle ni résultat ni clé. */
+export interface VerdictSealed {
+  readonly type: "VERDICT_SEALED";
+  readonly sourceType: VerdictSource;
+  readonly sourceId: string;
+  readonly seq: number;
+  readonly at: string;
+  readonly verdictId: string;
+  readonly revealAt: string;
+  readonly nonce: string;
+  readonly ciphertext: string;
+  readonly authTag: string;
+}
+
+/** Clé et résultat officiel libérés au moment de vérité ; seq 2 suit le paquet scellé. */
+export interface VerdictRevealed {
+  readonly type: "VERDICT_REVEALED";
+  readonly sourceType: VerdictSource;
+  readonly sourceId: string;
+  readonly seq: number;
+  readonly at: string;
+  readonly verdictId: string;
+  readonly revealedAt: string;
+  readonly key: string;
+  readonly resultJson: string;
+}
+
 /** Énergie des deux camps, sur 10 000. Éphémère : envoyé plusieurs fois par seconde, jamais enregistré. */
 export interface EnergyTick {
   readonly type: "ENERGY_TICK";
@@ -220,6 +259,7 @@ export interface AudienceCount {
 }
 
 export type OfficialEvent =
+  | BattleConfigured
   | BattleStatusChanged
   | MomentTriggered
   | RoundStarted
@@ -239,10 +279,14 @@ export type OfficialEvent =
   | GageSelected
   | StreamCut;
 
+export type VerdictEvent =
+  | VerdictSealed
+  | VerdictRevealed;
+
 export type EphemeralEvent =
   | EnergyTick
   | AudienceCount;
 
-export type ArenaEvent = OfficialEvent | EphemeralEvent;
+export type ArenaEvent = OfficialEvent | VerdictEvent | EphemeralEvent;
 
 export type ArenaEventType = ArenaEvent["type"];

@@ -1,11 +1,21 @@
 import "reflect-metadata";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
 import { NestFactory } from "@nestjs/core";
-import { AppModule, configureApp } from "./app.module.ts";
+import { AppModule, configureApp, createOpenApiDocument } from "./app.module.ts";
 import { loadConfig } from "./config.ts";
 
 const config = loadConfig();
 const app = await NestFactory.create(AppModule.register(config));
 configureApp(app);
-app.enableShutdownHooks();
-await app.listen(config.port);
-console.log(`API Arène sur le port ${config.port}${config.regieToken ? "" : " (REGIE_TOKEN vide : régie fermée)"}`);
+const openApiOutputPath = process.env.OPENAPI_OUTPUT_PATH;
+if (openApiOutputPath) {
+  const outputPath = resolve(openApiOutputPath);
+  await mkdir(dirname(outputPath), { recursive: true });
+  await writeFile(outputPath, `${JSON.stringify(createOpenApiDocument(app), null, 2)}\n`);
+  await app.close();
+} else {
+  app.enableShutdownHooks();
+  await app.listen(config.port);
+  console.log(`API Arène sur le port ${config.port}${config.regieToken ? "" : " (REGIE_TOKEN vide : régie fermée)"}`);
+}

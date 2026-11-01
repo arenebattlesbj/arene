@@ -4,6 +4,7 @@ export interface AppConfig {
   databaseUrl: string;
   /** Schéma PostgreSQL à utiliser (les tests en créent un par passage). */
   databaseSchema: string;
+  redisUrl: string;
   /** Jeton partagé de secours, autorisé uniquement en développement. */
   regieToken: string;
   /**
@@ -17,6 +18,22 @@ export interface AppConfig {
   googleClientIds: string[];
   facebookAppId: string;
   facebookAppSecret: string;
+  agoraAppId?: string;
+  agoraAppCertificate?: string;
+  agoraAudienceAuthEnabled?: boolean;
+  mediaStorageEndpoint?: string;
+  mediaStorageRegion?: string;
+  mediaStorageBucket?: string;
+  mediaStorageAccessKeyId?: string;
+  mediaStorageSecretAccessKey?: string;
+  mediaUploadUrlTtlSeconds?: number;
+  googlePlayPackageName?: string;
+  googlePlayServiceAccountEmail?: string;
+  googlePlayServiceAccountPrivateKey?: string;
+  googlePlayCreditsProductId?: string;
+  firebaseProjectId?: string;
+  notificationTokenEncryptionKey?: string;
+  firebasePushEnabled?: boolean;
 }
 
 export const CONFIG = Symbol("CONFIG");
@@ -27,6 +44,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: Number(env.API_PORT ?? 3000),
     databaseUrl: env.DATABASE_URL ?? "postgres://arene:arene@localhost:5435/arene",
     databaseSchema: env.DATABASE_SCHEMA ?? "public",
+    redisUrl: env.REDIS_URL ?? "redis://localhost:6379",
     regieToken: env.REGIE_TOKEN ?? "",
     devIdentity: nodeEnv === "test" && env.ARENE_DEV_IDENTITY === "1",
     tickMs: Number(env.TICK_MS ?? 250),
@@ -35,5 +53,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     googleClientIds: (env.GOOGLE_CLIENT_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean),
     facebookAppId: env.FACEBOOK_APP_ID ?? "",
     facebookAppSecret: env.FACEBOOK_APP_SECRET ?? "",
+    agoraAppId: env.AGORA_APP_ID,
+    agoraAppCertificate: env.AGORA_APP_CERTIFICATE,
+    agoraAudienceAuthEnabled: env.AGORA_AUDIENCE_AUTH_ENABLED === "1",
+    mediaStorageEndpoint: env.MEDIA_STORAGE_ENDPOINT,
+    mediaStorageRegion: env.MEDIA_STORAGE_REGION ?? "auto",
+    mediaStorageBucket: env.MEDIA_STORAGE_BUCKET,
+    mediaStorageAccessKeyId: env.MEDIA_STORAGE_ACCESS_KEY_ID,
+    mediaStorageSecretAccessKey: env.MEDIA_STORAGE_SECRET_ACCESS_KEY,
+    mediaUploadUrlTtlSeconds: Number(env.MEDIA_UPLOAD_URL_TTL_SECONDS ?? 900),
+    googlePlayPackageName: env.GOOGLE_PLAY_PACKAGE_NAME ?? "com.arene.arene_mobile",
+    googlePlayServiceAccountEmail: env.GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL,
+    googlePlayServiceAccountPrivateKey: env.GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY,
+    googlePlayCreditsProductId: env.GOOGLE_PLAY_CREDITS_PRODUCT_ID,
+    firebaseProjectId: env.FIREBASE_PROJECT_ID,
+    notificationTokenEncryptionKey: env.PUSH_TOKEN_ENCRYPTION_KEY,
+    firebasePushEnabled: env.FIREBASE_PUSH_ENABLED === "1",
   };
 }

@@ -10,6 +10,12 @@ export default function Home() {
         En construction. La régie pilotera les batailles en direct à travers le serveur ({official} événements officiels
         connus du contrat).
       </p>
+      <p>
+        <a href="/batailles">Piloter les grands directs</a>
+      </p>
+      <p>
+        <a href="/campagnes">Gérer les campagnes sponsorisées</a>
+      </p>
     </main>
   );
 }

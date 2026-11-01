@@ -1,0 +1,148 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import type { ProfileFieldsUpdate } from "./profiles.ts";
+import { decodeProfileCursor, encodeProfileCursor, isValidProfileCategory, isValidProfilePresentation } from "./profiles.ts";
+import { ProfilesRepository } from "./profiles.repository.ts";
+import type { DatabaseTransaction } from "../db/database.ts";
+import { BlocksService } from "../moderation/blocks.service.ts";
+import { NotificationsService } from "../notifications/push-sender.ts";
+
+const MAX_CONNECTIONS_PAGE = 50;
+
+@Injectable()
+export class ProfilesService {
+  private readonly repository: ProfilesRepository;
+  private readonly blocks: BlocksService;
+  private readonly notifications: NotificationsService;
+
+  constructor(repository: ProfilesRepository, blocks: BlocksService, notifications: NotificationsService) {
+    this.repository = repository;
+    this.blocks = blocks;
+    this.notifications = notifications;
+  }
+
+  async getProfile(userId: string, viewerId: string) {
+    if (userId !== viewerId && (await this.blocks.areBlocked(userId, viewerId))) {
+      throw new NotFoundException("Ce profil est introuvable.");
+    }
+    let profile = await this.repository.profile(userId, viewerId);
+    if (!profile) throw new NotFoundException("Ce profil est introuvable.");
+    if (profile.verified) {
+      await this.repository.ensureCreatorTribe(userId);
+      profile = await this.repository.profile(userId, viewerId);
+      if (!profile) throw new NotFoundException("Ce profil est introuvable.");
+    }
+    return profile;
+  }
+
+  async ensureCreatorTribes(userIds: readonly string[]) {
+    const uniqueIds = [...new Set(userIds)];
+    const tribes = await Promise.all(uniqueIds.map((userId) => this.repository.ensureCreatorTribe(userId)));
+    if (tribes.some((tribe) => tribe === null)) {
+      throw new ConflictException("Une saison exige des créateurs actifs dont l’identité est vérifiée.");
+    }
+    return tribes;
+  }
+
+  async creatorTribes(userIds: readonly string[]) {
+    const tribes = await this.repository.creatorTribes(userIds);
+    if (tribes.length !== new Set(userIds).size) {
+      throw new NotFoundException("Une tribu de créateur est introuvable.");
+    }
+    return tribes;
+  }
+
+  displayNamesInTransaction(tx: DatabaseTransaction, userIds: readonly string[]) {
+    return this.repository.displayNamesInTransaction(tx, [...new Set(userIds)]);
+  }
+
+  async isFollowing(followerId: string, followedId: string): Promise<boolean> {
+    return this.repository.isFollowing(followerId, followedId);
+  }
+
+  async followingIds(userId: string): Promise<string[]> {
+    const [following, excluded] = await Promise.all([
+      this.repository.followingIds(userId),
+      this.blocks.blockedIds(userId),
+    ]);
+    const blocked = new Set(excluded);
+    return following.filter((followedId) => !blocked.has(followedId));
+  }
+
+  followerIds(userId: string): Promise<string[]> {
+    return this.repository.followerIds(userId);
+  }
+
+  async updateProfile(userId: string, update: ProfileFieldsUpdate) {
+    if (update.category === undefined && update.presentation === undefined) {
+      throw new BadRequestException("Modifie au moins un champ du profil.");
+    }
+    if (update.category !== undefined && update.category !== null && !isValidProfileCategory(update.category)) {
+      throw new BadRequestException("La catégorie doit contenir de 1 à 80 caractères.");
+    }
+    if (
+      update.presentation !== undefined &&
+      update.presentation !== null &&
+      !isValidProfilePresentation(update.presentation)
+    ) {
+      throw new BadRequestException("La présentation doit contenir de 1 à 500 caractères.");
+    }
+    await this.repository.updateProfile(userId, update);
+    return this.getProfile(userId, userId);
+  }
+
+  async follow(followerId: string, followedId: string) {
+    if (followerId === followedId) throw new ConflictException("Tu ne peux pas t’abonner à ton propre profil.");
+    if (await this.blocks.areBlocked(followerId, followedId)) throw new NotFoundException("Ce profil est introuvable.");
+    if (!(await this.repository.userExists(followedId))) throw new NotFoundException("Ce profil est introuvable.");
+    await this.repository.transaction(async (tx) => {
+      const added = await this.repository.followInTransaction(tx, followerId, followedId);
+      if (added) {
+        await this.notifications.notifyInTransaction(tx, {
+        recipientId: followedId,
+        sourceUserId: followerId,
+        eventKey: `follow:${followerId}:${followedId}`,
+        category: "follow",
+        title: "Nouvel abonné",
+        body: "Une personne s’est abonnée à ton profil.",
+        routeType: "profile",
+        routeId: followerId,
+        });
+      }
+    });
+    return this.getProfile(followedId, followerId);
+  }
+
+  async unfollow(followerId: string, followedId: string) {
+    if (followerId === followedId) throw new ConflictException("Tu ne peux pas te désabonner de ton propre profil.");
+    if (await this.blocks.areBlocked(followerId, followedId)) throw new NotFoundException("Ce profil est introuvable.");
+    if (!(await this.repository.userExists(followedId))) throw new NotFoundException("Ce profil est introuvable.");
+    await this.repository.unfollow(followerId, followedId);
+    return this.getProfile(followedId, followerId);
+  }
+
+  async connections(
+    userId: string,
+    viewerId: string,
+    direction: "followers" | "following",
+    cursorInput: string | undefined,
+    limitInput: number,
+  ) {
+    if (userId !== viewerId && (await this.blocks.areBlocked(userId, viewerId))) {
+      throw new NotFoundException("Ce profil est introuvable.");
+    }
+    const [blockedByOwner, blockedByViewer] = await Promise.all([
+      this.blocks.blockedIds(userId),
+      this.blocks.blockedIds(viewerId),
+    ]);
+    const excludedUserIds = [...new Set([...blockedByOwner, ...blockedByViewer])];
+    if (!(await this.repository.userExists(userId))) throw new NotFoundException("Ce profil est introuvable.");
+    const cursor = decodeProfileCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const limit = Math.min(Math.max(limitInput, 1), MAX_CONNECTIONS_PAGE);
+    const page = await this.repository.connections(userId, direction, excludedUserIds, cursor, limit);
+    return {
+      items: page.items,
+      nextCursor: page.nextCursor ? encodeProfileCursor(page.nextCursor) : null,
+    };
+  }
+}

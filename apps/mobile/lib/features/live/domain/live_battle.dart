@@ -113,11 +113,13 @@ final class LiveGiftConfirmed extends LiveEvent {
     required this.gift,
     required this.camp,
     required this.confirmation,
+    required this.donorName,
   });
 
   final LiveGift gift;
   final DuelCamp camp;
   final int confirmation;
+  final String donorName;
 
   @override
   LiveBattleState applyTo(LiveBattleState state) =>

@@ -24,10 +24,12 @@ const voter = (i: number, extra: Partial<Voter> = {}): Voter => ({
 const crowd = (n: number) => Array.from({ length: n }, (_, i) => voter(i));
 
 function liveBattle(clock: Clock, extra: Partial<BattleSetup> = {}): Battle {
+  const jurors = extra.jurors ?? ["j1", "j2", "j3"];
   const battle = new Battle({
     battleId: "b-1",
     creators: { A: "sena", B: "bio" },
-    jurors: ["j1", "j2", "j3"],
+    jurors,
+    specialEvent: extra.specialEvent ?? jurors.length > 0,
     finalTierMinSupporters: 3,
     now: clock.now,
     ...extra,
@@ -48,7 +50,15 @@ function performances(battle: Battle, clock: Clock, watchers: Voter[], duration 
 }
 
 /** Une manche normale complète : votes, notes du jury, fermeture par l'horloge, moment de vérité. */
-function playRound(battle: Battle, clock: Clock, votesA: number, votesB: number, jury: [number, number][], onVoting?: () => void) {
+function playRound(
+  battle: Battle,
+  clock: Clock,
+  votesA: number,
+  votesB: number,
+  jury: [number, number][],
+  onVoting?: () => void,
+  triggerTruth = false,
+) {
   const voters = crowd(votesA + votesB);
   battle.startRound();
   performances(battle, clock, voters);
@@ -58,6 +68,7 @@ function playRound(battle: Battle, clock: Clock, votesA: number, votesB: number,
   jury.forEach(([a, b], i) => battle.submitJuryScore(`j${i + 1}`, a, b));
   clock.advance(rules.VOTE_WINDOW_MS);
   assert.ok(battle.closeVoteIfDue());
+  if (triggerTruth) battle.triggerMoment("TRUTH");
   return battle.reveal();
 }
 
@@ -69,6 +80,7 @@ function playTiebreak(battle: Battle, clock: Clock, votesA: number, votesB: numb
   voters.forEach((v, i) => battle.submitVote(v, i < votesA ? "A" : "B"));
   clock.advance(rules.TIEBREAK_VOTE_WINDOW_MS);
   battle.closeVoteIfDue();
+  if (votesA !== votesB) battle.triggerMoment("TRUTH");
   return battle.reveal();
 }
 
@@ -89,7 +101,7 @@ function simulatorBattle(clock: Clock, withGifts: boolean): Battle {
   playRound(battle, clock, 57, 43, [[9, 7], [8, 7], [9, 8]], () => {
     if (withGifts) for (const donor of ["aicha", "awa", "ali"]) battle.confirmGift(lionFor("B", donor));
   });
-  playRound(battle, clock, 61, 39, [[9, 8], [9, 7], [8, 7]]);
+  playRound(battle, clock, 61, 39, [[9, 8], [9, 7], [8, 7]], undefined, true);
   return battle;
 }
 
@@ -224,6 +236,7 @@ test("égalité 2 à 2 : manche décisive au vote du public seul, puis fin de la
   for (const [i, v] of crowd(10).entries()) battle.submitVote(v, i < 3 ? "A" : "B");
   clock.advance(rules.TIEBREAK_VOTE_WINDOW_MS);
   battle.closeVoteIfDue();
+  battle.triggerMoment("TRUTH");
   assert.equal(battle.reveal().winner, "B");
   battle.end();
   const ended = battle.eventsAfter(0).find((e) => e.type === "BATTLE_ENDED");
@@ -329,7 +342,7 @@ test("événements numérotés 1, 2, 3… sans trou, tous conformes au contrat ;
 
 test("ordre imposé : statut LIVE pour jouer, A avant B, pas de nouvelle manche avant la révélation", () => {
   const clock = new Clock();
-  const battle = new Battle({ battleId: "b-2", creators: { A: "sena", B: "bio" }, jurors: ["j1", "j2"], finalTierMinSupporters: 1, now: clock.now });
+  const battle = new Battle({ battleId: "b-2", creators: { A: "sena", B: "bio" }, jurors: ["j1", "j2"], specialEvent: true, finalTierMinSupporters: 1, now: clock.now });
   assert.throws(() => battle.startRound(), { code: "WRONG_STATUS" });
   battle.openPreparation();
   battle.start();
@@ -342,11 +355,11 @@ test("ordre imposé : statut LIVE pour jouer, A avant B, pas de nouvelle manche 
 test("le jury est facultatif, sinon compte 2 ou 3 personnes différentes", () => {
   const clock = new Clock();
   assert.doesNotThrow(
-    () => new Battle({ battleId: "b", creators: { A: "a", B: "b" }, jurors: [], finalTierMinSupporters: 1, now: clock.now }),
+    () => new Battle({ battleId: "b", creators: { A: "a", B: "b" }, jurors: [], specialEvent: false, finalTierMinSupporters: 1, now: clock.now }),
   );
   for (const jurors of [["j1"], ["j1", "j2", "j3", "j4"], ["j1", "j1"]]) {
     assert.throws(
-      () => new Battle({ battleId: "b", creators: { A: "a", B: "b" }, jurors, finalTierMinSupporters: 1, now: clock.now }),
+      () => new Battle({ battleId: "b", creators: { A: "a", B: "b" }, jurors, specialEvent: jurors.length > 0, finalTierMinSupporters: 1, now: clock.now }),
       (error: unknown) => error instanceof RuleViolation && error.code === "JURY_SIZE",
     );
   }

@@ -41,4 +41,11 @@ export class EventLog {
   after(seq: number): readonly OfficialEvent[] {
     return this.events.slice(Math.max(0, seq));
   }
+
+  truncate(length: number): void {
+    if (!Number.isSafeInteger(length) || length < 0 || length > this.events.length) {
+      throw new RangeError("La longueur de restauration du journal est invalide.");
+    }
+    this.events.length = length;
+  }
 }

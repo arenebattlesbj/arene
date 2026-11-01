@@ -1,0 +1,198 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+
+// ignore_for_file: unused_element
+import 'package:copy_with_extension/copy_with_extension.dart';
+import 'package:json_annotation/json_annotation.dart';
+
+part 'revealed_verdict_response.g.dart';
+
+
+@CopyWith()
+@JsonSerializable(
+  checked: true,
+  createToJson: true,
+  disallowUnrecognizedKeys: false,
+  explicitToJson: true,
+)
+class RevealedVerdictResponse {
+  /// Returns a new [RevealedVerdictResponse] instance.
+  RevealedVerdictResponse({
+
+    required  this.id,
+
+    required  this.sourceType,
+
+    required  this.sourceId,
+
+    required  this.status,
+
+    required  this.revealAt,
+
+    required  this.revealedAt,
+
+    required  this.key,
+
+    required  this.result,
+  });
+
+  @JsonKey(
+    
+    name: r'id',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String id;
+
+
+
+  @JsonKey(
+    
+    name: r'sourceType',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final RevealedVerdictResponseSourceTypeEnum sourceType;
+
+
+
+  @JsonKey(
+    
+    name: r'sourceId',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String sourceId;
+
+
+
+  @JsonKey(
+    
+    name: r'status',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final RevealedVerdictResponseStatusEnum status;
+
+
+
+  @JsonKey(
+    
+    name: r'revealAt',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String revealAt;
+
+
+
+  @JsonKey(
+    
+    name: r'revealedAt',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String revealedAt;
+
+
+
+  @JsonKey(
+    
+    name: r'key',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String key;
+
+
+
+  @JsonKey(
+    
+    name: r'result',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final Map<String, Object> result;
+
+
+
+
+
+    @override
+    bool operator ==(Object other) => identical(this, other) || other is RevealedVerdictResponse &&
+      other.id == id &&
+      other.sourceType == sourceType &&
+      other.sourceId == sourceId &&
+      other.status == status &&
+      other.revealAt == revealAt &&
+      other.revealedAt == revealedAt &&
+      other.key == key &&
+      other.result == result;
+
+    @override
+    int get hashCode =>
+        id.hashCode +
+        sourceType.hashCode +
+        sourceId.hashCode +
+        status.hashCode +
+        revealAt.hashCode +
+        revealedAt.hashCode +
+        key.hashCode +
+        result.hashCode;
+
+  factory RevealedVerdictResponse.fromJson(Map<String, dynamic> json) => _$RevealedVerdictResponseFromJson(json);
+
+  Map<String, dynamic> toJson() => _$RevealedVerdictResponseToJson(this);
+
+  @override
+  String toString() {
+    return toJson().toString();
+  }
+
+}
+
+enum RevealedVerdictResponseSourceTypeEnum {
+@JsonValue(r'duel')
+duel(r'duel'),
+@JsonValue(r'battle')
+battle(r'battle');
+
+const RevealedVerdictResponseSourceTypeEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+
+enum RevealedVerdictResponseStatusEnum {
+@JsonValue(r'revealed')
+revealed(r'revealed');
+
+const RevealedVerdictResponseStatusEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+

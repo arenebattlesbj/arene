@@ -1,0 +1,374 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import { MediaService } from "../media/media.service.ts";
+import { BlocksService } from "../moderation/blocks.service.ts";
+import type { ReportTargetType } from "../moderation/moderation.ts";
+import { NotificationsService } from "../notifications/push-sender.ts";
+import { ProfilesService } from "../profiles/profiles.service.ts";
+import type { DatabaseTransaction } from "../db/database.ts";
+import {
+  MAX_POST_MEDIA,
+  MAX_POST_PAGE_SIZE,
+  MAX_POST_TEXT_LENGTH,
+  decodeContentCursor,
+  encodeContentCursor,
+  isContentVisible,
+  isValidPostContent,
+  isValidStoryReaction,
+  isValidVisibility,
+  type ContentCursor,
+  type PostVisibility,
+} from "./posts.ts";
+import { PostsRepository, type CommentRecord, type PostRecord, type StoryRecord } from "./posts.repository.ts";
+
+const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+const MAX_COMMENT_LENGTH = 500;
+const MAX_MODERATION_REASON_LENGTH = 500;
+
+@Injectable()
+export class PostsService {
+  private readonly repository: PostsRepository;
+  private readonly media: MediaService;
+  private readonly profiles: ProfilesService;
+  private readonly blocks: BlocksService;
+  private readonly notifications: NotificationsService;
+
+  constructor(
+    repository: PostsRepository,
+    media: MediaService,
+    profiles: ProfilesService,
+    blocks: BlocksService,
+    notifications: NotificationsService,
+  ) {
+    this.repository = repository;
+    this.media = media;
+    this.profiles = profiles;
+    this.blocks = blocks;
+    this.notifications = notifications;
+  }
+
+  async createPost(ownerId: string, keyInput: string | undefined, input: {
+    body: string | null;
+    visibility: string;
+    mediaIds: string[];
+  }) {
+    const key = requireIdempotencyKey(keyInput);
+    const body = input.body?.trim() || null;
+    if (!isValidPostContent(body, input.mediaIds)) {
+      throw new BadRequestException(`Une publication exige du texte ou un média, avec ${MAX_POST_TEXT_LENGTH} caractères et ${MAX_POST_MEDIA} médias au maximum.`);
+    }
+    const visibility = requireVisibility(input.visibility);
+    await this.media.requireApprovedOwned(ownerId, input.mediaIds);
+    const post = await this.repository.createPost({ ownerId, key, body, visibility, mediaIds: input.mediaIds });
+    return (await this.withPostMedia([post]))[0];
+  }
+
+  async feed(viewerId: string, cursorInput: string | undefined, limitInput: number, ownerId: string | undefined) {
+    const cursor = decodeContentCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const limit = pageSize(limitInput);
+    const [following, excludedOwnerIds] = await Promise.all([
+      this.profiles.followingIds(viewerId),
+      this.blocks.blockedIds(viewerId),
+    ]);
+    const rows = await this.repository.feed(viewerId, following, ownerId ?? null, excludedOwnerIds, cursor, limit);
+    const hasMore = rows.length > limit;
+    const items = await this.withPostMedia(rows.slice(0, limit));
+    const last = rows[Math.min(rows.length, limit) - 1];
+    return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
+  async saved(viewerId: string, cursorInput: string | undefined, limitInput: number) {
+    const cursor = decodeContentCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const limit = pageSize(limitInput);
+    const [following, excludedOwnerIds] = await Promise.all([
+      this.profiles.followingIds(viewerId),
+      this.blocks.blockedIds(viewerId),
+    ]);
+    const rows = await this.repository.saved(viewerId, following, excludedOwnerIds, cursor, limit);
+    const hasMore = rows.length > limit;
+    const items = await this.withPostMedia(rows.slice(0, limit));
+    const last = rows[Math.min(rows.length, limit) - 1];
+    return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
+  async getPost(viewerId: string, id: string) {
+    const post = await this.repository.post(id, viewerId);
+    if (
+      !post ||
+      post.status !== "published" ||
+      (viewerId !== post.ownerId && (await this.blocks.areBlocked(viewerId, post.ownerId))) ||
+      !(await this.canSee(viewerId, post.ownerId, post.visibility))
+    ) {
+      throw new NotFoundException("Cette publication est introuvable.");
+    }
+    return (await this.withPostMedia([post]))[0];
+  }
+
+  async withdrawPost(ownerId: string, id: string) {
+    await this.repository.withdrawPost(ownerId, id);
+    return { postId: id, status: "withdrawn" as const };
+  }
+
+  async like(viewerId: string, postId: string, liked: boolean) {
+    await this.getPost(viewerId, postId);
+    if (liked) await this.repository.like(postId, viewerId);
+    else await this.repository.unlike(postId, viewerId);
+    const post = await this.repository.post(postId, viewerId);
+    if (!post) throw new NotFoundException("Cette publication est introuvable.");
+    return { postId, liked: post.liked, likeCount: post.likeCount };
+  }
+
+  async save(viewerId: string, postId: string, saved: boolean) {
+    await this.getPost(viewerId, postId);
+    if (saved) await this.repository.save(postId, viewerId);
+    else await this.repository.unsave(postId, viewerId);
+    const post = await this.repository.post(postId, viewerId);
+    if (!post) throw new NotFoundException("Cette publication est introuvable.");
+    return { postId, saved: post.saved };
+  }
+
+  async createComment(viewerId: string, postId: string, keyInput: string | undefined, bodyInput: string) {
+    const key = requireIdempotencyKey(keyInput);
+    const body = bodyInput.trim();
+    if (body.length < 1 || body.length > MAX_COMMENT_LENGTH) {
+      throw new BadRequestException(`Un commentaire doit contenir de 1 à ${MAX_COMMENT_LENGTH} caractères.`);
+    }
+    const post = await this.getPost(viewerId, postId);
+    if (!post) throw new NotFoundException("Cette publication est introuvable.");
+    const comment = await this.repository.createComment({ postId, userId: viewerId, key, body });
+    if (comment.status === "published" && post.ownerId !== viewerId) {
+      await this.notifications.notify({
+        recipientId: post.ownerId,
+        sourceUserId: viewerId,
+        eventKey: `comment:${comment.id}`,
+        category: "comment",
+        title: "Nouveau commentaire",
+        body: "Quelqu’un a commenté ta publication.",
+        routeType: "post",
+        routeId: postId,
+      });
+    }
+    return { ...comment, status: comment.status };
+  }
+
+  async comments(viewerId: string, postId: string, cursorInput: string | undefined, limitInput: number) {
+    await this.getPost(viewerId, postId);
+    const cursor = decodeContentCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const limit = pageSize(limitInput);
+    const rows = await this.repository.comments(postId, await this.blocks.blockedIds(viewerId), cursor, limit);
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    return {
+      items,
+      nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null,
+    };
+  }
+
+  async withdrawComment(userId: string, commentId: string) {
+    await this.repository.withdrawComment(userId, commentId);
+    return { commentId, status: "withdrawn" as const };
+  }
+
+  async createStory(ownerId: string, keyInput: string | undefined, visibilityInput: string, mediaIds: string[]) {
+    const key = requireIdempotencyKey(keyInput);
+    const visibility = requireVisibility(visibilityInput);
+    if (mediaIds.length < 1 || mediaIds.length > MAX_POST_MEDIA || new Set(mediaIds).size !== mediaIds.length) {
+      throw new BadRequestException(`Une story exige de 1 à ${MAX_POST_MEDIA} médias différents.`);
+    }
+    await this.media.requireApprovedOwned(ownerId, mediaIds);
+    const story = await this.repository.createStory({ ownerId, key, visibility, mediaIds });
+    return (await this.withStoryMedia([story]))[0];
+  }
+
+  async stories(viewerId: string, cursorInput: string | undefined, limitInput: number) {
+    const cursor = decodeContentCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const limit = pageSize(limitInput);
+    const [following, excludedOwnerIds] = await Promise.all([
+      this.profiles.followingIds(viewerId),
+      this.blocks.blockedIds(viewerId),
+    ]);
+    const rows = await this.repository.stories(viewerId, following, excludedOwnerIds, cursor, limit);
+    const hasMore = rows.length > limit;
+    const items = await this.withStoryMedia(rows.slice(0, limit));
+    const last = rows[Math.min(rows.length, limit) - 1];
+    return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
+  async story(viewerId: string, id: string) {
+    const story = await this.repository.story(id, viewerId);
+    if (
+      !story ||
+      story.status !== "published" ||
+      (viewerId !== story.ownerId && (await this.blocks.areBlocked(viewerId, story.ownerId))) ||
+      !(await this.canSee(viewerId, story.ownerId, story.visibility))
+    ) {
+      throw new NotFoundException("Cette story est introuvable ou expirée.");
+    }
+    return (await this.withStoryMedia([story]))[0];
+  }
+
+  async viewStory(viewerId: string, id: string) {
+    await this.story(viewerId, id);
+    await this.repository.viewStory(id, viewerId);
+    return { storyId: id, viewed: true };
+  }
+
+  async reactToStory(viewerId: string, id: string, reaction: string) {
+    if (!isValidStoryReaction(reaction)) throw new BadRequestException("Cette réaction rapide n’est pas autorisée.");
+    await this.story(viewerId, id);
+    await this.repository.reactToStory(id, viewerId, reaction);
+    return { storyId: id, reaction };
+  }
+
+  async withdrawStory(ownerId: string, id: string) {
+    await this.repository.withdrawStory(ownerId, id);
+    return { storyId: id, status: "withdrawn" as const };
+  }
+
+  async moderationPage(kind: "posts" | "stories" | "comments", cursorInput: string | undefined, limitInput: number) {
+    const cursor = decodeContentCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const limit = pageSize(limitInput);
+    if (kind === "posts") {
+      const rows = await this.repository.moderationPosts(cursor, limit);
+      const result = pageResult(rows, limit);
+      return { ...result, items: await this.withPostMedia(result.items) };
+    }
+    if (kind === "stories") {
+      const rows = await this.repository.moderationStories(cursor, limit);
+      const result = pageResult(rows, limit);
+      return { ...result, items: await this.withStoryMedia(result.items) };
+    }
+    const rows = await this.repository.moderationComments(cursor, limit);
+    return pageResult(rows, limit);
+  }
+
+  async moderate(kind: "posts" | "stories" | "comments", id: string, approved: boolean, reasonInput: string | undefined, moderatorId: string) {
+    const reason = reasonInput?.trim() || null;
+    if (!approved && (!reason || reason.length > MAX_MODERATION_REASON_LENGTH)) {
+      throw new BadRequestException("Un motif de refus de 1 à 500 caractères est requis.");
+    }
+
+    if (approved && reason) throw new BadRequestException("Un motif est uniquement requis pour un refus.");
+    if (kind === "posts") {
+      const post = await this.repository.moderationPost(id);
+      if (!post) throw new ConflictException("Cette publication n’attend pas une décision.");
+      await this.media.requireApprovedOwned(post.ownerId, post.mediaIds);
+      await this.repository.moderatePost(id, approved, reason, moderatorId);
+      return { id, status: approved ? "published" : "rejected" };
+    }
+    if (kind === "stories") {
+      const story = await this.repository.moderationStory(id);
+      if (!story) throw new ConflictException("Cette story n’attend pas une décision.");
+      await this.media.requireApprovedOwned(story.ownerId, story.mediaIds);
+      await this.repository.moderateStory(id, approved, reason, moderatorId);
+      return { id, status: approved ? "published" : "rejected" };
+    }
+    await this.repository.transaction(async (tx) => {
+      const comment = await this.repository.moderateCommentInTransaction(
+        tx,
+        id,
+        approved,
+        reason,
+        moderatorId,
+      );
+      if (approved && comment.ownerId !== comment.userId) {
+        await this.notifications.notifyInTransaction(tx, {
+          recipientId: comment.ownerId,
+          sourceUserId: comment.userId,
+          eventKey: `comment:${id}`,
+          category: "comment",
+          title: "Nouveau commentaire",
+          body: "Quelqu’un a commenté ta publication.",
+          routeType: "post",
+          routeId: comment.postId,
+        });
+      }
+    });
+    return { id, status: approved ? "published" : "rejected" };
+  }
+
+  reportTargetExists(targetType: ReportTargetType, targetId: string): Promise<boolean> {
+    if (targetType === "account") return Promise.resolve(false);
+    return this.repository.reportTargetExists(targetType, targetId);
+  }
+
+  setModerationVisibilityInTransaction(
+    tx: DatabaseTransaction,
+    targetType: Exclude<ReportTargetType, "account">,
+    targetId: string,
+    hidden: boolean,
+  ): Promise<void> {
+    return this.repository.setModerationVisibility(tx, targetType, targetId, hidden);
+  }
+
+  private async canSee(viewerId: string, ownerId: string, visibility: PostVisibility): Promise<boolean> {
+    if (ownerId === viewerId) return true;
+    if (visibility === "public") return isContentVisible("published", visibility, false);
+    return isContentVisible("published", visibility, await this.profiles.isFollowing(viewerId, ownerId));
+  }
+
+  private async withPostMedia(rows: PostRecord[]) {
+    const mediaIds = [...new Set(rows.flatMap((row) => row.mediaIds))];
+    const media = await this.media.approvedVariants(mediaIds);
+    const byId = new Map(media.map((item) => [item.mediaId, item]));
+    return rows.map((row) => ({
+      ...row,
+      media: row.mediaIds.map((id) => requiredMedia(byId, id)),
+    }));
+  }
+
+  private async withStoryMedia(rows: StoryRecord[]) {
+    const mediaIds = [...new Set(rows.flatMap((row) => row.mediaIds))];
+    const media = await this.media.approvedVariants(mediaIds);
+    const byId = new Map(media.map((item) => [item.mediaId, item]));
+    return rows.map((row) => ({
+      ...row,
+      media: row.mediaIds.map((id) => requiredMedia(byId, id)),
+    }));
+  }
+}
+
+function requireIdempotencyKey(input: string | undefined): string {
+  const key = input?.trim() ?? "";
+  if (key.length < 8 || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    throw new BadRequestException("La clé d’idempotence doit contenir de 8 à 128 caractères.");
+  }
+  return key;
+}
+
+function requireVisibility(input: string): PostVisibility {
+  if (!isValidVisibility(input)) throw new BadRequestException("La visibilité doit être public ou abonnés.");
+  return input;
+}
+
+function pageSize(input: number): number {
+  if (!Number.isInteger(input) || input < 1) throw new BadRequestException("La taille de page doit être positive.");
+  return Math.min(input, MAX_POST_PAGE_SIZE);
+}
+
+function pageResult<T extends { id: string; createdAt: Date }>(rows: T[], limit: number) {
+  const hasMore = rows.length > limit;
+  const items = rows.slice(0, limit);
+  const last = items.at(-1);
+  return {
+    items,
+    nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null,
+  };
+}
+
+function requiredMedia<T>(byId: Map<string, T>, id: string): T {
+  const media = byId.get(id);
+  if (!media) throw new ServiceUnavailableException("Un média approuvé n’est plus disponible.");
+  return media;
+}

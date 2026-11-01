@@ -1,0 +1,259 @@
+import "reflect-metadata";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { SignJWT } from "jose";
+import { after, before, describe, it } from "node:test";
+import pg from "pg";
+import { AppModule, configureApp } from "../app.module.ts";
+import type { AppConfig } from "../config.ts";
+import { createPool, migrate } from "../db/database.ts";
+import { MEDIA_STORAGE, type InMemoryMediaStorage } from "../media/media.storage.ts";
+
+const databaseUrl = process.env.DATABASE_URL_TEST;
+const jwtSecret = "arene-posts-test-secret-0123456789";
+
+describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_TEST absent" }, () => {
+  const schema = `posts_test_${randomBytes(4).toString("hex")}`;
+  const admin = new pg.Pool({ connectionString: databaseUrl });
+  const db = createPool({ databaseUrl: databaseUrl ?? "", databaseSchema: schema });
+  let app: INestApplication;
+  let url = "";
+  let ownerId = "";
+  let ownerToken = "";
+  let followerId = "";
+  let followerToken = "";
+  let strangerId = "";
+  let strangerToken = "";
+  let moderatorToken = "";
+  let mediaId = "";
+  let storage: InMemoryMediaStorage;
+
+  async function createAccount(pseudo: string, role = "membre") {
+    const user = await db.query<{ id: string }>(
+      "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+      [`${pseudo.toLowerCase()}-${randomUUID()}@example.test`, pseudo],
+    );
+    const id = user.rows[0]!.id;
+    const deviceKey = `device-${randomUUID()}`;
+    await db.query("insert into devices (user_id, device_key, platform) values ($1, $2, 'web')", [id, deviceKey]);
+    await db.query("insert into user_roles (user_id, role) values ($1, $2)", [id, role]);
+    const token = await new SignJWT({ deviceId: deviceKey, deviceVersion: 0 })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(id)
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode(jwtSecret));
+    return { id, token };
+  }
+
+  async function request(path: string, method: string, token?: string, body?: unknown, key?: string) {
+    const headers: Record<string, string> = {};
+    if (token) headers.authorization = `Bearer ${token}`;
+    if (body !== undefined) headers["content-type"] = "application/json";
+    if (key) headers["idempotency-key"] = key;
+    return fetch(`${url}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  async function moderate(kind: string, id: string, approved: boolean, reason?: string) {
+    return request(`/posts/moderation/${kind}/${id}`, "POST", moderatorToken, { approved, reason });
+  }
+
+  before(async () => {
+    await admin.query(`create schema ${schema}`);
+    await migrate(db);
+    const config: AppConfig = {
+      port: 0,
+      databaseUrl: databaseUrl ?? "",
+      databaseSchema: schema,
+      redisUrl: "redis://localhost:6379",
+      regieToken: "",
+      devIdentity: false,
+      tickMs: 0,
+      nodeEnv: "test",
+      jwtSecret,
+      googleClientIds: [],
+      facebookAppId: "",
+      facebookAppSecret: "",
+    };
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] }).compile();
+    app = moduleRef.createNestApplication({ logger: false });
+    configureApp(app);
+    await app.listen(0);
+    url = `http://localhost:${(app.getHttpServer().address() as AddressInfo).port}`;
+    storage = app.get(MEDIA_STORAGE);
+    const owner = await createAccount("PostOwner");
+    const follower = await createAccount("PostFollower");
+    const stranger = await createAccount("PostStranger");
+    const moderator = await createAccount("PostModerator", "regie");
+    ownerId = owner.id;
+    ownerToken = owner.token;
+    followerId = follower.id;
+    followerToken = follower.token;
+    strangerId = stranger.id;
+    strangerToken = stranger.token;
+    moderatorToken = moderator.token;
+    mediaId = randomUUID();
+    const imageKey = `processed/${mediaId}/image`;
+    const thumbnailKey = `processed/${mediaId}/thumbnail`;
+    await db.query(
+      `insert into media_assets
+         (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+          source_key, variant_keys, status, width, height, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 123, $4, $5, 'ready', 640, 480, now() + interval '1 day')`,
+      [mediaId, ownerId, `media-${randomUUID()}`, imageKey, JSON.stringify({ image: imageKey, thumbnail: thumbnailKey })],
+    );
+    storage.seed(imageKey, { sizeBytes: 123, contentType: "image/jpeg" });
+    storage.seed(thumbnailKey, { sizeBytes: 50, contentType: "image/jpeg" });
+    await db.query("insert into follows (follower_id, followed_id) values ($1, $2)", [followerId, ownerId]);
+  });
+
+  after(async () => {
+    await app?.close();
+    await db.end();
+    await admin.query(`drop schema ${schema} cascade`);
+    await admin.end();
+  });
+
+  it("crée, modère, consulte et retire les publications avec interactions idempotentes", async () => {
+    const body = { body: "  Un texte libre  ", mediaIds: [], visibility: "public" };
+    const created = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
+    assert.equal(created.status, 201);
+    const post = await created.json() as { id: string; body: string; status: string };
+    assert.equal(post.body, "Un texte libre");
+    assert.equal(post.status, "pending_moderation");
+    const repeated = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
+    assert.equal((await repeated.json() as { id: string }).id, post.id);
+
+    const conflict = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      { ...body, body: "Autre texte" },
+      "post-idempotency-key",
+    );
+    assert.equal(conflict.status, 409);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 404);
+    assert.equal((await request(`/posts/${post.id}`, "GET")).status, 401);
+
+    const queue = await request("/posts/moderation/posts", "GET", moderatorToken);
+    assert.equal(queue.status, 200);
+    assert.ok((await queue.json() as { items: Array<{ id: string }> }).items.some((item) => item.id === post.id));
+    assert.equal((await moderate("posts", post.id, true)).status, 200);
+
+    const like = await request(`/posts/${post.id}/like`, "POST", strangerToken);
+    assert.equal(like.status, 200);
+    assert.deepEqual(await like.json(), { postId: post.id, liked: true, likeCount: 1 });
+    await request(`/posts/${post.id}/like`, "POST", strangerToken);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken).then((response) => response.json()) as { likeCount: number }).likeCount, 1);
+    await request(`/posts/${post.id}/like`, "DELETE", strangerToken);
+
+    assert.equal((await request(`/posts/${post.id}/save`, "POST", strangerToken)).status, 200);
+    assert.equal((await request("/posts/saved", "GET", strangerToken).then((response) => response.json()) as { items: unknown[] }).items.length, 1);
+    await request(`/posts/${post.id}/save`, "DELETE", strangerToken);
+
+    const comment = await request(
+      `/posts/${post.id}/comments`,
+      "POST",
+      strangerToken,
+      { body: "Commentaire à vérifier" },
+      "comment-idempotency-key",
+    );
+    assert.equal(comment.status, 201);
+    const createdComment = await comment.json() as { id: string; status: string };
+    assert.equal(createdComment.status, "pending_moderation");
+    assert.equal((await request(`/posts/${post.id}/comments`, "GET", strangerToken).then((response) => response.json()) as { items: unknown[] }).items.length, 0);
+    assert.equal((await moderate("comments", createdComment.id, true)).status, 200);
+    const comments = await request(`/posts/${post.id}/comments`, "GET", strangerToken);
+    assert.equal((await comments.json() as { items: Array<{ body: string }> }).items[0]?.body, "Commentaire à vérifier");
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 200);
+
+    assert.equal((await request(`/posts/${post.id}`, "DELETE", ownerToken)).status, 200);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 404);
+    assert.equal((await request(`/posts/${post.id}/comments`, "DELETE", strangerToken)).status, 404);
+  });
+
+  it("protège les publications réservées aux abonnés et refuse les médias non possédés ou non approuvés", async () => {
+    const privatePost = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      { body: null, mediaIds: [mediaId], visibility: "followers" },
+      "private-post-key",
+    );
+    assert.equal(privatePost.status, 201);
+    const post = await privatePost.json() as { id: string; status: string };
+    assert.equal(post.status, "pending_moderation");
+    assert.equal((await moderate("posts", post.id, true)).status, 200);
+
+    assert.equal((await request(`/posts/${post.id}`, "GET", followerToken)).status, 200);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 404);
+    const media = await db.query<{ id: string }>("select id from media_assets where id = $1", [mediaId]);
+    assert.equal(media.rows[0]?.id, mediaId);
+    const otherOwnerMedia = randomUUID();
+    await db.query(
+      `insert into media_assets
+         (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+          variant_keys, status, width, height, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 100, '{"image":"x"}', 'ready', 1, 1, now() + interval '1 day')`,
+      [otherOwnerMedia, strangerId, `media-${otherOwnerMedia}`],
+    );
+    const invalid = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      { body: null, mediaIds: [otherOwnerMedia], visibility: "public" },
+      "invalid-media-key",
+    );
+    assert.equal(invalid.status, 400);
+    const unapproved = randomUUID();
+    await db.query(
+      `insert into media_assets
+         (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+          variant_keys, status, width, height, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 100, '{"preview":"x"}', 'pending_moderation', 1, 1, now() + interval '1 day')`,
+      [unapproved, ownerId, `media-${unapproved}`],
+    );
+    const pending = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      { body: null, mediaIds: [unapproved], visibility: "public" },
+      "pending-media-key",
+    );
+    assert.equal(pending.status, 400);
+  });
+
+  it("publie les stories après modération, applique l’audience, les vues, les réactions et l’expiration", async () => {
+    const created = await request(
+      "/stories",
+      "POST",
+      ownerToken,
+      { mediaIds: [mediaId], visibility: "followers" },
+      "story-idempotency-key",
+    );
+    assert.equal(created.status, 201);
+    const story = await created.json() as { id: string; status: string; expiresAt: string };
+    assert.equal(story.status, "pending_moderation");
+    assert.equal(new Date(story.expiresAt).getTime() - Date.now() <= 24 * 60 * 60 * 1000, true);
+    assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 404);
+    assert.equal((await moderate("stories", story.id, true)).status, 200);
+    assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 200);
+    assert.equal((await request(`/stories/${story.id}`, "GET", strangerToken)).status, 404);
+    assert.equal((await request(`/stories/${story.id}/view`, "POST", followerToken)).status, 200);
+    const storyResponse = await request(`/stories/${story.id}`, "GET", followerToken);
+    assert.equal((await storyResponse.json() as { viewed: boolean }).viewed, true);
+    assert.equal((await request(`/stories/${story.id}/reactions`, "POST", followerToken, { reaction: "👏" })).status, 200);
+    assert.equal((await request(`/stories/${story.id}/reactions`, "POST", followerToken, { reaction: "message" })).status, 400);
+
+    await db.query("update stories set expires_at = now() - interval '1 second' where id = $1", [story.id]);
+    assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 404);
+    assert.equal((await request(`/stories/${story.id}/view`, "POST", followerToken)).status, 404);
+  });
+});

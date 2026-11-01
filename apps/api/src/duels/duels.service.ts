@@ -1,0 +1,421 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { CLOCK, type Clock } from "../clock.ts";
+import { ChallengesService } from "../challenges/challenges.service.ts";
+import { MediaService } from "../media/media.service.ts";
+import { beninActivityDay } from "../glory/glory.ts";
+import { ProfilesService } from "../profiles/profiles.service.ts";
+import { BlocksService } from "../moderation/blocks.service.ts";
+import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
+import type { DatabaseTransaction } from "../db/database.ts";
+import {
+  createDuelSchedule,
+  decodeDuelCursor,
+  encodeDuelCursor,
+  isDuelVoteOpen,
+  isEligibleToVote,
+  validSponsorCampaign,
+  validDuelContent,
+  type SponsorCampaignStatus,
+} from "./duels.ts";
+import {
+  DuelsRepository,
+  type DuelRecord,
+  type OfficialDuelSnapshot,
+  type SponsorCampaignRecord,
+} from "./duels.repository.ts";
+
+const DEFAULT_DUEL_PAGE_SIZE = 10;
+const MAX_DUEL_PAGE_SIZE = 50;
+
+export interface CreateDuelInput {
+  question: string;
+  category: string;
+  creatorAId: string;
+  mediaAId: string;
+  creatorBId: string;
+  mediaBId: string;
+  opensAt: string;
+  votingClosesAt: string;
+}
+
+export interface CreateSponsorCampaignInput {
+  brandName: string;
+  duelId: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface UpdateSponsorCampaignInput {
+  id: string;
+  brandName?: string;
+  startsAt?: string;
+  endsAt?: string;
+  status?: SponsorCampaignStatus;
+}
+
+@Injectable()
+export class DuelsService {
+  private readonly repository: DuelsRepository;
+  private readonly media: MediaService;
+  private readonly profiles: ProfilesService;
+  private readonly challenges: ChallengesService;
+  private readonly blocks: BlocksService;
+  private readonly clock: Clock;
+
+  constructor(
+    repository: DuelsRepository,
+    media: MediaService,
+    profiles: ProfilesService,
+    challenges: ChallengesService,
+    blocks: BlocksService,
+    @Inject(CLOCK) clock: Clock,
+  ) {
+    this.repository = repository;
+    this.media = media;
+    this.profiles = profiles;
+    this.challenges = challenges;
+    this.blocks = blocks;
+    this.clock = clock;
+  }
+
+  async create(createdBy: string, input: CreateDuelInput) {
+    const question = input.question.trim();
+    const category = input.category.trim();
+    if (!validDuelContent(question, category)) {
+      throw new BadRequestException("La question ou la catégorie du duel est invalide.");
+    }
+    if (
+      input.creatorAId === input.creatorBId ||
+      input.mediaAId === input.mediaBId
+    ) {
+      throw new BadRequestException("Un duel exige deux créateurs et deux médias différents.");
+    }
+    const opensAt = new Date(input.opensAt);
+    const closesAt = new Date(input.votingClosesAt);
+    const schedule = createDuelSchedule(opensAt, closesAt);
+    const now = this.clock.now();
+    if (!schedule || opensAt <= now || schedule.verdictAt <= now) {
+      throw new BadRequestException(
+        "Le vote doit être programmé dans la même journée au Bénin, avec fermeture au plus tard à 20 h 55 et verdict à 21 h.",
+      );
+    }
+
+    const [creatorA, creatorB] = await Promise.all([
+      this.profiles.getProfile(input.creatorAId, createdBy),
+      this.profiles.getProfile(input.creatorBId, createdBy),
+    ]);
+    if (!creatorA.verified || !creatorB.verified) {
+      throw new ConflictException("Seuls les créateurs vérifiés invités par l’équipe peuvent participer à un duel.");
+    }
+    await Promise.all([
+      this.media.requireApprovedOwned(input.creatorAId, [input.mediaAId]),
+      this.media.requireApprovedOwned(input.creatorBId, [input.mediaBId]),
+    ]);
+
+    const id = randomUUID();
+    await this.repository.create({
+      id,
+      question,
+      category,
+      opensAt,
+      closesAt,
+      verdictAt: schedule.verdictAt,
+      createdBy,
+      creatorAId: input.creatorAId,
+      mediaAId: input.mediaAId,
+      creatorBId: input.creatorBId,
+      mediaBId: input.mediaBId,
+    });
+    const created = await this.repository.find(id, null);
+    if (!created) throw new NotFoundException("Le duel créé est introuvable.");
+    return this.toResponse(created, null);
+  }
+
+  async page(viewerId: string, cursorInput?: string, limitInput = DEFAULT_DUEL_PAGE_SIZE) {
+    const cursor = decodeDuelCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur du fil est invalide.");
+    if (!Number.isSafeInteger(limitInput) || limitInput < 1) {
+      throw new BadRequestException("La taille de page doit être un entier positif.");
+    }
+    const limit = Math.min(limitInput, MAX_DUEL_PAGE_SIZE);
+    const now = this.clock.now();
+    const records = await this.repository.page(
+      cursor,
+      limit + 1,
+      now,
+      viewerId,
+      await this.blocks.blockedIds(viewerId),
+    );
+    const hasMore = records.length > limit;
+    const items = await Promise.all(records.slice(0, limit).map((duel) => this.toResponse(duel, viewerId)));
+    const last = records[Math.min(records.length, limit) - 1];
+    return {
+      items,
+      nextCursor: hasMore && last
+        ? encodeDuelCursor(
+            { createdAt: last.createdAt, id: last.id },
+            cursor?.itemsSinceLastSponsor ?? 0,
+          )
+        : null,
+    };
+  }
+
+  async organicFeedPage(viewerId: string, cursorInput: string | undefined, limit: number) {
+    const cursor = decodeDuelCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur des duels du fil est invalide.");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_DUEL_PAGE_SIZE) {
+        throw new BadRequestException("La taille de page du fil est invalide.");
+    }
+    const records = await this.repository.organicFeedPage(
+      cursor,
+      limit + 1,
+      this.clock.now(),
+      viewerId,
+      await this.blocks.blockedIds(viewerId),
+    );
+    return {
+        items: await Promise.all(records.slice(0, limit).map((duel) => this.toResponse(duel, viewerId))),
+        hasMore: records.length > limit,
+    };
+  }
+
+  async sponsoredFeedPage(viewerId: string, cursorInput: string | undefined, limit: number) {
+    const cursor = decodeDuelCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur sponsorisé du fil est invalide.");
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_DUEL_PAGE_SIZE) {
+        throw new BadRequestException("La taille de page du fil est invalide.");
+    }
+    const records = await this.repository.sponsoredFeedPage(
+      cursor,
+      limit + 1,
+      this.clock.now(),
+      viewerId,
+      await this.blocks.blockedIds(viewerId),
+    );
+    return {
+        items: await Promise.all(records.slice(0, limit).map((duel) => this.toResponse(duel, viewerId))),
+        hasMore: records.length > limit,
+    };
+  }
+
+  async get(duelId: string, viewerId: string) {
+    const duel = await this.repository.find(duelId, viewerId, await this.blocks.blockedIds(viewerId));
+    if (!duel || duel.verdictAt <= this.clock.now()) throw new NotFoundException("Ce duel est introuvable.");
+    return this.toResponse(duel, viewerId);
+  }
+
+  async vote(
+    identity: AuthenticatedIdentity,
+    duelId: string,
+    candidateId: string,
+    idempotencyKeyInput: string | undefined,
+  ) {
+    const key = idempotencyKeyInput?.trim();
+    if (!key || key.length < 8 || key.length > 128) {
+      throw new BadRequestException("La clé d’idempotence doit contenir de 8 à 128 caractères.");
+    }
+    const now = this.clock.now();
+    if (!isEligibleToVote(identity.accountVerified, identity.accountCreatedAt, now)) {
+      throw new ForbiddenException("Un compte vérifié âgé d’au moins trois jours est nécessaire pour voter.");
+    }
+    const duel = await this.repository.find(
+      duelId,
+      identity.userId,
+      await this.blocks.blockedIds(identity.userId),
+    );
+    if (!duel) throw new NotFoundException("Ce duel n’est pas disponible.");
+    if (!duel.candidates.some((candidate) => candidate.id === candidateId)) {
+      throw new BadRequestException("Le candidat choisi ne participe pas à ce duel.");
+    }
+    if (!isDuelVoteOpen({ opensAt: duel.opensAt, closesAt: duel.closesAt, verdictAt: duel.verdictAt }, now)) {
+      throw new ConflictException("La période de vote n’est pas ouverte.");
+    }
+
+    const receipt = await this.repository.transaction(async (tx) => {
+      const saved = await this.repository.recordVoteInTransaction(tx, {
+        duelId,
+        voterId: identity.userId,
+        deviceId: identity.deviceId,
+        candidateId,
+        idempotencyKey: key,
+      });
+      await this.challenges.recordDailyQuestActionInTransaction(tx, {
+        userId: identity.userId,
+        activityDay: beninActivityDay(saved.createdAt),
+        kind: "vote",
+        sourceType: "duel_vote",
+        sourceId: duelId,
+      });
+      return saved;
+    });
+    const updated = await this.repository.find(duelId, identity.userId);
+    if (!updated) throw new NotFoundException("Ce duel n’est plus disponible.");
+    const response = await this.toResponse(updated, identity.userId);
+    return {
+      duelId,
+      selectedCandidateId: receipt.candidateId,
+      receipt: {
+        id: receipt.id,
+        number: receipt.receiptNumber,
+        time: receipt.createdAt,
+      },
+      voterCount: response.voterCount,
+      trend: response.trend,
+    };
+  }
+
+  async pronostic(identity: AuthenticatedIdentity, duelId: string, candidateId: string) {
+    if (!identity.accountVerified) {
+      throw new ForbiddenException("Un compte vérifié est nécessaire pour pronostiquer.");
+    }
+    const now = this.clock.now();
+    const duel = await this.repository.find(
+      duelId,
+      identity.userId,
+      await this.blocks.blockedIds(identity.userId),
+    );
+    if (!duel) throw new NotFoundException("Ce duel n’est pas disponible.");
+    if (!duel.candidates.some((candidate) => candidate.id === candidateId)) {
+      throw new BadRequestException("Le candidat choisi ne participe pas à ce duel.");
+    }
+    const pronostic = await this.repository.transaction(async (tx) => {
+      const saved = await this.repository.recordPronosticInTransaction(tx, {
+        duelId,
+        userId: identity.userId,
+        candidateId,
+        now,
+      });
+      await this.challenges.recordDailyQuestActionInTransaction(tx, {
+        userId: identity.userId,
+        activityDay: beninActivityDay(saved.createdAt),
+        kind: "prediction",
+        sourceType: "duel_prediction",
+        sourceId: duelId,
+      });
+      return saved;
+    });
+    return { duelId, candidateId: pronostic.candidateId, recorded: true };
+  }
+
+  seasonVoterIdsInTransaction(tx: DatabaseTransaction, duelId: string): Promise<string[]> {
+    return this.repository.seasonVoterIdsInTransaction(tx, duelId);
+  }
+
+  dueVerdictIds(now: Date): Promise<string[]> {
+    return this.repository.dueVerdictDuelIds(now);
+  }
+
+  officialSnapshotInTransaction(
+    tx: DatabaseTransaction,
+    duelId: string,
+    now: Date,
+  ): Promise<OfficialDuelSnapshot> {
+    return this.repository.officialSnapshotInTransaction(tx, duelId, now);
+  }
+
+  markCompletedInTransaction(tx: DatabaseTransaction, duelId: string): Promise<void> {
+    return this.repository.markDuelCompletedInTransaction(tx, duelId);
+  }
+
+  seasonParticipantsInTransaction(
+    tx: DatabaseTransaction,
+    duelId: string,
+  ): Promise<{ creatorAId: string; creatorBId: string } | null> {
+    return this.repository.seasonParticipantsInTransaction(tx, duelId);
+  }
+
+  async sponsorCampaigns(): Promise<SponsorCampaignRecord[]> {
+    return this.repository.listSponsorCampaigns();
+  }
+
+  async createSponsorCampaign(createdBy: string, input: CreateSponsorCampaignInput) {
+    const brandName = input.brandName.trim();
+    const startsAt = new Date(input.startsAt);
+    const endsAt = new Date(input.endsAt);
+    const now = this.clock.now();
+    if (!validSponsorCampaign(brandName, startsAt, endsAt, "planned", now)) {
+      throw new BadRequestException("La marque et la période de diffusion de la campagne sont invalides.");
+    }
+    return this.repository.createSponsorCampaign({
+      id: randomUUID(),
+      brandName,
+      duelId: input.duelId,
+      startsAt,
+      endsAt,
+      createdBy,
+    });
+  }
+
+  async updateSponsorCampaign(input: UpdateSponsorCampaignInput) {
+    if (
+      input.brandName === undefined &&
+      input.startsAt === undefined &&
+      input.endsAt === undefined &&
+      input.status === undefined
+    ) {
+      throw new BadRequestException("Indique au moins un champ à modifier.");
+    }
+    const current = await this.repository.sponsorCampaign(input.id);
+    if (!current) throw new NotFoundException("Cette campagne est introuvable.");
+
+    const brandName = input.brandName?.trim() ?? current.brandName;
+    const startsAt = input.startsAt ? new Date(input.startsAt) : current.startsAt;
+    const endsAt = input.endsAt ? new Date(input.endsAt) : current.endsAt;
+    const status = input.status ?? current.status;
+    const now = this.clock.now();
+    if (!validSponsorCampaign(brandName, startsAt, endsAt, status, now)) {
+      throw new BadRequestException("Les informations ou l’état de la campagne sont incompatibles avec sa période.");
+    }
+    return this.repository.updateSponsorCampaign({
+      id: input.id,
+      brandName,
+      startsAt,
+      endsAt,
+      status,
+    });
+  }
+
+  private async toResponse(duel: DuelRecord, viewerId: string | null) {
+    const media = await this.media.approvedVariants(duel.candidates.map((candidate) => candidate.mediaId));
+    const mediaById = new Map(media.map((item) => [item.mediaId, item]));
+    const now = this.clock.now();
+    const state = now < duel.opensAt ? "scheduled" : now < duel.closesAt ? "open" : "closed";
+    const hasVoted = duel.voteCandidateId !== null;
+    const total = duel.votesA + duel.votesB;
+    return {
+      id: duel.id,
+      createdAt: duel.createdAt,
+      question: duel.question,
+      category: duel.category,
+      state,
+      opensAt: duel.opensAt,
+      votingClosesAt: duel.closesAt,
+      verdictAt: duel.verdictAt,
+      voterCount: duel.voterCount,
+      selectedCandidateId: hasVoted ? duel.voteCandidateId : null,
+      trend: viewerId && hasVoted && total > 0
+        ? {
+            campAPercentage: Math.round(duel.votesA * 100 / total),
+            campBPercentage: Math.round(duel.votesB * 100 / total),
+          }
+        : null,
+      pronosticCandidateId: viewerId ? duel.pronosticCandidateId : null,
+      sponsored: duel.sponsorBrandName !== null,
+      sponsorBrandName: duel.sponsorBrandName,
+      candidates: duel.candidates.map((candidate) => ({
+        id: candidate.id,
+        name: candidate.name,
+        camp: candidate.side,
+        media: mediaById.get(candidate.mediaId),
+      })),
+    };
+  }
+}

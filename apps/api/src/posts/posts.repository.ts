@@ -1,0 +1,587 @@
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Pool } from "pg";
+import { DB_POOL, type DatabaseTransaction } from "../db/database.ts";
+import type { ContentCursor, PostVisibility } from "./posts.ts";
+import type { ReportTargetType } from "../moderation/moderation.ts";
+
+export interface PostRecord {
+  id: string;
+  ownerId: string;
+  body: string | null;
+  visibility: PostVisibility;
+  status: string;
+  createdAt: Date;
+  mediaIds: string[];
+  likeCount: number;
+  commentCount: number;
+  liked: boolean;
+  saved: boolean;
+}
+
+export interface CommentRecord {
+  id: string;
+  postId: string;
+  userId: string;
+  body: string;
+  status: string;
+  createdAt: Date;
+}
+
+export interface StoryRecord {
+  id: string;
+  ownerId: string;
+  visibility: PostVisibility;
+  status: string;
+  createdAt: Date;
+  expiresAt: Date;
+  mediaIds: string[];
+  viewed: boolean;
+}
+
+@Injectable()
+export class PostsRepository {
+  private readonly pool: Pool;
+
+  constructor(@Inject(DB_POOL) pool: Pool) {
+    this.pool = pool;
+  }
+
+  async createPost(input: {
+    ownerId: string;
+    key: string;
+    body: string | null;
+    visibility: PostVisibility;
+    mediaIds: string[];
+  }): Promise<PostRecord> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("begin");
+      const inserted = await client.query<{ id: string }>(
+        `insert into posts (owner_id, idempotency_key, body, visibility)
+         values ($1, $2, $3, $4)
+         on conflict (owner_id, idempotency_key) do nothing
+         returning id`,
+        [input.ownerId, input.key, input.body, input.visibility],
+      );
+      let id = inserted.rows[0]?.id;
+      if (!id) {
+        const existing = await client.query<{ id: string; body: string | null; visibility: PostVisibility }>(
+          "select id, body, visibility from posts where owner_id = $1 and idempotency_key = $2 for update",
+          [input.ownerId, input.key],
+        );
+        const row = existing.rows[0];
+        if (!row || row.body !== input.body || row.visibility !== input.visibility) {
+          throw new ConflictException("Cette clé a déjà servi avec un contenu différent.");
+        }
+        id = row.id;
+        const linked = await client.query<{ media_id: string }>(
+          "select media_id from post_media where post_id = $1 order by position",
+          [id],
+        );
+        if (linked.rows.map((row) => row.media_id).join(",") !== input.mediaIds.join(",")) {
+          throw new ConflictException("Cette clé a déjà servi avec d’autres médias.");
+        }
+      } else {
+        for (const [position, mediaId] of input.mediaIds.entries()) {
+          await client.query(
+            "insert into post_media (post_id, media_id, position) values ($1, $2, $3)",
+            [id, mediaId, position],
+          );
+        }
+      }
+      await client.query("commit");
+      const post = await this.post(id, input.ownerId);
+      if (!post) throw new NotFoundException("Cette publication est introuvable.");
+      return post;
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async feed(
+    viewerId: string,
+    followingIds: string[],
+    ownerId: string | null,
+    excludedOwnerIds: string[],
+    cursor: ContentCursor | null,
+    limit: number,
+  ): Promise<PostRecord[]> {
+    const result = await this.pool.query<PostRow>(
+      `${POST_SELECT}
+       where p.status = 'published' and not p.moderation_hidden
+         and (p.visibility = 'public' or (p.visibility = 'followers' and p.owner_id = any($4::uuid[])))
+         and ($2::timestamptz is null or (p.created_at, p.id) < ($2::timestamptz, $3::uuid))
+         and ($5::uuid is null or p.owner_id = $5)
+         and not (p.owner_id = any($6::uuid[]))
+       group by p.id
+       order by p.created_at desc, p.id desc
+       limit $7`,
+      [viewerId, cursor?.createdAt ?? null, cursor?.id ?? null, followingIds, ownerId, excludedOwnerIds, limit + 1],
+    );
+    return result.rows.map(toPost);
+  }
+
+  async post(id: string, viewerId: string): Promise<PostRecord | null> {
+    const result = await this.pool.query<PostRow>(
+      `${POST_SELECT} where p.id = $2 and not p.moderation_hidden group by p.id`,
+      [viewerId, id],
+    );
+    return result.rows[0] ? toPost(result.rows[0]) : null;
+  }
+
+  async moderationPosts(cursor: ContentCursor | null, limit: number): Promise<PostRecord[]> {
+    const result = await this.pool.query<PostRow>(
+      `${POST_SELECT}
+       where p.status = 'pending_moderation'
+         and ($2::timestamptz is null or (p.created_at, p.id) > ($2::timestamptz, $3::uuid))
+       group by p.id
+       order by p.created_at, p.id limit $4`,
+      ["00000000-0000-0000-0000-000000000000", cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+    );
+    return result.rows.map(toPost);
+  }
+
+  async moderatePost(id: string, approved: boolean, reason: string | null, moderatorId: string): Promise<void> {
+    const result = await this.pool.query(
+      `update posts set status = $2, moderation_reason = $3, moderator_id = $4,
+              published_at = case when $2 = 'published' then now() else null end, updated_at = now()
+       where id = $1 and status = 'pending_moderation'`,
+      [id, approved ? "published" : "rejected", reason, moderatorId],
+    );
+    if (result.rowCount === 0) throw new ConflictException("Cette publication n’attend pas une décision.");
+  }
+
+  async withdrawPost(ownerId: string, id: string): Promise<void> {
+    const result = await this.pool.query(
+      `update posts set status = 'withdrawn', updated_at = now()
+       where id = $1 and owner_id = $2 and status in ('pending_moderation', 'published', 'withdrawn')`,
+      [id, ownerId],
+    );
+    if (result.rowCount === 0) throw new NotFoundException("Cette publication est introuvable.");
+  }
+
+  async like(postId: string, userId: string): Promise<void> {
+    await this.pool.query(
+      `insert into post_likes (post_id, user_id)
+       select p.id, $2 from posts p where p.id = $1 and p.status = 'published'
+       on conflict (post_id, user_id) do nothing`,
+      [postId, userId],
+    );
+  }
+
+  async unlike(postId: string, userId: string): Promise<void> {
+    await this.pool.query("delete from post_likes where post_id = $1 and user_id = $2", [postId, userId]);
+  }
+
+  async save(postId: string, userId: string): Promise<void> {
+    const result = await this.pool.query(
+      `insert into post_saves (post_id, user_id)
+       select p.id, $2 from posts p where p.id = $1 and p.status = 'published'
+       on conflict (post_id, user_id) do nothing`,
+      [postId, userId],
+    );
+    if (result.rowCount === 0 && !(await this.postExists(postId))) {
+      throw new NotFoundException("Cette publication est introuvable.");
+    }
+  }
+
+  async unsave(postId: string, userId: string): Promise<void> {
+    await this.pool.query("delete from post_saves where post_id = $1 and user_id = $2", [postId, userId]);
+  }
+
+  async saved(
+    viewerId: string,
+    followingIds: string[],
+    excludedOwnerIds: string[],
+    cursor: ContentCursor | null,
+    limit: number,
+  ): Promise<PostRecord[]> {
+    const result = await this.pool.query<PostRow>(
+      `${POST_SELECT}
+       join post_saves s on s.post_id = p.id and s.user_id = $1
+       where p.status = 'published' and not p.moderation_hidden
+         and (p.visibility = 'public' or p.owner_id = $1 or p.owner_id = any($4::uuid[]))
+         and ($2::timestamptz is null or (s.created_at, p.id) < ($2::timestamptz, $3::uuid))
+         and not (p.owner_id = any($5::uuid[]))
+       group by p.id, s.created_at
+       order by s.created_at desc, p.id desc limit $6`,
+      [viewerId, cursor?.createdAt ?? null, cursor?.id ?? null, followingIds, excludedOwnerIds, limit + 1],
+    );
+    return result.rows.map(toPost);
+  }
+
+  async createComment(input: { postId: string; userId: string; key: string; body: string }): Promise<CommentRecord> {
+    const result = await this.pool.query<CommentRow>(
+      `insert into post_comments (post_id, user_id, idempotency_key, body)
+       select p.id, $2, $3, $4 from posts p
+       where p.id = $1 and p.status = 'published' and not p.moderation_hidden
+       on conflict (user_id, idempotency_key) do nothing
+       returning id, post_id, user_id, body, status, created_at`,
+      [input.postId, input.userId, input.key, input.body],
+    );
+    if (result.rows[0]) return toComment(result.rows[0]);
+    const existing = await this.pool.query<CommentRow>(
+      "select id, post_id, user_id, body, status, created_at from post_comments where user_id = $1 and idempotency_key = $2",
+      [input.userId, input.key],
+    );
+    const row = existing.rows[0];
+    if (!row || row.post_id !== input.postId || row.body !== input.body) {
+      throw new ConflictException("Cette clé a déjà servi avec un commentaire différent.");
+    }
+    return toComment(row);
+  }
+
+  async comments(
+    postId: string,
+    excludedUserIds: string[],
+    cursor: ContentCursor | null,
+    limit: number,
+  ): Promise<CommentRecord[]> {
+    const result = await this.pool.query<CommentRow>(
+      `select id, post_id, user_id, body, status, created_at from post_comments
+       where post_id = $1 and status = 'published' and not moderation_hidden
+         and not (user_id = any($2::uuid[]))
+         and ($3::timestamptz is null or (created_at, id) > ($3::timestamptz, $4::uuid))
+       order by created_at, id limit $5`,
+      [postId, excludedUserIds, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+    );
+    return result.rows.map(toComment);
+  }
+
+  async moderationComments(cursor: ContentCursor | null, limit: number): Promise<CommentRecord[]> {
+    const result = await this.pool.query<CommentRow>(
+      `select id, post_id, user_id, body, status, created_at from post_comments
+       where status = 'pending_moderation'
+         and ($1::timestamptz is null or (created_at, id) > ($1::timestamptz, $2::uuid))
+       order by created_at, id limit $3`,
+      [cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+    );
+    return result.rows.map(toComment);
+  }
+
+  async moderateComment(id: string, approved: boolean, reason: string | null, moderatorId: string): Promise<void> {
+    const result = await this.pool.query(
+      `update post_comments set status = $2, moderation_reason = $3, moderator_id = $4,
+              published_at = case when $2 = 'published' then now() else null end, updated_at = now()
+       where id = $1 and status = 'pending_moderation'`,
+      [id, approved ? "published" : "rejected", reason, moderatorId],
+    );
+    if (result.rowCount === 0) throw new ConflictException("Ce commentaire n’attend pas une décision.");
+  }
+
+  async moderateCommentInTransaction(
+    tx: DatabaseTransaction,
+    id: string,
+    approved: boolean,
+    reason: string | null,
+    moderatorId: string,
+  ): Promise<{ postId: string; ownerId: string; userId: string }> {
+    const context = await tx.query<{ post_id: string; owner_id: string; user_id: string }>(
+      `select c.post_id, p.owner_id, c.user_id
+       from post_comments c join posts p on p.id = c.post_id
+       where c.id = $1 and c.status = 'pending_moderation'
+       for update of c`,
+      [id],
+    );
+    const row = context.rows[0];
+    if (!row) throw new ConflictException("Ce commentaire n’attend pas une décision.");
+    const result = await tx.query(
+      `update post_comments set status = $2, moderation_reason = $3, moderator_id = $4,
+              published_at = case when $2 = 'published' then now() else null end, updated_at = now()
+       where id = $1 and status = 'pending_moderation'`,
+      [id, approved ? "published" : "rejected", reason, moderatorId],
+    );
+    if (result.rowCount !== 1) throw new ConflictException("Une autre décision de modération vient d’être enregistrée.");
+    return { postId: row.post_id, ownerId: row.owner_id, userId: row.user_id };
+  }
+
+  async transaction<T>(work: (tx: DatabaseTransaction) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("begin");
+      const result = await work(client);
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async withdrawComment(userId: string, id: string): Promise<void> {
+    const result = await this.pool.query(
+      `update post_comments set status = 'withdrawn', updated_at = now()
+       where id = $1 and user_id = $2 and status in ('pending_moderation', 'published', 'withdrawn')`,
+      [id, userId],
+    );
+    if (result.rowCount === 0) throw new NotFoundException("Ce commentaire est introuvable.");
+  }
+
+  async createStory(input: { ownerId: string; key: string; visibility: PostVisibility; mediaIds: string[] }): Promise<StoryRecord> {
+    const client = await this.pool.connect();
+    let id: string;
+    try {
+      await client.query("begin");
+      const inserted = await client.query<{ id: string }>(
+        `insert into stories (owner_id, idempotency_key, visibility, expires_at)
+         values ($1, $2, $3, now() + interval '24 hours')
+         on conflict (owner_id, idempotency_key) do nothing returning id`,
+        [input.ownerId, input.key, input.visibility],
+      );
+      id = inserted.rows[0]?.id ?? "";
+      if (!id) {
+        const existing = await client.query<{ id: string; visibility: PostVisibility }>(
+          "select id, visibility from stories where owner_id = $1 and idempotency_key = $2 for update",
+          [input.ownerId, input.key],
+        );
+        const row = existing.rows[0];
+        const linked = row
+          ? await client.query<{ media_id: string }>("select media_id from story_media where story_id = $1 order by position", [row.id])
+          : null;
+        if (!row || row.visibility !== input.visibility || linked?.rows.map((entry) => entry.media_id).join(",") !== input.mediaIds.join(",")) {
+          throw new ConflictException("Cette clé a déjà servi avec une story différente.");
+        }
+        id = row.id;
+      } else {
+        for (const [position, mediaId] of input.mediaIds.entries()) {
+          await client.query("insert into story_media (story_id, media_id, position) values ($1, $2, $3)", [id, mediaId, position]);
+        }
+      }
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+    const story = await this.story(id, input.ownerId);
+    if (!story) throw new NotFoundException("Cette story est introuvable.");
+    return story;
+  }
+
+  async story(id: string, viewerId: string): Promise<StoryRecord | null> {
+    const result = await this.pool.query<StoryRow>(
+      `${STORY_SELECT}       where s.id = $2 and s.expires_at > now() and not s.moderation_hidden
+      group by s.id`,
+      [viewerId, id],
+    );
+    return result.rows[0] ? toStory(result.rows[0]) : null;
+  }
+
+  async stories(
+    viewerId: string,
+    followingIds: string[],
+    excludedOwnerIds: string[],
+    cursor: ContentCursor | null,
+    limit: number,
+  ): Promise<StoryRecord[]> {
+    const result = await this.pool.query<StoryRow>(
+      `${STORY_SELECT}
+       where s.status = 'published' and s.expires_at > now() and not s.moderation_hidden
+         and (s.owner_id = $4 or s.visibility = 'public' or (s.visibility = 'followers' and s.owner_id = any($5::uuid[])))
+         and not (s.owner_id = any($6::uuid[]))
+         and ($2::timestamptz is null or (s.created_at, s.id) > ($2::timestamptz, $3::uuid))
+       group by s.id
+       order by s.created_at, s.id limit $7`,
+      [viewerId, cursor?.createdAt ?? null, cursor?.id ?? null, viewerId, followingIds, excludedOwnerIds, limit + 1],
+    );
+    return result.rows.map(toStory);
+  }
+
+  async moderationStories(cursor: ContentCursor | null, limit: number): Promise<StoryRecord[]> {
+    const result = await this.pool.query<StoryRow>(
+      `${STORY_SELECT}
+       where s.status = 'pending_moderation'
+         and ($2::timestamptz is null or (s.created_at, s.id) > ($2::timestamptz, $3::uuid))
+       group by s.id
+       order by s.created_at, s.id limit $4`,
+      ["00000000-0000-0000-0000-000000000000", cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+    );
+    return result.rows.map(toStory);
+  }
+
+  async moderateStory(id: string, approved: boolean, reason: string | null, moderatorId: string): Promise<void> {
+    const result = await this.pool.query(
+      `update stories set status = $2, moderation_reason = $3, moderator_id = $4,
+              published_at = case when $2 = 'published' then now() else null end
+       where id = $1 and status = 'pending_moderation'`,
+      [id, approved ? "published" : "rejected", reason, moderatorId],
+    );
+    if (result.rowCount === 0) throw new ConflictException("Cette story n’attend pas une décision.");
+  }
+
+  async withdrawStory(ownerId: string, id: string): Promise<void> {
+    const result = await this.pool.query(
+      `update stories set status = 'withdrawn'
+       where id = $1 and owner_id = $2 and status in ('pending_moderation', 'published', 'withdrawn')`,
+      [id, ownerId],
+    );
+    if (result.rowCount === 0) throw new NotFoundException("Cette story est introuvable.");
+  }
+
+  async viewStory(id: string, viewerId: string): Promise<void> {
+    await this.pool.query(
+      `insert into story_views (story_id, viewer_id)
+       select s.id, $2 from stories s
+       where s.id = $1 and s.status = 'published' and s.expires_at > now() and not s.moderation_hidden
+       on conflict (story_id, viewer_id) do nothing`,
+      [id, viewerId],
+    );
+  }
+
+  async reactToStory(id: string, viewerId: string, reaction: string): Promise<void> {
+    const result = await this.pool.query(
+      `insert into story_reactions (story_id, viewer_id, reaction)
+       select s.id, $2, $3 from stories s where s.id = $1 and s.status = 'published' and s.expires_at > now()
+       on conflict (story_id, viewer_id) do update set reaction = excluded.reaction`,
+      [id, viewerId, reaction],
+    );
+    if (result.rowCount === 0) throw new NotFoundException("Cette story est introuvable ou expirée.");
+  }
+
+  async moderationPost(id: string): Promise<PostRecord | null> {
+    const result = await this.pool.query<PostRow>(`${POST_SELECT} where p.id = $2 and p.status = 'pending_moderation' group by p.id`, [
+      "00000000-0000-0000-0000-000000000000",
+      id,
+    ]);
+    return result.rows[0] ? toPost(result.rows[0]) : null;
+  }
+
+  async moderationStory(id: string): Promise<StoryRecord | null> {
+    const result = await this.pool.query<StoryRow>(
+      `${STORY_SELECT} where s.id = $2 and s.status = 'pending_moderation' group by s.id`,
+      ["00000000-0000-0000-0000-000000000000", id],
+    );
+    return result.rows[0] ? toStory(result.rows[0]) : null;
+  }
+
+  async comment(id: string): Promise<CommentRecord | null> {
+    const result = await this.pool.query<CommentRow>(
+      "select id, post_id, user_id, body, status, created_at from post_comments where id = $1",
+      [id],
+    );
+    return result.rows[0] ? toComment(result.rows[0]) : null;
+  }
+
+  async postExists(id: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "select 1 from posts where id = $1 and status = 'published' and not moderation_hidden",
+      [id],
+    );
+    return result.rowCount !== 0;
+  }
+
+  async reportTargetExists(targetType: ReportTargetType, targetId: string): Promise<boolean> {
+    const table = targetType === "post" ? "posts" : targetType === "story" ? "stories" : "post_comments";
+    const result = await this.pool.query(
+      `select 1 from ${table} where id = $1 and status = 'published' and not moderation_hidden`,
+      [targetId],
+    );
+    return result.rowCount !== 0;
+  }
+
+  async setModerationVisibility(
+    tx: DatabaseTransaction,
+    targetType: Exclude<ReportTargetType, "account">,
+    targetId: string,
+    hidden: boolean,
+  ): Promise<void> {
+    const table = targetType === "post" ? "posts" : targetType === "story" ? "stories" : "post_comments";
+    const expiration = targetType === "story" ? " and expires_at > now()" : "";
+    const result = await tx.query(
+      `update ${table} set moderation_hidden = $2
+       where id = $1 and status = 'published' and moderation_hidden <> $2${expiration}`,
+      [targetId, hidden],
+    );
+    if (result.rowCount !== 1) {
+      throw new ConflictException("Le contenu a changé d’état ou n’est plus disponible.");
+    }
+  }
+
+}
+
+interface PostRow {
+  id: string;
+  owner_id: string;
+  body: string | null;
+  visibility: PostVisibility;
+  status: string;
+  created_at: Date;
+  media_ids: string[];
+  like_count: number;
+  comment_count: number;
+  liked: boolean;
+  saved: boolean;
+}
+
+interface CommentRow {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  status: string;
+  created_at: Date;
+}
+
+interface StoryRow {
+  id: string;
+  owner_id: string;
+  visibility: PostVisibility;
+  status: string;
+  created_at: Date;
+  expires_at: Date;
+  media_ids: string[];
+  viewed: boolean;
+}
+
+const POST_SELECT = `select p.id, p.owner_id, p.body, p.visibility, p.status, p.created_at,
+  coalesce(array_agg(pm.media_id order by pm.position) filter (where pm.media_id is not null), '{}') as media_ids,
+  (select count(*)::int from post_likes l where l.post_id = p.id) as like_count,
+  (select count(*)::int from post_comments c
+   where c.post_id = p.id and c.status = 'published' and not c.moderation_hidden) as comment_count,
+  exists(select 1 from post_likes l where l.post_id = p.id and l.user_id = $1) as liked,
+  exists(select 1 from post_saves s where s.post_id = p.id and s.user_id = $1) as saved
+  from posts p left join post_media pm on pm.post_id = p.id`;
+
+const STORY_SELECT = `select s.id, s.owner_id, s.visibility, s.status, s.created_at, s.expires_at,
+  coalesce(array_agg(sm.media_id order by sm.position) filter (where sm.media_id is not null), '{}') as media_ids,
+  exists(select 1 from story_views v where v.story_id = s.id and v.viewer_id = $1) as viewed
+  from stories s left join story_media sm on sm.story_id = s.id`;
+
+function toPost(row: PostRow): PostRecord {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    body: row.body,
+    visibility: row.visibility,
+    status: row.status,
+    createdAt: row.created_at,
+    mediaIds: row.media_ids,
+    likeCount: row.like_count,
+    commentCount: row.comment_count,
+    liked: row.liked,
+    saved: row.saved,
+  };
+}
+
+function toComment(row: CommentRow): CommentRecord {
+  return { id: row.id, postId: row.post_id, userId: row.user_id, body: row.body, status: row.status, createdAt: row.created_at };
+}
+
+function toStory(row: StoryRow): StoryRecord {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    visibility: row.visibility,
+    status: row.status,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    mediaIds: row.media_ids,
+    viewed: row.viewed,
+  };
+}

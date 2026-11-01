@@ -1,0 +1,254 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { Pool } from "pg";
+import { DB_POOL, type DatabaseTransaction } from "../db/database.ts";
+import type { ProfileCursor, ProfileFieldsUpdate } from "./profiles.ts";
+
+export interface ProfileSummary {
+  id: string;
+  name: string;
+  createdAt: Date;
+  category: string | null;
+  presentation: string | null;
+  verified: boolean;
+  followers: number;
+  following: number;
+  isFollowing: boolean;
+  tribe: { name: string } | null;
+}
+
+export interface CreatorTribe {
+  creatorId: string;
+  name: string;
+}
+
+export interface ProfileConnection {
+  id: string;
+  name: string;
+  verified: boolean;
+  createdAt: Date;
+}
+
+export interface ProfileConnectionsPage {
+  items: ProfileConnection[];
+  nextCursor: ProfileCursor | null;
+}
+
+@Injectable()
+export class ProfilesRepository {
+  private readonly pool: Pool;
+
+  constructor(@Inject(DB_POOL) pool: Pool) {
+    this.pool = pool;
+  }
+
+  async profile(userId: string, viewerId: string): Promise<ProfileSummary | null> {
+    const result = await this.pool.query<{
+      id: string;
+      pseudo: string;
+      created_at: Date;
+      category: string | null;
+      presentation: string | null;
+      verified: boolean;
+      followers: number;
+      following: number;
+      is_following: boolean;
+      tribe_name: string | null;
+    }>(
+      `select u.id, u.pseudo, u.created_at, p.category, p.presentation, t.name as tribe_name,
+              exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified,
+              (select count(*)::int from follows f where f.followed_id = u.id) as followers,
+              (select count(*)::int from follows f where f.follower_id = u.id) as following,
+              exists (select 1 from follows f where f.follower_id = $2 and f.followed_id = u.id) as is_following
+       from users u
+       left join profiles p on p.user_id = u.id
+       left join creator_tribes t on t.creator_id = u.id
+       where u.id = $1 and u.status = 'active' and u.email_verified_at is not null`,
+      [userId, viewerId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      name: row.pseudo,
+      createdAt: row.created_at,
+      category: row.category,
+      presentation: row.presentation,
+      verified: row.verified,
+      followers: row.followers,
+      following: row.following,
+      isFollowing: row.is_following,
+      tribe: row.tribe_name ? { name: row.tribe_name } : null,
+    };
+  }
+
+  async ensureCreatorTribe(userId: string): Promise<CreatorTribe | null> {
+    await this.pool.query(
+      `insert into creator_tribes (creator_id, name)
+       select u.id, 'Tribu ' || u.pseudo
+       from users u
+       where u.id = $1 and u.status = 'active' and u.email_verified_at is not null
+         and exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie')
+       on conflict (creator_id) do nothing`,
+      [userId],
+    );
+    const result = await this.pool.query<{ creator_id: string; name: string }>(
+      "select creator_id, name from creator_tribes where creator_id = $1",
+      [userId],
+    );
+    const row = result.rows[0];
+    return row ? { creatorId: row.creator_id, name: row.name } : null;
+  }
+
+  async creatorTribes(userIds: readonly string[]): Promise<CreatorTribe[]> {
+    if (userIds.length === 0) return [];
+    const result = await this.pool.query<{ creator_id: string; name: string }>(
+      `select t.creator_id, t.name
+       from creator_tribes t
+       join users u on u.id = t.creator_id and u.status = 'active' and u.email_verified_at is not null
+       where t.creator_id = any($1::uuid[])
+       order by t.creator_id`,
+      [userIds],
+    );
+    return result.rows.map((row) => ({ creatorId: row.creator_id, name: row.name }));
+  }
+
+  async displayNamesInTransaction(
+    tx: DatabaseTransaction,
+    userIds: readonly string[],
+  ): Promise<Array<{ userId: string; displayName: string }>> {
+    if (userIds.length === 0) return [];
+    const result = await tx.query<{ id: string; pseudo: string }>(
+      `select id, pseudo from users
+       where id = any($1::uuid[]) and status = 'active'`,
+      [userIds],
+    );
+    return result.rows.map((row) => ({ userId: row.id, displayName: row.pseudo }));
+  }
+
+  async updateProfile(userId: string, update: ProfileFieldsUpdate): Promise<void> {
+    await this.pool.query(
+      `insert into profiles (user_id, category, presentation)
+       values ($1, $2, $3)
+       on conflict (user_id) do update set
+         category = case when $4 then $2 else profiles.category end,
+         presentation = case when $5 then $3 else profiles.presentation end,
+         updated_at = now()`,
+      [
+        userId,
+        update.category ?? null,
+        update.presentation ?? null,
+        update.category !== undefined,
+        update.presentation !== undefined,
+      ],
+    );
+  }
+
+  async userExists(userId: string): Promise<boolean> {
+    const result = await this.pool.query("select 1 from users where id = $1 and status = 'active' and email_verified_at is not null", [
+      userId,
+    ]);
+    return result.rowCount !== 0;
+  }
+
+  async isFollowing(followerId: string, followedId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "select 1 from follows where follower_id = $1 and followed_id = $2",
+      [followerId, followedId],
+    );
+    return result.rowCount !== 0;
+  }
+
+  async followingIds(userId: string): Promise<string[]> {
+    const result = await this.pool.query<{ followed_id: string }>(
+      "select followed_id from follows where follower_id = $1 order by followed_id",
+      [userId],
+    );
+    return result.rows.map((row) => row.followed_id);
+  }
+
+  async followerIds(userId: string): Promise<string[]> {
+    const result = await this.pool.query<{ follower_id: string }>(
+      `select f.follower_id from follows f
+       join users u on u.id = f.follower_id and u.status = 'active' and u.email_verified_at is not null
+       where f.followed_id = $1 order by f.follower_id`,
+      [userId],
+    );
+    return result.rows.map((row) => row.follower_id);
+  }
+
+  async follow(followerId: string, followedId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "insert into follows (follower_id, followed_id) values ($1, $2) on conflict (follower_id, followed_id) do nothing",
+      [followerId, followedId],
+    );
+    return result.rowCount !== 0;
+  }
+
+  async followInTransaction(tx: DatabaseTransaction, followerId: string, followedId: string): Promise<boolean> {
+    const result = await tx.query(
+      "insert into follows (follower_id, followed_id) values ($1, $2) on conflict (follower_id, followed_id) do nothing",
+      [followerId, followedId],
+    );
+    return result.rowCount !== 0;
+  }
+
+  async transaction<T>(work: (tx: DatabaseTransaction) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("begin");
+      const result = await work(client);
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async unfollow(followerId: string, followedId: string): Promise<void> {
+    await this.pool.query("delete from follows where follower_id = $1 and followed_id = $2", [followerId, followedId]);
+  }
+
+  async connections(
+    userId: string,
+    direction: "followers" | "following",
+    excludedUserIds: string[],
+    cursor: ProfileCursor | null,
+    limit: number,
+  ): Promise<ProfileConnectionsPage> {
+    const isFollowers = direction === "followers";
+    const relationColumn = isFollowers ? "f.followed_id" : "f.follower_id";
+    const connectedUserColumn = isFollowers ? "f.follower_id" : "f.followed_id";
+    const result = await this.pool.query<{
+      id: string;
+      pseudo: string;
+      created_at: Date;
+      verified: boolean;
+    }>(
+      `select u.id, u.pseudo, f.created_at,
+              exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified
+       from follows f
+       join users u on u.id = ${connectedUserColumn}
+       where ${relationColumn} = $1 and u.status = 'active' and u.email_verified_at is not null
+         and not (u.id = any($4::uuid[]))
+         and ($2::timestamptz is null or (f.created_at, u.id) < ($2::timestamptz, $3::uuid))
+       order by f.created_at desc, u.id desc
+       limit $5`,
+      [userId, cursor?.createdAt ?? null, cursor?.userId ?? null, excludedUserIds, limit + 1],
+    );
+    const hasMore = result.rows.length > limit;
+    const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
+    const last = rows.at(-1);
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        name: row.pseudo,
+        verified: row.verified,
+        createdAt: row.created_at,
+      })),
+      nextCursor: hasMore && last ? { createdAt: last.created_at, userId: last.id } : null,
+    };
+  }
+}

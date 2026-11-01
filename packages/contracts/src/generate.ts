@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { enums, ephemeralEnvelope, events, officialEnvelope, type EventSpec, type FieldKind } from "./schema.ts";
+import { enums, ephemeralEnvelope, events, officialEnvelope, sourceEnvelope, type EventSpec, type FieldKind } from "./schema.ts";
 
 /** Racine du dépôt (les chemins de sortie lui sont relatifs). */
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -20,6 +20,7 @@ interface Entry {
   type: string;
   name: string;
   spec: EventSpec;
+  envelope: "battle" | "source" | "ephemeral";
   fields: [string, FieldKind][];
 }
 
@@ -38,11 +39,15 @@ export function camel(snake: string): string {
 
 function entries(): Entry[] {
   return Object.entries(events).map(([type, spec]) => {
-    const envelope = spec.official ? officialEnvelope : ephemeralEnvelope;
+    const envelopeType =
+      ("envelope" in spec ? spec.envelope : undefined) ?? (spec.official ? "battle" : "ephemeral");
+    const envelope =
+      envelopeType === "source" ? sourceEnvelope : envelopeType === "battle" && spec.official ? officialEnvelope : ephemeralEnvelope;
     return {
       type,
       name: pascal(type),
       spec,
+      envelope: envelopeType,
       fields: [...Object.entries(envelope), ...Object.entries(spec.fields)] as [string, FieldKind][],
     };
   });
@@ -75,9 +80,10 @@ function typescript(list: Entry[]): string {
     for (const [field, k] of e.fields) out.push(`  readonly ${field}: ${kind(k)};`);
     out.push("}", "");
   }
-  out.push(union("OfficialEvent", list.filter((e) => e.spec.official).map((e) => e.name)), "");
-  out.push(union("EphemeralEvent", list.filter((e) => !e.spec.official).map((e) => e.name)), "");
-  out.push("export type ArenaEvent = OfficialEvent | EphemeralEvent;", "");
+  out.push(union("OfficialEvent", list.filter((e) => e.envelope === "battle" && e.spec.official).map((e) => e.name)), "");
+  out.push(union("VerdictEvent", list.filter((e) => e.envelope === "source").map((e) => e.name)), "");
+  out.push(union("EphemeralEvent", list.filter((e) => e.envelope === "ephemeral").map((e) => e.name)), "");
+  out.push("export type ArenaEvent = OfficialEvent | VerdictEvent | EphemeralEvent;", "");
   out.push('export type ArenaEventType = ArenaEvent["type"];', "");
   return out.join("\n");
 }
@@ -103,7 +109,14 @@ function dart(list: Entry[]): string {
         return `(${raw} as List<dynamic>).cast<String>()`;
     }
   };
-  const inherited = (official: boolean) => (official ? ["battleId", "at", "seq"] : ["battleId", "at"]);
+  const inherited = (envelope: Entry["envelope"], official: boolean) =>
+    envelope === "source"
+      ? ["sourceType", "sourceId", "seq", "at"]
+      : envelope === "battle"
+        ? official
+          ? ["battleId", "seq", "at"]
+          : ["battleId", "at"]
+        : ["battleId", "at"];
 
   const out = [...banner.map((line) => `// ${line}`), "", ""];
   for (const [name, values] of Object.entries(enums)) {
@@ -128,9 +141,7 @@ function dart(list: Entry[]): string {
   out.push(
     "/// Événement envoyé par le serveur. Les officiels portent un numéro `seq`.",
     "sealed class ArenaEvent {",
-    "  const ArenaEvent({required this.battleId, required this.at});",
-    "",
-    "  final String battleId;",
+    "  const ArenaEvent({required this.at});",
     "",
     "  /// Heure de l'horloge du serveur.",
     "  final DateTime at;",
@@ -145,22 +156,36 @@ function dart(list: Entry[]): string {
     "",
     "/// Événement officiel : numéroté et enregistré. Un trou dans les numéros impose une resynchronisation.",
     "sealed class OfficialEvent extends ArenaEvent {",
-    "  const OfficialEvent({required super.battleId, required super.at, required this.seq});",
+    "  const OfficialEvent({required this.battleId, required super.at, required this.seq});",
     "",
+    "  final String battleId;",
+    "",
+    "  final int seq;",
+    "}",
+    "",
+    "/// Événement officiel rattaché à une source (duel ou bataille).",
+    "sealed class VerdictEvent extends ArenaEvent {",
+    "  const VerdictEvent({required this.sourceType, required this.sourceId, required super.at, required this.seq});",
+    "",
+    "  final VerdictSource sourceType;",
+    "  final String sourceId;",
     "  final int seq;",
     "}",
     "",
     "/// Événement éphémère : sans numéro, jamais enregistré.",
     "sealed class EphemeralEvent extends ArenaEvent {",
-    "  const EphemeralEvent({required super.battleId, required super.at});",
+    "  const EphemeralEvent({required this.battleId, required super.at});",
+    "",
+    "  final String battleId;",
     "}",
     "",
   );
 
   for (const e of list) {
-    const base = e.spec.official ? "OfficialEvent" : "EphemeralEvent";
-    const own = e.fields.filter(([field]) => !inherited(e.spec.official).includes(field));
-    const params = [...inherited(e.spec.official).map((f) => `required super.${f}`), ...own.map(([f]) => `required this.${f}`)];
+    const base = e.envelope === "source" ? "VerdictEvent" : e.spec.official ? "OfficialEvent" : "EphemeralEvent";
+    const inheritedFields = inherited(e.envelope, e.spec.official);
+    const own = e.fields.filter(([field]) => !inheritedFields.includes(field));
+    const params = [...inheritedFields.map((f) => `required super.${f}`), ...own.map(([f]) => `required this.${f}`)];
     out.push(
       `/// ${e.spec.description}`,
       `final class ${e.name} extends ${base} {`,
@@ -185,7 +210,7 @@ function dart(list: Entry[]): string {
 function csharp(list: Entry[]): string {
   const type = (k: FieldKind): string =>
     typeof k === "object" ? "string" : { int: "int", string: "string", bool: "bool", timestamp: "string", "string[]": "string[]" }[k];
-  const envelopeFields = new Set(Object.keys(officialEnvelope));
+  const envelopeFields = new Set([...Object.keys(officialEnvelope), ...Object.keys(sourceEnvelope), ...Object.keys(ephemeralEnvelope)]);
 
   const out = [...banner.map((line) => `// ${line}`), "using System;", "using UnityEngine;", "", "namespace Arene.Contracts", "{"];
   for (const [name, values] of Object.entries(enums)) {
@@ -200,6 +225,8 @@ function csharp(list: Entry[]): string {
     "    {",
     "        public string type;",
     "        public string battleId;",
+    "        public string sourceType;",
+    "        public string sourceId;",
     "        public int seq;",
     "        public string at;",
     "    }",

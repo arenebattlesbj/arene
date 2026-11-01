@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
+import '../../../core/settings/gift_sounds_preference.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
 
-class SettingsPage extends StatefulWidget {
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends ConsumerState<SettingsPage> {
   var _votesVisibleToFollowers = false;
   var _lightDataMode = true;
 
   @override
   Widget build(BuildContext context) {
+    final giftSounds = ref.watch(giftSoundsEnabledProvider);
     return Scaffold(
       backgroundColor: AreneColors.night,
       appBar: AppBar(
@@ -111,6 +114,43 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Material(
               color: AreneColors.surface,
               borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.volume_up_outlined),
+                    title: const Text('Cris des cadeaux'),
+                    subtitle: Text(
+                      giftSounds.when(
+                        data: (enabled) => enabled
+                            ? 'Sons et annonce vocale pendant les directs'
+                            : 'Sons et annonce vocale coupés',
+                        loading: () => 'Chargement du réglage…',
+                        error: (_, _) => 'Réglage momentanément indisponible',
+                      ),
+                    ),
+                    value: giftSounds.asData?.value ?? false,
+                    onChanged: giftSounds.hasValue
+                        ? _setGiftSoundsEnabled
+                        : null,
+                  ),
+                  if (giftSounds.hasError)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () =>
+                            ref.invalidate(giftSoundsEnabledProvider),
+                        child: const Text('Réessayer'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          AreneCard(
+            padding: EdgeInsets.zero,
+            child: Material(
+              color: AreneColors.surface,
+              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
               child: SwitchListTile(
                 secondary: const Icon(Icons.data_saver_on_outlined),
                 title: const Text('Données mobiles'),
@@ -146,6 +186,20 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _setGiftSoundsEnabled(bool enabled) async {
+    try {
+      await ref.read(giftSoundsEnabledProvider.notifier).setEnabled(enabled);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible d’enregistrer le réglage : $error'),
+          backgroundColor: AreneColors.error,
+        ),
+      );
+    }
   }
 
   Future<void> _confirmSignOut() async {

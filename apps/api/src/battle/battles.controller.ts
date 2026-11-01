@@ -1,16 +1,26 @@
 import type { GiftTier, Moment, OfficialEvent, Side } from "@arene/contracts";
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Query, DefaultValuePipe } from "@nestjs/common";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from "class-validator";
-import { RegieAccess } from "../auth/auth.guards.ts";
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Query, DefaultValuePipe, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiCreatedResponse, ApiExtraModels, ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiResponse, ApiTags } from "@nestjs/swagger";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from "class-validator";
+import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
+import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
+import type { BattleVideoToken } from "./agora-video-provider.ts";
+import { BattleVideoService } from "./battle-video.service.ts";
 import { BattlesService } from "./battles.service.ts";
 
 const SIDES: Side[] = ["A", "B"];
-const MOMENTS: Moment[] = ["CREATORS_ENTRANCE", "FINAL_COUNTDOWN", "TRUTH"];
+const MOMENTS: Moment[] = ["CREATORS_ENTRANCE", "FINAL_COUNTDOWN"];
 const GIFT_TIERS: GiftTier[] = ["STANDARD", "RARE", "LEGENDARY"];
 
 class CreateBattleDto {
-  @IsString() @Length(1, 64) creatorA!: string;
-  @IsString() @Length(1, 64) creatorB!: string;
+  @ApiProperty({ minLength: 1, maxLength: 64 }) @IsString() @Length(1, 64) creatorA!: string;
+  @ApiProperty({ minLength: 1, maxLength: 64 }) @IsString() @Length(1, 64) creatorB!: string;
+  @ApiPropertyOptional({
+    type: [String],
+    minItems: 2,
+    maxItems: 3,
+    description: "Facultatif ; une liste vide est utilisée si la propriété est absente.",
+  })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(3)
@@ -18,35 +28,84 @@ class CreateBattleDto {
   @ArrayMinSize(2)
   @IsString({ each: true })
   jurors: string[] = [];
-  @IsInt() @Min(1) finalTierMinSupporters!: number;
+  @ApiPropertyOptional({ description: "À true uniquement pour un événement spécial avec jury, poids public/jury annoncé à 50/50. Une liste de jurés fournie sans ce champ déclare aussi un événement spécial." })
+  @IsOptional()
+  @IsBoolean()
+  specialEvent?: boolean;
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) finalTierMinSupporters!: number;
 }
 
 class SideDto {
-  @IsIn(SIDES) side!: Side;
+  @ApiProperty({ enum: SIDES }) @IsIn(SIDES) side!: Side;
 }
 
 class JuryScoreDto {
-  @IsString() jurorId!: string;
-  @IsInt() @Min(0) @Max(10) scoreA!: number;
-  @IsInt() @Min(0) @Max(10) scoreB!: number;
+  @ApiProperty() @IsString() jurorId!: string;
+  @ApiProperty({ minimum: 0, maximum: 10 }) @IsInt() @Min(0) @Max(10) scoreA!: number;
+  @ApiProperty({ minimum: 0, maximum: 10 }) @IsInt() @Min(0) @Max(10) scoreB!: number;
 }
 
 class PauseDto {
-  @IsString() @Length(1, 200) reason!: string;
+  @ApiProperty({ minLength: 1, maxLength: 200 }) @IsString() @Length(1, 200) reason!: string;
 }
 
 class MomentDto {
-  @IsIn(MOMENTS) moment!: Moment;
+  @ApiProperty({ enum: MOMENTS }) @IsIn(MOMENTS) moment!: Moment;
 }
 
 class GiftDto {
-  @IsString() giftId!: string;
-  @IsIn(SIDES) side!: Side;
-  @IsString() donorId!: string;
-  @IsString() donorName!: string;
-  @IsString() itemCode!: string;
-  @IsIn(GIFT_TIERS) giftTier!: GiftTier;
-  @IsInt() @Min(0) energyGain!: number;
+  @ApiProperty() @IsString() giftId!: string;
+  @ApiProperty({ enum: SIDES }) @IsIn(SIDES) side!: Side;
+  @ApiProperty() @IsString() donorId!: string;
+  @ApiProperty() @IsString() donorName!: string;
+  @ApiProperty() @IsString() itemCode!: string;
+  @ApiProperty({ enum: GIFT_TIERS }) @IsIn(GIFT_TIERS) giftTier!: GiftTier;
+  @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) energyGain!: number;
+}
+
+class GiftSendDto {
+  @ApiProperty({ minLength: 1, maxLength: 64 }) @IsString() @Length(1, 64) giftId!: string;
+  @ApiProperty({ enum: SIDES }) @IsIn(SIDES) side!: Side;
+  @ApiProperty({ minLength: 8, maxLength: 128 }) @IsString() @Length(8, 128) idempotencyKey!: string;
+}
+
+class CreateBattleResponse {
+  @ApiProperty() id!: string;
+}
+
+class RoundResultResponse {
+  @ApiProperty({ enum: [...SIDES], nullable: true }) winner!: Side | null;
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 10000 }) publicShareA!: number;
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 10000 }) juryShareA!: number;
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 10000 }) scoreA!: number;
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 10000 }) scoreB!: number;
+}
+
+class BattleVideoTokenResponse {
+  @ApiProperty() appId!: string;
+  @ApiProperty() channelName!: string;
+  @ApiProperty() userAccount!: string;
+  @ApiProperty() token!: string;
+  @ApiProperty({ enum: ["publisher", "subscriber"] }) role!: BattleVideoToken["role"];
+  @ApiProperty({ format: "date-time" }) expiresAt!: string;
+}
+
+class GiftSendLedgerResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() receiptNumber!: string;
+  @ApiProperty({ enum: ["gift_send"] }) operation!: "gift_send";
+  @ApiProperty() creditDelta!: number;
+  @ApiProperty() amountFcfa!: number;
+  @ApiProperty() description!: string;
+  @ApiProperty({ nullable: true }) giftId!: string | null;
+  @ApiProperty({ format: "date-time" }) createdAt!: Date;
+}
+
+class GiftSendResponse {
+  @ApiProperty({ type: GiftSendLedgerResponse }) transaction!: GiftSendLedgerResponse;
+  @ApiProperty() replay!: boolean;
+  @ApiProperty({ minimum: 1 }) energyGain!: number;
+  @ApiProperty({ minimum: 1 }) eventSeq!: number;
 }
 
 /**
@@ -54,22 +113,36 @@ class GiftDto {
  * réponse arrive aussi à tous les écrans sous forme d'événements officiels.
  */
 @Controller("battles")
+@ApiTags("Batailles")
+@ApiBearerAuth()
+@ApiExtraModels(CreateBattleResponse, RoundResultResponse, GiftSendResponse)
 export class BattlesController {
   private readonly battles: BattlesService;
+  private readonly video: BattleVideoService;
 
-  constructor(battles: BattlesService) {
+  constructor(battles: BattlesService, video: BattleVideoService) {
     this.battles = battles;
+    this.video = video;
   }
 
   @Post()
   @RegieAccess()
+  @ApiCreatedResponse({ type: CreateBattleResponse })
   async create(@Body() body: CreateBattleDto): Promise<{ id: string }> {
     const id = await this.battles.create({
       creators: { A: body.creatorA, B: body.creatorB },
       jurors: body.jurors ?? [],
+      specialEvent: body.specialEvent ?? (body.jurors?.length ?? 0) > 0,
       finalTierMinSupporters: body.finalTierMinSupporters,
     });
     return { id };
+  }
+
+  @Get()
+  @RegieAccess()
+  @ApiOkResponse({ description: "Batailles et état opérationnel, sans compte de votes." })
+  listForRegie() {
+    return this.battles.listForRegie();
   }
 
   @Post(":id/preparation") @HttpCode(204) @RegieAccess()
@@ -104,6 +177,7 @@ export class BattlesController {
   }
 
   @Post(":id/reveal") @RegieAccess()
+  @ApiCreatedResponse({ type: RoundResultResponse })
   reveal(@Param("id") id: string) {
     return this.battles.reveal(id);
   }
@@ -123,14 +197,50 @@ export class BattlesController {
     return this.battles.replay(id);
   }
 
-  @Post(":id/moments") @RegieAccess()
+  @Post(":id/moments") @HttpCode(204) @RegieAccess()
   triggerMoment(@Param("id") id: string, @Body() body: MomentDto) {
     return this.battles.triggerMoment(id, body.moment);
   }
 
-  @Post(":id/end") @RegieAccess()
+  @Post(":id/end") @HttpCode(204) @RegieAccess()
   end(@Param("id") id: string) {
     return this.battles.end(id);
+  }
+
+  @Post(":id/video-token")
+  @UseGuards(AuthGuard)
+  @ApiCreatedResponse({ type: BattleVideoTokenResponse })
+  @ApiResponse({ status: 403, description: "Compte non vérifié ou accès créateur insuffisant." })
+  @ApiResponse({ status: 404, description: "Bataille introuvable." })
+  @ApiResponse({ status: 409, description: "Le direct n’est pas actif." })
+  @ApiResponse({ status: 503, description: "Le fournisseur vidéo n’est pas configuré pour cet accès." })
+  issueVideoToken(@Param("id") id: string, @CurrentIdentity() identity: AuthenticatedIdentity) {
+    return this.video.issueAccess(id, identity);
+  }
+
+  @Post(":id/gifts/send")
+  @UseGuards(AuthGuard)
+  @ApiCreatedResponse({
+    type: GiftSendResponse,
+    description: "Cadeau envoyé depuis l’inventaire, avec énergie enregistrée atomiquement.",
+  })
+  @ApiResponse({ status: 400, description: "Cadeau ou clé d’idempotence invalide." })
+  @ApiResponse({ status: 403, description: "Un compte vérifié et actif est nécessaire." })
+  @ApiResponse({ status: 404, description: "Bataille introuvable." })
+  @ApiResponse({ status: 409, description: "Bataille inactive, inventaire insuffisant ou clé réutilisée." })
+  @ApiResponse({ status: 503, description: "Le cadeau n’a pas pu être enregistré." })
+  sendGiftFromInventory(
+    @Param("id") id: string,
+    @Body() body: GiftSendDto,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+  ) {
+    return this.battles.sendGiftFromInventory(id, {
+      userId: identity.userId,
+      accountVerified: identity.accountVerified,
+      idempotencyKey: body.idempotencyKey,
+      giftId: body.giftId,
+      side: body.side,
+    });
   }
 
   /** Outil de développement : simule un cadeau déjà payé, en attendant la boutique (sprint 4). */
@@ -141,6 +251,7 @@ export class BattlesController {
 
   /** Journal officiel après `after` : resynchronisation d'un écran qui a raté des numéros. */
   @Get(":id/events")
+  @ApiOkResponse({ description: "Événements officiels, par ordre croissant de numéro." , schema: { type: "array", items: { type: "object", additionalProperties: true } } })
   async events(@Param("id") id: string, @Query("after", new DefaultValuePipe(0), ParseIntPipe) after: number): Promise<OfficialEvent[]> {
     const events = await this.battles.eventsAfter(id, after);
     if (!events) throw new NotFoundException(`Bataille inconnue : ${id}`);

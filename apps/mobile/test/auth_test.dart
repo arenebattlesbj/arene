@@ -3,7 +3,13 @@ import 'dart:io';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
+import 'package:arene_mobile/core/network/api_failure.dart';
+import 'package:arene_mobile/features/auth/auth_session_provider.dart';
+import 'package:arene_mobile/features/auth/data/auth_gateway.dart';
+import 'package:arene_mobile/features/auth/domain/auth_session.dart';
 import 'package:arene_mobile/features/auth/presentation/login_screen.dart';
+import 'package:arene_mobile/features/auth/presentation/email_verification_screen.dart';
+import 'package:arene_mobile/features/auth/presentation/login_challenge_screen.dart';
 import 'package:arene_mobile/features/auth/presentation/signup_screen.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +18,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('l’URL API est HTTPS sauf hôte local en mode développement', () {
+    expect(
+      const ApiRuntimeConfig(baseUrl: 'https://api.arene.test/')
+          .validatedBaseUrl(),
+      'https://api.arene.test',
+    );
+    expect(
+      const ApiRuntimeConfig(baseUrl: 'http://10.0.2.2:3000')
+          .validatedBaseUrl(),
+      'http://10.0.2.2:3000',
+    );
+    expect(
+      () =>
+          const ApiRuntimeConfig(baseUrl: 'http://api.arene.test')
+              .validatedBaseUrl(),
+      throwsA(isA<ApiFailure>()),
+    );
+  });
+
   testWidgets('les boutons de marque gardent logo et texte alignés', (
     tester,
   ) async {
@@ -72,18 +97,35 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    for (final (location, golden) in [
-      ('/lancement', 'goldens/lancement.png'),
-      ('/connexion', 'goldens/connexion.png'),
-      ('/inscription', 'goldens/inscription.png'),
+    for (final (location, golden, extra) in [
+      ('/lancement', 'goldens/lancement.png', null),
+      ('/connexion', 'goldens/connexion.png', null),
+      ('/inscription', 'goldens/inscription.png', null),
+      (
+        '/verification-email',
+        'goldens/verification-email.png',
+        'nova@example.com',
+      ),
+      (
+        '/verification-connexion',
+        'goldens/verification-connexion.png',
+        const PendingLoginChallenge(
+          challengeId: 'challenge-1',
+          emailMasked: 'n***@example.com',
+        ),
+      ),
     ]) {
-      final router = createAreneRouter(initialLocation: location);
+      final isVerification = location.startsWith('/verification-');
+      final router = createAreneRouter(
+        initialLocation: isVerification ? '/lancement' : location,
+      );
       addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
           child: AreneApp(key: ValueKey(location), router: router),
         ),
       );
+      if (isVerification) router.go(location, extra: extra);
       if (location == '/lancement') {
         await tester.runAsync(() async {
           await precacheImage(
@@ -114,7 +156,7 @@ void main() {
   testWidgets('la connexion valide e-mail ou téléphone et mot de passe', (
     tester,
   ) async {
-    await _pumpApp(tester, '/connexion');
+    await _pumpApp(tester, '/connexion', gateway: const _FakeAuthGateway());
 
     await tester.tap(find.text('Se connecter').last);
     await tester.pumpAndSettle();
@@ -134,14 +176,68 @@ void main() {
     expect(find.byType(HomePage), findsOneWidget);
   });
 
+  testWidgets('la connexion exige la configuration API avant de réussir', (
+    tester,
+  ) async {
+    await _pumpApp(tester, '/connexion');
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'E-mail ou numéro de téléphone'),
+      'nova@example.com',
+    );
+    await tester.enterText(find.byType(TextField).last, 'motdepasse1');
+    await tester.tap(find.text('Se connecter').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HomePage), findsNothing);
+    final session = ProviderScope.containerOf(
+      tester.element(find.byType(LoginScreen)),
+    ).read(authSessionProvider);
+    expect(session.isLoading, isFalse);
+    expect(session.errorMessage, contains('ARENE_API_BASE_URL'));
+    expect(find.textContaining('ARENE_API_BASE_URL'), findsOneWidget);
+  });
+
+  testWidgets('une connexion avec double vérification ouvre son défi', (
+    tester,
+  ) async {
+    const challenge = PendingLoginChallenge(
+      challengeId: 'challenge-1',
+      emailMasked: 'n***@example.com',
+    );
+    await _pumpApp(
+      tester,
+      '/connexion',
+      gateway: const _FakeAuthGateway(
+        loginResult: AuthFlowResult.challenge(challenge),
+      ),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'E-mail ou numéro de téléphone'),
+      'nova@example.com',
+    );
+    await tester.enterText(find.byType(TextField).last, 'motdepasse1');
+    await tester.tap(find.text('Se connecter').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginChallengeScreen), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+  });
+
   testWidgets('l’inscription exige e-mail et mot de passe valides', (
     tester,
   ) async {
-    await _pumpApp(tester, '/inscription');
+    await _pumpApp(tester, '/inscription', gateway: const _FakeAuthGateway());
 
     await tester.tap(find.text('Créer mon compte'));
     await tester.pumpAndSettle();
-    expect(find.text('Saisis ton pseudo.'), findsOneWidget);
+    expect(
+      find.text(
+        'Le pseudo doit contenir 3 à 24 lettres, chiffres, points ou tirets bas.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Saisis une adresse e-mail valide.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).at(0), 'Nova');
@@ -149,15 +245,81 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), 'motdepasse1');
     await tester.tap(find.text('Créer mon compte'));
     await tester.pumpAndSettle();
-    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(EmailVerificationScreen), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
   });
 }
 
-Future<void> _pumpApp(WidgetTester tester, String location) async {
+Future<void> _pumpApp(
+  WidgetTester tester,
+  String location, {
+  AuthGateway? gateway,
+}) async {
   final router = createAreneRouter(initialLocation: location);
   addTearDown(router.dispose);
-  await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+  final activeGateway = gateway;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        apiRuntimeConfigProvider.overrideWith(
+          (ref) => ApiRuntimeConfig(
+            baseUrl: activeGateway == null ? '' : 'https://api.arene.test',
+          ),
+        ),
+        if (activeGateway != null)
+          authGatewayProvider.overrideWith((ref) => activeGateway),
+      ],
+      child: AreneApp(router: router),
+    ),
+  );
   await tester.pumpAndSettle();
+}
+
+const _testUser = AuthenticatedUser(
+  id: 'user-1',
+  email: 'nova@example.com',
+  pseudo: 'Nova',
+  roles: ['membre'],
+);
+
+class _FakeAuthGateway implements AuthGateway {
+  const _FakeAuthGateway({
+    this.loginResult = const AuthFlowResult.authenticated(_testUser),
+  });
+
+  final AuthFlowResult loginResult;
+
+  @override
+  Future<AuthenticatedUser> currentUser() async => _testUser;
+
+  @override
+  Future<AuthFlowResult> login(String identifier, String password) async =>
+      loginResult;
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<void> register({
+    required String pseudo,
+    required String email,
+    required String password,
+    String? phone,
+  }) async {}
+
+  @override
+  Future<AuthFlowResult> signInWithProvider(SocialProvider provider) async =>
+      const AuthFlowResult.authenticated(_testUser);
+
+  @override
+  Future<AuthenticatedUser> verifyEmail(String email, String code) async =>
+      _testUser;
+
+  @override
+  Future<AuthFlowResult> verifyLoginChallenge(
+    String challengeId,
+    String code,
+  ) async => const AuthFlowResult.authenticated(_testUser);
 }
 
 Future<void> _loadFonts() async {

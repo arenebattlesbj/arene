@@ -31,6 +31,7 @@ export const enums = {
   RoundKind: ["NORMAL", "TIEBREAK"],
   Moment: ["CREATORS_ENTRANCE", "FINAL_COUNTDOWN", "TRUTH"],
   GiftTier: ["STANDARD", "RARE", "LEGENDARY"],
+  VerdictSource: ["duel", "battle"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type EnumName = keyof typeof enums;
@@ -46,16 +47,32 @@ export type FieldKind =
 export interface EventSpec {
   readonly description: string;
   readonly official: boolean;
+  readonly envelope?: "battle" | "source";
   readonly fields: Readonly<Record<string, FieldKind>>;
 }
 
 /** Champs communs, avant les champs propres à chaque événement. */
 export const officialEnvelope = { battleId: "string", seq: "int", at: "timestamp" } as const satisfies Record<string, FieldKind>;
 export const ephemeralEnvelope = { battleId: "string", at: "timestamp" } as const satisfies Record<string, FieldKind>;
+export const sourceEnvelope = {
+  sourceType: { enum: "VerdictSource" },
+  sourceId: "string",
+  seq: "int",
+  at: "timestamp",
+} as const satisfies Record<string, FieldKind>;
 
 const side = { enum: "Side" } as const;
 
 export const events = {
+  BATTLE_CONFIGURED: {
+    description: "Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial.",
+    official: true,
+    fields: {
+      specialEvent: "bool",
+      publicWeightPercent: "int",
+      juryWeightPercent: "int",
+    },
+  },
   BATTLE_STATUS_CHANGED: {
     description: "La bataille change de statut. Seul le serveur valide un changement de statut.",
     official: true,
@@ -162,6 +179,29 @@ export const events = {
     description: "La modération coupe le direct d'un créateur.",
     official: true,
     fields: { side, reason: "string" },
+  },
+  VERDICT_SEALED: {
+    description: "Paquet officiel chiffré d’un duel ou d’un Grand direct ; il ne révèle ni résultat ni clé.",
+    official: true,
+    envelope: "source",
+    fields: {
+      verdictId: "string",
+      revealAt: "timestamp",
+      nonce: "string",
+      ciphertext: "string",
+      authTag: "string",
+    },
+  },
+  VERDICT_REVEALED: {
+    description: "Clé et résultat officiel libérés au moment de vérité ; seq 2 suit le paquet scellé.",
+    official: true,
+    envelope: "source",
+    fields: {
+      verdictId: "string",
+      revealedAt: "timestamp",
+      key: "string",
+      resultJson: "string",
+    },
   },
   ENERGY_TICK: {
     description: "Énergie des deux camps, sur 10 000. Éphémère : envoyé plusieurs fois par seconde, jamais enregistré.",

@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
 import 'package:arene_mobile/core/widgets/arene_card.dart';
 import 'package:arene_mobile/features/duels/duels.dart';
 import 'package:arene_mobile/features/live/data/fake_live_repository.dart';
+import 'package:arene_mobile/features/live/data/gift_cry_player.dart';
+import 'package:arene_mobile/features/live/domain/gift_cry_queue.dart';
 import 'package:arene_mobile/features/live/domain/live_battle.dart';
 import 'package:arene_mobile/features/live/presentation/live_page.dart';
 import 'package:arene_mobile/features/live/presentation/live_providers.dart';
@@ -25,6 +29,7 @@ void main() {
       gift: FakeLiveRepository.gifts.last,
       camp: DuelCamp.a,
       confirmation: 1,
+      donorName: 'Afiavi',
     ).applyTo(initial);
     final energy = const LiveEnergyTick(
       camp: DuelCamp.a,
@@ -34,6 +39,78 @@ void main() {
     expect(energy.scoreA, 7);
     expect(energy.scoreB, 4);
     expect(energy.energyA, 60);
+    expect(confirmed.lastConfirmedGift?.donorName, 'Afiavi');
+  });
+
+  test(
+    'la file garde l’ordre et signale les cadeaux audio excédentaires',
+    () async {
+      final firstStarted = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final played = <int>[];
+      final overflowed = <int>[];
+      final queue = GiftCryQueue(
+        play: (gift) async {
+          played.add(gift.confirmation);
+          if (gift.confirmation == 1) {
+            firstStarted.complete();
+            await releaseFirst.future;
+          }
+        },
+        onError: (_, _, _) {},
+        onOverflow: (gift) => overflowed.add(gift.confirmation),
+      );
+
+      expect(queue.enqueue(_confirmedGift(1)), isTrue);
+      await firstStarted.future;
+      expect(queue.enqueue(_confirmedGift(2)), isTrue);
+      expect(queue.enqueue(_confirmedGift(3)), isTrue);
+      expect(queue.enqueue(_confirmedGift(4)), isTrue);
+      expect(queue.enqueue(_confirmedGift(5)), isFalse);
+      expect(overflowed, [5]);
+
+      releaseFirst.complete();
+      await queue.drained;
+      expect(played, [1, 2, 3, 4]);
+    },
+  );
+
+  test(
+    'la file signale une erreur puis continue avec le cadeau suivant',
+    () async {
+      final played = <int>[];
+      final failed = <int>[];
+      final queue = GiftCryQueue(
+        play: (gift) async {
+          played.add(gift.confirmation);
+          if (gift.confirmation == 1) throw Exception('Audio indisponible.');
+        },
+        onError: (gift, _, _) => failed.add(gift.confirmation),
+        onOverflow: (_) {},
+      );
+
+      queue.enqueue(_confirmedGift(1));
+      queue.enqueue(_confirmedGift(2));
+      await queue.drained;
+
+      expect(played, [1, 2]);
+      expect(failed, [1]);
+    },
+  );
+
+  test('produit des sons WAV distincts et courts pour le catalogue', () {
+    final sounds = [
+      for (final gift in giftCatalog) GiftCryWaveform.forGift(gift.id),
+    ];
+
+    expect(sounds.every((sound) => sound.length <= 27 * 1024), isTrue);
+    expect(sounds.map((sound) => String.fromCharCodes(sound.take(4))).toSet(), {
+      'RIFF',
+    });
+    expect(
+      sounds.map((sound) => Object.hashAll(sound)).toSet(),
+      hasLength(giftCatalog.length),
+    );
   });
 
   test('le tambour est limité à dix coups par seconde', () async {
@@ -78,7 +155,13 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [liveRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          liveRepositoryProvider.overrideWithValue(repository),
+          giftCryPlayerProvider.overrideWithValue(_TestGiftCryPlayer()),
+          giftSoundsPreferenceStoreProvider.overrideWithValue(
+            _TestGiftSoundsPreferenceStore(),
+          ),
+        ],
         child: AreneApp(router: router),
       ),
     );
@@ -162,15 +245,87 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     votingRepository.dispose();
   });
+
+  testWidgets('annonce le nom public reçu avec la confirmation', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final repository = FakeLiveRepository();
+    final player = _TestGiftCryPlayer();
+    addTearDown(repository.dispose);
+    await _pumpDirect(tester, repository, player: player);
+
+    await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Afiavi offre Tambour !'), findsOneWidget);
+    expect(player.played.single.donorName, 'Afiavi');
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.dispose();
+  });
+
+  testWidgets('le réglage coupé garde l’annonce visuelle sans son', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final repository = FakeLiveRepository();
+    final player = _TestGiftCryPlayer();
+    addTearDown(repository.dispose);
+    await _pumpDirect(tester, repository, player: player, soundsEnabled: false);
+
+    await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Afiavi offre Tambour !'), findsOneWidget);
+    expect(player.played, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.dispose();
+  });
+
+  testWidgets('signale visuellement une rafale au-delà de la file', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final repository = FakeLiveRepository();
+    final player = _TestGiftCryPlayer(blockFirst: true);
+    addTearDown(repository.dispose);
+    await _pumpDirect(tester, repository, player: player);
+
+    await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await player.firstStarted.future;
+
+    for (var index = 0; index < 4; index++) {
+      await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+    }
+    await tester.pump();
+
+    expect(find.text('Son momentanément indisponible'), findsOneWidget);
+    player.releaseFirst.complete();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.dispose();
+  });
 }
 
 Future<void> _pumpDirect(
   WidgetTester tester,
-  FakeLiveRepository repository,
-) async {
+  FakeLiveRepository repository, {
+  _TestGiftCryPlayer? player,
+  bool soundsEnabled = true,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [liveRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        liveRepositoryProvider.overrideWithValue(repository),
+        giftCryPlayerProvider.overrideWithValue(player ?? _TestGiftCryPlayer()),
+        giftSoundsPreferenceStoreProvider.overrideWithValue(
+          _TestGiftSoundsPreferenceStore(enabled: soundsEnabled),
+        ),
+      ],
       child: TickerMode(
         enabled: false,
         child: MaterialApp(
@@ -182,6 +337,49 @@ Future<void> _pumpDirect(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+LiveGiftConfirmed _confirmedGift(int confirmation) => LiveGiftConfirmed(
+  gift: FakeLiveRepository.gifts[1],
+  camp: DuelCamp.a,
+  confirmation: confirmation,
+  donorName: 'Afiavi',
+);
+
+class _TestGiftCryPlayer implements GiftCryPlayer {
+  _TestGiftCryPlayer({this.blockFirst = false});
+
+  final bool blockFirst;
+  final firstStarted = Completer<void>();
+  final releaseFirst = Completer<void>();
+  final played = <LiveGiftConfirmed>[];
+
+  @override
+  Future<void> play(LiveGiftConfirmed confirmation) async {
+    played.add(confirmation);
+    if (blockFirst && played.length == 1) {
+      firstStarted.complete();
+      await releaseFirst.future;
+    }
+  }
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class _TestGiftSoundsPreferenceStore implements GiftSoundsPreferenceStore {
+  const _TestGiftSoundsPreferenceStore({this.enabled = true});
+
+  final bool enabled;
+
+  @override
+  Future<bool?> readEnabled() async => enabled;
+
+  @override
+  Future<void> writeEnabled(bool enabled) async {}
 }
 
 void _setViewport(WidgetTester tester) {

@@ -1,0 +1,552 @@
+import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import type { Pool, PoolClient, QueryResult } from "pg";
+import { DB_POOL, isUniqueViolation, type DatabaseTransaction } from "../db/database.ts";
+import type { DuelCursor, SponsorCampaignStatus } from "./duels.ts";
+
+export interface NewDuelRecord {
+  id: string;
+  question: string;
+  category: string;
+  opensAt: Date;
+  closesAt: Date;
+  verdictAt: Date;
+  createdBy: string;
+  creatorAId: string;
+  mediaAId: string;
+  creatorBId: string;
+  mediaBId: string;
+}
+
+export interface DuelCandidateRecord {
+  id: string;
+  name: string;
+  side: "A" | "B";
+  mediaId: string;
+}
+
+export interface DuelRecord {
+  id: string;
+  question: string;
+  category: string;
+  opensAt: Date;
+  closesAt: Date;
+  verdictAt: Date;
+  createdAt: Date;
+  candidates: DuelCandidateRecord[];
+  voterCount: number;
+  voteCandidateId: string | null;
+  votesA: number;
+  votesB: number;
+  pronosticCandidateId: string | null;
+  sponsorBrandName: string | null;
+}
+
+export interface SponsorCampaignRecord {
+  id: string;
+  brandName: string;
+  duelId: string;
+  startsAt: Date;
+  endsAt: Date;
+  status: SponsorCampaignStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface DuelRow {
+  id: string;
+  question: string;
+  category: string;
+  opens_at: Date;
+  voting_closes_at: Date;
+  verdict_at: Date;
+  created_at: Date;
+  creator_a_id: string;
+  creator_a_name: string;
+  media_a_id: string;
+  creator_b_id: string;
+  creator_b_name: string;
+  media_b_id: string;
+  voter_count: number;
+  vote_candidate_id: string | null;
+  votes_a: number;
+  votes_b: number;
+  pronostic_candidate_id: string | null;
+  sponsor_brand_name: string | null;
+}
+
+export interface VoteReceiptRecord {
+  id: string;
+  receiptNumber: string;
+  createdAt: Date;
+  candidateId: string;
+}
+
+export interface PronosticRecord {
+  candidateId: string;
+  createdAt: Date;
+}
+
+export interface OfficialDuelSnapshot {
+  id: string;
+  verdictAt: Date;
+  creatorAId: string;
+  creatorBId: string;
+  votes: Array<{ userId: string; candidateId: string }>;
+  predictions: Array<{ userId: string; candidateId: string }>;
+}
+
+@Injectable()
+export class DuelsRepository {
+  private readonly pool: Pool;
+
+  constructor(@Inject(DB_POOL) pool: Pool) {
+    this.pool = pool;
+  }
+
+  async transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("begin");
+      const result = await work(client);
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async create(input: NewDuelRecord): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query("begin");
+      await client.query(
+        `insert into duels
+           (id, question, category, opens_at, voting_closes_at, verdict_at, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [input.id, input.question, input.category, input.opensAt, input.closesAt, input.verdictAt, input.createdBy],
+      );
+      await client.query(
+        `insert into duel_candidates (duel_id, creator_id, media_id, side)
+         values ($1, $2, $3, 'A'), ($1, $4, $5, 'B')`,
+        [input.id, input.creatorAId, input.mediaAId, input.creatorBId, input.mediaBId],
+      );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async find(id: string, viewerId: string | null, excludedCreatorIds: string[] = []): Promise<DuelRecord | null> {
+    const result = await this.pool.query<DuelRow>(
+      `${DUEL_SELECT}
+       where d.id = $1 and d.status = 'published'
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($3::uuid[])
+         )`,
+      [id, viewerId, excludedCreatorIds],
+    );
+    return result.rows[0] ? toDuelRecord(result.rows[0]) : null;
+  }
+
+  async page(
+    cursor: DuelCursor | null,
+    limit: number,
+    now: Date,
+    viewerId: string | null,
+    excludedCreatorIds: string[] = [],
+  ): Promise<DuelRecord[]> {
+    const result = await this.pool.query<DuelRow>(
+      `${DUEL_SELECT}
+       where d.status = 'published'
+         and d.opens_at <= $3
+         and d.verdict_at > $3
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($7::uuid[])
+         )
+         and ($4::timestamptz is null or (d.created_at, d.id) < ($4::timestamptz, $5::uuid))
+       order by d.created_at desc, d.id desc
+       limit $6`,
+      [null, viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
+    );
+    return result.rows.map(toDuelRecord);
+  }
+
+  async organicFeedPage(
+    cursor: DuelCursor | null,
+    limit: number,
+    now: Date,
+    viewerId: string,
+    excludedCreatorIds: string[] = [],
+  ): Promise<DuelRecord[]> {
+    const result = await this.pool.query<DuelRow>(
+      `${DUEL_SELECT}
+       where d.status = 'published'
+         and d.opens_at <= $3
+         and d.verdict_at > $3
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($7::uuid[])
+         )
+         and not exists (
+           select 1 from sponsor_campaigns c
+           where c.duel_id = d.id and c.status = 'active' and c.starts_at <= $3 and c.ends_at > $3
+         )
+         and ($4::timestamptz is null or (d.created_at, d.id) < ($4::timestamptz, $5::uuid))
+       order by d.created_at desc, d.id desc
+       limit $6`,
+      [null, viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
+    );
+    return result.rows.map(toDuelRecord);
+  }
+
+  async sponsoredFeedPage(
+    cursor: DuelCursor | null,
+    limit: number,
+    now: Date,
+    viewerId: string,
+    excludedCreatorIds: string[] = [],
+  ): Promise<DuelRecord[]> {
+    const result = await this.pool.query<DuelRow>(
+      `${DUEL_SELECT}
+       where d.status = 'published'
+         and d.opens_at <= $3
+         and d.verdict_at > $3
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($7::uuid[])
+         )
+         and exists (
+           select 1 from sponsor_campaigns c
+           where c.duel_id = d.id and c.status = 'active' and c.starts_at <= $3 and c.ends_at > $3
+         )
+         and ($4::timestamptz is null or (d.created_at, d.id) < ($4::timestamptz, $5::uuid))
+       order by d.created_at desc, d.id desc
+       limit $6`,
+      [null, viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
+    );
+    return result.rows.map(toDuelRecord);
+  }
+
+  async recordVote(input: {
+    duelId: string;
+    voterId: string;
+    deviceId: string;
+    candidateId: string;
+    idempotencyKey: string;
+  }): Promise<VoteReceiptRecord> {
+    return this.transaction((client) => this.recordVoteInTransaction(client, input));
+  }
+
+  async recordVoteInTransaction(
+    tx: DatabaseTransaction,
+    input: {
+      duelId: string;
+      voterId: string;
+      deviceId: string;
+      candidateId: string;
+      idempotencyKey: string;
+    },
+  ): Promise<VoteReceiptRecord> {
+    const current = await tx.query<{ voting_open: boolean }>(
+        `select opens_at <= now() and voting_closes_at > now() as voting_open
+         from duels where id = $1 and status = 'published' for update`,
+        [input.duelId],
+    );
+    if (!current.rows[0]?.voting_open) throw new ConflictException("La période de vote n’est pas ouverte.");
+
+    const inserted = await tx.query<VoteRow>(
+        `insert into duel_votes (duel_id, voter_id, device_id, candidate_id, idempotency_key)
+         values ($1, $2, $3, $4, $5)
+         on conflict do nothing
+         returning id, receipt_number, created_at, candidate_id`,
+        [input.duelId, input.voterId, input.deviceId, input.candidateId, input.idempotencyKey],
+    );
+    let row = inserted.rows[0];
+    if (!row) {
+      const existing = await tx.query<VoteRow>(
+          `select id, duel_id, receipt_number, created_at, candidate_id
+           from duel_votes
+           where (duel_id = $1 and voter_id = $2)
+              or (voter_id = $2 and idempotency_key = $3)
+           limit 1`,
+          [input.duelId, input.voterId, input.idempotencyKey],
+      );
+      row = existing.rows[0];
+      if (!row || row.duel_id !== input.duelId || row.candidate_id !== input.candidateId) {
+        throw new ConflictException("Une voix a déjà été enregistrée pour ce duel ou cet appareil.");
+      }
+    }
+    return {
+      id: row.id,
+      receiptNumber: row.receipt_number,
+      createdAt: row.created_at,
+      candidateId: row.candidate_id,
+    };
+  }
+
+  async recordPronostic(input: { duelId: string; userId: string; candidateId: string; now: Date }): Promise<PronosticRecord> {
+    return this.transaction((tx) => this.recordPronosticInTransaction(tx, input));
+  }
+
+  async recordPronosticInTransaction(
+    tx: DatabaseTransaction,
+    input: { duelId: string; userId: string; candidateId: string; now: Date },
+  ): Promise<PronosticRecord> {
+    const result = await tx.query<{ candidate_id: string; created_at: Date }>(
+      `insert into duel_pronostics (duel_id, user_id, candidate_id)
+       select d.id, $2, $3 from duels d
+       where d.id = $1 and d.status = 'published' and d.verdict_at > $4 and d.voting_closes_at > $4
+       on conflict (duel_id, user_id) do nothing
+       returning candidate_id, created_at`,
+      [input.duelId, input.userId, input.candidateId, input.now],
+    );
+    const inserted = result.rows[0];
+    if (inserted) return { candidateId: inserted.candidate_id, createdAt: inserted.created_at };
+
+    const existing = await tx.query<{ candidate_id: string; created_at: Date }>(
+      `select p.candidate_id, p.created_at from duel_pronostics p
+       join duels d on d.id = p.duel_id
+       where p.duel_id = $1 and p.user_id = $2 and d.verdict_at > $3`,
+      [input.duelId, input.userId, input.now],
+    );
+    if (existing.rows[0]?.candidate_id === input.candidateId) {
+      return { candidateId: input.candidateId, createdAt: existing.rows[0].created_at };
+    }
+    if (existing.rows[0]) throw new ConflictException("Ton pronostic est déjà enregistré et ne peut pas être modifié.");
+    throw new ConflictException("La période de pronostic est terminée ou ce duel est indisponible.");
+  }
+
+  async seasonVoterIdsInTransaction(tx: DatabaseTransaction, duelId: string): Promise<string[]> {
+    const result = await tx.query<{ voter_id: string }>(
+      `select voter_id::text as voter_id from duel_votes
+       where duel_id = $1
+       order by voter_id`,
+      [duelId],
+    );
+    return result.rows.map((row) => row.voter_id);
+  }
+
+  async seasonParticipantsInTransaction(
+    tx: DatabaseTransaction,
+    duelId: string,
+  ): Promise<{ creatorAId: string; creatorBId: string } | null> {
+    const result = await tx.query<{ creator_id: string; side: "A" | "B" }>(
+      `select creator_id, side from duel_candidates where duel_id = $1 order by side`,
+      [duelId],
+    );
+    const creatorAId = result.rows.find((row) => row.side === "A")?.creator_id;
+    const creatorBId = result.rows.find((row) => row.side === "B")?.creator_id;
+    return creatorAId && creatorBId ? { creatorAId, creatorBId } : null;
+  }
+
+  async listSponsorCampaigns(): Promise<SponsorCampaignRecord[]> {
+    const result = await this.pool.query<SponsorCampaignRow>(
+      `select id, brand_name, duel_id, starts_at, ends_at, status, created_at, updated_at
+       from sponsor_campaigns order by created_at desc, id desc`,
+    );
+    return result.rows.map(toSponsorCampaignRecord);
+  }
+
+  async createSponsorCampaign(input: {
+    id: string;
+    brandName: string;
+    duelId: string;
+    startsAt: Date;
+    endsAt: Date;
+    createdBy: string;
+  }): Promise<SponsorCampaignRecord> {
+    let result: QueryResult<SponsorCampaignRow>;
+    try {
+      result = await this.pool.query<SponsorCampaignRow>(
+        `insert into sponsor_campaigns (id, brand_name, duel_id, starts_at, ends_at, status, created_by)
+         select $1, $2, d.id, $4, $5, 'planned', $6
+         from duels d where d.id = $3 and d.status = 'published'
+         returning id, brand_name, duel_id, starts_at, ends_at, status, created_at, updated_at`,
+        [input.id, input.brandName, input.duelId, input.startsAt, input.endsAt, input.createdBy],
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException("Une campagne existe déjà pour ce duel à cette heure de début.");
+      }
+      throw error;
+    }
+    const row = result.rows[0];
+    if (!row) throw new ConflictException("Le duel associé à la campagne n’est pas disponible.");
+    return toSponsorCampaignRecord(row);
+  }
+
+  async updateSponsorCampaign(input: {
+    id: string;
+    brandName: string;
+    startsAt: Date;
+    endsAt: Date;
+    status: SponsorCampaignStatus;
+  }): Promise<SponsorCampaignRecord> {
+    const result = await this.pool.query<SponsorCampaignRow>(
+      `update sponsor_campaigns
+       set brand_name = $2, starts_at = $3, ends_at = $4, status = $5, updated_at = now()
+       where id = $1
+       returning id, brand_name, duel_id, starts_at, ends_at, status, created_at, updated_at`,
+      [input.id, input.brandName, input.startsAt, input.endsAt, input.status],
+    );
+    const row = result.rows[0];
+    if (!row) throw new ConflictException("Cette campagne n’est plus disponible.");
+    return toSponsorCampaignRecord(row);
+  }
+
+  async sponsorCampaign(id: string): Promise<SponsorCampaignRecord | null> {
+    const result = await this.pool.query<SponsorCampaignRow>(
+      `select id, brand_name, duel_id, starts_at, ends_at, status, created_at, updated_at
+       from sponsor_campaigns where id = $1`,
+      [id],
+    );
+    return result.rows[0] ? toSponsorCampaignRecord(result.rows[0]) : null;
+  }
+
+  async dueVerdictDuelIds(now: Date): Promise<string[]> {
+    const result = await this.pool.query<{ id: string }>(
+      `select d.id
+       from duels d
+       where d.status = 'published' and d.voting_closes_at <= $1
+         and not exists (
+           select 1 from verdicts v where v.source_type = 'duel' and v.source_id = d.id::text
+         )
+       order by d.verdict_at, d.id
+       limit 100`,
+      [now],
+    );
+    return result.rows.map((row) => row.id);
+  }
+
+  async officialSnapshotInTransaction(
+    tx: DatabaseTransaction,
+    duelId: string,
+    now: Date,
+  ): Promise<OfficialDuelSnapshot> {
+    const duel = await tx.query<{
+      id: string;
+      verdict_at: Date;
+      creator_a_id: string;
+      creator_b_id: string;
+      voting_closes_at: Date;
+      status: string;
+    }>(
+      `select d.id, d.verdict_at, a.creator_id as creator_a_id, b.creator_id as creator_b_id,
+              d.voting_closes_at, d.status
+       from duels d
+       join duel_candidates a on a.duel_id = d.id and a.side = 'A'
+       join duel_candidates b on b.duel_id = d.id and b.side = 'B'
+       where d.id = $1
+       for update of d`,
+      [duelId],
+    );
+    const row = duel.rows[0];
+    if (!row || row.status !== "published" || row.voting_closes_at > now) {
+      throw new ConflictException("Le duel n’est pas encore prêt pour son verdict.");
+    }
+    const votes = await tx.query<{ user_id: string; candidate_id: string }>(
+      `select voter_id::text as user_id, candidate_id::text as candidate_id
+       from duel_votes where duel_id = $1 order by voter_id`,
+      [duelId],
+    );
+    const predictions = await tx.query<{ user_id: string; candidate_id: string }>(
+      `select user_id::text as user_id, candidate_id::text as candidate_id
+       from duel_pronostics where duel_id = $1 order by user_id`,
+      [duelId],
+    );
+    return {
+      id: row.id,
+      verdictAt: row.verdict_at,
+      creatorAId: row.creator_a_id,
+      creatorBId: row.creator_b_id,
+      votes: votes.rows.map((vote) => ({ userId: vote.user_id, candidateId: vote.candidate_id })),
+      predictions: predictions.rows.map((prediction) => ({
+        userId: prediction.user_id,
+        candidateId: prediction.candidate_id,
+      })),
+    };
+  }
+
+  async markDuelCompletedInTransaction(tx: DatabaseTransaction, duelId: string): Promise<void> {
+    await tx.query(
+      `update duels set status = 'completed' where id = $1 and status = 'published'`,
+      [duelId],
+    );
+  }
+}
+
+interface VoteRow {
+  id: string;
+  duel_id: string;
+  receipt_number: string;
+  created_at: Date;
+  candidate_id: string;
+}
+
+interface SponsorCampaignRow {
+  id: string;
+  brand_name: string;
+  duel_id: string;
+  starts_at: Date;
+  ends_at: Date;
+  status: SponsorCampaignStatus;
+  created_at: Date;
+  updated_at: Date;
+}
+
+const DUEL_SELECT = `
+  select d.id, d.question, d.category, d.opens_at, d.voting_closes_at, d.verdict_at, d.created_at,
+         a.creator_id as creator_a_id, ua.pseudo as creator_a_name, a.media_id as media_a_id,
+         b.creator_id as creator_b_id, ub.pseudo as creator_b_name, b.media_id as media_b_id,
+         (select count(*)::int from duel_votes v where v.duel_id = d.id) as voter_count,
+         (select v.candidate_id from duel_votes v where v.duel_id = d.id and v.voter_id = $2) as vote_candidate_id,
+         (select count(*)::int from duel_votes v where v.duel_id = d.id and v.candidate_id = a.creator_id) as votes_a,
+         (select count(*)::int from duel_votes v where v.duel_id = d.id and v.candidate_id = b.creator_id) as votes_b,
+         (select p.candidate_id from duel_pronostics p where p.duel_id = d.id and p.user_id = $2) as pronostic_candidate_id,
+         (select c.brand_name from sponsor_campaigns c
+          where c.duel_id = d.id and c.status = 'active' and c.starts_at <= now() and c.ends_at > now()
+          order by c.starts_at desc limit 1) as sponsor_brand_name
+  from duels d
+  join duel_candidates a on a.duel_id = d.id and a.side = 'A'
+  join users ua on ua.id = a.creator_id
+  join duel_candidates b on b.duel_id = d.id and b.side = 'B'
+  join users ub on ub.id = b.creator_id`;
+
+function toDuelRecord(row: DuelRow): DuelRecord {
+  return {
+    id: row.id,
+    question: row.question,
+    category: row.category,
+    opensAt: row.opens_at,
+    closesAt: row.voting_closes_at,
+    verdictAt: row.verdict_at,
+    createdAt: row.created_at,
+    candidates: [
+      { id: row.creator_a_id, name: row.creator_a_name, side: "A", mediaId: row.media_a_id },
+      { id: row.creator_b_id, name: row.creator_b_name, side: "B", mediaId: row.media_b_id },
+    ],
+    voterCount: row.voter_count,
+    voteCandidateId: row.vote_candidate_id,
+    votesA: row.votes_a,
+    votesB: row.votes_b,
+    pronosticCandidateId: row.pronostic_candidate_id,
+    sponsorBrandName: row.sponsor_brand_name,
+  };
+}
+
+function toSponsorCampaignRecord(row: SponsorCampaignRow): SponsorCampaignRecord {
+  return {
+    id: row.id,
+    brandName: row.brand_name,
+    duelId: row.duel_id,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}

@@ -9,11 +9,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/nombres.dart';
+import '../../../core/settings/gift_sounds_preference.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
+import '../domain/gift_cry_queue.dart';
 import '../domain/live_battle.dart';
 import 'live_providers.dart';
 import '../../shop/shop.dart';
@@ -39,6 +41,10 @@ class _LivePageState extends ConsumerState<LivePage> {
   Timer? _giftTimer;
   Timer? _reactionTimer;
   Timer? _highlightTimer;
+  Timer? _audioUnavailableTimer;
+  GiftCryQueue? _giftCryQueue;
+  LiveGiftConfirmed? _announcingGift;
+  LiveGiftConfirmed? _audioUnavailableGift;
   String? _streamError;
   var _arenaFlare = false;
   Timer? _flareTimer;
@@ -48,7 +54,9 @@ class _LivePageState extends ConsumerState<LivePage> {
     _giftTimer?.cancel();
     _reactionTimer?.cancel();
     _highlightTimer?.cancel();
+    _audioUnavailableTimer?.cancel();
     _flareTimer?.cancel();
+    _giftCryQueue?.clearPending();
     _energy.dispose();
     _drumCount.dispose();
     super.dispose();
@@ -64,6 +72,13 @@ class _LivePageState extends ConsumerState<LivePage> {
           setState(() => _streamError = 'Le direct est interrompu : $error');
         },
       );
+    });
+    ref.listen(giftSoundsEnabledProvider, (previous, next) {
+      if (next.asData?.value == false) {
+        final queue = _giftCryQueue;
+        queue?.clearPending();
+        if (queue?.isPlaying == true) unawaited(_stopGiftCryAudio());
+      }
     });
 
     final size = MediaQuery.sizeOf(context);
@@ -147,6 +162,18 @@ class _LivePageState extends ConsumerState<LivePage> {
                   ),
                 if (_visibleGift case final gift?)
                   _GiftFlightOverlay(confirmed: gift),
+                if (_announcementToDisplay case final gift?)
+                  Positioned(
+                    top: 84,
+                    left: AreneTokens.space12,
+                    right: AreneTokens.space12,
+                    child: _GiftAnnouncementBanner(
+                      confirmation: gift,
+                      soundUnavailable:
+                          _audioUnavailableGift?.confirmation ==
+                          gift.confirmation,
+                    ),
+                  ),
                 if (_visibleReaction case final reaction?)
                   _ReactionToast(reaction: reaction.reaction),
                 if (_streamError case final error?)
@@ -220,7 +247,6 @@ class _LivePageState extends ConsumerState<LivePage> {
         _giftTimer = Timer(const Duration(milliseconds: 1100), () {
           if (mounted) setState(() => _visibleGift = null);
         });
-        if (event.gift.lightsUpArena) _flashArena();
       } else if (event is LiveReactionSent) {
         _visibleReaction = event;
         _reactionTimer?.cancel();
@@ -229,6 +255,59 @@ class _LivePageState extends ConsumerState<LivePage> {
         });
       }
     });
+    if (event is LiveGiftConfirmed) {
+      if (event.gift.lightsUpArena) _flashArena();
+      if (event.donorName.trim().isEmpty) {
+        _showGiftSoundUnavailable(event);
+      } else {
+        _queueGiftCry.enqueue(event);
+      }
+    }
+  }
+
+  LiveGiftConfirmed? get _announcementToDisplay =>
+      _audioUnavailableGift ?? _announcingGift ?? _visibleGift;
+
+  GiftCryQueue get _queueGiftCry => _giftCryQueue ??= GiftCryQueue(
+    play: (gift) async {
+      final enabled = await ref.read(giftSoundsEnabledProvider.future);
+      if (!enabled ||
+          ref.read(giftSoundsEnabledProvider).asData?.value != true) {
+        return;
+      }
+      if (mounted) setState(() => _announcingGift = gift);
+      try {
+        await ref.read(giftCryPlayerProvider).play(gift);
+      } finally {
+        if (mounted && _announcingGift?.confirmation == gift.confirmation) {
+          setState(() => _announcingGift = null);
+        }
+      }
+    },
+    onError: (gift, error, stackTrace) {
+      _showGiftSoundUnavailable(gift);
+      _showError('Impossible de jouer le cri de ${gift.gift.name} : $error');
+    },
+    onOverflow: _showGiftSoundUnavailable,
+  );
+
+  void _showGiftSoundUnavailable(LiveGiftConfirmed gift) {
+    if (!mounted) return;
+    setState(() => _audioUnavailableGift = gift);
+    _audioUnavailableTimer?.cancel();
+    _audioUnavailableTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted && _audioUnavailableGift?.confirmation == gift.confirmation) {
+        setState(() => _audioUnavailableGift = null);
+      }
+    });
+  }
+
+  Future<void> _stopGiftCryAudio() async {
+    try {
+      await ref.read(giftCryPlayerProvider).stop();
+    } on Exception catch (error) {
+      _showError('Impossible de couper le son des cadeaux : $error');
+    }
   }
 
   bool _crossedThreshold(int previous, int current) => const [
@@ -1082,6 +1161,44 @@ class _GiftFlightOverlay extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+}
+
+class _GiftAnnouncementBanner extends StatelessWidget {
+  const _GiftAnnouncementBanner({
+    required this.confirmation,
+    required this.soundUnavailable,
+  });
+
+  final LiveGiftConfirmed confirmation;
+  final bool soundUnavailable;
+
+  @override
+  Widget build(BuildContext context) => AreneCard(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AreneTokens.space12,
+      vertical: AreneTokens.space8,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          confirmation.donorName.trim().isEmpty
+              ? '${confirmation.gift.name} reçu'
+              : '${confirmation.donorName} offre ${confirmation.gift.name} !',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(color: AreneColors.ivory, fontWeight: FontWeight.w700),
+        ),
+        if (soundUnavailable)
+          Text(
+            'Son momentanément indisponible',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: AreneColors.muted),
+          ),
+      ],
     ),
   );
 }

@@ -58,14 +58,33 @@ namespace Arene.Contracts
         public const string Legendary = "LEGENDARY";
     }
 
+    /// <summary>Valeurs possibles de VerdictSource (chaînes, comme en JSON).</summary>
+    public static class VerdictSource
+    {
+        public const string Duel = "duel";
+        public const string Battle = "battle";
+    }
+
     /// <summary>En-tête commun. seq vaut 0 pour un événement éphémère ; at est l'heure du serveur (ISO 8601).</summary>
     [Serializable]
     public class ArenaEvent
     {
         public string type;
         public string battleId;
+        public string sourceType;
+        public string sourceId;
         public int seq;
         public string at;
+    }
+
+    /// <summary>Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial.</summary>
+    [Serializable]
+    public class BattleConfigured : ArenaEvent
+    {
+        public const string Type = "BATTLE_CONFIGURED";
+        public bool specialEvent;
+        public int publicWeightPercent;
+        public int juryWeightPercent;
     }
 
     /// <summary>La bataille change de statut. Seul le serveur valide un changement de statut.</summary>
@@ -242,6 +261,29 @@ namespace Arene.Contracts
         public string reason;
     }
 
+    /// <summary>Paquet officiel chiffré d’un duel ou d’un Grand direct ; il ne révèle ni résultat ni clé.</summary>
+    [Serializable]
+    public class VerdictSealed : ArenaEvent
+    {
+        public const string Type = "VERDICT_SEALED";
+        public string verdictId;
+        public string revealAt;
+        public string nonce;
+        public string ciphertext;
+        public string authTag;
+    }
+
+    /// <summary>Clé et résultat officiel libérés au moment de vérité ; seq 2 suit le paquet scellé.</summary>
+    [Serializable]
+    public class VerdictRevealed : ArenaEvent
+    {
+        public const string Type = "VERDICT_REVEALED";
+        public string verdictId;
+        public string revealedAt;
+        public string key;
+        public string resultJson;
+    }
+
     /// <summary>Énergie des deux camps, sur 10 000. Éphémère : envoyé plusieurs fois par seconde, jamais enregistré.</summary>
     [Serializable]
     public class EnergyTick : ArenaEvent
@@ -269,6 +311,7 @@ namespace Arene.Contracts
             var header = JsonUtility.FromJson<ArenaEvent>(json);
             switch (header.type)
             {
+                case BattleConfigured.Type: return JsonUtility.FromJson<BattleConfigured>(json);
                 case BattleStatusChanged.Type: return JsonUtility.FromJson<BattleStatusChanged>(json);
                 case MomentTriggered.Type: return JsonUtility.FromJson<MomentTriggered>(json);
                 case RoundStarted.Type: return JsonUtility.FromJson<RoundStarted>(json);
@@ -287,6 +330,8 @@ namespace Arene.Contracts
                 case SupportersCupAwarded.Type: return JsonUtility.FromJson<SupportersCupAwarded>(json);
                 case GageSelected.Type: return JsonUtility.FromJson<GageSelected>(json);
                 case StreamCut.Type: return JsonUtility.FromJson<StreamCut>(json);
+                case VerdictSealed.Type: return JsonUtility.FromJson<VerdictSealed>(json);
+                case VerdictRevealed.Type: return JsonUtility.FromJson<VerdictRevealed>(json);
                 case EnergyTick.Type: return JsonUtility.FromJson<EnergyTick>(json);
                 case AudienceCount.Type: return JsonUtility.FromJson<AudienceCount>(json);
                 default: return header;
@@ -298,6 +343,7 @@ namespace Arene.Contracts
         {
             switch (type)
             {
+                case BattleConfigured.Type:
                 case BattleStatusChanged.Type:
                 case MomentTriggered.Type:
                 case RoundStarted.Type:
@@ -316,6 +362,8 @@ namespace Arene.Contracts
                 case SupportersCupAwarded.Type:
                 case GageSelected.Type:
                 case StreamCut.Type:
+                case VerdictSealed.Type:
+                case VerdictRevealed.Type:
                     return true;
                 default:
                     return false;

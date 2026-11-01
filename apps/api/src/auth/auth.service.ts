@@ -13,7 +13,7 @@ import { createHmac, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { CLOCK, type Clock } from "../clock.ts";
 import { CONFIG, type AppConfig } from "../config.ts";
-import { isUniqueViolation } from "../db/database.ts";
+import { isUniqueViolation, type DatabaseTransaction } from "../db/database.ts";
 import {
   isDisposableEmail,
   isValidDeviceKey,
@@ -89,6 +89,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     this.deletionTimer = setInterval(() => {
       void this.repository.finalizeExpiredDeletions(this.clock.now()).catch((error: unknown) => {
         console.error("Finalisation des suppressions différées impossible.", error);
+      });
+      void this.repository.expireModerationSuspensions(this.clock.now()).catch((error: unknown) => {
+        console.error("Expiration des suspensions de modération impossible.", error);
       });
     }, 60_000);
     this.deletionTimer.unref();
@@ -419,7 +422,21 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (!(await this.repository.revokeDevices(identity.userId, deviceId, identity.deviceId))) {
       throw new BadRequestException("Cet appareil est introuvable ou ne peut pas être déconnecté ici.");
     }
+
     await this.audit(identity, "device_disconnected");
+  }
+
+  async suspendAccountInTransaction(
+    tx: DatabaseTransaction,
+    userId: string,
+    suspendedUntil: Date,
+  ): Promise<void> {
+    if (
+      !Number.isFinite(suspendedUntil.getTime()) ||
+      !(await this.repository.suspendInTransaction(tx, userId, suspendedUntil))
+    ) {
+      throw new ConflictException("Ce compte est introuvable, inactif ou déjà suspendu.");
+    }
   }
 
   async revokeOtherDevices(identity: AuthenticatedIdentity): Promise<void> {

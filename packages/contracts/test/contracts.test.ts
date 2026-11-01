@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { generateAll, repoRoot } from "../src/generate.ts";
-import { enums, ephemeralEnvelope, events, officialEnvelope, type EventTypeName, type FieldKind } from "../src/schema.ts";
+import { enums, ephemeralEnvelope, events, officialEnvelope, sourceEnvelope, type EventTypeName, type FieldKind } from "../src/schema.ts";
 import { ContractError, parseEvent } from "../src/validate.ts";
 
 const at = "2026-10-28T20:00:00.000Z";
@@ -11,7 +11,13 @@ const at = "2026-10-28T20:00:00.000Z";
 /** Un événement valide, rempli à partir du schéma. */
 function sample(type: EventTypeName): Record<string, unknown> {
   const spec = events[type];
-  const fields: Record<string, FieldKind> = { ...(spec.official ? officialEnvelope : ephemeralEnvelope), ...spec.fields };
+  const envelope =
+    ("envelope" in spec ? spec.envelope : undefined) === "source"
+      ? sourceEnvelope
+      : spec.official
+        ? officialEnvelope
+        : ephemeralEnvelope;
+  const fields: Record<string, FieldKind> = { ...envelope, ...spec.fields };
   const event: Record<string, unknown> = { type };
   for (const [name, kind] of Object.entries(fields)) {
     if (typeof kind === "object") event[name] = enums[kind.enum][0];
@@ -69,6 +75,13 @@ test("un événement éphémère ne porte jamais de seq", () => {
   for (const type of types.filter((t) => !events[t].official)) {
     assert.throws(() => parseEvent({ ...sample(type), seq: 3 }), /éphémère/);
   }
+});
+
+test("les événements de verdict ont une séquence par source sans faux battleId", () => {
+  const sealed = sample("VERDICT_SEALED");
+  assert.equal("battleId" in sealed, false);
+  assert.equal(parseEvent(sealed).type, "VERDICT_SEALED");
+  assert.throws(() => parseEvent({ ...sealed, seq: 0 }), /seq commence à 1/);
 });
 
 test("le décompte des votes n'est jamais diffusé en direct (D-010)", () => {

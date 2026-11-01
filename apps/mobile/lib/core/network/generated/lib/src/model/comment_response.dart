@@ -1,0 +1,157 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+
+// ignore_for_file: unused_element
+import 'package:copy_with_extension/copy_with_extension.dart';
+import 'package:json_annotation/json_annotation.dart';
+
+part 'comment_response.g.dart';
+
+
+@CopyWith()
+@JsonSerializable(
+  checked: true,
+  createToJson: true,
+  disallowUnrecognizedKeys: false,
+  explicitToJson: true,
+)
+class CommentResponse {
+  /// Returns a new [CommentResponse] instance.
+  CommentResponse({
+
+    required  this.id,
+
+    required  this.postId,
+
+    required  this.userId,
+
+    required  this.body,
+
+    required  this.status,
+
+    required  this.createdAt,
+  });
+
+  @JsonKey(
+    
+    name: r'id',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String id;
+
+
+
+  @JsonKey(
+    
+    name: r'postId',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String postId;
+
+
+
+  @JsonKey(
+    
+    name: r'userId',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String userId;
+
+
+
+  @JsonKey(
+    
+    name: r'body',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String body;
+
+
+
+  @JsonKey(
+    
+    name: r'status',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final CommentResponseStatusEnum status;
+
+
+
+  @JsonKey(
+    
+    name: r'createdAt',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final DateTime createdAt;
+
+
+
+
+
+    @override
+    bool operator ==(Object other) => identical(this, other) || other is CommentResponse &&
+      other.id == id &&
+      other.postId == postId &&
+      other.userId == userId &&
+      other.body == body &&
+      other.status == status &&
+      other.createdAt == createdAt;
+
+    @override
+    int get hashCode =>
+        id.hashCode +
+        postId.hashCode +
+        userId.hashCode +
+        body.hashCode +
+        status.hashCode +
+        createdAt.hashCode;
+
+  factory CommentResponse.fromJson(Map<String, dynamic> json) => _$CommentResponseFromJson(json);
+
+  Map<String, dynamic> toJson() => _$CommentResponseToJson(this);
+
+  @override
+  String toString() {
+    return toJson().toString();
+  }
+
+}
+
+enum CommentResponseStatusEnum {
+@JsonValue(r'pending_moderation')
+pendingModeration(r'pending_moderation'),
+@JsonValue(r'published')
+published(r'published'),
+@JsonValue(r'rejected')
+rejected(r'rejected'),
+@JsonValue(r'withdrawn')
+withdrawn(r'withdrawn');
+
+const CommentResponseStatusEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+

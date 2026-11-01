@@ -1,6 +1,13 @@
 import { RuleViolation } from "./errors.ts";
 import { ENERGY_TIERS, SCALE } from "./rules.ts";
 
+export interface EnergyGaugeSnapshot {
+  level: number;
+  produced: number;
+  contributors: readonly string[];
+  reached: readonly number[];
+}
+
 /**
  * Énergie d'une tribune, sur 10 000. Elle monte avec le tambour, les cadeaux gratuits et les cadeaux
  * payants, et ne touche jamais le score. Le palier 100 % ne s'ouvre que si assez de supporters
@@ -29,6 +36,24 @@ export class EnergyGauge {
 
   get supporters(): number {
     return this.contributors.size;
+  }
+
+  snapshot(): EnergyGaugeSnapshot {
+    return {
+      level: this.level,
+      produced: this.produced,
+      contributors: [...this.contributors],
+      reached: [...this.reached],
+    };
+  }
+
+  restore(snapshot: EnergyGaugeSnapshot): void {
+    this.level = snapshot.level;
+    this.produced = snapshot.produced;
+    this.contributors.clear();
+    for (const contributor of snapshot.contributors) this.contributors.add(contributor);
+    this.reached.clear();
+    for (const tier of snapshot.reached) this.reached.add(tier);
   }
 
   /** Ajoute de l'énergie ; renvoie les paliers franchis à cette occasion (sur 10 000). */

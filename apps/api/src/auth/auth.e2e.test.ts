@@ -81,6 +81,7 @@ describe(
         port: 0,
         databaseUrl: databaseUrl ?? "",
         databaseSchema: schema,
+        redisUrl: "redis://localhost:6379",
         regieToken: "disabled-in-tests",
         devIdentity: false,
         tickMs: 0,
@@ -125,7 +126,7 @@ describe(
         .sign(new TextEncoder().encode(jwtSecret));
     });
 
-    beforeEach(() => app.get(AuthRateLimitGuard).reset());
+    beforeEach(async () => app.get(AuthRateLimitGuard).reset());
 
     after(async () => {
       for (const socket of sockets) socket.disconnect();
@@ -677,6 +678,7 @@ describe(
       const authenticatedJoin = await send(authenticated, "battle:join", { battleId: id, lastSeq: 0 });
       assert.deepEqual(anonymousJoin, authenticatedJoin);
       assert.deepEqual((anonymousJoin as { events: Array<{ type: string }> }).events.map((event) => event.type), [
+        "BATTLE_CONFIGURED",
         "BATTLE_STATUS_CHANGED",
         "BATTLE_STATUS_CHANGED",
         "ROUND_STARTED",
@@ -702,8 +704,8 @@ describe(
       const context = {
         switchToHttp: () => ({ getRequest: () => ({ ip: "192.0.2.10" }) }),
       } as never;
-      for (let count = 0; count < 10; count++) assert.equal(guard.canActivate(context), true);
-      await assert.rejects(async () => guard.canActivate(context), { status: 429 });
+      for (let count = 0; count < 10; count++) assert.equal(await guard.canActivate(context), true);
+      await assert.rejects(() => guard.canActivate(context), { status: 429 });
     });
   },
 );

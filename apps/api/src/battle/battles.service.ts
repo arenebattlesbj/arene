@@ -1,17 +1,40 @@
 import type { ArenaEvent, Moment, OfficialEvent, Side } from "@arene/contracts";
-import { Inject, Injectable, NotFoundException, ServiceUnavailableException, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import {
+  ConflictException,
+  HttpException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { Subject } from "rxjs";
 import { CLOCK, type Clock } from "../clock.ts";
 import { CONFIG, type AppConfig } from "../config.ts";
 import { isUniqueViolation } from "../db/database.ts";
-import { Battle, type ConfirmedGift, type VoteRefusal, type Voter } from "./battle.ts";
-import { BattleRepository } from "./battle.repository.ts";
+import type { DatabaseTransaction } from "../db/database.ts";
+import { WalletService } from "../wallet/wallet.service.ts";
+import { BlocksService } from "../moderation/blocks.service.ts";
+import { ProfilesService } from "../profiles/profiles.service.ts";
+import { NotificationsService } from "../notifications/push-sender.ts";
+import {
+  Battle,
+  type BattleTruthPreview,
+  type ConfirmedGift,
+  type GiftMutationSnapshot,
+  type VoteRefusal,
+  type Voter,
+} from "./battle.ts";
+import { BattleRepository, type SeasonActivityMetric } from "./battle.repository.ts";
+import { RuleViolation } from "./errors.ts";
 import type { RoundResult } from "./scoring.ts";
 
 export interface CreateBattle {
   creators: Record<Side, string>;
   jurors: string[];
+  specialEvent: boolean;
   finalTierMinSupporters: number;
 }
 
@@ -25,12 +48,17 @@ export interface BattleBroadcast {
 
 interface LiveBattle {
   battle: Battle;
+  energySupporters: Record<Side, Set<string>>;
   /** Dernier numéro enregistré en base, donc diffusé. */
   persistedSeq: number;
   /** Écritures en chaîne : les événements partent en base dans l'ordre, une fois chacun. */
   flushing: Promise<void>;
   /** Votes acceptés par le moteur, en cours d'écriture en base. */
   pendingVotes: Set<Promise<unknown>>;
+  /** Présences acceptées par le moteur, en cours d'écriture en base. */
+  pendingWatches: Map<string, { userId: string; write: Promise<void> }>;
+  /** Sérialise les écritures officielles du direct. */
+  battleOperation: Promise<void> | null;
 }
 
 /**
@@ -40,8 +68,8 @@ interface LiveBattle {
  * confirmé au spectateur qu'une fois écrit (contraintes d'unicité en base). Si la base est
  * indisponible, les événements restent en attente et le minuteur réessaie, dans l'ordre.
  *
- * Limite connue : une bataille en direct vit en mémoire ; un redémarrage du serveur la perd (la reprise
- * à partir du journal en base est une tâche à venir).
+ * Une bataille en cours est explicitement interrompue au redémarrage ; elle n'est jamais réouverte ni
+ * reprise à partir d'un état incomplet.
  */
 @Injectable()
 export class BattlesService implements OnModuleInit, OnModuleDestroy {
@@ -50,19 +78,40 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
 
   private readonly live = new Map<string, LiveBattle>();
   private readonly repository: BattleRepository;
+  private readonly wallet: WalletService;
+  private readonly blocks: BlocksService;
+  private readonly profiles: ProfilesService;
+  private readonly notifications: NotificationsService;
   private readonly clock: Clock;
   private readonly config: AppConfig;
   private timer: NodeJS.Timeout | undefined;
   private ticking = false;
 
-  constructor(repository: BattleRepository, @Inject(CLOCK) clock: Clock, @Inject(CONFIG) config: AppConfig) {
+  constructor(
+    repository: BattleRepository,
+    wallet: WalletService,
+    blocks: BlocksService,
+    profiles: ProfilesService,
+    notifications: NotificationsService,
+    @Inject(CLOCK) clock: Clock,
+    @Inject(CONFIG) config: AppConfig,
+  ) {
     this.repository = repository;
+    this.wallet = wallet;
+    this.blocks = blocks;
+    this.profiles = profiles;
+    this.notifications = notifications;
     this.clock = clock;
     this.config = config;
   }
 
-  onModuleInit(): void {
+  async onModuleInit(): Promise<void> {
+    if (this.config.nodeEnv !== "test") await this.recoverInterruptedBattles();
     if (this.config.tickMs > 0) this.timer = setInterval(() => void this.tick(), this.config.tickMs);
+  }
+
+  recoverInterruptedBattles(): Promise<string[]> {
+    return this.repository.interruptInFlightBattles(this.clock.now());
   }
 
   onModuleDestroy(): void {
@@ -73,8 +122,36 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     const id = randomUUID();
     const battle = new Battle({ battleId: id, ...input, now: () => this.clock.now() });
     await this.repository.createBattle({ id, ...input, status: battle.currentStatus });
-    this.live.set(id, { battle, persistedSeq: 0, flushing: Promise.resolve(), pendingVotes: new Set() });
+    this.live.set(id, {
+      battle,
+      energySupporters: { A: new Set(), B: new Set() },
+      persistedSeq: 0,
+      flushing: Promise.resolve(),
+      pendingVotes: new Set(),
+      pendingWatches: new Map(),
+      battleOperation: null,
+    });
     return id;
+  }
+
+  dueVerdictIds(): Promise<string[]> {
+    return this.repository.dueVerdictBattleIds();
+  }
+
+  officialSnapshotInTransaction(tx: DatabaseTransaction, battleId: string) {
+    return this.repository.officialSnapshotInTransaction(tx, battleId);
+  }
+
+  voteCountsInTransaction(tx: DatabaseTransaction, battleId: string) {
+    return this.repository.voteCountsInTransaction(tx, battleId);
+  }
+
+  verdictContextInTransaction(tx: DatabaseTransaction, battleId: string) {
+    return this.repository.verdictContextInTransaction(tx, battleId);
+  }
+
+  previewTruth(id: string): BattleTruthPreview {
+    return this.get(id).battle.previewTruth();
   }
 
   // ---------------------------------------------------------------- commandes de la régie
@@ -82,8 +159,28 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
   openPreparation(id: string) {
     return this.command(id, (b) => b.openPreparation());
   }
-  start(id: string) {
-    return this.command(id, (b) => b.start());
+  async start(id: string): Promise<void> {
+    const live = this.live.get(id);
+    if (live?.battle.currentStatus !== "LIVE") await this.command(id, (battle) => battle.start());
+    const context = await this.repository.findVideoContext(id);
+    if (!context) throw new NotFoundException("Cette bataille est introuvable.");
+    const creators = [...new Set([context.creatorAId, context.creatorBId])];
+    for (const creatorId of creators) {
+      if (!isUuid(creatorId)) continue;
+      const followers = await this.profiles.followerIds(creatorId);
+      for (const followerId of followers) {
+        await this.notifications.notify({
+          recipientId: followerId,
+          sourceUserId: creatorId,
+          eventKey: `live:${id}:${followerId}`,
+          category: "live",
+          title: "Un direct commence",
+          body: "Un créateur que tu suis vient de commencer un direct.",
+          routeType: "battle",
+          routeId: id,
+        });
+      }
+    }
   }
   startRound(id: string) {
     return this.command(id, (b) => b.startRound());
@@ -116,7 +213,128 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
   }
   /** Cadeau dont le paiement est déjà vérifié (en attendant la boutique : outil de développement). */
   confirmGift(id: string, gift: ConfirmedGift) {
-    return this.command(id, (b) => b.confirmGift(gift));
+    const live = this.get(id);
+    return this.command(id, (battle) => {
+      const result = battle.confirmGift(gift);
+      live.energySupporters[gift.side].add(gift.donorId);
+      return result;
+    });
+  }
+
+  async sendGiftFromInventory(
+    battleId: string,
+    input: {
+      userId: string;
+      accountVerified: boolean;
+      idempotencyKey: string;
+      giftId: string;
+      side: Side;
+    },
+  ) {
+    const live = this.live.get(battleId);
+    if (!live) {
+      try {
+        const send = await this.wallet.sendGiftFromInventory(
+          { ...input, battleId, eventSeq: 1 },
+          async () => {
+            throw new NotFoundException(`Bataille inconnue ou terminée : ${battleId}`);
+          },
+        );
+        return {
+          transaction: send.entry,
+          replay: send.replay,
+          energyGain: send.energyGain,
+          eventSeq: send.eventSeq,
+        };
+      } catch (error) {
+        if (error instanceof HttpException || error instanceof RuleViolation) throw error;
+        console.error(`Rejeu du cadeau impossible (bataille ${battleId})`, error);
+        throw new ServiceUnavailableException("Le reçu du cadeau ne peut pas être vérifié pour le moment.");
+      }
+    }
+
+    const context = await this.repository.findVideoContext(battleId);
+    if (!context) throw new NotFoundException(`Bataille inconnue ou terminée : ${battleId}`);
+    const creatorIds = [context.creatorAId, context.creatorBId].filter(isUuid);
+    const release = await this.lockBattle(live);
+
+    let mutation: GiftMutationSnapshot | null = null;
+    let supporterAlreadyCounted = false;
+    let committedEvents: readonly OfficialEvent[] = [];
+    try {
+      await this.waitForVotes(live);
+      await this.flush(battleId, live);
+      const send = await this.wallet.sendGiftFromInventory(
+        { ...input, battleId, eventSeq: live.battle.lastSeq + 1 },
+        async (tx, gift, receipt) => {
+          for (const creatorId of creatorIds) {
+            if (await this.blocks.areBlockedInTransaction(tx, input.userId, creatorId)) {
+              throw new NotFoundException("Cette bataille est inaccessible.");
+            }
+          }
+          await this.repository.assertLiveInTransaction(tx, battleId);
+          if (live.battle.currentStatus !== "LIVE") {
+            throw new ConflictException("Cette bataille n’est pas active.");
+          }
+          const donorName = await this.repository.donorNameInTransaction(tx, input.userId);
+
+          mutation = live.battle.captureGiftMutation(input.side);
+          supporterAlreadyCounted = live.energySupporters[input.side].has(input.userId);
+          live.battle.confirmGift({
+            giftId: gift.id,
+            side: input.side,
+            donorId: input.userId,
+            donorName,
+            itemCode: gift.id,
+            giftTier: "STANDARD",
+            energyGain: receipt.energyGain,
+          });
+          live.energySupporters[input.side].add(input.userId);
+          committedEvents = live.battle.eventsAfter(live.persistedSeq);
+          if (committedEvents[0]?.seq !== receipt.eventSeq) {
+            throw new ConflictException("La séquence des événements de la bataille a changé.");
+          }
+          const supporters = {
+            A: [...live.energySupporters.A],
+            B: [...live.energySupporters.B],
+          };
+          await this.repository.appendEventsInTransaction(
+            tx,
+            battleId,
+            committedEvents,
+            live.battle.energyTotals,
+            supporters,
+          );
+          await this.repository.persistEnergyInTransaction(
+            tx,
+            battleId,
+            live.battle.energyTotals,
+            supporters,
+          );
+        },
+      );
+
+      if (!send.replay && committedEvents.length > 0) {
+        live.persistedSeq = committedEvents.at(-1)?.seq ?? live.persistedSeq;
+        for (const event of committedEvents) this.broadcasts.next({ battleId, event });
+      }
+      return {
+        transaction: send.entry,
+        replay: send.replay,
+        energyGain: send.energyGain,
+        eventSeq: send.eventSeq,
+      };
+    } catch (error) {
+      if (mutation) {
+        live.battle.restoreGiftMutation(input.side, mutation);
+        if (!supporterAlreadyCounted) live.energySupporters[input.side].delete(input.userId);
+      }
+      if (error instanceof HttpException || error instanceof RuleViolation) throw error;
+      console.error(`Cadeau non enregistré (bataille ${battleId})`, error);
+      throw new ServiceUnavailableException("Le cadeau n’a pas été enregistré : réessaie.");
+    } finally {
+      release();
+    }
   }
 
   /** Note d'un juré : validée par le moteur, puis enregistrée (un juré peut corriger jusqu'au résultat). */
@@ -133,8 +351,41 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------- actions des spectateurs
 
-  markWatching(id: string, userId: string, side: Side): boolean {
-    return this.get(id).battle.markWatching(userId, side);
+  async markWatching(id: string, voter: Voter, side: Side): Promise<boolean> {
+    if (await this.isBlockedFromBattle(voter.userId, id)) throw new NotFoundException("Cette bataille est introuvable.");
+    const live = this.get(id);
+    const { battle } = live;
+    const round = battle.currentRound;
+    const key = `${round}:${voter.userId}:${side}`;
+    const pending = live.pendingWatches.get(key);
+    if (pending) {
+      await pending.write;
+      return true;
+    }
+
+    const alreadyWatching = battle.isWatching(voter.userId, side);
+    if (!battle.markWatching(voter.userId, side)) return false;
+    if (alreadyWatching) return true;
+
+    const write = this.repository.recordSpectatorWatch(id, round, voter, side, this.clock.now());
+    live.pendingWatches.set(key, { userId: voter.userId, write });
+    try {
+      await write;
+      return true;
+    } catch (error) {
+      battle.unmarkWatching(voter.userId, side);
+      console.error(`Présence non enregistrée (bataille ${id})`, error);
+      throw new ServiceUnavailableException("Présence non enregistrée : réessaie.");
+    } finally {
+      live.pendingWatches.delete(key);
+    }
+  }
+
+  async eligiblePeopleJurySpectators(id: string): Promise<string[]> {
+    if (!this.live.has(id) && !(await this.repository.battleExists(id))) {
+      throw new NotFoundException("Cette bataille est introuvable.");
+    }
+    return this.repository.eligiblePeopleJurySpectators(id);
   }
 
   /**
@@ -142,7 +393,19 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
    * contraintes d'unicité sont le dernier mot. Si l'écriture échoue, le vote est retiré du moteur.
    */
   async submitVote(id: string, voter: Voter, side: Side): Promise<VoteAck> {
+    if (await this.isBlockedFromBattle(voter.userId, id)) throw new NotFoundException("Cette bataille est introuvable.");
     const live = this.get(id);
+    while (true) {
+      const pendingWatches = [...live.pendingWatches.values()]
+        .filter((pending) => pending.userId === voter.userId)
+        .map((pending) => pending.write);
+      if (pendingWatches.length === 0) break;
+      try {
+        await Promise.all(pendingWatches);
+      } catch {
+        return { accepted: false, reason: "RETRY" };
+      }
+    }
     const result = live.battle.submitVote(voter, side);
     if (!result.accepted) return result;
     const write = this.repository.insertVote(id, live.battle.currentRound, voter, side, this.clock.now());
@@ -164,9 +427,12 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Coup de tambour : énergie seulement. Il peut ouvrir un palier de l'arène (événement officiel). */
-  drum(id: string, userId: string, side: Side): void {
+  async drum(id: string, userId: string, side: Side): Promise<void> {
+    if (await this.isBlockedFromBattle(userId, id)) throw new NotFoundException("Cette bataille est introuvable.");
     const live = this.get(id);
+    if (live.battleOperation) throw new ConflictException("Une opération du direct est en cours ; réessaie.");
     live.battle.drum(userId, side);
+    live.energySupporters[side].add(userId);
     void this.flush(id, live).catch(() => undefined);
   }
 
@@ -177,6 +443,35 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     return this.repository.eventsAfter(id, seq);
   }
 
+  async isBlockedFromBattle(userId: string, battleId: string): Promise<boolean> {
+    const context = await this.repository.findVideoContext(battleId);
+    if (!context) return false;
+    const creatorIds = [context.creatorAId, context.creatorBId].filter(isUuid);
+    for (const creatorId of creatorIds) {
+      if (await this.blocks.areBlocked(userId, creatorId)) return true;
+    }
+    return false;
+  }
+
+  async seasonActivityMetrics(battleIds: readonly string[]): Promise<SeasonActivityMetric[]> {
+    return this.repository.seasonActivityMetrics([...new Set(battleIds)]);
+  }
+
+  listForRegie() {
+    return this.repository.listForRegie();
+  }
+
+  seasonVoterIdsInTransaction(tx: DatabaseTransaction, battleId: string): Promise<string[]> {
+    return this.repository.seasonVoterIdsInTransaction(tx, battleId);
+  }
+
+  seasonParticipantsInTransaction(
+    tx: DatabaseTransaction,
+    battleId: string,
+  ): Promise<{ creatorAId: string; creatorBId: string } | null> {
+    return this.repository.seasonParticipantsInTransaction(tx, battleId);
+  }
+
   // ---------------------------------------------------------------- minuteur
 
   /** Ferme les votes arrivés à échéance, réessaie les écritures en attente, diffuse l'énergie. */
@@ -185,15 +480,20 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     this.ticking = true;
     try {
       for (const [id, live] of this.live) {
-        const { battle } = live;
-        if (battle.currentStatus !== "LIVE") continue;
-        battle.closeVoteIfDue();
+        const release = await this.lockBattle(live);
         try {
-          await this.flush(id, live);
-        } catch {
-          continue; // déjà journalisé ; nouvel essai au prochain passage
+          const { battle } = live;
+          if (battle.currentStatus !== "LIVE") continue;
+          battle.closeVoteIfDue();
+          try {
+            await this.flush(id, live);
+          } catch {
+            continue; // déjà journalisé ; nouvel essai au prochain passage
+          }
+          this.broadcasts.next({ battleId: id, event: battle.energyTick() });
+        } finally {
+          release();
         }
-        this.broadcasts.next({ battleId: id, event: battle.energyTick() });
       }
     } finally {
       this.ticking = false;
@@ -208,18 +508,36 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
    */
   private async command<T>(id: string, run: (battle: Battle) => T): Promise<T> {
     const live = this.get(id);
-    await this.waitForVotes(live);
-    const result = run(live.battle);
+    const release = await this.lockBattle(live);
     try {
-      await this.flush(id, live);
-    } catch {
-      throw new ServiceUnavailableException("Commande appliquée mais pas encore enregistrée : la base ne répond pas, nouvel essai automatique.");
+      await this.waitForVotes(live);
+      const result = run(live.battle);
+      try {
+        await this.flush(id, live);
+      } catch {
+        throw new ServiceUnavailableException("Commande appliquée mais pas encore enregistrée : la base ne répond pas, nouvel essai automatique.");
+      }
+      return result;
+    } finally {
+      release();
     }
-    return result;
   }
 
   private async waitForVotes(live: LiveBattle): Promise<void> {
     while (live.pendingVotes.size > 0) await Promise.allSettled([...live.pendingVotes]);
+  }
+
+  private async lockBattle(live: LiveBattle): Promise<() => void> {
+    while (live.battleOperation) await live.battleOperation;
+    let unlock!: () => void;
+    const operation = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    live.battleOperation = operation;
+    return () => {
+      if (live.battleOperation === operation) live.battleOperation = null;
+      unlock();
+    };
   }
 
   private flush(id: string, live: LiveBattle): Promise<void> {
@@ -227,7 +545,15 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
       const pending = live.battle.eventsAfter(live.persistedSeq);
       if (pending.length === 0) return;
       try {
-        await this.repository.appendEvents(id, pending);
+        await this.repository.appendEvents(
+          id,
+          pending,
+          live.battle.energyTotals,
+          {
+            A: [...live.energySupporters.A],
+            B: [...live.energySupporters.B],
+          },
+        );
       } catch (error) {
         console.error(`Événements ${pending[0]?.seq}..${pending.at(-1)?.seq} non enregistrés (bataille ${id})`, error);
         throw error;
@@ -244,4 +570,8 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     if (!live) throw new NotFoundException(`Bataille inconnue ou terminée : ${id}`);
     return live;
   }
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value);
 }

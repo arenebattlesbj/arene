@@ -1,8 +1,11 @@
 import 'dart:io';
 
+import 'package:arene_api_client/arene_api_client.dart';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/network/notification_api_service.dart';
+import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
 import 'package:arene_mobile/features/communities/presentation/community_pages.dart';
 import 'package:arene_mobile/features/help/presentation/help_page.dart';
 import 'package:arene_mobile/features/notifications/presentation/notifications_page.dart';
@@ -150,6 +153,31 @@ void main() {
     expect(find.text('Personne'), findsOneWidget);
   });
 
+  testWidgets('le réglage des cris est partagé et enregistré', (tester) async {
+    await _setViewport(tester);
+    final preferenceStore = _MemoryGiftSoundsPreferenceStore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          giftSoundsPreferenceStoreProvider.overrideWithValue(preferenceStore),
+        ],
+        child: MaterialApp(theme: areneTheme(), home: const SettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final switchTile = find.ancestor(
+      of: find.text('Cris des cadeaux'),
+      matching: find.byType(SwitchListTile),
+    );
+    expect(tester.widget<SwitchListTile>(switchTile).value, isTrue);
+    await tester.tap(switchTile);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<SwitchListTile>(switchTile).value, isFalse);
+    expect(preferenceStore.enabled, isFalse);
+  });
+
   testWidgets('la confidentialité des votes est privée par défaut', (
     tester,
   ) async {
@@ -162,7 +190,12 @@ void main() {
   testWidgets('la loupe et la cloche ouvrent leurs écrans', (tester) async {
     final router = createAreneRouter(initialLocation: '/accueil');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [_notificationServiceOverride],
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Rechercher'));
@@ -194,6 +227,12 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           key: UniqueKey(),
+          overrides: [
+            _notificationServiceOverride,
+            giftSoundsPreferenceStoreProvider.overrideWithValue(
+              _MemoryGiftSoundsPreferenceStore(),
+            ),
+          ],
           child: AreneApp(router: router),
         ),
       );
@@ -205,10 +244,134 @@ void main() {
   });
 }
 
+final _notificationServiceOverride = notificationApiServiceProvider
+    .overrideWith((ref) async => _TestNotificationApiService());
+
+class _TestNotificationApiService implements NotificationApiService {
+  @override
+  Future<NotificationPageResponse> loadInbox({
+    String? cursor,
+    int limit = 20,
+  }) async => NotificationPageResponse(
+    items: [
+      _notification(
+        id: 'verdict',
+        category: NotificationResponseCategoryEnum.duelVerdict,
+        title: 'L’Heure du Verdict commence à 21 h',
+        body: 'Les résultats seront révélés ce soir.',
+      ),
+      _notification(
+        id: 'decisive',
+        category: NotificationResponseCategoryEnum.decisiveVote,
+        title: 'Ta voix a été décisive dans le duel de Maya',
+        body: 'Merci d’avoir voté.',
+        readAt: DateTime.now(),
+      ),
+      _notification(
+        id: 'badge',
+        category: NotificationResponseCategoryEnum.badge,
+        title: 'Tu as gagné le badge Première victoire',
+        body: 'Cette distinction rejoint ton profil.',
+        readAt: DateTime.now(),
+      ),
+      _notification(
+        id: 'challenge',
+        category: NotificationResponseCategoryEnum.challenge,
+        title: 'Un nouveau défi t’attend dans ta communauté',
+        body: 'Découvre le défi du jour.',
+      ),
+      _notification(
+        id: 'follow',
+        category: NotificationResponseCategoryEnum.follow,
+        title: 'Zenith_Officiel a commencé à te suivre',
+        body: 'Un nouveau membre te suit.',
+        readAt: DateTime.now(),
+      ),
+      _notification(
+        id: 'comment',
+        category: NotificationResponseCategoryEnum.comment,
+        title: 'Lina a commenté ta publication',
+        body: 'Une nouvelle réponse est disponible.',
+        readAt: DateTime.now(),
+      ),
+      _notification(
+        id: 'live',
+        category: NotificationResponseCategoryEnum.live,
+        title: 'Le duel de ce soir est en ligne',
+        body: 'La publication est prête à être regardée.',
+        readAt: DateTime.now(),
+      ),
+    ],
+    nextCursor: cursor == null ? 'next' : null,
+  );
+
+  @override
+  Future<void> markRead(String id) async {}
+
+  @override
+  Future<void> markAllRead() async {}
+
+  @override
+  Future<List<NotificationPushPreference>> loadPreferences() async => const [
+    NotificationPushPreference(category: 'duel_verdict', pushEnabled: true),
+    NotificationPushPreference(category: 'decisive_vote', pushEnabled: true),
+    NotificationPushPreference(category: 'badge', pushEnabled: true),
+    NotificationPushPreference(category: 'challenge', pushEnabled: true),
+    NotificationPushPreference(category: 'follow', pushEnabled: true),
+    NotificationPushPreference(category: 'comment', pushEnabled: true),
+    NotificationPushPreference(category: 'live', pushEnabled: true),
+    NotificationPushPreference(category: 'moderation', pushEnabled: true),
+  ];
+
+  @override
+  Future<void> setPreference({
+    required String category,
+    required bool pushEnabled,
+  }) async {}
+
+  NotificationResponse _notification({
+    required String id,
+    required NotificationResponseCategoryEnum category,
+    required String title,
+    required String body,
+    DateTime? readAt,
+  }) => NotificationResponse(
+    id: id,
+    category: category,
+    title: title,
+    body: body,
+    routeType: 'duel',
+    routeId: id,
+    createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+    readAt: readAt,
+  );
+}
+
 Future<void> _pump(WidgetTester tester, Widget page) async {
   await _setViewport(tester);
-  await tester.pumpWidget(MaterialApp(theme: areneTheme(), home: page));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        giftSoundsPreferenceStoreProvider.overrideWithValue(
+          _MemoryGiftSoundsPreferenceStore(),
+        ),
+      ],
+      child: MaterialApp(theme: areneTheme(), home: page),
+    ),
+  );
   await tester.pumpAndSettle();
+}
+
+class _MemoryGiftSoundsPreferenceStore implements GiftSoundsPreferenceStore {
+  bool? enabled = true;
+
+  @override
+  Future<bool?> readEnabled() async => enabled;
+
+  @override
+  Future<void> writeEnabled(bool value) async {
+    enabled = value;
+  }
 }
 
 Future<void> _setViewport(WidgetTester tester) async {

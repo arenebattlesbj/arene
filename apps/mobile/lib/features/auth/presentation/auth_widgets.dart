@@ -215,6 +215,29 @@ class AuthDivider extends StatelessWidget {
   }
 }
 
+class AuthStatusMessage extends StatelessWidget {
+  const AuthStatusMessage({super.key, this.message});
+
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    if (message == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AreneTokens.space8,
+        bottom: AreneTokens.space8,
+      ),
+      child: Text(
+        message!,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: AreneColors.error),
+      ),
+    );
+  }
+}
+
 class AuthFooterLink extends StatelessWidget {
   const AuthFooterLink({
     super.key,

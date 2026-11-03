@@ -20,6 +20,7 @@ import 'package:arene_api_client/src/model/jury_score_dto.dart';
 import 'package:arene_api_client/src/model/moment_dto.dart';
 import 'package:arene_api_client/src/model/official_event.dart';
 import 'package:arene_api_client/src/model/pause_dto.dart';
+import 'package:arene_api_client/src/model/public_live_battle_response.dart';
 import 'package:arene_api_client/src/model/round_result_response.dart';
 import 'package:arene_api_client/src/model/rule_violation_error.dart';
 import 'package:arene_api_client/src/model/side_dto.dart';
@@ -491,6 +492,82 @@ _responseData = rawData == null ? null : deserialize<BattleVideoTokenResponse, B
     );
 
     return _response;
+  }
+
+  /// battlesControllerListLive
+  /// 
+  ///
+  /// Parameters:
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [List<PublicLiveBattleResponse>] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<List<PublicLiveBattleResponse>>> battlesControllerListLive({ 
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/battles/live';
+    final _options = Options(
+      method: r'GET',
+      headers: <String, dynamic>{
+        ...?headers,
+      },
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[
+          {
+            'type': 'http',
+            'scheme': 'bearer',
+            'name': 'bearer',
+          },
+        ],
+        ...?extra,
+      },
+      validateStatus: validateStatus,
+    );
+
+    final _response = await _dio.request<Object>(
+      _path,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    List<PublicLiveBattleResponse>? _responseData;
+
+    try {
+final rawData = _response.data;
+_responseData = rawData == null ? null : deserialize<List<PublicLiveBattleResponse>, PublicLiveBattleResponse>(rawData, 'List<PublicLiveBattleResponse>', growable: true);
+
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<List<PublicLiveBattleResponse>>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
   }
 
   /// battlesControllerOpenPreparation

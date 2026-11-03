@@ -51,6 +51,21 @@ export interface BattleRegieSummary {
   createdAt: Date;
 }
 
+export interface PublicLiveBattle {
+  id: string;
+  status: "LIVE";
+  startedAt: Date | null;
+  creatorAId: string;
+  creatorBId: string;
+  specialEvent: boolean;
+  creatorAName: string;
+  creatorACampName: string;
+  creatorACampColorId: string;
+  creatorBName: string;
+  creatorBCampName: string;
+  creatorBCampColorId: string;
+}
+
 /** Accès PostgreSQL des batailles. Le moteur décide ; ce dépôt garde la trace, avec les contraintes en base. */
 @Injectable()
 export class BattleRepository {
@@ -123,6 +138,42 @@ export class BattleRepository {
        left join battle_events e on e.battle_id = b.id
        group by b.id
        order by b.created_at desc, b.id`,
+    );
+    return result.rows;
+  }
+
+  async listLive(viewerId?: string): Promise<PublicLiveBattle[]> {
+    const result = await this.pool.query<PublicLiveBattle>(
+      `select b.id, b.status, 
+              started.at as "startedAt", b.creator_a as "creatorAId", b.creator_b as "creatorBId",
+              coalesce((configured.event->>'specialEvent')::boolean, false) as "specialEvent",
+              configured.event->>'creatorAName' as "creatorAName",
+              configured.event->>'creatorACampName' as "creatorACampName",
+              configured.event->>'creatorACampColorId' as "creatorACampColorId",
+              configured.event->>'creatorBName' as "creatorBName",
+              configured.event->>'creatorBCampName' as "creatorBCampName",
+              configured.event->>'creatorBCampColorId' as "creatorBCampColorId"
+       from battles b
+       join lateral (
+         select event from battle_events
+         where battle_id = b.id and type = 'BATTLE_CONFIGURED'
+         order by seq desc limit 1
+       ) configured on true
+       left join lateral (
+         select at from battle_events
+         where battle_id = b.id and type = 'BATTLE_STATUS_CHANGED'
+           and event->>'status' = 'LIVE'
+         order by seq desc limit 1
+       ) started on true
+       where b.status = 'LIVE'
+         and ($1::text is null or not exists (
+           select 1 from blocks
+           where (blocker_id::text = $1 and blocked_id::text in (b.creator_a, b.creator_b))
+              or (blocked_id::text = $1 and blocker_id::text in (b.creator_a, b.creator_b))
+         ))
+       order by coalesce(started.at, b.created_at) desc, b.id
+       limit 10`,
+      [viewerId ?? null],
     );
     return result.rows;
   }

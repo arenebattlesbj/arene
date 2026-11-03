@@ -15,6 +15,7 @@ Method | HTTP request | Description
 [**battlesControllerEvents**](BataillesApi.md#battlescontrollerevents) | **GET** /battles/{id}/events | 
 [**battlesControllerIssueVideoToken**](BataillesApi.md#battlescontrollerissuevideotoken) | **POST** /battles/{id}/video-token | 
 [**battlesControllerListForRegie**](BataillesApi.md#battlescontrollerlistforregie) | **GET** /battles | 
+[**battlesControllerListLive**](BataillesApi.md#battlescontrollerlistlive) | **GET** /battles/live | 
 [**battlesControllerOpenPreparation**](BataillesApi.md#battlescontrolleropenpreparation) | **POST** /battles/{id}/preparation | 
 [**battlesControllerOpenVote**](BataillesApi.md#battlescontrolleropenvote) | **POST** /battles/{id}/vote/open | 
 [**battlesControllerPause**](BataillesApi.md#battlescontrollerpause) | **POST** /battles/{id}/pause | 
@@ -261,6 +262,43 @@ This endpoint does not need any parameter.
 ### Return type
 
 void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **battlesControllerListLive**
+> List<PublicLiveBattleResponse> battlesControllerListLive()
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getBataillesApi();
+
+try {
+    final response = api.battlesControllerListLive();
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling BataillesApi->battlesControllerListLive: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**List&lt;PublicLiveBattleResponse&gt;**](PublicLiveBattleResponse.md)
 
 ### Authorization
 

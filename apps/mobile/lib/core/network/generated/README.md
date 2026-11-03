@@ -85,6 +85,7 @@ Class | Method | HTTP request | Description
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerEvents**](doc/BataillesApi.md#battlescontrollerevents) | **GET** /battles/{id}/events | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerIssueVideoToken**](doc/BataillesApi.md#battlescontrollerissuevideotoken) | **POST** /battles/{id}/video-token | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerListForRegie**](doc/BataillesApi.md#battlescontrollerlistforregie) | **GET** /battles | 
+[*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerListLive**](doc/BataillesApi.md#battlescontrollerlistlive) | **GET** /battles/live | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerOpenPreparation**](doc/BataillesApi.md#battlescontrolleropenpreparation) | **POST** /battles/{id}/preparation | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerOpenVote**](doc/BataillesApi.md#battlescontrolleropenvote) | **POST** /battles/{id}/vote/open | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerPause**](doc/BataillesApi.md#battlescontrollerpause) | **POST** /battles/{id}/pause | 
@@ -295,6 +296,8 @@ Class | Method | HTTP request | Description
  - [ProfileResponse](doc/ProfileResponse.md)
  - [ProfileResponseTribe](doc/ProfileResponseTribe.md)
  - [PronosticDto](doc/PronosticDto.md)
+ - [PublicLiveBattleResponse](doc/PublicLiveBattleResponse.md)
+ - [PublicLiveCampResponse](doc/PublicLiveCampResponse.md)
  - [ROUNDPAUSED](doc/ROUNDPAUSED.md)
  - [ROUNDREPLAYED](doc/ROUNDREPLAYED.md)
  - [ROUNDRESUMED](doc/ROUNDRESUMED.md)

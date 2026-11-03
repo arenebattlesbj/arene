@@ -112,6 +112,8 @@ doc/ProfileResponse.md
 doc/ProfileResponseTribe.md
 doc/ProfilsApi.md
 doc/PronosticDto.md
+doc/PublicLiveBattleResponse.md
+doc/PublicLiveCampResponse.md
 doc/PublicationsApi.md
 doc/ROUNDPAUSED.md
 doc/ROUNDREPLAYED.md
@@ -295,6 +297,8 @@ lib/src/model/profile_connections_page_response.dart
 lib/src/model/profile_response.dart
 lib/src/model/profile_response_tribe.dart
 lib/src/model/pronostic_dto.dart
+lib/src/model/public_live_battle_response.dart
+lib/src/model/public_live_camp_response.dart
 lib/src/model/reauthentication_dto.dart
 lib/src/model/refresh_dto.dart
 lib/src/model/register_dto.dart

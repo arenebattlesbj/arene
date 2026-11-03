@@ -503,6 +503,10 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     return this.repository.listForRegie();
   }
 
+  listLive(viewerId?: string) {
+    return this.repository.listLive(viewerId);
+  }
+
   seasonVoterIdsInTransaction(tx: DatabaseTransaction, battleId: string): Promise<string[]> {
     return this.repository.seasonVoterIdsInTransaction(tx, battleId);
   }

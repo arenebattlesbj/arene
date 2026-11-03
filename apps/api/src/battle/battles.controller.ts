@@ -1,4 +1,4 @@
-import type { GiftTier, Moment, OfficialEvent, Side } from "@arene/contracts";
+import type { CampColor, GiftTier, Moment, OfficialEvent, Side } from "@arene/contracts";
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Query, DefaultValuePipe, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCreatedResponse, ApiExtraModels, ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from "class-validator";
@@ -108,6 +108,21 @@ class GiftSendResponse {
   @ApiProperty({ minimum: 1 }) eventSeq!: number;
 }
 
+class PublicLiveCampResponse {
+  @ApiProperty() creatorName!: string;
+  @ApiProperty() campName!: string;
+  @ApiProperty({ enum: ["lagoon", "electric_blue", "jade", "violet", "rose", "coral", "turquoise", "citron"] }) campColorId!: CampColor;
+}
+
+class PublicLiveBattleResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: ["LIVE"] }) status!: "LIVE";
+  @ApiProperty({ type: String, format: "date-time", nullable: true }) startedAt!: string | null;
+  @ApiProperty({ type: PublicLiveCampResponse }) campA!: PublicLiveCampResponse;
+  @ApiProperty({ type: PublicLiveCampResponse }) campB!: PublicLiveCampResponse;
+  @ApiProperty() specialEvent!: boolean;
+}
+
 /**
  * Commandes de la régie, une route par décision. Le moteur vérifie le règlement (409 sinon) ; la
  * réponse arrive aussi à tous les écrans sous forme d'événements officiels.
@@ -115,7 +130,7 @@ class GiftSendResponse {
 @Controller("battles")
 @ApiTags("Batailles")
 @ApiBearerAuth()
-@ApiExtraModels(CreateBattleResponse, RoundResultResponse, GiftSendResponse)
+@ApiExtraModels(CreateBattleResponse, RoundResultResponse, GiftSendResponse, PublicLiveCampResponse, PublicLiveBattleResponse)
 export class BattlesController {
   private readonly battles: BattlesService;
   private readonly video: BattleVideoService;
@@ -136,6 +151,30 @@ export class BattlesController {
       finalTierMinSupporters: body.finalTierMinSupporters,
     });
     return { id };
+  }
+
+  @Get("live")
+  @UseGuards(AuthGuard)
+  @OptionalAuth()
+  @ApiOkResponse({ type: PublicLiveBattleResponse, isArray: true, description: "Grands directs actifs confirmés par le serveur." })
+  async listLive(@CurrentIdentity() identity: AuthenticatedIdentity | undefined): Promise<PublicLiveBattleResponse[]> {
+    const battles = await this.battles.listLive(identity?.userId);
+    return battles.map((battle) => ({
+      id: battle.id,
+      status: "LIVE",
+      startedAt: battle.startedAt ? new Date(battle.startedAt).toISOString() : null,
+      campA: {
+        creatorName: battle.creatorAName,
+        campName: battle.creatorACampName,
+        campColorId: battle.creatorACampColorId as CampColor,
+      },
+      campB: {
+        creatorName: battle.creatorBName,
+        campName: battle.creatorBCampName,
+        campColorId: battle.creatorBCampColorId as CampColor,
+      },
+      specialEvent: battle.specialEvent,
+    }));
   }
 
   @Get()

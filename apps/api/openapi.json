@@ -5784,6 +5784,75 @@
         ]
       }
     },
+    "/battles/live": {
+      "get": {
+        "operationId": "BattlesController_listLive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Grands directs actifs confirmés par le serveur.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicLiveBattleResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La commande est refusée par le règlement de la bataille.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleViolationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Batailles"
+        ]
+      }
+    },
     "/battles/{id}/preparation": {
       "post": {
         "operationId": "BattlesController_openPreparation",
@@ -12037,6 +12106,71 @@
           "replay",
           "energyGain",
           "eventSeq"
+        ]
+      },
+      "PublicLiveCampResponse": {
+        "type": "object",
+        "properties": {
+          "creatorName": {
+            "type": "string"
+          },
+          "campName": {
+            "type": "string"
+          },
+          "campColorId": {
+            "type": "string",
+            "enum": [
+              "lagoon",
+              "electric_blue",
+              "jade",
+              "violet",
+              "rose",
+              "coral",
+              "turquoise",
+              "citron"
+            ]
+          }
+        },
+        "required": [
+          "creatorName",
+          "campName",
+          "campColorId"
+        ]
+      },
+      "PublicLiveBattleResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "LIVE"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "campA": {
+            "$ref": "#/components/schemas/PublicLiveCampResponse"
+          },
+          "campB": {
+            "$ref": "#/components/schemas/PublicLiveCampResponse"
+          },
+          "specialEvent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedAt",
+          "campA",
+          "campB",
+          "specialEvent"
         ]
       },
       "CreateBattleDto": {

@@ -6,8 +6,8 @@ Une fiche à la fois pour Copilot ; Claude écrit la suivante pendant la relectu
 
 | Vague | Ordre | Fiche | Contenu | État |
 |---|---|---|---|---|
-| 1. Le noyau qui marche | 1 | [B-018](B-018-decouverte-du-grand-direct.md) | Savoir si un grand direct est en cours | En cours |
-| | 2 | [B-019](B-019-voter-des-l-inscription.md) | Voter dès que son compte est vérifié (D-038) | Prête |
+| 1. Le noyau qui marche | 1 | [B-018](B-018-decouverte-du-grand-direct.md) | Savoir si un grand direct est en cours | Validée |
+| | 2 | [B-019](B-019-voter-des-l-inscription.md) | Voter dès que son compte est vérifié (D-038) | À donner à Copilot |
 | | 3 | R-002 | Régie : approuver les vidéos et photos, créer un duel | À écrire |
 | | 4 | R-003 | Régie : signalements, vérification des créateurs, validation des campagnes | À écrire |
 | | 5 | B-020 | Photo de profil et de couverture (serveur) | À écrire |

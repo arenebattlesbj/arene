@@ -265,6 +265,128 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     }
   });
 
+  it("publie uniquement les grands directs actifs configurés et applique les blocages", async () => {
+    const initialClock = clock;
+    async function creator(label: string, campName: string, campColorId: string): Promise<string> {
+      const created = await db.query<{ id: string }>(
+        "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+        [`live-${label.toLowerCase()}-${randomUUID()}@example.test`, label],
+      );
+      const id = created.rows[0]!.id;
+      await db.query("insert into user_roles (user_id, role) values ($1, 'createur_verifie')", [id]);
+      await db.query(
+        "insert into profiles (user_id, camp_name, camp_color_id) values ($1, $2, $3)",
+        [id, campName, campColorId],
+      );
+      return id;
+    }
+
+    async function startBattle(creatorAId: string, creatorBId: string): Promise<string> {
+      const id = await service.create({
+        creators: { A: creatorAId, B: creatorBId },
+        jurors: [],
+        specialEvent: false,
+        finalTierMinSupporters: 1,
+      });
+      await service.openPreparation(id);
+      await service.start(id);
+      return id;
+    }
+
+    const creatorAId = await creator("Orion", "Les Orions", "violet");
+    const creatorBId = await creator("Nova", "Les Novas", "lagoon");
+    const liveId = await startBattle(creatorAId, creatorBId);
+
+    await db.query("update profiles set camp_name = 'Identité modifiée', camp_color_id = 'jade' where user_id = $1", [creatorAId]);
+    const prepared = await service.create({
+      creators: { A: creatorAId, B: creatorBId }, jurors: [], specialEvent: false, finalTierMinSupporters: 1,
+    });
+    await service.openPreparation(prepared);
+
+    const ended = await service.create({
+      creators: { A: creatorAId, B: creatorBId }, jurors: [], specialEvent: false, finalTierMinSupporters: 1,
+    });
+    await service.openPreparation(ended);
+    await service.start(ended);
+    const endedVoter = {
+      userId: randomUUID(), deviceId: `ended-device-${randomUUID()}`, accountVerified: true,
+      accountCreatedAt: new Date(clock - 10 * DAY),
+    };
+    for (let round = 0; round < 3; round += 1) {
+      await service.startRound(ended);
+      await service.startPerformance(ended, "A");
+      await service.markWatching(ended, endedVoter, "A");
+      await service.startPerformance(ended, "B");
+      await service.markWatching(ended, endedVoter, "B");
+      await service.openVote(ended);
+      assert.deepEqual(await service.submitVote(ended, endedVoter, "A"), { accepted: true });
+      clock += rules.VOTE_WINDOW_MS;
+      await service.tick();
+      if (round === 2) await ok(regie(`/verdicts/battles/${ended}/truth`));
+      await service.reveal(ended);
+    }
+    await service.end(ended);
+    clock = initialClock + DAY;
+    await verdictService.processDue();
+    clock = initialClock;
+
+    const interrupted = await service.create({
+      creators: { A: creatorAId, B: creatorBId }, jurors: [], specialEvent: false, finalTierMinSupporters: 1,
+    });
+    await service.openPreparation(interrupted);
+    await service.start(interrupted);
+    await db.query("update battles set status = 'INTERRUPTED' where id = $1", [interrupted]);
+    const unconfiguredId = randomUUID();
+    await db.query(
+      "insert into battles (id, creator_a, creator_b, jurors, final_tier_min_supporters, status, special_event) values ($1, $2, $3, '{}', 1, 'LIVE', false)",
+      [unconfiguredId, creatorAId, creatorBId],
+    );
+
+    const guestResponse = await ok(fetch(`${url}/battles/live`));
+    const guest = (await guestResponse.json()) as Array<Record<string, unknown>>;
+    const live = guest.find((battle) => battle.id === liveId);
+    assert.ok(live);
+    assert.deepEqual(Object.keys(live).sort(), ["campA", "campB", "id", "specialEvent", "startedAt", "status"]);
+    assert.deepEqual(live.campA, { creatorName: "Orion", campName: "Les Orions", campColorId: "violet" });
+    assert.deepEqual(live.campB, { creatorName: "Nova", campName: "Les Novas", campColorId: "lagoon" });
+    assert.equal(live.status, "LIVE");
+    assert.equal(live.specialEvent, false);
+    assert.equal(typeof live.startedAt, "string");
+    assert.equal(JSON.stringify(live).includes("points"), false);
+    assert.equal(JSON.stringify(live).includes("votes"), false);
+    assert.equal(JSON.stringify(live).includes("energy"), false);
+    assert.equal(guest.some((battle) => battle.id === prepared || battle.id === ended || battle.id === interrupted || battle.id === unconfiguredId), false);
+
+    const viewer = await db.query<{ id: string }>(
+      "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+      [`viewer-${randomUUID()}@example.test`, `Viewer${randomUUID().slice(0, 8)}`],
+    );
+    const viewerId = viewer.rows[0]!.id;
+    await db.query("insert into user_roles (user_id, role) values ($1, 'membre')", [viewerId]);
+    const viewerDevice = randomUUID();
+    await db.query("insert into devices (user_id, device_key, platform) values ($1, $2, 'web')", [viewerId, viewerDevice]);
+    const token = await new SignJWT({
+      roles: ["membre"], accountVerified: true,
+      accountCreatedAt: new Date(clock - 10 * DAY).toISOString(), deviceId: viewerDevice, deviceVersion: 0,
+    }).setProtectedHeader({ alg: "HS256" }).setSubject(viewerId).setIssuedAt().setExpirationTime("1h")
+      .sign(new TextEncoder().encode(JWT_SECRET_FOR_TESTS));
+
+    const visible = await ok(fetch(`${url}/battles/live`, { headers: { authorization: `Bearer ${token}` } }));
+    assert.ok(((await visible.json()) as Array<{ id: string }>).some((battle) => battle.id === liveId));
+
+    await db.query("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [creatorAId, viewerId]);
+    const blockedCreator = await fetch(`${url}/battles/live`, { headers: { authorization: `Bearer ${token}` } });
+    assert.equal(blockedCreator.status, 200);
+    assert.equal(((await blockedCreator.json()) as Array<{ id: string }>).some((battle) => battle.id === liveId), false);
+    assert.equal((await regieGet("/battles", null)).status, 401);
+
+    await db.query("delete from blocks where blocker_id = $1 and blocked_id = $2", [creatorAId, viewerId]);
+    await db.query("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [viewerId, creatorAId]);
+    const blockedViewer = await fetch(`${url}/battles/live`, { headers: { authorization: `Bearer ${token}` } });
+    assert.equal(blockedViewer.status, 200);
+    assert.equal(((await blockedViewer.json()) as Array<{ id: string }>).some((battle) => battle.id === liveId), false);
+  });
+
   /** Manche jusqu'à l'ouverture du vote ; les téléphones donnés regardent les deux passages. */
   async function toVote(id: string, watchers: Socket[]): Promise<void> {
     for (const side of ["A", "B"]) {

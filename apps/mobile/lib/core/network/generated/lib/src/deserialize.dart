@@ -92,6 +92,8 @@ import 'package:arene_api_client/src/model/profile_connections_page_response.dar
 import 'package:arene_api_client/src/model/profile_response.dart';
 import 'package:arene_api_client/src/model/profile_response_tribe.dart';
 import 'package:arene_api_client/src/model/pronostic_dto.dart';
+import 'package:arene_api_client/src/model/public_live_battle_response.dart';
+import 'package:arene_api_client/src/model/public_live_camp_response.dart';
 import 'package:arene_api_client/src/model/roundpaused.dart';
 import 'package:arene_api_client/src/model/roundreplayed.dart';
 import 'package:arene_api_client/src/model/roundresumed.dart';
@@ -350,6 +352,10 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return ProfileResponseTribe.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'PronosticDto':
           return PronosticDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'PublicLiveBattleResponse':
+          return PublicLiveBattleResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'PublicLiveCampResponse':
+          return PublicLiveCampResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'ROUNDPAUSED':
           return ROUNDPAUSED.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'ROUNDREPLAYED':

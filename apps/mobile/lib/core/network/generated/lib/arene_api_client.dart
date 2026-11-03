@@ -127,6 +127,8 @@ export 'package:arene_api_client/src/model/profile_connections_page_response.dar
 export 'package:arene_api_client/src/model/profile_response.dart';
 export 'package:arene_api_client/src/model/profile_response_tribe.dart';
 export 'package:arene_api_client/src/model/pronostic_dto.dart';
+export 'package:arene_api_client/src/model/public_live_battle_response.dart';
+export 'package:arene_api_client/src/model/public_live_camp_response.dart';
 export 'package:arene_api_client/src/model/roundpaused.dart';
 export 'package:arene_api_client/src/model/roundreplayed.dart';
 export 'package:arene_api_client/src/model/roundresumed.dart';

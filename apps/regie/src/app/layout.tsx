@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const pseudo = rawPseudo ? decodeURIComponent(rawPseudo) : undefined;
   return (
     <html lang="fr" className={`${barlow.variable} ${poppins.variable}`}>
-      <body><div className="page-shell"><RegieHeader pseudo={pseudo} /><div className={pseudo ? "main-shell" : "main-shell main-shell-full"}>{children}</div></div></body>
+      <body><div className="page-shell"><RegieHeader pseudo={pseudo} /><div className="main-shell">{children}</div></div></body>
     </html>
   );
 }

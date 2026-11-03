@@ -1,5 +1,7 @@
 "use client";
 
+import { Megaphone, RefreshCw } from "lucide-react";
+import { PageHeader } from "../ui";
 import { useEffect, useState, type FormEvent } from "react";
 
 type CampaignStatus = "planned" | "active" | "paused" | "ended";
@@ -105,15 +107,9 @@ export default function CampaignsPage() {
 
   return (
     <main>
-      <a href="/">← Retour à la régie</a>
-      <h1 className="page-title">Campagnes sponsorisées</h1>
-      <p className="page-subtitle">
-        Une campagne présente un duel votable. Elle ne modifie ni les voix ni le verdict.
-      </p>
-
-      <button type="button" disabled={busy} onClick={loadCampaigns}>
-        Charger les campagnes
-      </button>
+      <PageHeader icon={<Megaphone />} title="Campagnes" subtitle="Une marque présente un duel votable. Elle ne touche jamais aux voix ni au verdict.">
+        <button type="button" className="btn-secondary" disabled={busy} onClick={loadCampaigns}><RefreshCw aria-hidden="true" />Charger les campagnes</button>
+      </PageHeader>
 
       <section>
         <h2>Créer une campagne</h2>

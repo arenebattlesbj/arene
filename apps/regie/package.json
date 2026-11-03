@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@arene/contracts": "workspace:*",
+    "lucide-react": "1.59.0",
     "next": "16.4.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

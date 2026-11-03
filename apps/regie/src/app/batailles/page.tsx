@@ -1,5 +1,7 @@
 "use client";
 
+import { Clapperboard, RefreshCw } from "lucide-react";
+import { PageHeader } from "../ui";
 import { useEffect, useState, type FormEvent } from "react";
 
 type BattleStatus = "SCHEDULED" | "PREPARATION" | "LIVE" | "ENDED" | "INTERRUPTED" | string;
@@ -114,16 +116,9 @@ export default function BattlesPage() {
 
   return (
     <main>
-      <a href="/">← Retour à la régie</a>
-      <h1 className="page-title">Régie des grands directs</h1>
-      <p className="page-subtitle">
-        Les transitions, l’ouverture des votes et leur fermeture sont décidées par le serveur. Aucun décompte de voix
-        n’est affiché avant le verdict.
-      </p>
-
-      <button type="button" disabled={busy} onClick={loadBattles}>
-        Actualiser les batailles
-      </button>
+      <PageHeader icon={<Clapperboard />} title="Grands directs" subtitle="Le serveur décide des transitions et ferme les votes. Aucun décompte de voix avant le verdict.">
+        <button type="button" className="btn-secondary" disabled={busy} onClick={loadBattles}><RefreshCw aria-hidden="true" />Actualiser les batailles</button>
+      </PageHeader>
 
       <section>
         <h2>Créer une bataille ordinaire</h2>

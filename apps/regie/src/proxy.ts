@@ -13,4 +13,5 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+// Les images publiques (logo, décor de connexion) restent accessibles sans session.
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|images/).*)"] };

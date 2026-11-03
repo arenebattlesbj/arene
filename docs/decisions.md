@@ -68,7 +68,7 @@ Pendant une manche, la barre qui bouge en direct est l'énergie des équipes, pa
 
 - Les batailles opposent des créateurs de notoriété comparable, comme les catégories de poids en boxe.
 - Un vote ne compte que si le spectateur était présent pendant les deux passages de la manche.
-- Contre les campagnes organisées : ancienneté minimale du compte avant de voter (proposé : 3 jours), un vote par numéro et par téléphone.
+- Contre les campagnes organisées : un vote par compte et par téléphone. L'ancienneté minimale de 3 jours est abandonnée (D-038).
 - Jury indépendant : aucun juré lié à un créateur ou à son sponsor.
 - Les notes du jury sont converties en part des points (note de A ÷ (note de A + note de B)).
 - 50 % public / 50 % jury pendant le pilote ; on mesure l'écart entre public et jury manche par manche avant de changer les poids.
@@ -224,7 +224,7 @@ Un jury qui pèse 50 % contredit la promesse « le réseau social où le public 
 
 - Pour créer un compte : **e-mail obligatoire** (vérifié par un lien ou un code), ou **Facebook**, ou **Google**. Le numéro de téléphone est un champ facultatif.
 - Regarder reste possible sans compte ; voter, encourager et envoyer un cadeau exigent un compte vérifié.
-- Conséquence : une adresse e-mail se crée plus facilement qu'un numéro. « Une personne, une voix » repose donc sur l'appareil et le comportement : un vote par appareil et par manche (déjà en base), un plafond de comptes par appareil, Google Play Integrity, une ancienneté de 3 jours, les e-mails jetables refusés, la détection des votes anormaux avec quarantaine.
+- Conséquence : une adresse e-mail se crée plus facilement qu'un numéro. « Une personne, une voix » repose donc sur l'appareil et le comportement : un vote par appareil et par manche (déjà en base), un plafond de comptes par appareil, Google Play Integrity, les e-mails jetables refusés (l'ancienneté de 3 jours est abandonnée, D-038), la détection des votes anormaux avec quarantaine.
 - Pour un vote à fort enjeu (concours avec prix, votes officiels), l'organisateur pourra exiger une vérification de plus (téléphone ou liste de votants) : à décider avec ces formats.
 
 ## D-029 — Le plafond du jour porte sur les recharges ; « prix tout compris »
@@ -295,3 +295,11 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 
 - **Le pronostic se ferme dès qu'on a voté sur ce duel.** Sinon, on pourrait voir la tendance, qui apparaît après le vote, puis pronostiquer le camp en tête pour gagner du flair sans risque. Un pronostic fait avant le vote reste valable.
 - **Un créateur ne vote pas et ne pronostique pas sur son propre duel**, comme pour une bataille (`docs/regles-bataille.md`).
+
+## D-038 — On vote dès que son compte est vérifié
+**Statut :** Prise — 2026-11-03 (le fondateur : « 3 jours avant de voter, ce n'est pas bon ») ; remplace l'ancienneté de 3 jours de D-011 et D-028
+
+- **Plus d'attente de 3 jours.** On vote dès que le compte est vérifié (e-mail, Google ou Facebook), pour les duels, les défis et les grands directs. Raison : un ami qui arrive par un lien WhatsApp doit pouvoir voter tout de suite, sinon le bouche-à-oreille s'arrête.
+- **Ce qui protège toujours le vote :** une voix par compte et par téléphone (garanti par la base) ; un nombre de comptes limité par téléphone ; les e-mails jetables refusés ; dans un grand direct, la présence pendant les deux passages (D-011).
+- **Ce qui s'ajoute avant la sortie sur Google Play :** Google Play Integrity, qui vérifie que l'application et le téléphone sont authentiques, à la création d'un compte et à l'enregistrement d'un appareil. C'est ce qui arrête les fermes de faux comptes.
+- **Les concours avec prix et les votes officiels** pourront exiger une vérification de plus (D-028), décidée avec ces formats.

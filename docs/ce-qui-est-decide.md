@@ -67,7 +67,7 @@ Pendant un passage, la vidéo du créateur occupe tout l'écran. L'arène devien
   - **Le mode juré est dans la même application.** Il n'apparaît que pour l'événement. Le juré regarde les passages, puis note A et B sur 10, et peut corriger jusqu'au moment de vérité. Il ne vote pas avec le public.
   - **Chaque juré note seul.** Il ne voit pas les notes des autres et ne communique ni avec eux ni avec les créateurs. Les notes restent scellées : la régie voit seulement qui a noté. Elles sont révélées avec le nom du juré pendant la cérémonie.
 - **Les protections du vote (D-011, D-016, D-025).**
-  - **Déjà en place :** un vote par compte, par téléphone et par manche (garanti par la base) ; un compte d'au moins 3 jours ; présence obligatoire pendant les deux passages ; fenêtre de vote tenue par l'horloge du serveur ; vote caché ; créateurs et jurés exclus du vote.
+  - **Déjà en place :** un vote par compte, par téléphone et par manche (garanti par la base) ; un compte vérifié, sans délai d'attente (D-038) ; présence obligatoire pendant les deux passages ; fenêtre de vote tenue par l'horloge du serveur ; vote caché ; créateurs et jurés exclus du vote.
   - **Obligatoire avant toute bataille ouverte au public :**
     - connexion par e-mail vérifié, Facebook ou Google (D-028), avec un plafond de comptes par appareil et les e-mails jetables refusés ;
     - Google Play Integrity, pour vérifier que c'est la vraie application, sur un vrai téléphone ;

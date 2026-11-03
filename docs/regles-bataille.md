@@ -21,7 +21,7 @@
 
 ## Vote du public
 
-- Gratuit, réservé aux comptes vérifiés (e-mail, Facebook ou Google, D-028), avec une ancienneté minimale (proposé : 3 jours).
+- Gratuit, réservé aux comptes vérifiés (e-mail, Facebook ou Google, D-028), dès la vérification du compte, sans ancienneté minimale (D-038).
 - Un vote par compte, par téléphone et par manche. Un vote reçu hors de la fenêtre (horloge du serveur) est refusé.
 - Les créateurs et les jurés ne votent pas dans leur propre bataille.
 - Un vote ne compte que si le spectateur était présent pendant les deux passages de la manche.

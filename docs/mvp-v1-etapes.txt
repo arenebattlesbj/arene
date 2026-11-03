@@ -69,7 +69,7 @@ PHASE 2 — SERVEUR : COMPTES, CONFIANCE ET FONDATIONS
 [~] 2.1  Connexion par e-mail vérifié, Facebook ou Google (téléphone facultatif, D-028) ; comptes,
          appareils, rôles (spectateur, créateur, régie, admin ; juré seulement sur invitation)
          Vérif : tests de bout en bout ; une vraie connexion par chacun des trois moyens
-[~] 2.2  Plafond de comptes par appareil ; ancienneté de 3 jours avant de voter ; e-mails jetables refusés
+[~] 2.2  Plafond de comptes par appareil ; vote dès la vérification du compte (D-038) ; e-mails jetables refusés ; Play Integrity avant Google Play
          Vérif : tests
 [ ] 2.3  Google Play Integrity vérifié par le serveur
          Vérif : un émulateur ou une application modifiée est refusé, un vrai téléphone est accepté

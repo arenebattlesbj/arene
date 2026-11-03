@@ -47,3 +47,21 @@ Ce qui **ne** se protège **pas** : une idée ou une fonctionnalité (« un duel
 3. Les modèles de contrat : cession de droits, confidentialité, créateurs, jurés.
 4. Le calendrier des étapes 0 à 2, et les indicateurs de passage.
 5. Ce que l'on montre publiquement pendant la construction, et ce que l'on garde secret.
+
+## 6. Le plan d'action validé (3 novembre 2026)
+
+Constat : il ne manque pas de fonctionnalités, il manque des utilisateurs. Un concurrent moins sophistiqué gagne s'il lance avant nous. Objectif : les 100 premiers fidèles.
+
+- **Promesse :** « Ici, le public décide, et on peut le prouver. »
+- **Calendrier :**
+  - novembre à mi-décembre : finir le noyau (compte, duels, vote, Heure du Verdict, cérémonie, flair, partage), sans nouvelle fonctionnalité ;
+  - mi-décembre à janvier : pilote fermé de 100 personnes, 2 duels par jour, 4 semaines ;
+  - janvier : nom définitif, OAPI, domaines, 8 créateurs pilotes, dossier sponsor ;
+  - février à mars : ouverture plus large et premier grand direct comme événement ;
+  - avril : Saison 1.
+- **Indicateurs du pilote :** 30 % reviennent chaque semaine ; part des votants qui partagent ; présence à 21 h.
+- **Fonctionnalités pour attirer :** partage WhatsApp (duel et « ma voix a tenu »), lien du créateur (« 120 personnes sont venues grâce à toi »), bilan de confiance après chaque verdict, application légère. Vote dès la vérification du compte (D-038).
+- **En pause, rien n'est supprimé :** concours, votes officiels, saisons complètes, communautés, studio vidéo avancé, 3D.
+- **L'argent, dans l'ordre :** sponsors dès le pilote (« L'Heure du Verdict, présentée par… ») ; concours payés par les organisateurs, vote gratuit pour le public ; cadeaux quand l'audience est là ; plus tard, duels de marque et abonnement super-fan (style, jamais de voix en plus).
+- **Encore à recevoir du fondateur :** les noms des concurrents trouvés, le groupe du pilote, le choix de l'hébergeur.
+- Ordre technique détaillé : `taches/INDEX.md`.

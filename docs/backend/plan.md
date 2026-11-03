@@ -68,7 +68,7 @@ Après la validation de la transaction : envoyer le verdict chiffré à tous ; *
 - **Les rôles :** membre, créateur vérifié, régie, admin, juré invité. Les routes de la régie et de l'administration ont leurs propres gardes. Le jeton partagé et l'identité de développement de D-020 disparaissent.
 - **Contre la triche :**
   - une voix par compte et par appareil ;
-  - un compte d'au moins 3 jours ;
+  - un compte vérifié, sans délai d'attente (D-038) ;
   - un plafond de comptes par appareil ;
   - les e-mails jetables refusés ;
   - la détection des rafales, avec quarantaine ;

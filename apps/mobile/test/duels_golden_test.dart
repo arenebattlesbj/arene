@@ -93,7 +93,9 @@ void main() {
     );
 
     await _pumpGolden(tester, DuelScreen(duel: duel));
-    await tester.tap(find.text('Nova').first);
+    await tester.tap(
+      find.bySemanticsLabel(RegExp(r'^Choisir (Les Novas|Camp B)$')),
+    );
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),

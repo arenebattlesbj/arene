@@ -127,7 +127,7 @@ class _DuelCardState extends ConsumerState<DuelCard> {
           ),
           const SizedBox(height: AreneTokens.space8),
           Text(
-            '${_formatVoterCount(duel.voterCount)} votants · verdict à ${duel.verdictTime}',
+            '${_voterLabel(_shownVoterCount(duel, vote))} · verdict à ${duel.verdictTime}',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium,
           ),
@@ -265,7 +265,8 @@ class _CandidatePanel extends StatelessWidget {
                     : 'Voir la photo de ${candidate.name} en grand',
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => _openCandidateMedia(context, candidate, campColor),
+                  onTap: () =>
+                      _openCandidateMedia(context, candidate, campColor),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -340,6 +341,9 @@ class _CandidatePanel extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelMedium
                     ?.copyWith(color: AreneColors.success),
               )
+            else if (locked)
+              // Après le vote, l'autre camp n'a plus de bouton : rien à choisir.
+              const SizedBox(height: 40)
             else
               Semantics(
                 button: true,
@@ -348,13 +352,17 @@ class _CandidatePanel extends StatelessWidget {
                     ? '${_campLabel(candidate)} choisi'
                     : 'Choisir ${_campLabel(candidate)}',
                 child: OutlinedButton(
-                  onPressed: locked ? null : onTap,
+                  onPressed: onTap,
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(40),
                     padding: EdgeInsets.zero,
                     backgroundColor: selected ? campColor : null,
-                    foregroundColor: selected ? AreneColors.night : AreneColors.ivory,
-                    side: BorderSide(color: selected ? campColor : AreneColors.line),
+                    foregroundColor: selected
+                        ? AreneColors.night
+                        : AreneColors.ivory,
+                    side: BorderSide(
+                      color: selected ? campColor : AreneColors.line,
+                    ),
                     shape: const StadiumBorder(),
                   ),
                   child: Text(selected ? 'Choisi' : 'Choisir'),
@@ -367,17 +375,25 @@ class _CandidatePanel extends StatelessWidget {
   }
 }
 
-void _openCandidateMedia(BuildContext context, DuelCandidate candidate, Color campColor) {
+void _openCandidateMedia(
+  BuildContext context,
+  DuelCandidate candidate,
+  Color campColor,
+) {
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (context) => _CandidateMediaViewer(candidate: candidate, campColor: campColor),
+      builder: (context) =>
+          _CandidateMediaViewer(candidate: candidate, campColor: campColor),
     ),
   );
 }
 
 class _CandidateMediaViewer extends StatefulWidget {
-  const _CandidateMediaViewer({required this.candidate, required this.campColor});
+  const _CandidateMediaViewer({
+    required this.candidate,
+    required this.campColor,
+  });
 
   final DuelCandidate candidate;
   final Color campColor;
@@ -416,22 +432,22 @@ class _CandidateMediaViewerState extends State<_CandidateMediaViewer> {
                   allowVideoPlayback: true,
                 )
               : candidate.imageUrl == null
-                  ? Text(
+              ? Text(
+                  'Image indisponible.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                )
+              : InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 4,
+                  child: Image.network(
+                    candidate.imageUrl!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, _, _) => Text(
                       'Image indisponible.',
                       style: Theme.of(context).textTheme.bodyLarge,
-                    )
-                  : InteractiveViewer(
-                      minScale: 1,
-                      maxScale: 4,
-                      child: Image.network(
-                        candidate.imageUrl!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, _, _) => Text(
-                          'Image indisponible.',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                      ),
                     ),
+                  ),
+                ),
         ),
       ),
     );
@@ -706,7 +722,7 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (sponsored) const _DuelSponsorLabel(),
-                          _DuelStatus(duel: duel),
+                          _DuelStatus(duel: duel, vote: vote),
                           if (vote.status == DuelVoteStatus.recorded &&
                               vote.receipt != null) ...[
                             const SizedBox(height: AreneTokens.space8),
@@ -916,9 +932,10 @@ class _DuelTopBar extends StatelessWidget {
 }
 
 class _DuelStatus extends StatelessWidget {
-  const _DuelStatus({required this.duel});
+  const _DuelStatus({required this.duel, required this.vote});
 
   final Duel duel;
+  final DuelVoteState vote;
 
   @override
   Widget build(BuildContext context) {
@@ -950,7 +967,7 @@ class _DuelStatus extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
                 ),
                 child: Text(
-                  '${_formatVoterCount(duel.voterCount)} votants · verdict à ${duel.verdictTime}',
+                  '${_voterLabel(_shownVoterCount(duel, vote))} · verdict à ${duel.verdictTime}',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
               ),
@@ -986,37 +1003,43 @@ class _DuelScreenCandidate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final campColor = _campColor(candidate);
-    return Semantics(
-      button: !locked,
-      selected: selected,
-      label: '${candidate.name}, ${_campLabel(candidate)}',
-      child: GestureDetector(
-        onTap: locked ? null : onTap,
-        child: AnimatedOpacity(
-          duration: AreneTokens.motionFast,
-          opacity: dimmed ? .48 : 1,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-              border: Border.all(
-                color: selected || voted ? campColor : AreneColors.line,
-                width: selected || voted ? AreneTokens.space2 : 1,
-              ),
-              boxShadow: selected || voted
-                  ? [
-                      BoxShadow(
-                        color: campColor.withValues(alpha: .42),
-                        blurRadius: AreneTokens.space12,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DuelMedia(
+    final isVideo = candidate.mediaType == DuelMediaType.video;
+    // Toucher le média l'ouvre en grand : ce n'est jamais un choix ni un vote.
+    // Le camp se choisit avec « Choisir » (ou en glissant), le vote se confirme plus bas.
+    return AnimatedOpacity(
+      duration: AreneTokens.motionFast,
+      opacity: dimmed ? .48 : 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+          border: Border.all(
+            color: selected || voted ? campColor : AreneColors.line,
+            width: selected || voted ? AreneTokens.space2 : 1,
+          ),
+          boxShadow: selected || voted
+              ? [
+                  BoxShadow(
+                    color: campColor.withValues(alpha: .42),
+                    blurRadius: AreneTokens.space12,
+                  ),
+                ]
+              : null,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Semantics(
+                button: true,
+                label: isVideo
+                    ? 'Voir la vidéo de ${candidate.name} en grand'
+                    : 'Voir la photo de ${candidate.name} en grand',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () =>
+                      _openCandidateMedia(context, candidate, campColor),
+                  child: DuelMedia(
                     initial: candidate.initial,
                     camp: candidate.camp,
                     expand: true,
@@ -1028,70 +1051,122 @@ class _DuelScreenCandidate extends StatelessWidget {
                     playbackGroup: playbackGroup,
                     allowVideoPlayback: allowVideoPlayback,
                   ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Color(0x0001070F),
-                          Color(0xF201070F),
-                        ],
-                        stops: [0.42, 0.62, 1],
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AreneTokens.space4,
-                        AreneTokens.space4,
-                        AreneTokens.space4,
-                        AreneTokens.space12,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  candidate.name,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                              const SizedBox(width: AreneTokens.space4),
-                              CreatorEmblem(
-                                rank: candidate.emblem == DuelEmblem.champion
-                                    ? CreatorRank.champion
-                                    : CreatorRank.creator,
-                                size: AreneTokens.emblemSize,
-                              ),
-                            ],
-                          ),
-                          Text(
-                            _campLabel(candidate),
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: campColor),
-                          ),
-                          if (voted)
-                            Text(
-                              'Tu as voté',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(color: AreneColors.success),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+              const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Color(0x0001070F),
+                        Color(0xF201070F),
+                      ],
+                      stops: [0.42, 0.62, 1],
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: AreneTokens.space8,
+                right: AreneTokens.space8,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.all(AreneTokens.space4),
+                    decoration: BoxDecoration(
+                      color: AreneColors.night.withValues(alpha: .75),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.open_in_full_rounded,
+                      size: AreneTokens.space16,
+                      color: AreneColors.ivory,
+                    ),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AreneTokens.space8,
+                    AreneTokens.space4,
+                    AreneTokens.space8,
+                    AreneTokens.space12,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              candidate.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(width: AreneTokens.space4),
+                          CreatorEmblem(
+                            rank: candidate.emblem == DuelEmblem.champion
+                                ? CreatorRank.champion
+                                : CreatorRank.creator,
+                            size: AreneTokens.emblemSize,
+                          ),
+                        ],
+                      ),
+                      Text(
+                        _campLabel(candidate),
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: campColor),
+                      ),
+                      const SizedBox(height: AreneTokens.space6),
+                      if (voted)
+                        Text(
+                          'Tu as voté',
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: AreneColors.success),
+                        )
+                      else if (locked)
+                        // Après le vote, l'autre camp n'a plus de bouton : rien à choisir.
+                        const SizedBox(height: 40)
+                      else
+                        Semantics(
+                          button: true,
+                          selected: selected,
+                          label: selected
+                              ? '${_campLabel(candidate)} choisi'
+                              : 'Choisir ${_campLabel(candidate)}',
+                          excludeSemantics: true,
+                          child: OutlinedButton(
+                            onPressed: onTap,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(40),
+                              padding: EdgeInsets.zero,
+                              backgroundColor: selected
+                                  ? campColor
+                                  : AreneColors.night.withValues(alpha: .6),
+                              foregroundColor: selected
+                                  ? AreneColors.night
+                                  : AreneColors.ivory,
+                              side: BorderSide(
+                                color: selected ? campColor : AreneColors.line,
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(selected ? 'Choisi' : 'Choisir'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1107,8 +1182,7 @@ Color _campColor(DuelCandidate candidate) => CampPalette.colorFor(
 );
 
 String _campLabel(DuelCandidate candidate) =>
-    candidate.campName ??
-    (candidate.camp == DuelCamp.a ? 'Camp A' : 'Camp B');
+    candidate.campName ?? (candidate.camp == DuelCamp.a ? 'Camp A' : 'Camp B');
 
 DuelVoteState _voteForDuel(DuelVoteState localVote, Duel duel) {
   if (localVote.status != DuelVoteStatus.none ||
@@ -1121,6 +1195,18 @@ DuelVoteState _voteForDuel(DuelVoteState localVote, Duel duel) {
     trend: duel.trend,
   );
 }
+
+/// Compte du serveur, plus sa propre voix quand le serveur vient de la confirmer
+/// par un reçu et que le duel affiché a été chargé avant ce vote.
+int _shownVoterCount(Duel duel, DuelVoteState vote) =>
+    vote.status == DuelVoteStatus.recorded &&
+        vote.receipt != null &&
+        duel.selectedCandidateId == null
+    ? duel.voterCount + 1
+    : duel.voterCount;
+
+String _voterLabel(int count) =>
+    '${_formatVoterCount(count)} ${count > 1 ? 'votants' : 'votant'}';
 
 String _formatVoterCount(int count) {
   final digits = count.toString();

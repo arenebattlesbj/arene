@@ -38,11 +38,21 @@ void main() {
   ) async {
     await _pumpCard(tester, FakeDuelRepository(delay: Duration.zero), duel);
 
-    await tester.tap(find.bySemanticsLabel(RegExp('Voir la (photo|vidéo) de Nova en grand')));
+    await tester.tap(
+      find.bySemanticsLabel(RegExp('Voir la (photo|vidéo) de Nova en grand')),
+    );
     await tester.pumpAndSettle();
-    expect(find.byType(InteractiveViewer).evaluate().isNotEmpty || find.text('Image indisponible.').evaluate().isNotEmpty, isTrue);
+    expect(
+      find.byType(InteractiveViewer).evaluate().isNotEmpty ||
+          find.text('Image indisponible.').evaluate().isNotEmpty,
+      isTrue,
+    );
 
-    await tester.tap(find.byType(CloseButton).evaluate().isNotEmpty ? find.byType(CloseButton) : find.byType(BackButton));
+    await tester.tap(
+      find.byType(CloseButton).evaluate().isNotEmpty
+          ? find.byType(CloseButton)
+          : find.byType(BackButton),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Choisis ton favori'), findsOneWidget);
     expect(find.textContaining('Voter pour'), findsNothing);
@@ -95,9 +105,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Voter pour Nova'));
     await tester.pumpAndSettle();
-    await _choose(tester, 'Zenith');
-    await tester.pumpAndSettle();
 
+    expect(find.text('Choisir'), findsNothing);
     expect(find.text('Tu as voté'), findsOneWidget);
     expect(find.text('Voter pour Zenith'), findsNothing);
     expect(find.textContaining('52 %'), findsOneWidget);
@@ -193,6 +202,9 @@ Future<void> _choose(WidgetTester tester, String creatorName) async {
       .ancestor(of: find.text(creatorName).first, matching: find.byType(Column))
       .first;
   await tester.tap(
-    find.descendant(of: panel, matching: find.widgetWithText(OutlinedButton, 'Choisir')),
+    find.descendant(
+      of: panel,
+      matching: find.widgetWithText(OutlinedButton, 'Choisir'),
+    ),
   );
 }

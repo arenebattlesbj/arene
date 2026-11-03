@@ -61,3 +61,8 @@ apps/mobile/android/Il2CppBackup/
 # Cache de Python
 __pycache__/
 *.pyc
+
+# Clés de service (Firebase, Google) : jamais dans le projet
+*firebase-adminsdk*.json
+*service-account*.json
+.config/

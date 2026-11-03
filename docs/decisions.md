@@ -303,3 +303,14 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - **Ce qui protège toujours le vote :** une voix par compte et par téléphone (garanti par la base) ; un nombre de comptes limité par téléphone ; les e-mails jetables refusés ; dans un grand direct, la présence pendant les deux passages (D-011).
 - **Ce qui s'ajoute avant la sortie sur Google Play :** Google Play Integrity, qui vérifie que l'application et le téléphone sont authentiques, à la création d'un compte et à l'enregistrement d'un appareil. C'est ce qui arrête les fermes de faux comptes.
 - **Les concours avec prix et les votes officiels** pourront exiger une vérification de plus (D-028), décidée avec ces formats.
+
+## D-039 — « Défier » : les créateurs lancent les duels
+**Statut :** Prise — 2026-11-03 (proposée par Claude, acceptée par le fondateur) ; construite avant le pilote
+
+- **Qui :** seul un créateur vérifié (bouclier, D-032) peut défier, et seulement un autre créateur vérifié. Plus tard, les duels ouverts à tous viendront avec la modération (phase 2).
+- **Le défi :** celui qui défie choisit sa vidéo ou sa photo, la question et la catégorie. L'autre accepte en envoyant sa propre vidéo ou photo, ou refuse.
+- **Délai :** 48 heures pour répondre, sinon le défi expire.
+- **Contre les abus :** 3 défis en attente au plus par créateur ; après un refus, pas de nouveau défi à la même personne avant 7 jours.
+- **La régie garde la main :** elle vérifie la question (D-013 : jamais le physique d'une personne, jamais de politique, jamais pays, ethnie ni religion), approuve les deux vidéos, puis choisit le jour et l'heure d'ouverture. Les deux créateurs sont prévenus de la date.
+- **Un refus reste discret :** personne d'autre que celui qui a défié ne le sait.
+- La régie peut toujours composer un duel elle-même, par exemple pour un sponsor.

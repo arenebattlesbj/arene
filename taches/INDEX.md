@@ -9,8 +9,8 @@ Une fiche à la fois pour Copilot ; Claude écrit la suivante pendant la relectu
 | 1. Le noyau qui marche | 1 | [B-018](B-018-decouverte-du-grand-direct.md) | Savoir si un grand direct est en cours | Validée |
 | | 2 | [B-019](B-019-voter-des-l-inscription.md) | Voter dès que son compte est vérifié (D-038) | Validée |
 | | 3 | [R-002](R-002-connexion-regie.md) | Régie : connexion sécurisée avec un vrai compte | Validée, essai du fondateur à faire |
-| | 4 | R-003 | Régie : approuver les vidéos et photos, créer un duel ou programmer un duel proposé par un créateur | À écrire |
-| | 5 | B-029 | « Défier » côté serveur : un créateur vérifié en défie un autre, accepter ou refuser, duel prêt à programmer | À écrire |
+| | 4 | [R-003](R-003-regie-medias-et-duels.md) | Régie : approuver les vidéos et photos, créer et voir les duels programmés | À donner à Copilot |
+| | 5 | B-029 | « Défier » côté serveur (D-039) : défier, accepter ou refuser, et dans la régie, programmer un duel proposé | À écrire |
 | | 6 | F-046 | « Défier » dans l'application : lancer un défi, le recevoir, accepter avec sa vidéo | À écrire |
 | | 7 | R-004 | Régie : signalements, vérification des créateurs, validation des campagnes | À écrire |
 | | 8 | B-020 | Photo de profil et de couverture (serveur) | À écrire |

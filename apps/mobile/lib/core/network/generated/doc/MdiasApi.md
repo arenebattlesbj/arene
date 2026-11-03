@@ -13,6 +13,7 @@ Method | HTTP request | Description
 [**mediaControllerCreateUpload**](MdiasApi.md#mediacontrollercreateupload) | **POST** /media/uploads | 
 [**mediaControllerModerate**](MdiasApi.md#mediacontrollermoderate) | **POST** /media/{id}/moderation | 
 [**mediaControllerModerationPreview**](MdiasApi.md#mediacontrollermoderationpreview) | **GET** /media/{id}/moderation-preview | 
+[**mediaControllerModerationQueue**](MdiasApi.md#mediacontrollermoderationqueue) | **GET** /media/moderation-queue | 
 [**mediaControllerStatus**](MdiasApi.md#mediacontrollerstatus) | **GET** /media/{id} | 
 
 
@@ -172,6 +173,47 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**ModerationPreviewResponse**](ModerationPreviewResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **mediaControllerModerationQueue**
+> ModerationQueueResponse mediaControllerModerationQueue(limit)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getMdiasApi();
+final num limit = 8.14; // num | 
+
+try {
+    final response = api.mediaControllerModerationQueue(limit);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling MdiasApi->mediaControllerModerationQueue: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **limit** | **num**|  | 
+
+### Return type
+
+[**ModerationQueueResponse**](ModerationQueueResponse.md)
 
 ### Authorization
 

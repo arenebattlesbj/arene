@@ -27,10 +27,11 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
   let ownerId = "";
   let ownerToken = "";
   let otherToken = "";
+  let regieToken = "";
   let storage: InMemoryMediaStorage;
   let queue: InMemoryMediaQueue;
 
-  async function createAccount(pseudo: string) {
+  async function createAccount(pseudo: string, roles = ["membre"]) {
     const user = await db.query<{ id: string }>(
       "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
       [`${pseudo.toLowerCase()}-${randomUUID()}@example.test`, pseudo],
@@ -38,7 +39,7 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
     const id = user.rows[0]!.id;
     const deviceKey = `device-${randomUUID()}`;
     await db.query("insert into devices (user_id, device_key, platform) values ($1, $2, 'web')", [id, deviceKey]);
-    await db.query("insert into user_roles (user_id, role) values ($1, 'membre')", [id]);
+    for (const role of roles) await db.query("insert into user_roles (user_id, role) values ($1, $2)", [id, role]);
     const token = await new SignJWT({ deviceId: deviceKey, deviceVersion: 0 })
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(id)
@@ -84,11 +85,13 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
     url = `http://localhost:${(app.getHttpServer().address() as AddressInfo).port}`;
     storage = app.get(MEDIA_STORAGE);
     queue = app.get(MEDIA_QUEUE);
-    const owner = await createAccount("MediaOwner");
+    const owner = await createAccount("MediaOwner", ["membre", "createur_verifie"]);
     const other = await createAccount("MediaOther");
+    const regie = await createAccount("MediaRegie", ["membre", "regie"]);
     ownerId = owner.id;
     ownerToken = owner.token;
     otherToken = other.token;
+    regieToken = regie.token;
   });
 
   after(async () => {
@@ -134,8 +137,42 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
   });
 
   it("réserve les routes de modération aux rôles régie", async () => {
-    const response = await request("/media/123e4567-e89b-12d3-a456-426614174000/moderation-preview", "GET", ownerToken);
-    assert.equal(response.status, 401);
+    const anonymous = await request("/media/moderation-queue", "GET");
+    assert.equal(anonymous.status, 401);
+    const forbidden = await request("/media/moderation-queue", "GET", ownerToken);
+    assert.equal(forbidden.status, 403);
+
+    const older = randomUUID();
+    const newer = randomUUID();
+    const ready = randomUUID();
+    await db.query("delete from media_assets where status = 'pending_moderation'");
+    await db.query(
+      `insert into media_assets
+        (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes, status, variant_keys, created_at, delete_after)
+       values ($1, $4, $5, 'image', 'image/jpeg', 100, 'pending_moderation', '{}'::jsonb, '1926-01-01T10:00:00.123900Z', now() + interval '1 day'),
+              ($2, $4, $6, 'image', 'image/jpeg', 100, 'pending_moderation', '{}'::jsonb, '1926-01-01T10:00:00.124900Z', now() + interval '1 day'),
+              ($3, $4, $7, 'image', 'image/jpeg', 100, 'ready', $8::jsonb, now(), now() + interval '1 day')`,
+      [older, newer, ready, ownerId, `queue-old-${older}`, `queue-new-${newer}`, `queue-ready-${ready}`, JSON.stringify({ image: `processed/${ready}/image` })],
+    );
+    const first = await request("/media/moderation-queue?limit=1", "GET", regieToken);
+    assert.equal(first.status, 200);
+    const firstBody = await first.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+    assert.equal(firstBody.items.length, 1);
+    assert.equal(firstBody.items[0]!.id, older);
+    assert.ok(firstBody.nextCursor);
+
+    const second = await request(`/media/moderation-queue?limit=1&cursor=${encodeURIComponent(firstBody.nextCursor!)}`, "GET", regieToken);
+    assert.equal(second.status, 200);
+    const secondBody = await second.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+    assert.equal(secondBody.items.length, 1);
+    assert.equal(secondBody.items[0]!.id, newer);
+    assert.notEqual(secondBody.items[0]!.id, firstBody.items[0]!.id);
+
+    storage.seed(`processed/${ready}/image`, { sizeBytes: 100, contentType: "image/jpeg" });
+    const media = await request(`/regie/createurs/${ownerId}/medias`, "GET", regieToken);
+    assert.equal(media.status, 200);
+    const mediaBody = await media.json() as { items: Array<{ id: string }> };
+    assert.deepEqual(mediaBody.items.map((item) => item.id), [ready]);
   });
 
   it("reprend un traitement dont le bail a expiré sans accepter l’ancien bail", async () => {

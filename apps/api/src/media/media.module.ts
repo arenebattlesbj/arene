@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module.ts";
 import { CONFIG, type AppConfig } from "../config.ts";
-import { MediaController } from "./media.controller.ts";
+import { MediaController, RegieCreatorMediaController } from "./media.controller.ts";
 import { BullMediaQueue, InMemoryMediaQueue, MEDIA_QUEUE, MediaQueueShutdown } from "./media.queue.ts";
 import { MediaRepository } from "./media.repository.ts";
 import { MediaService } from "./media.service.ts";
@@ -9,7 +9,7 @@ import { InMemoryMediaStorage, MEDIA_STORAGE, S3MediaStorage } from "./media.sto
 
 @Module({
   imports: [AuthModule],
-  controllers: [MediaController],
+  controllers: [MediaController, RegieCreatorMediaController],
   providers: [
     MediaRepository,
     MediaService,

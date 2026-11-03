@@ -1,6 +1,7 @@
 import {
   applyDecorators,
   createParamDecorator,
+  ForbiddenException,
   Inject,
   Injectable,
   SetMetadata,
@@ -71,7 +72,7 @@ export class RolesGuard implements CanActivate {
     if (!required?.length) return true;
     const request = context.switchToHttp().getRequest<{ user?: AuthenticatedIdentity }>();
     if (!request.user || !required.some((role) => request.user!.roles.includes(role))) {
-      throw new UnauthorizedException("Rôle insuffisant.");
+      throw new ForbiddenException("Rôle insuffisant.");
     }
     return true;
   }

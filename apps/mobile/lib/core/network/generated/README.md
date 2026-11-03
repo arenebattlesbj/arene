@@ -124,6 +124,7 @@ Class | Method | HTTP request | Description
 [*MdiasApi*](doc/MdiasApi.md) | [**mediaControllerCreateUpload**](doc/MdiasApi.md#mediacontrollercreateupload) | **POST** /media/uploads | 
 [*MdiasApi*](doc/MdiasApi.md) | [**mediaControllerModerate**](doc/MdiasApi.md#mediacontrollermoderate) | **POST** /media/{id}/moderation | 
 [*MdiasApi*](doc/MdiasApi.md) | [**mediaControllerModerationPreview**](doc/MdiasApi.md#mediacontrollermoderationpreview) | **GET** /media/{id}/moderation-preview | 
+[*MdiasApi*](doc/MdiasApi.md) | [**mediaControllerModerationQueue**](doc/MdiasApi.md#mediacontrollermoderationqueue) | **GET** /media/moderation-queue | 
 [*MdiasApi*](doc/MdiasApi.md) | [**mediaControllerStatus**](doc/MdiasApi.md#mediacontrollerstatus) | **GET** /media/{id} | 
 [*ModrationApi*](doc/ModrationApi.md) | [**moderationControllerBlock**](doc/ModrationApi.md#moderationcontrollerblock) | **POST** /moderation/blocks/{userId} | 
 [*ModrationApi*](doc/ModrationApi.md) | [**moderationControllerDecide**](doc/ModrationApi.md#moderationcontrollerdecide) | **POST** /moderation/reports/{id}/decision | 
@@ -162,9 +163,12 @@ Class | Method | HTTP request | Description
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerUnlike**](doc/PublicationsApi.md#postscontrollerunlike) | **DELETE** /posts/{id}/like | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerUnsave**](doc/PublicationsApi.md#postscontrollerunsave) | **DELETE** /posts/{id}/save | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerWithdraw**](doc/PublicationsApi.md#postscontrollerwithdraw) | **DELETE** /posts/{id} | 
+[*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorsControllerList**](doc/RgieCrateursApi.md#regiecreatorscontrollerlist) | **GET** /regie/createurs | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateChallenge**](doc/RgieDesDfisApi.md#challengesregiecontrollercreatechallenge) | **POST** /regie/challenges | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateWeeklyCamp**](doc/RgieDesDfisApi.md#challengesregiecontrollercreateweeklycamp) | **POST** /regie/challenges/weekly-camps | 
 [*RgieDesSaisonsApi*](doc/RgieDesSaisonsApi.md) | [**seasonsRegieControllerCreate**](doc/RgieDesSaisonsApi.md#seasonsregiecontrollercreate) | **POST** /regie/seasons | 
+[*RgieDuelsApi*](doc/RgieDuelsApi.md) | [**duelsRegieListControllerList**](doc/RgieDuelsApi.md#duelsregielistcontrollerlist) | **GET** /regie/duels | 
+[*RgieMdiasDesCrateursApi*](doc/RgieMdiasDesCrateursApi.md) | [**regieCreatorMediaControllerList**](doc/RgieMdiasDesCrateursApi.md#regiecreatormediacontrollerlist) | **GET** /regie/createurs/{id}/medias | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerCredits**](doc/SaisonsApi.md#seasonscontrollercredits) | **GET** /seasons/{id}/credits | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerGet**](doc/SaisonsApi.md#seasonscontrollerget) | **GET** /seasons/{id} | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerMatches**](doc/SaisonsApi.md#seasonscontrollermatches) | **GET** /seasons/{id}/matches | 
@@ -277,6 +281,8 @@ Class | Method | HTTP request | Description
  - [ModerateMediaDto](doc/ModerateMediaDto.md)
  - [ModerationDecisionDto](doc/ModerationDecisionDto.md)
  - [ModerationPreviewResponse](doc/ModerationPreviewResponse.md)
+ - [ModerationQueueItemResponse](doc/ModerationQueueItemResponse.md)
+ - [ModerationQueueResponse](doc/ModerationQueueResponse.md)
  - [MomentDto](doc/MomentDto.md)
  - [NotificationPageResponse](doc/NotificationPageResponse.md)
  - [NotificationPreferenceDto](doc/NotificationPreferenceDto.md)

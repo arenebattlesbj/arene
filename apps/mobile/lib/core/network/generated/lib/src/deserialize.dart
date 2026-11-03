@@ -73,6 +73,8 @@ import 'package:arene_api_client/src/model/moderate_content_dto.dart';
 import 'package:arene_api_client/src/model/moderate_media_dto.dart';
 import 'package:arene_api_client/src/model/moderation_decision_dto.dart';
 import 'package:arene_api_client/src/model/moderation_preview_response.dart';
+import 'package:arene_api_client/src/model/moderation_queue_item_response.dart';
+import 'package:arene_api_client/src/model/moderation_queue_response.dart';
 import 'package:arene_api_client/src/model/moment_dto.dart';
 import 'package:arene_api_client/src/model/notification_page_response.dart';
 import 'package:arene_api_client/src/model/notification_preference_dto.dart';
@@ -314,6 +316,10 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return ModerationDecisionDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'ModerationPreviewResponse':
           return ModerationPreviewResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'ModerationQueueItemResponse':
+          return ModerationQueueItemResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'ModerationQueueResponse':
+          return ModerationQueueResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'MomentDto':
           return MomentDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'NotificationPageResponse':

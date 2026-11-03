@@ -24,8 +24,11 @@ import 'package:arene_api_client/src/api/notifications_api.dart';
 import 'package:arene_api_client/src/api/portefeuille_api.dart';
 import 'package:arene_api_client/src/api/profils_api.dart';
 import 'package:arene_api_client/src/api/publications_api.dart';
+import 'package:arene_api_client/src/api/rgie_crateurs_api.dart';
 import 'package:arene_api_client/src/api/rgie_des_dfis_api.dart';
 import 'package:arene_api_client/src/api/rgie_des_saisons_api.dart';
+import 'package:arene_api_client/src/api/rgie_duels_api.dart';
+import 'package:arene_api_client/src/api/rgie_mdias_des_crateurs_api.dart';
 import 'package:arene_api_client/src/api/saisons_api.dart';
 import 'package:arene_api_client/src/api/scurit_du_compte_api.dart';
 import 'package:arene_api_client/src/api/stories_api.dart';
@@ -224,6 +227,12 @@ class AreneApiClient {
     return PublicationsApi(dio);
   }
 
+  /// Get RgieCrateursApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  RgieCrateursApi getRgieCrateursApi() {
+    return RgieCrateursApi(dio);
+  }
+
   /// Get RgieDesDfisApi instance, base route and serializer can be overridden by a given but be careful,
   /// by doing that all interceptors will not be executed
   RgieDesDfisApi getRgieDesDfisApi() {
@@ -234,6 +243,18 @@ class AreneApiClient {
   /// by doing that all interceptors will not be executed
   RgieDesSaisonsApi getRgieDesSaisonsApi() {
     return RgieDesSaisonsApi(dio);
+  }
+
+  /// Get RgieDuelsApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  RgieDuelsApi getRgieDuelsApi() {
+    return RgieDuelsApi(dio);
+  }
+
+  /// Get RgieMdiasDesCrateursApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  RgieMdiasDesCrateursApi getRgieMdiasDesCrateursApi() {
+    return RgieMdiasDesCrateursApi(dio);
   }
 
   /// Get SaisonsApi instance, base route and serializer can be overridden by a given but be careful,

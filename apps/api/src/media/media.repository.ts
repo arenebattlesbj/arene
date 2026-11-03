@@ -4,6 +4,27 @@ import type { Pool } from "pg";
 import { DB_POOL } from "../db/database.ts";
 import type { MediaStatus, NewMediaInput } from "./media.ts";
 
+export interface ModerationQueueItem {
+  id: string;
+  mediaType: "image" | "video";
+  durationSeconds: number | null;
+  width: number | null;
+  height: number | null;
+  createdAt: Date;
+  authorPseudo: string;
+  authorVerified: boolean;
+}
+
+export interface ApprovedCreatorMedia {
+  id: string;
+  mediaType: "image" | "video";
+  width: number | null;
+  height: number | null;
+  durationSeconds: number | null;
+  createdAt: Date;
+  variantKeys: Record<string, string>;
+}
+
 export interface MediaAsset {
   id: string;
   ownerId: string;
@@ -187,6 +208,56 @@ export class MediaRepository {
       [id, status, reason, moderatorId],
     );
     return result.rows[0] ? toMediaAsset(result.rows[0]) : null;
+  }
+
+  async moderationQueue(limit: number, cursor: { createdAt: Date; id: string } | null): Promise<ModerationQueueItem[]> {
+    const result = await this.pool.query<{
+      id: string; media_type: "image" | "video"; duration_seconds: string | null;
+      width: number | null; height: number | null; created_at: Date; pseudo: string; verified: boolean;
+    }>(
+      `select m.id, m.media_type, m.duration_seconds, m.width, m.height, m.created_at, u.pseudo,
+              exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified
+       from media_assets m join users u on u.id = m.owner_id
+       where m.status = 'pending_moderation'
+         and ($2::timestamptz is null or (date_trunc('milliseconds', m.created_at), m.id) > ($2::timestamptz, $3::uuid))
+       order by date_trunc('milliseconds', m.created_at), m.id
+       limit $1`,
+      [limit, cursor?.createdAt ?? null, cursor?.id ?? null],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      mediaType: row.media_type,
+      durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
+      width: row.width,
+      height: row.height,
+      createdAt: row.created_at,
+      authorPseudo: row.pseudo,
+      authorVerified: row.verified,
+    }));
+  }
+
+  async approvedByOwner(ownerId: string, limit: number, cursor: { createdAt: Date; id: string } | null): Promise<ApprovedCreatorMedia[]> {
+    const result = await this.pool.query<{
+      id: string; media_type: "image" | "video"; width: number | null; height: number | null;
+      duration_seconds: string | null; created_at: Date; variant_keys: Record<string, string>;
+    }>(
+      `select id, media_type, width, height, duration_seconds, created_at, variant_keys
+       from media_assets
+       where owner_id = $1 and status = 'ready'
+         and ($3::timestamptz is null or (date_trunc('milliseconds', created_at), id) < ($3::timestamptz, $4::uuid))
+       order by date_trunc('milliseconds', created_at) desc, id desc
+       limit $2`,
+      [ownerId, limit, cursor?.createdAt ?? null, cursor?.id ?? null],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      mediaType: row.media_type,
+      width: row.width,
+      height: row.height,
+      durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
+      createdAt: row.created_at,
+      variantKeys: row.variant_keys,
+    }));
   }
 
   async expired(now: Date): Promise<MediaAsset[]> {

@@ -147,6 +147,10 @@ export class DuelsService {
     return this.toResponse(created, null);
   }
 
+  async regieList(): Promise<{ items: Array<Record<string, unknown>> }> {
+    return { items: await this.repository.regieList(this.clock.now()) };
+  }
+
   async page(viewerId: string | null, cursorInput?: string, limitInput = DEFAULT_DUEL_PAGE_SIZE) {
     const cursor = decodeDuelCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur du fil est invalide.");

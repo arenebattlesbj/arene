@@ -134,6 +134,41 @@ describe("équité des votes et pronostics PostgreSQL", { skip: databaseUrl ? fa
     );
   });
 
+  it("liste à 0 h 30 heure du Bénin sans exposer les voix par camp", async () => {
+    const users = await db.query<{ id: string }>(
+      `insert into users (email, email_verified_at, pseudo)
+       values ($1, now(), $2), ($3, now(), $4)
+       returning id`,
+      [`regie-a-${randomUUID()}@example.test`, `RegieA${randomUUID().slice(0, 6)}`, `regie-b-${randomUUID()}@example.test`, `RegieB${randomUUID().slice(0, 6)}`],
+    );
+    const creatorA = users.rows[0]!.id;
+    const creatorB = users.rows[1]!.id;
+    const media = await db.query<{ id: string }>(
+      `insert into media_assets (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes, variant_keys, status, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 100, '{"image":"processed/a/image"}'::jsonb, 'ready', now() + interval '1 day'),
+              ($4, $5, $6, 'image', 'image/jpeg', 100, '{"image":"processed/b/image"}'::jsonb, 'ready', now() + interval '1 day') returning id`,
+      [randomUUID(), creatorA, randomUUID(), randomUUID(), creatorB, randomUUID()],
+    );
+    const duelId = randomUUID();
+    await db.query(
+      `insert into duels (id, question, category, opens_at, voting_closes_at, verdict_at, created_by, status)
+       values ($1, 'Test minuit béninois', 'Test', $2, $3, $4, $5, 'published')`,
+      [duelId, new Date("2026-11-03T00:30:00+01:00"), new Date("2026-11-03T20:55:00+01:00"), new Date("2026-11-03T21:00:00+01:00"), creatorA],
+    );
+    await db.query(
+      `insert into duel_candidates (duel_id, creator_id, media_id, side, camp_name, camp_color_id)
+       values ($1, $2, $3, 'A', 'Camp A', 'lagoon'), ($1, $4, $5, 'B', 'Camp B', 'electric_blue')`,
+      [duelId, creatorA, media.rows[0]!.id, creatorB, media.rows[1]!.id],
+    );
+    const rows = await repository.regieList(new Date("2026-11-03T00:00:00+01:00"));
+    const found = rows.find((duel) => duel.id === duelId);
+    assert.ok(found);
+    assert.equal("votesA" in found, false);
+    assert.equal("votesB" in found, false);
+    assert.equal(JSON.stringify(found).includes("votesA"), false);
+    assert.equal(JSON.stringify(found).includes("votesB"), false);
+  });
+
   it("ferme le pronostic dès qu'une voix existe et conserve l'idempotence", async () => {
     const { duelId, creatorAId, viewerId } = await createDuel();
     await repository.recordVote({ duelId, voterId: viewerId, deviceId: randomUUID(), candidateId: creatorAId, idempotencyKey: `vote-${randomUUID()}` });

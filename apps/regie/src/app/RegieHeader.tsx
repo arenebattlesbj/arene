@@ -12,6 +12,8 @@ export default async function RegieHeader() {
       <a href="/">Accueil</a>
       <a href="/batailles">Batailles</a>
       <a href="/campagnes">Campagnes</a>
+      <a href="/medias">Médias</a>
+      <a href="/duels">Duels</a>
     </nav>
     <LogoutButton />
   </header>;

@@ -26,11 +26,10 @@ export async function POST(request: NextRequest) {
       emailMasked: data.emailMasked,
     }, 200);
   }
-  const result = jsonWithDevice(request, { pseudo: "" }, 200);
-  return await finishLogin(request, result, data);
+  return await finishLogin(request, data);
 }
 
-async function finishLogin(request: NextRequest, result: NextResponse, tokens: { accessToken: string; refreshToken: string; expiresIn: number }) {
+async function finishLogin(request: NextRequest, tokens: { accessToken: string; refreshToken: string; expiresIn: number }) {
   let meResponse: Response;
   try {
     meResponse = await fetch(apiUrl("/moi"), { headers: { authorization: `Bearer ${tokens.accessToken}` }, cache: "no-store" });

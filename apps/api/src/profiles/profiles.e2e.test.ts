@@ -26,8 +26,9 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
   let followerOneToken = "";
   let followerTwoId = "";
   let followerTwoToken = "";
+  let regieToken = "";
 
-  async function createAccount(pseudo: string) {
+  async function createAccount(pseudo: string, roles = ["membre"]) {
     const user = await db.query<{ id: string }>(
       "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
       [`${pseudo.toLowerCase()}@example.test`, pseudo],
@@ -35,7 +36,7 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     const id = user.rows[0]!.id;
     const deviceKey = `device-${randomUUID()}`;
     await db.query("insert into devices (user_id, device_key, platform) values ($1, $2, 'web')", [id, deviceKey]);
-    await db.query("insert into user_roles (user_id, role) values ($1, 'membre')", [id]);
+    for (const role of roles) await db.query("insert into user_roles (user_id, role) values ($1, $2)", [id, role]);
     const token = await new SignJWT({
       deviceId: deviceKey,
       deviceVersion: 0,
@@ -84,12 +85,14 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     const creator = await createAccount("ProfileCreator");
     const first = await createAccount("FollowerOne");
     const second = await createAccount("FollowerTwo");
+    const regie = await createAccount("ProfilesRegie", ["membre", "regie"]);
     creatorId = creator.id;
     creatorToken = creator.token;
     followerOneId = first.id;
     followerOneToken = first.token;
     followerTwoId = second.id;
     followerTwoToken = second.token;
+    regieToken = regie.token;
     await db.query("insert into user_roles (user_id, role) values ($1, 'createur_verifie')", [creatorId]);
   });
 
@@ -98,6 +101,19 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     await db.end();
     await admin.query(`drop schema ${schema} cascade`);
     await admin.end();
+  });
+
+  it("liste les créateurs vérifiés et actifs pour la régie", async () => {
+    assert.equal((await request("/regie/createurs", "GET")).status, 401);
+    assert.equal((await request("/regie/createurs", "GET", creatorToken)).status, 403);
+
+    const searched = await createAccount("nova_22", ["membre"]);
+    await db.query("insert into user_roles (user_id, role) values ($1, 'createur_verifie')", [searched.id]);
+
+    const found = await request("/regie/createurs?q=nova%5F22", "GET", regieToken);
+    assert.equal(found.status, 200);
+    const body = await found.json() as { items: Array<{ id: string }> };
+    assert.ok(body.items.some((creator) => creator.id === searched.id));
   });
 
   it("réserve la lecture du profil aux utilisateurs connectés et expose les champs du front", async () => {

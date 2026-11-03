@@ -418,7 +418,7 @@ describe(
       const verification = (await requestResponse.json()) as { id: string };
       await expectStatus(
         regie(`/admin/createurs/verifications/${verification.id}/decision`, { decision: "verified" }),
-        401,
+        403,
       );
 
       const admin = await db.query<{ id: string }>(

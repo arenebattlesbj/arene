@@ -3,6 +3,10 @@ import type { Pool } from "pg";
 import { DB_POOL, type DatabaseTransaction } from "../db/database.ts";
 import type { ProfileCursor, ProfileFieldsUpdate } from "./profiles.ts";
 
+function escapeLike(value: string): string {
+  return value.replace(/\\|%|_/g, (character) => `\\${character}`);
+}
+
 export interface ProfileSummary {
   id: string;
   name: string;
@@ -16,6 +20,14 @@ export interface ProfileSummary {
   following: number;
   isFollowing: boolean;
   tribe: { name: string } | null;
+}
+
+export interface RegieCreator {
+  id: string;
+  name: string;
+  createdAt: Date;
+  campName: string | null;
+  campColorId: string | null;
 }
 
 export interface CreatorTribe {
@@ -93,6 +105,22 @@ export class ProfilesRepository {
       isFollowing: row.is_following,
       tribe: row.tribe_name ? { name: row.tribe_name } : null,
     };
+  }
+
+  async regieCreators(q: string | undefined, limit: number, cursor: { createdAt: Date; id: string } | null): Promise<RegieCreator[]> {
+    const result = await this.pool.query<{ id: string; pseudo: string; created_at: Date; camp_name: string | null; camp_color_id: string | null }>(
+      `select u.id, u.pseudo, u.created_at, p.camp_name, p.camp_color_id
+       from users u
+       left join profiles p on p.user_id = u.id
+       where u.status = 'active' and u.email_verified_at is not null
+         and exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie')
+         and ($1::text is null or u.pseudo ilike '%' || $1 || '%')
+         and ($3::timestamptz is null or (date_trunc('milliseconds', u.created_at), u.id) < ($3::timestamptz, $4::uuid))
+       order by date_trunc('milliseconds', u.created_at) desc, u.id desc
+       limit $2`,
+      [q ? escapeLike(q.trim()) : null, limit, cursor?.createdAt ?? null, cursor?.id ?? null],
+    );
+    return result.rows.map((row) => ({ id: row.id, name: row.pseudo, createdAt: row.created_at, campName: row.camp_name, campColorId: row.camp_color_id }));
   }
 
   async ensureCreatorTribe(userId: string): Promise<CreatorTribe | null> {

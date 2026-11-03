@@ -221,6 +221,42 @@ export class DuelsRepository {
     return result.rows.map(toDuelRecord);
   }
 
+  async regieList(now: Date): Promise<Array<Record<string, unknown>>> {
+    const result = await this.pool.query<{
+      id: string; question: string; category: string; opens_at: Date; voting_closes_at: Date; verdict_at: Date;
+      voter_count: number; status: string; creator_a_id: string; creator_a_name: string;
+      creator_a_camp_name: string; creator_a_camp_color_id: string; creator_b_id: string;
+      creator_b_name: string; creator_b_camp_name: string; creator_b_camp_color_id: string;
+    }>(
+      `select d.id, d.question, d.category, d.opens_at, d.voting_closes_at, d.verdict_at,
+              (select count(*)::int from duel_votes v where v.duel_id = d.id) as voter_count,
+              case when d.verdict_at <= $1 then 'completed'
+                   when d.voting_closes_at <= $1 then 'closed'
+                   when d.opens_at <= $1 then 'open'
+                   else 'scheduled' end as status,
+              dc_a.creator_id as creator_a_id, ua.pseudo as creator_a_name,
+              dc_a.camp_name as creator_a_camp_name, dc_a.camp_color_id as creator_a_camp_color_id,
+              dc_b.creator_id as creator_b_id, ub.pseudo as creator_b_name,
+              dc_b.camp_name as creator_b_camp_name, dc_b.camp_color_id as creator_b_camp_color_id
+       from duels d
+       join duel_candidates dc_a on dc_a.duel_id = d.id and dc_a.side = 'A'
+       join duel_candidates dc_b on dc_b.duel_id = d.id and dc_b.side = 'B'
+       join users ua on ua.id = dc_a.creator_id
+       join users ub on ub.id = dc_b.creator_id
+       where d.status in ('published', 'completed')
+         and d.opens_at >= (($1::timestamptz at time zone 'Africa/Porto-Novo')::date::timestamp at time zone 'Africa/Porto-Novo')
+         and d.opens_at < (((($1::timestamptz at time zone 'Africa/Porto-Novo')::date + interval '8 days'))::timestamp at time zone 'Africa/Porto-Novo')
+       order by d.opens_at, d.id`,
+      [now],
+    );
+    return result.rows.map((row) => ({
+      id: row.id, question: row.question, category: row.category, opensAt: row.opens_at,
+      votingClosesAt: row.voting_closes_at, verdictAt: row.verdict_at, voterCount: row.voter_count, state: row.status,
+      creatorA: { id: row.creator_a_id, name: row.creator_a_name, campName: row.creator_a_camp_name, campColorId: row.creator_a_camp_color_id },
+      creatorB: { id: row.creator_b_id, name: row.creator_b_name, campName: row.creator_b_camp_name, campColorId: row.creator_b_camp_color_id },
+    }));
+  }
+
   async page(
     cursor: DuelCursor | null,
     limit: number,

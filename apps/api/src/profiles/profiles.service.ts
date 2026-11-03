@@ -27,6 +27,23 @@ export class ProfilesService {
     this.notifications = notifications;
   }
 
+  async regieCreators(q: string | undefined, cursorInput: string | undefined, limitInput = 20) {
+    if (!Number.isSafeInteger(limitInput) || limitInput < 1) throw new BadRequestException("La taille de page est invalide.");
+    const limit = Math.min(limitInput, 50);
+    const cursor = decodeProfilesCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const rows = await this.repository.regieCreators(q, limit + 1, cursor);
+    const items = rows.slice(0, limit).map((creator) => ({
+      id: creator.id,
+      pseudo: creator.name,
+      name: creator.name,
+      campName: creator.campName,
+      campColorId: creator.campColorId,
+    }));
+    const last = rows.slice(0, limit).at(-1);
+    return { items, nextCursor: rows.length > limit && last ? encodeProfilesCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
   async getProfile(userId: string, viewerId: string) {
     if (userId !== viewerId && (await this.blocks.areBlocked(userId, viewerId))) {
       throw new NotFoundException("Ce profil est introuvable.");
@@ -178,4 +195,20 @@ export class ProfilesService {
       nextCursor: page.nextCursor ? encodeProfileCursor(page.nextCursor) : null,
     };
   }
+}
+
+function decodeProfilesCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
+  if (!cursor) return null;
+  try {
+    const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { createdAt?: unknown; id?: unknown };
+    if (typeof value.createdAt !== "string" || typeof value.id !== "string") return null;
+    const createdAt = new Date(value.createdAt);
+    return Number.isFinite(createdAt.getTime()) ? { createdAt, id: value.id } : null;
+  } catch {
+    return null;
+  }
+}
+
+function encodeProfilesCursor(cursor: { createdAt: Date; id: string }): string {
+  return Buffer.from(JSON.stringify({ createdAt: cursor.createdAt.toISOString(), id: cursor.id })).toString("base64url");
 }

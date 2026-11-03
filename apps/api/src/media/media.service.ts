@@ -160,6 +160,40 @@ export class MediaService {
     })));
   }
 
+  async moderationQueue(cursorInput: string | undefined, limitInput = 20) {
+    if (!Number.isSafeInteger(limitInput) || limitInput < 1) throw new BadRequestException("La taille de page est invalide.");
+    const limit = Math.min(limitInput, 50);
+    const cursor = decodeMediaCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const rows = await this.repository.moderationQueue(limit + 1, cursor);
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    return { items, nextCursor: hasMore && last ? encodeMediaCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
+  async approvedCreatorMedia(ownerId: string, cursorInput: string | undefined, limitInput = 20) {
+    if (!Number.isSafeInteger(limitInput) || limitInput < 1) throw new BadRequestException("La taille de page est invalide.");
+    const limit = Math.min(limitInput, 50);
+    const cursor = decodeMediaCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const rows = await this.repository.approvedByOwner(ownerId, limit + 1, cursor);
+    const items = await Promise.all(rows.slice(0, limit).map(async (media) => {
+      const previewKey = media.mediaType === "image" ? media.variantKeys.image : media.variantKeys["360p"] ?? media.variantKeys.preview;
+      if (!previewKey) throw new ServiceUnavailableException("L’aperçu du média approuvé n’est pas disponible.");
+      return {
+        id: media.id,
+        mediaType: media.mediaType,
+        width: media.width,
+        height: media.height,
+        durationSeconds: media.durationSeconds,
+        previewUrl: await this.storage.createReadUrl(previewKey, READ_URL_TTL_SECONDS),
+      };
+    }));
+    const last = rows.slice(0, limit).at(-1);
+    return { items, nextCursor: rows.length > limit && last ? encodeMediaCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
   async moderationPreview(id: string) {
     const media = await this.requireMedia(id);
     if (media.status !== "pending_moderation") {
@@ -272,6 +306,22 @@ function publicMediaStatus(media: MediaAsset) {
     rejectionReason: media.rejectionReason,
     variants: undefined as Record<string, string> | undefined,
   };
+}
+
+function decodeMediaCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
+  if (!cursor) return null;
+  try {
+    const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { createdAt?: unknown; id?: unknown };
+    if (typeof value.createdAt !== "string" || typeof value.id !== "string") return null;
+    const createdAt = new Date(value.createdAt);
+    return Number.isFinite(createdAt.getTime()) ? { createdAt, id: value.id } : null;
+  } catch {
+    return null;
+  }
+}
+
+function encodeMediaCursor(cursor: { createdAt: Date; id: string }): string {
+  return Buffer.from(JSON.stringify({ createdAt: cursor.createdAt.toISOString(), id: cursor.id })).toString("base64url");
 }
 
 function formatMb(bytes: number): number {

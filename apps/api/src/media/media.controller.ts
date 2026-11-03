@@ -1,12 +1,15 @@
 import {
   Body,
   Controller,
+  DefaultValuePipe,
   Get,
   Headers,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -70,6 +73,22 @@ class CompleteUploadResponse {
   status!: string;
 }
 
+class ModerationQueueItemResponse {
+  @ApiProperty({ format: "uuid" }) id!: string;
+  @ApiProperty({ enum: ["image", "video"] }) mediaType!: "image" | "video";
+  @ApiProperty({ type: "number", nullable: true }) durationSeconds!: number | null;
+  @ApiProperty({ type: "integer", nullable: true }) width!: number | null;
+  @ApiProperty({ type: "integer", nullable: true }) height!: number | null;
+  @ApiProperty({ format: "date-time" }) createdAt!: Date;
+  @ApiProperty() authorPseudo!: string;
+  @ApiProperty() authorVerified!: boolean;
+}
+
+class ModerationQueueResponse {
+  @ApiProperty({ type: [ModerationQueueItemResponse] }) items!: ModerationQueueItemResponse[];
+  @ApiPropertyOptional({ type: "string", nullable: true }) nextCursor!: string | null;
+}
+
 class ModerationPreviewResponse {
   @ApiProperty({ format: "uuid" }) mediaId!: string;
   @ApiProperty({ enum: ["image", "video"] }) mediaType!: string;
@@ -120,6 +139,16 @@ export class MediaController {
     return this.media.completeUpload(identity.userId, id);
   }
 
+  @Get("moderation-queue")
+  @RegieAccess()
+  @ApiOkResponse({ type: ModerationQueueResponse })
+  moderationQueue(
+    @Query("cursor") cursor: string | undefined,
+    @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit: number,
+  ) {
+    return this.media.moderationQueue(cursor, limit);
+  }
+
   @Get(":id")
   @UseGuards(AuthGuard)
   @ApiOkResponse({ type: MediaStatusResponse })
@@ -147,5 +176,27 @@ export class MediaController {
     @Body() body: ModerateMediaDto,
   ) {
     return this.media.moderate(id, body.approved, body.reason, identity.userId);
+  }
+}
+
+@Controller("regie/createurs/:id/medias")
+@ApiTags("Régie - médias des créateurs")
+@ApiBearerAuth()
+@RegieAccess()
+export class RegieCreatorMediaController {
+  private readonly media: MediaService;
+
+  constructor(media: MediaService) {
+    this.media = media;
+  }
+
+  @Get()
+  @ApiOkResponse({ description: "Médias approuvés du créateur." })
+  list(
+    @Param("id", ParseUUIDPipe) creatorId: string,
+    @Query("cursor") cursor: string | undefined,
+    @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit: number,
+  ) {
+    return this.media.approvedCreatorMedia(creatorId, cursor, limit);
   }
 }

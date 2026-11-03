@@ -81,9 +81,10 @@ export async function refreshOnce(request: NextRequest): Promise<AuthTokens | nu
   const promise = refreshTokens(request);
   refreshResults.set(key, promise);
   void promise.then(() => {
-    setTimeout(() => {
+    const cleanupTimer = setTimeout(() => {
       if (refreshResults.get(key) === promise) refreshResults.delete(key);
     }, 30_000);
+    cleanupTimer.unref();
   });
   return promise;
 }

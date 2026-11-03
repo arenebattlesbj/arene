@@ -260,6 +260,24 @@ export class DuelsRegieController {
   }
 }
 
+@Controller("regie/duels")
+@ApiTags("Régie - duels")
+@ApiBearerAuth()
+export class DuelsRegieListController {
+  private readonly duels: DuelsService;
+
+  constructor(duels: DuelsService) {
+    this.duels = duels;
+  }
+
+  @Get()
+  @RegieAccess()
+  @ApiOkResponse({ description: "Duels du jour béninois et des sept jours suivants, sans tendance par camp." })
+  list() {
+    return this.duels.regieList();
+  }
+}
+
 @Controller("regie/campagnes")
 @ApiTags("Campagnes sponsorisées")
 @ApiBearerAuth()

@@ -23,7 +23,7 @@ import {
 } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
-import { AuthGuard, CurrentIdentity } from "../auth/auth.guards.ts";
+import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { ProfileRateLimitGuard } from "./profile-rate-limit.guard.ts";
 import { ProfilesService } from "./profiles.service.ts";
@@ -162,5 +162,27 @@ export class ProfilesController {
     @Param("id", ParseUUIDPipe) userId: string,
   ) {
     return this.profiles.unfollow(identity.userId, userId);
+  }
+}
+
+@Controller("regie/createurs")
+@ApiTags("Régie - créateurs")
+@ApiBearerAuth()
+@RegieAccess()
+export class RegieCreatorsController {
+  private readonly profiles: ProfilesService;
+
+  constructor(profiles: ProfilesService) {
+    this.profiles = profiles;
+  }
+
+  @Get()
+  @ApiOkResponse({ description: "Créateurs vérifiés et actifs." })
+  list(
+    @Query("q") q: string | undefined,
+    @Query("cursor") cursor: string | undefined,
+    @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit: number,
+  ) {
+    return this.profiles.regieCreators(q, cursor, limit);
   }
 }

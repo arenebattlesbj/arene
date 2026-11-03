@@ -88,6 +88,8 @@ doc/ModerateContentDto.md
 doc/ModerateMediaDto.md
 doc/ModerationDecisionDto.md
 doc/ModerationPreviewResponse.md
+doc/ModerationQueueItemResponse.md
+doc/ModerationQueueResponse.md
 doc/ModrationApi.md
 doc/ModrationDesPublicationsApi.md
 doc/MomentDto.md
@@ -128,8 +130,11 @@ doc/ResetPasswordDto.md
 doc/RestoreAccountDto.md
 doc/RevealedVerdictResponse.md
 doc/RevealedVerdictResponseResult.md
+doc/RgieCrateursApi.md
 doc/RgieDesDfisApi.md
 doc/RgieDesSaisonsApi.md
+doc/RgieDuelsApi.md
+doc/RgieMdiasDesCrateursApi.md
 doc/RoundResultResponse.md
 doc/RuleViolationError.md
 doc/STREAMCUT.md
@@ -191,8 +196,11 @@ lib/src/api/notifications_api.dart
 lib/src/api/portefeuille_api.dart
 lib/src/api/profils_api.dart
 lib/src/api/publications_api.dart
+lib/src/api/rgie_crateurs_api.dart
 lib/src/api/rgie_des_dfis_api.dart
 lib/src/api/rgie_des_saisons_api.dart
+lib/src/api/rgie_duels_api.dart
+lib/src/api/rgie_mdias_des_crateurs_api.dart
 lib/src/api/saisons_api.dart
 lib/src/api/scurit_du_compte_api.dart
 lib/src/api/stories_api.dart
@@ -277,6 +285,8 @@ lib/src/model/moderate_content_dto.dart
 lib/src/model/moderate_media_dto.dart
 lib/src/model/moderation_decision_dto.dart
 lib/src/model/moderation_preview_response.dart
+lib/src/model/moderation_queue_item_response.dart
+lib/src/model/moderation_queue_response.dart
 lib/src/model/moment_dto.dart
 lib/src/model/momenttriggered.dart
 lib/src/model/notification_page_response.dart

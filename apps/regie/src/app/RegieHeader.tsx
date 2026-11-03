@@ -1,13 +1,13 @@
 "use client";
 
-import { Clapperboard, Images, LayoutDashboard, LogOut, Megaphone, Swords } from "lucide-react";
+import { Clapperboard, Images, LayoutDashboard, LogOut, Megaphone, Newspaper, Swords } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { ComponentType, SVGProps } from "react";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 const groups: Array<{ label: string; links: Array<[string, string, Icon]> }> = [
   { label: "Pilotage", links: [["/", "Tableau de bord", LayoutDashboard], ["/duels", "Duels", Swords], ["/batailles", "Grands directs", Clapperboard]] },
-  { label: "Contenus", links: [["/medias", "Médias à approuver", Images], ["/campagnes", "Campagnes", Megaphone]] },
+  { label: "Contenus", links: [["/medias", "Médias à approuver", Images], ["/publications", "Publications", Newspaper], ["/campagnes", "Campagnes", Megaphone]] },
 ];
 
 async function logout() {

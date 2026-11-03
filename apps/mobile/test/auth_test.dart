@@ -4,6 +4,7 @@ import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/network/api_failure.dart';
+import 'package:arene_mobile/core/network/token_store.dart';
 import 'package:arene_mobile/features/auth/auth_session_provider.dart';
 import 'package:arene_mobile/features/auth/data/auth_gateway.dart';
 import 'package:arene_mobile/features/auth/domain/auth_session.dart';
@@ -12,6 +13,7 @@ import 'package:arene_mobile/features/auth/presentation/email_verification_scree
 import 'package:arene_mobile/features/auth/presentation/login_challenge_screen.dart';
 import 'package:arene_mobile/features/auth/presentation/signup_screen.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
+import 'package:arene_mobile/features/notifications/push_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,6 +155,32 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
+  testWidgets('une session enregistrée rouvre directement l’accueil', (
+    tester,
+  ) async {
+    final tokens = _MemoryTokenStore()
+      ..accessToken = 'access-token'
+      ..refreshToken = 'refresh-token';
+    await _pumpApp(
+      tester,
+      '/lancement',
+      gateway: const _FakeAuthGateway(),
+      tokenStore: tokens,
+    );
+
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('Commencer'), findsNothing);
+  });
+
+  testWidgets('sans session enregistrée, le lancement reste affiché', (
+    tester,
+  ) async {
+    await _pumpApp(tester, '/lancement', gateway: const _FakeAuthGateway());
+
+    expect(find.byType(HomePage), findsNothing);
+    expect(find.text('Commencer'), findsOneWidget);
+  });
+
   testWidgets('la connexion valide e-mail ou téléphone et mot de passe', (
     tester,
   ) async {
@@ -254,6 +282,7 @@ Future<void> _pumpApp(
   WidgetTester tester,
   String location, {
   AuthGateway? gateway,
+  TokenStore? tokenStore,
 }) async {
   final router = createAreneRouter(initialLocation: location);
   addTearDown(router.dispose);
@@ -261,6 +290,11 @@ Future<void> _pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        tokenStoreProvider.overrideWithValue(tokenStore ?? _MemoryTokenStore()),
+        pushOptInPreferenceStoreProvider.overrideWithValue(
+          _MemoryPushPreferenceStore(),
+        ),
+        pushMessagingGatewayProvider.overrideWithValue(_SilentPushGateway()),
         apiRuntimeConfigProvider.overrideWith(
           (ref) => ApiRuntimeConfig(
             baseUrl: activeGateway == null ? '' : 'https://api.arene.test',
@@ -273,6 +307,68 @@ Future<void> _pumpApp(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+class _MemoryTokenStore implements TokenStore {
+  String? accessToken;
+  String? refreshToken;
+
+  @override
+  Future<String?> readAccessToken() async => accessToken;
+
+  @override
+  Future<String?> readRefreshToken() async => refreshToken;
+
+  @override
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    this.accessToken = accessToken;
+    this.refreshToken = refreshToken;
+  }
+
+  @override
+  Future<void> clear() async {
+    accessToken = null;
+    refreshToken = null;
+  }
+}
+
+class _MemoryPushPreferenceStore implements PushOptInPreferenceStore {
+  final _values = <String, bool>{};
+
+  @override
+  Future<bool?> readEnabled(String userId) async => _values[userId];
+
+  @override
+  Future<void> writeEnabled(String userId, bool enabled) async =>
+      _values[userId] = enabled;
+}
+
+/// Notifications refusées : les tests d'authentification ne touchent pas Firebase.
+class _SilentPushGateway implements PushMessagingGateway {
+  @override
+  Future<bool> hasPermission() async => false;
+
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  Future<String?> register() async => null;
+
+  @override
+  Stream<String> get onRegistered => const Stream.empty();
+
+  @override
+  Stream<PushNotificationMessage> get onMessageOpened => const Stream.empty();
+
+  @override
+  Stream<PushNotificationMessage> get onForegroundMessage =>
+      const Stream.empty();
+
+  @override
+  Future<PushNotificationMessage?> get initialMessage async => null;
 }
 
 const _testUser = AuthenticatedUser(

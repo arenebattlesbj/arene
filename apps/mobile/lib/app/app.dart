@@ -63,6 +63,13 @@ class _AreneAppState extends ConsumerState<AreneApp> {
     ref.listen(authSessionProvider, (previous, next) {
       final previousUserId = previous?.user?.id;
       final userId = next.user?.id;
+      // Session retrouvée au démarrage : on quitte l'écran de lancement.
+      if (previousUserId == null &&
+          userId != null &&
+          _router.routerDelegate.currentConfiguration.uri.path ==
+              '/lancement') {
+        _router.go('/accueil');
+      }
       if (previousUserId != userId) {
         unawaited(
           ref

@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/neon_button.dart';
+import '../auth_session_provider.dart';
 import 'auth_widgets.dart';
 
-class LaunchScreen extends StatelessWidget {
+class LaunchScreen extends ConsumerWidget {
   const LaunchScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Une session enregistrée est en cours de vérification : pas de boutons
+    // d'inscription pendant ce temps, l'application ouvrira l'accueil.
+    final restoring = ref.watch(
+      authSessionProvider.select(
+        (session) => session.isLoading && session.user == null,
+      ),
+    );
     final logoSize = MediaQuery.sizeOf(context).width * .2;
     return Scaffold(
       body: AuthBackground(
@@ -29,28 +38,39 @@ class LaunchScreen extends StatelessWidget {
                     ?.copyWith(color: AreneColors.ivory),
               ),
               const Spacer(),
-              NeonButton(
-                label: 'Commencer',
-                onPressed: () => context.push('/inscription'),
-              ),
-              const SizedBox(height: AreneTokens.space12),
-              SizedBox(
-                height: AreneTokens.buttonHeight,
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => context.push('/connexion'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AreneColors.ivory,
-                    backgroundColor: AreneColors.abyss.withValues(alpha: .64),
-                    side: const BorderSide(color: AreneColors.line),
-                    shape: const StadiumBorder(),
+              if (restoring)
+                const SizedBox(
+                  height: AreneTokens.buttonHeight * 2 + AreneTokens.space12,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: 'Ouverture de ta session',
+                    ),
                   ),
-                  child: Text(
-                    'Se connecter',
-                    style: Theme.of(context).textTheme.labelLarge,
+                )
+              else ...[
+                NeonButton(
+                  label: 'Commencer',
+                  onPressed: () => context.push('/inscription'),
+                ),
+                const SizedBox(height: AreneTokens.space12),
+                SizedBox(
+                  height: AreneTokens.buttonHeight,
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => context.push('/connexion'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AreneColors.ivory,
+                      backgroundColor: AreneColors.abyss.withValues(alpha: .64),
+                      side: const BorderSide(color: AreneColors.line),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      'Se connecter',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
                   ),
                 ),
-              ),
+              ],
               const Spacer(),
               Text(
                 'Talents · Duels · Communautés',

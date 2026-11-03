@@ -31,7 +31,6 @@ const STATUS_LABELS: Record<CampaignStatus, string> = {
 };
 
 export default function CampaignsPage() {
-  const [token, setToken] = useState("");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [form, setForm] = useState<CampaignForm>(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
@@ -43,7 +42,7 @@ export default function CampaignsPage() {
     setMessage("");
     setError("");
     try {
-      const result = await request<{ items: Campaign[] }>("/api/campagnes", token, "GET", undefined, isCampaignPage);
+      const result = await request<{ items: Campaign[] }>("/api/campagnes", "GET", undefined, isCampaignPage);
       setCampaigns(result.items);
       setMessage(`${result.items.length} campagne(s) chargée(s).`);
     } catch (reason) {
@@ -61,7 +60,6 @@ export default function CampaignsPage() {
     try {
       const result = await request<Campaign>(
         "/api/campagnes",
-        token,
         "POST",
         {
           brandName: form.brandName,
@@ -88,7 +86,6 @@ export default function CampaignsPage() {
     try {
       const result = await request<Campaign>(
         "/api/campagnes",
-        token,
         "PATCH",
         { id, status },
         isCampaign,
@@ -110,17 +107,7 @@ export default function CampaignsPage() {
         Une campagne présente un duel votable. Elle ne modifie ni les voix ni le verdict.
       </p>
 
-      <label style={{ display: "grid", gap: 6, maxWidth: 520 }}>
-        Jeton de régie
-        <input
-          type="password"
-          autoComplete="off"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          placeholder="Jeton d’accès de l’équipe"
-        />
-      </label>
-      <button type="button" disabled={busy || !token.trim()} onClick={loadCampaigns}>
+      <button type="button" disabled={busy} onClick={loadCampaigns}>
         Charger les campagnes
       </button>
 
@@ -163,7 +150,7 @@ export default function CampaignsPage() {
               onChange={(event) => setForm({ ...form, endsAt: event.target.value })}
             />
           </label>
-          <button type="submit" disabled={busy || !token.trim()}>
+          <button type="submit" disabled={busy}>
             Créer la campagne
           </button>
         </form>
@@ -190,7 +177,7 @@ export default function CampaignsPage() {
                   État{" "}
                   <select
                     value={campaign.status}
-                    disabled={busy || !token.trim()}
+                    disabled={busy}
                     onChange={(event) => {
                       if (isCampaignStatus(event.target.value)) {
                         void changeStatus(campaign.id, event.target.value);
@@ -215,17 +202,13 @@ export default function CampaignsPage() {
 
 async function request<T>(
   path: string,
-  token: string,
   method: "GET" | "POST" | "PATCH",
   body: object | undefined,
   isExpected: (value: unknown) => value is T,
 ): Promise<T> {
   const response = await fetch(path, {
     method,
-    headers: {
-      authorization: `Bearer ${token.trim()}`,
-      ...(body ? { "content-type": "application/json" } : {}),
-    },
+    headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
   });

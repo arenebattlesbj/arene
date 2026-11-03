@@ -23,7 +23,6 @@ interface BattleForm {
 const INITIAL_FORM: BattleForm = { creatorA: "", creatorB: "", finalTierMinSupporters: "10" };
 
 export default function BattlesPage() {
-  const [token, setToken] = useState("");
   const [battles, setBattles] = useState<Battle[]>([]);
   const [events, setEvents] = useState<Record<string, OfficialEvent[]>>({});
   const [form, setForm] = useState<BattleForm>(INITIAL_FORM);
@@ -36,12 +35,11 @@ export default function BattlesPage() {
     setError("");
     setMessage("");
     try {
-      const loaded = await request<Battle[]>("/api/batailles", token, "GET", undefined, isBattleList);
+      const loaded = await request<Battle[]>("/api/batailles", "GET", undefined, isBattleList);
       setBattles(loaded);
       const logs = await Promise.all(loaded.map(async (battle) => {
         const log = await request<OfficialEvent[]>(
           `/api/batailles/${battle.id}/events?after=${Math.max(0, battle.lastSeq - 100)}`,
-          token,
           "GET",
           undefined,
           isEventList,
@@ -65,7 +63,6 @@ export default function BattlesPage() {
     try {
       await request<{ id: string }>(
         "/api/batailles",
-        token,
         "POST",
         {
           creatorA: form.creatorA,
@@ -91,11 +88,10 @@ export default function BattlesPage() {
     setMessage("");
     try {
       if (action === "truth") {
-        await request(`/api/verdicts/battles/${battle.id}/truth`, token, "POST", undefined, isObject);
+        await request(`/api/verdicts/battles/${battle.id}/truth`, "POST", undefined, isObject);
       } else {
         await request(
           `/api/batailles/${battle.id}/${action}`,
-          token,
           "POST",
           body,
           action === "performances" || action === "jury" || action === "moments" || action === "reveal"
@@ -121,17 +117,7 @@ export default function BattlesPage() {
         n’est affiché avant le verdict.
       </p>
 
-      <label style={{ display: "grid", gap: 6, maxWidth: 520 }}>
-        Jeton de régie
-        <input
-          type="password"
-          autoComplete="off"
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          placeholder="Jeton d’accès de l’équipe"
-        />
-      </label>
-      <button type="button" disabled={busy || !token.trim()} onClick={loadBattles}>
+      <button type="button" disabled={busy} onClick={loadBattles}>
         Actualiser les batailles
       </button>
 
@@ -157,7 +143,7 @@ export default function BattlesPage() {
               onChange={(event) => setForm({ ...form, finalTierMinSupporters: event.target.value })}
             />
           </label>
-          <button type="submit" disabled={busy || !token.trim()}>Créer</button>
+          <button type="submit" disabled={busy}>Créer</button>
         </form>
       </section>
 
@@ -176,7 +162,7 @@ export default function BattlesPage() {
                 <BattleControls
                   battle={battle}
                   events={events[battle.id] ?? []}
-                  busy={busy || !token.trim()}
+                  busy={busy}
                   run={(action, body) => command(battle, action, body)}
                 />
               </li>
@@ -253,17 +239,13 @@ function BattleControls({
 
 async function request<T>(
   path: string,
-  token: string,
   method: "GET" | "POST",
   body: object | undefined,
   isExpected: (value: unknown) => value is T,
 ): Promise<T> {
   const response = await fetch(path, {
     method,
-    headers: {
-      authorization: `Bearer ${token}`,
-      ...(body ? { "content-type": "application/json" } : {}),
-    },
+    headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
   });

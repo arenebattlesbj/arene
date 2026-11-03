@@ -447,11 +447,13 @@ void main() {
       await _pumpHome(tester, repository);
 
       expect(find.text('MayaStyle'), findsOneWidget);
+      // Seule l'entrée « direct » envoyée par le serveur est signalée ;
+      // l'en-tête de l'accueil n'affiche plus d'erreur permanente.
       expect(
         find.text(
           'Grand direct indisponible : aucune donnée serveur disponible.',
         ),
-        findsNWidgets(2),
+        findsOneWidget,
       );
       expect(find.text('Rejoindre'), findsNothing);
       await tester.scrollUntilVisible(

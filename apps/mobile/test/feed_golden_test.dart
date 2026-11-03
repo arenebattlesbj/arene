@@ -38,24 +38,28 @@ void main() {
     );
   });
 
-  testWidgets('golden de la pilule des nouveautés', (tester) async {
-    await _loadFonts();
-    await _pumpHome(tester);
-    await tester.runAsync(() async {
-      await precacheImage(
-        AssetImage(AreneImages.coupes.heureDuVerdict),
-        tester.element(find.byType(Scaffold).first),
-      );
-    });
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 45));
+  testWidgets(
+    'golden de la pilule des nouveautés',
+    skip: true, // La pilule « Nouveaux duels » a été retirée : elle reviendra avec un signal serveur de nouveaux contenus, jamais avec un minuteur local.
+    (tester) async {
+      await _loadFonts();
+      await _pumpHome(tester);
+      await tester.runAsync(() async {
+        await precacheImage(
+          AssetImage(AreneImages.coupes.heureDuVerdict),
+          tester.element(find.byType(Scaffold).first),
+        );
+      });
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 45));
 
-    expect(find.text('Nouveaux duels'), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/fil-nouveaux.png'),
-    );
-  });
+      expect(find.text('Nouveaux duels'), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/fil-nouveaux.png'),
+      );
+    },
+  );
 }
 
 Future<void> _pumpHome(WidgetTester tester) async {

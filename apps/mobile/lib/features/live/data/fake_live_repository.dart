@@ -6,7 +6,7 @@ import '../domain/live_battle.dart';
 import 'live_repository.dart';
 
 class FakeLiveRepository implements LiveRepository {
-  FakeLiveRepository({LiveEvent? openingEvent})
+  FakeLiveRepository({LiveEvent? openingEvent, this.campIdentities})
     : _openingEvent =
           openingEvent ??
           const LivePassageStarted(
@@ -59,6 +59,9 @@ class FakeLiveRepository implements LiveRepository {
   ]);
 
   final LiveEvent _openingEvent;
+
+  /// Identités des camps telles que le serveur les annonce avant la manche.
+  final LiveCampIdentitiesConfigured? campIdentities;
   final Map<String, StreamController<LiveEvent>> _controllers = {};
   final Map<String, int> _energyA = {};
   final Map<String, int> _energyB = {};
@@ -79,6 +82,8 @@ class FakeLiveRepository implements LiveRepository {
   @override
   Stream<LiveEvent> watchEvents(String battleId) async* {
     final controller = _controllerFor(battleId);
+    final identities = campIdentities;
+    if (identities != null) yield identities;
     yield _openingEvent;
     var tick = 0;
     _tickTimers[battleId]?.cancel();

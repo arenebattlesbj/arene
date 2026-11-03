@@ -197,7 +197,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('S’abonner'));
-    await tester.pump();
+    // L'abonnement part au serveur, puis le profil est relu : on attend la fin.
+    await tester.pumpAndSettle();
 
     expect(find.text('Abonné'), findsOneWidget);
   });
@@ -399,6 +400,11 @@ class _StoriesFeedRepository implements FeedRepository {
               type: FeedItemType.publication,
               title: 'MayaStyle',
               description: 'J’adore ce look ! Qu’en pensez-vous ?',
+              serverContent: {
+                'body': 'J’adore ce look ! Qu’en pensez-vous ?',
+                'media': [],
+                'visibility': 'public',
+              },
             ),
           ]
         : const [],

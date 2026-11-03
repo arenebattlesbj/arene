@@ -3,12 +3,13 @@ import 'dart:io';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/features/challenges/data/fake_challenge_repository.dart';
-import 'package:arene_mobile/features/challenges/presentation/challenge_providers.dart';
 import 'package:arene_mobile/features/challenges/presentation/challenges_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/monde_essai.dart';
 
 void main() {
   testWidgets('les deux vues de l’onglet Défis à 390 × 844', (tester) async {
@@ -25,7 +26,7 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [challengeRepositoryProvider.overrideWithValue(repository)],
+        overrides: mondeEssai(challenges: repository),
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: areneTheme(),
@@ -46,7 +47,7 @@ void main() {
       matchesGoldenFile('goldens/defis.png'),
     );
 
-    final sundayMeetup = find.text('Rendez-vous du dimanche · 18 h');
+    final sundayMeetup = find.text('Rendez-vous photo du dimanche');
     await tester.scrollUntilVisible(
       sundayMeetup,
       200,
@@ -54,7 +55,7 @@ void main() {
     );
     await Scrollable.ensureVisible(tester.element(sundayMeetup), alignment: .1);
     await tester.pumpAndSettle();
-    expect(find.text('Rendez-vous du dimanche · 18 h'), findsOneWidget);
+    expect(find.text('Rendez-vous photo du dimanche'), findsOneWidget);
     expect(find.text('Choisis ton camp'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),

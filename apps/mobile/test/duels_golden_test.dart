@@ -8,11 +8,8 @@ import 'package:arene_mobile/core/design/tokens.dart';
 import 'package:arene_mobile/core/widgets/arene_bottom_bar.dart';
 import 'package:arene_mobile/core/widgets/arene_logo.dart';
 import 'package:arene_mobile/features/duels/data/fake_duel_repository.dart';
-import 'package:arene_mobile/features/duels/data/feed_repository.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_card.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_feed.dart';
-import 'package:arene_mobile/features/duels/presentation/feed_controller.dart';
-import 'package:arene_mobile/features/duels/presentation/duel_providers.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_media.dart';
 import 'package:arene_mobile/features/duels/presentation/pronostic_card.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
@@ -20,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/monde_essai.dart';
 
 void main() {
   final duel = FakeDuelRepository.sampleDuels.first;
@@ -178,14 +177,7 @@ Future<void> _pumpGolden(WidgetTester tester, Widget content) async {
   await tester.pump();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        duelRepositoryProvider.overrideWithValue(
-          FakeDuelRepository(delay: Duration.zero),
-        ),
-        feedRepositoryProvider.overrideWithValue(
-          FakeFeedRepository(delay: Duration.zero),
-        ),
-      ],
+      overrides: mondeEssai(),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: areneTheme(),

@@ -1,0 +1,287 @@
+// Monde d'essai : chaque source serveur de l'application est remplacée par des
+// données fixes, pour qu'un test d'écran ne dépende ni du réseau, ni de Firebase,
+// ni du stockage du téléphone. Un test remplace seulement ce qu'il éprouve :
+// mondeEssai(duels: monDepot).
+
+import 'package:arene_api_client/arene_api_client.dart';
+import 'package:arene_mobile/core/network/notification_api_service.dart';
+import 'package:arene_mobile/core/network/token_store.dart';
+import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
+import 'package:arene_mobile/features/auth/auth_session_provider.dart';
+import 'package:arene_mobile/features/challenges/data/challenge_repository.dart';
+import 'package:arene_mobile/features/challenges/data/fake_challenge_repository.dart';
+import 'package:arene_mobile/features/challenges/presentation/challenge_providers.dart';
+import 'package:arene_mobile/features/communities/data/community_repository.dart';
+import 'package:arene_mobile/features/duels/data/duel_repository.dart';
+import 'package:arene_mobile/features/duels/data/fake_duel_repository.dart';
+import 'package:arene_mobile/features/duels/data/feed_repository.dart';
+import 'package:arene_mobile/features/duels/presentation/duel_providers.dart';
+import 'package:arene_mobile/features/duels/presentation/feed_controller.dart';
+import 'package:arene_mobile/features/live/data/fake_live_repository.dart';
+import 'package:arene_mobile/features/live/data/live_repository.dart';
+import 'package:arene_mobile/features/live/presentation/live_providers.dart';
+import 'package:arene_mobile/features/notifications/push_notifications.dart';
+import 'package:arene_mobile/features/posts/data/fake_post_repository.dart';
+import 'package:arene_mobile/features/posts/data/post_repository.dart';
+import 'package:arene_mobile/features/posts/presentation/post_providers.dart';
+import 'package:arene_mobile/features/profile/data/fake_profile_repository.dart';
+import 'package:arene_mobile/features/profile/data/profile_repository.dart';
+import 'package:arene_mobile/features/profile/presentation/profile_providers.dart';
+import 'package:arene_mobile/features/seasons/data/fake_season_repository.dart';
+import 'package:arene_mobile/features/shop/data/fake_wallet_repository.dart';
+import 'package:arene_mobile/features/shop/domain/wallet.dart';
+import 'package:arene_mobile/features/shop/presentation/shop_providers.dart';
+import 'package:arene_mobile/features/verdict/data/fake_verdict_repository.dart';
+import 'package:arene_mobile/features/verdict/data/verdict_repository.dart';
+import 'package:arene_mobile/features/verdict/domain/official_verdict.dart';
+import 'package:arene_mobile/features/verdict/domain/verdict.dart';
+import 'package:arene_mobile/features/verdict/presentation/verdict_providers.dart';
+import 'package:flutter_riverpod/misc.dart';
+
+List<Override> mondeEssai({
+  DuelRepository? duels,
+  DuelPredictionRepository? predictions,
+  FeedRepository? feed,
+  LiveRepository? live,
+  PostRepository? posts,
+  ProfileRepository? profile,
+  SeasonRepository? seasons,
+  VerdictRepository? verdicts,
+  ChallengeRepository? challenges,
+  WalletRepository? wallet,
+  CommunityRepository? community,
+  FollowRepository? follows,
+  NotificationApiService? notifications,
+  TokenStore? tokens,
+  PushMessagingGateway? push,
+}) => [
+  duelRepositoryProvider.overrideWithValue(
+    duels ?? FakeDuelRepository(delay: Duration.zero),
+  ),
+  duelPredictionRepositoryProvider.overrideWithValue(
+    predictions ?? MemoryPredictionRepository(),
+  ),
+  feedRepositoryProvider.overrideWithValue(
+    feed ?? FakeFeedRepository(delay: Duration.zero),
+  ),
+  liveRepositoryProvider.overrideWithValue(live ?? FakeLiveRepository()),
+  postRepositoryProvider.overrideWithValue(posts ?? FakePostRepository()),
+  profileRepositoryProvider.overrideWithValue(
+    profile ?? FakeProfileRepository(),
+  ),
+  seasonRepositoryProvider.overrideWithValue(seasons ?? FakeSeasonRepository()),
+  verdictRepositoryProvider.overrideWithValue(
+    verdicts ?? FakeVerdictRepository(),
+  ),
+  challengeRepositoryProvider.overrideWithValue(
+    challenges ?? FakeChallengeRepository(),
+  ),
+  walletRepositoryProvider.overrideWithValue(wallet ?? FakeWalletRepository()),
+  communityRepositoryProvider.overrideWithValue(
+    community ?? MemoryCommunityRepository(),
+  ),
+  followRepositoryProvider.overrideWithValue(
+    follows ?? MemoryFollowRepository(),
+  ),
+  notificationApiServiceProvider.overrideWith(
+    (ref) async => notifications ?? EmptyNotificationApiService(),
+  ),
+  tokenStoreProvider.overrideWithValue(tokens ?? MemoryTokenStore()),
+  pushMessagingGatewayProvider.overrideWithValue(push ?? SilentPushGateway()),
+  pushOptInPreferenceStoreProvider.overrideWithValue(
+    MemoryPushPreferenceStore(),
+  ),
+  giftSoundsPreferenceStoreProvider.overrideWithValue(
+    MemoryGiftSoundsPreferenceStore(),
+  ),
+];
+
+class MemoryPredictionRepository implements DuelPredictionRepository {
+  final submissions = <String>[];
+
+  @override
+  Future<void> submitPrediction(String duelId, String candidateId) async {
+    submissions.add('$duelId:$candidateId');
+  }
+}
+
+class MemoryCommunityRepository implements CommunityRepository {
+  String? selectedSide;
+
+  @override
+  Future<WeeklyCamp?> fetchCurrentCamp() async => _camp();
+
+  @override
+  Future<WeeklyCamp> joinCamp(String side) async {
+    selectedSide = side;
+    return _camp();
+  }
+
+  WeeklyCamp _camp() => WeeklyCamp(
+    weekStart: '2026-10-26',
+    nameA: 'Team Orange',
+    nameB: 'Team Bleu',
+    membersA: 120,
+    membersB: 98,
+    selectedSide: selectedSide,
+    startsAt: DateTime.utc(2026, 10, 26),
+    endsAt: DateTime.utc(2026, 11, 2),
+  );
+}
+
+class MemoryFollowRepository implements FollowRepository {
+  final following = <String>{};
+
+  @override
+  Future<FollowConnectionsPage> fetchConnections({
+    required bool following,
+    String? cursor,
+  }) async => const FollowConnectionsPage(items: []);
+
+  @override
+  Future<void> setFollowing(FollowMember member, bool isFollowing) async {
+    isFollowing ? following.add(member.id) : following.remove(member.id);
+  }
+}
+
+class EmptyNotificationApiService implements NotificationApiService {
+  @override
+  Future<NotificationPageResponse> loadInbox({
+    String? cursor,
+    int limit = 20,
+  }) async => NotificationPageResponse(items: const [], nextCursor: null);
+
+  @override
+  Future<void> markRead(String id) async {}
+
+  @override
+  Future<void> markAllRead() async {}
+
+  @override
+  Future<List<NotificationPushPreference>> loadPreferences() async => const [];
+
+  @override
+  Future<void> setPreference({
+    required String category,
+    required bool pushEnabled,
+  }) async {}
+}
+
+class MemoryTokenStore implements TokenStore {
+  String? accessToken;
+  String? refreshToken;
+
+  @override
+  Future<String?> readAccessToken() async => accessToken;
+
+  @override
+  Future<String?> readRefreshToken() async => refreshToken;
+
+  @override
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
+    this.accessToken = accessToken;
+    this.refreshToken = refreshToken;
+  }
+
+  @override
+  Future<void> clear() async {
+    accessToken = null;
+    refreshToken = null;
+  }
+}
+
+/// Notifications refusées : aucun test d'écran ne touche Firebase.
+class SilentPushGateway implements PushMessagingGateway {
+  @override
+  Future<bool> hasPermission() async => false;
+
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  Future<String?> register() async => null;
+
+  @override
+  Stream<String> get onRegistered => const Stream.empty();
+
+  @override
+  Stream<PushNotificationMessage> get onMessageOpened => const Stream.empty();
+
+  @override
+  Stream<PushNotificationMessage> get onForegroundMessage =>
+      const Stream.empty();
+
+  @override
+  Future<PushNotificationMessage?> get initialMessage async => null;
+}
+
+class MemoryPushPreferenceStore implements PushOptInPreferenceStore {
+  final _values = <String, bool>{};
+
+  @override
+  Future<bool?> readEnabled(String userId) async => _values[userId];
+
+  @override
+  Future<void> writeEnabled(String userId, bool enabled) async =>
+      _values[userId] = enabled;
+}
+
+class MemoryGiftSoundsPreferenceStore implements GiftSoundsPreferenceStore {
+  bool? enabled = true;
+
+  @override
+  Future<bool?> readEnabled() async => enabled;
+
+  @override
+  Future<void> writeEnabled(bool value) async => enabled = value;
+}
+
+/// Verdict officiel révélé du duel « dance » : Nova (camp B) gagne de 214 voix.
+class VerdictsEssai implements VerdictRepository {
+  VerdictsEssai({this.flair = 120});
+
+  final int flair;
+
+  @override
+  Future<List<Verdict>> fetchDayVerdicts() async {
+    final duels = FakeDuelRepository.sampleDuels.take(3).toList();
+    return [
+      for (final (index, duel) in duels.indexed)
+        index == 0
+            ? Verdict(
+                duel: duel,
+                winner: duel.campB,
+                loser: duel.campA,
+                voteMargin: 214,
+              )
+            : Verdict(
+                duel: duel,
+                winner: duel.campA,
+                loser: duel.campB,
+                voteMargin: 120 * index,
+              ),
+    ];
+  }
+
+  @override
+  Future<OfficialVerdict> fetchDuelVerdict(String duelId) async {
+    final duel = FakeDuelRepository.sampleDuels.first;
+    return OfficialVerdict(
+      status: OfficialVerdictStatus.revealed,
+      sourceId: duelId,
+      revealAt: DateTime.utc(2026, 11, 3, 20),
+      revealedAt: DateTime.utc(2026, 11, 3, 20),
+      candidateAId: duel.campA.id,
+      candidateBId: duel.campB.id,
+      winnerId: duel.campB.id,
+      votesA: 6102,
+      votesB: 6316,
+    );
+  }
+
+  @override
+  Future<int> fetchCurrentFlair() async => flair;
+}

@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/monde_essai.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
@@ -18,7 +20,12 @@ void main() {
   ) async {
     final router = createAreneRouter(initialLocation: '/parametres');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Compte et sécurité'));
@@ -45,7 +52,12 @@ void main() {
     await _setViewport(tester);
     final router = createAreneRouter(initialLocation: '/parametres');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     router.push('/securite', extra: false);
     await tester.pumpAndSettle();
 
@@ -64,14 +76,18 @@ void main() {
       ),
       findsOneWidget,
     );
-
   });
 
   testWidgets('la sécurité du compte a son golden 390 × 844', (tester) async {
     await _setViewport(tester);
     final router = createAreneRouter(initialLocation: '/securite');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await expectLater(
@@ -86,7 +102,12 @@ void main() {
     await _setViewport(tester);
     final router = createAreneRouter(initialLocation: '/securite');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Changer').first);
@@ -105,7 +126,12 @@ void main() {
     (tester) async {
       final router = createAreneRouter(initialLocation: '/securite');
       addTearDown(router.dispose);
-      await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: mondeEssai(),
+          child: AreneApp(router: router),
+        ),
+      );
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
@@ -141,7 +167,12 @@ void main() {
     await _setViewport(tester);
     final router = createAreneRouter(initialLocation: '/verification-createur');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(
@@ -161,7 +192,12 @@ void main() {
   ) async {
     final router = createAreneRouter(initialLocation: '/createur/nova');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(CreatorProfilePage), findsOneWidget);
@@ -174,7 +210,12 @@ void main() {
   testWidgets('le motif de refus est présenté au créateur', (tester) async {
     final router = createAreneRouter(initialLocation: '/parametres');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     router.push(
       '/verification-createur?reason=Liens%20publics%20insuffisants',
       extra: CreatorVerificationStatus.rejected,
@@ -193,7 +234,12 @@ void main() {
   ) async {
     final router = createAreneRouter(initialLocation: '/verification-createur');
     addTearDown(router.dispose);
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(

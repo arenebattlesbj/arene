@@ -5,14 +5,14 @@ import 'package:arene_mobile/features/duels/presentation/duel_feed.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
 import 'package:arene_mobile/features/challenges/presentation/challenges_page.dart';
 import 'package:arene_mobile/features/auth/presentation/launch_screen.dart';
-import 'package:arene_mobile/features/duels/data/fake_duel_repository.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_card.dart';
-import 'package:arene_mobile/features/duels/presentation/duel_providers.dart';
 import 'package:arene_mobile/features/profile/presentation/creator_profile_page.dart';
 import 'package:arene_mobile/features/profile/presentation/profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/monde_essai.dart';
 
 void main() {
   testWidgets('un duel du fil ouvre son écran plein écran', (tester) async {
@@ -21,11 +21,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          duelRepositoryProvider.overrideWithValue(
-            FakeDuelRepository(delay: Duration.zero),
-          ),
-        ],
+        overrides: mondeEssai(),
         child: AreneApp(router: router),
       ),
     );
@@ -48,19 +44,20 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          duelRepositoryProvider.overrideWithValue(
-            FakeDuelRepository(delay: Duration.zero),
-          ),
-        ],
+        overrides: mondeEssai(),
         child: AreneApp(router: router),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Qui va gagner ?'), findsOneWidget);
-    expect(find.text('+20 flair si tu as raison'), findsOneWidget);
-    expect(find.text('Jamais d’argent en jeu'), findsOneWidget);
+    // Le flair n'est jamais promis avant le verdict officiel, et aucun argent n'est en jeu.
+    expect(
+      find.text('Le flair éventuel sera confirmé après le verdict'),
+      findsOneWidget,
+    );
+    expect(find.text('Aucun argent n’est en jeu'), findsOneWidget);
+    expect(find.textContaining('+20 flair'), findsNothing);
   });
 
   testWidgets('le routeur ouvre chaque onglet et la page Publier', (
@@ -69,7 +66,12 @@ void main() {
     final router = createAreneRouter(initialLocation: '/accueil');
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
 
@@ -102,7 +104,12 @@ void main() {
     final router = createAreneRouter();
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(LaunchScreen), findsOneWidget);
@@ -113,7 +120,12 @@ void main() {
     final router = createAreneRouter(initialLocation: '/createur/nova');
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: AreneApp(router: router),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(CreatorProfilePage), findsOneWidget);

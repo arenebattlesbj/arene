@@ -59,6 +59,8 @@ Le statut à jour reste en tête de chaque fiche. Une fiche n'est validée que s
 | [B-014](B-014-envoi-emails-brevo.md) | Envoi des e-mails d’authentification avec Brevo |
 | [B-015](B-015-reactions-et-audience-live.md) | Réactions et audience du grand direct |
 | [B-016](B-016-verdict-confidentiel-et-complet.md) | Verdict confidentiel, robuste et complet |
+| [B-017](B-017-equite-des-votes.md) | Équité des votes et des pronostics |
+| [B-018](B-018-decouverte-du-grand-direct.md) | Découvrir le grand direct en cours |
 
 ### Branchement mobile
 

@@ -1,6 +1,6 @@
 # V-003 — Parcours du direct depuis l’accueil
 
-- **Statut :** À faire
+- **Statut :** Remplacée (3 novembre 2026) : la partie serveur est B-018 ; la partie mobile viendra dans sa propre fiche. Les règles de cette fiche restent la référence.
 - **Type :** Diagnostic et préparation fonctionnelle
 - **Fichiers autorisés :**
   - En lecture seule : [AGENTS.md](../AGENTS.md), [ce-qui-est-decide.md](../docs/ce-qui-est-decide.md), [V-002-diagnostic-echecs-flutter.md](V-002-diagnostic-echecs-flutter.md), [F-032-direct-mobile-serveur.md](F-032-direct-mobile-serveur.md), les fichiers listés ci-dessous et les contrats/API strictement nécessaires pour suivre la découverte et l’ouverture d’un direct.

@@ -27,7 +27,11 @@ PLANCHES = {
     "emblemes-planche": (3, 1, ["createur", "votant", "champion"], "emblemes", 128),
 }
 # Objets plus grands que leur case dans la planche d'origine : cadre sur mesure (x0, y0, x1, y1), sans bande rognée.
-CADRES = {"cadeaux-planche": {"grande-arene": (775, 880, 1240, 1175)}}
+CADRES = {
+    "cadeaux-planche": {"grande-arene": (775, 880, 1240, 1175)},
+    # La couronne du trophée de champion dépasse au-dessus de sa case (y ≈ 590 pour une case qui commence à 627).
+    "coupes-planche": {"champion-saison": (150, 560, 520, 1170)},
+}
 # Seuil de transparence : plus haut quand le fond de la planche est granuleux.
 SEUILS = {"badges-planche": 0.16, "emblemes-planche": 0.12}
 FONDS = {"fond-lancement": "lancement", "fond-ceremonie": "ceremonie"}

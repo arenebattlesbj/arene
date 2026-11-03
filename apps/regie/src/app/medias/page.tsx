@@ -12,12 +12,19 @@ export default function MediaPage() {
   const [showReason, setShowReason] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [loaded, setLoaded] = useState(false);
 
   async function load() {
     setError(""); setBusy(true);
-    try { setItems((await request<{ items: QueueItem[] }>("/api/medias", "GET")).items); }
-    catch (reason) { setError(errorMessage(reason)); }
+    try {
+      const page = await request<{ items: QueueItem[] }>("/api/medias", "GET");
+      setItems(page.items);
+      setLoaded(true);
+    } catch (reason) {
+      setLoaded(false);
+      setError(errorMessage(reason));
+    }
     finally { setBusy(false); }
   }
   useEffect(() => { void load(); }, []);
@@ -38,25 +45,27 @@ export default function MediaPage() {
     finally { setBusy(false); }
   }
 
-  return <main style={{ maxWidth: 960, margin: "0 auto", padding: "32px 16px" }}>
-    <h1>Vidéos et photos à approuver</h1>
-    {message && <p role="status">{message}</p>}{error && <p role="alert" style={{ color: "var(--err)" }}>{error}</p>}
-    {items.length === 0 && !busy && <p>Rien à approuver pour le moment.</p>}
-    <ul style={{ display: "grid", gap: 12, padding: 0, listStyle: "none" }}>
-      {items.map((item) => <li key={item.id} style={{ border: "1px solid var(--line)", padding: 16 }}>
-        <button type="button" onClick={() => void openPreview(item)}><strong>{item.authorPseudo}</strong> — {item.mediaType === "image" ? "Photo" : "Vidéo"}</button>
+  return <main>
+    <h1 className="page-title">Vidéos et photos à approuver</h1>
+    {busy && <p role="status">Chargement des médias…</p>}
+    {error && <><p role="alert">{error}</p><button type="button" onClick={() => void load()}>Réessayer</button></>}
+    {message && <p role="status" className="alert-success">{message}</p>}
+    {loaded && !busy && !error && items.length === 0 && <p className="empty-state">Rien à approuver pour le moment.</p>}
+    <ul className="media-grid">
+      {items.map((item) => <li key={item.id} className="media-card">
+        <button className="btn-secondary w-full" type="button" onClick={() => void openPreview(item)}><strong>{item.authorPseudo}</strong> — {item.mediaType === "image" ? "Photo" : "Vidéo"}</button>
         <p>{item.authorVerified ? "Créateur vérifié" : "Créateur non vérifié"} · {item.durationSeconds ? `${item.durationSeconds} s` : "Durée indisponible"}</p>
         <p>{new Date(item.createdAt).toLocaleString("fr-FR")}</p>
       </li>)}
     </ul>
-    {selected && <section style={{ borderTop: "1px solid var(--line)", marginTop: 24, paddingTop: 24 }}>
+    {selected && <section className="mt-6">
       <h2>Aperçu de {selected.authorPseudo}</h2>
-      {preview && (preview.mediaType === "video" ? <video controls src={preview.previewUrl} style={{ maxWidth: "100%" }} /> : <img src={preview.previewUrl} alt="Aperçu du média" style={{ maxWidth: "100%" }} />)}
-      <div style={{ display: "flex", gap: 12, marginTop: 16 }}>
+      {preview && (preview.mediaType === "video" ? <video controls src={preview.previewUrl} className="max-w-full" /> : <img src={preview.previewUrl} alt="Aperçu du média" className="max-w-full" />)}
+      <div className="flex gap-3 mt-4">
         <button type="button" disabled={busy} onClick={() => void decide(true)}>Approuver</button>
         <button type="button" disabled={busy} onClick={() => setShowReason(true)}>Refuser</button>
       </div>
-      {showReason && <form onSubmit={(event) => void decide(false, event)} style={{ maxWidth: 520, marginTop: 16 }}>
+      {showReason && <form onSubmit={(event) => void decide(false, event)} className="reason-form">
         <label>Motif obligatoire (1 à 500 caractères)<textarea required minLength={1} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
         <button type="submit" disabled={busy}>Confirmer le refus</button>
       </form>}

@@ -34,17 +34,20 @@ export default function LoginPage() {
     finally { setBusy(false); }
   }
 
-  return <main style={{ maxWidth: 420, margin: "80px auto", padding: 16 }}>
-    <h1>Connexion à la régie</h1>
+  return <main className="login-page">
+    <section className="login-card">
+      <h1>ARÈNE</h1>
+      <p className="page-subtitle text-center">Connexion à la régie</p>
     {!challengeId ? <form onSubmit={submit}>
       <label>Identifiant<input value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" /></label>
       <label>Mot de passe<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
-      <button disabled={busy || !identifier || !password}>{busy ? "Connexion…" : "Se connecter"}</button>
+      <button className="btn-primary" disabled={busy || !identifier || !password}>{busy ? "Connexion…" : "Se connecter"}</button>
     </form> : <form onSubmit={verify}>
       <p>Code envoyé à {emailMasked}.</p>
       <label>Code de vérification<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} required /></label>
-      <button disabled={busy || code.length !== 6}>{busy ? "Vérification…" : "Valider"}</button>
+      <button className="btn-primary" disabled={busy || code.length !== 6}>{busy ? "Vérification…" : "Valider"}</button>
     </form>}
     {error && <p role="alert">{error}</p>}
+    </section>
   </main>;
 }

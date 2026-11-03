@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 type BattleStatus = "SCHEDULED" | "PREPARATION" | "LIVE" | "ENDED" | "INTERRUPTED" | string;
 type OfficialEvent = { type: string; [key: string]: unknown };
@@ -26,7 +26,7 @@ export default function BattlesPage() {
   const [battles, setBattles] = useState<Battle[]>([]);
   const [events, setEvents] = useState<Record<string, OfficialEvent[]>>({});
   const [form, setForm] = useState<BattleForm>(INITIAL_FORM);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true); const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -47,13 +47,17 @@ export default function BattlesPage() {
         return [battle.id, log] as const;
       }));
       setEvents(Object.fromEntries(logs));
+      setLoaded(true);
       setMessage(`${loaded.length} bataille(s) chargée(s).`);
     } catch (reason) {
+      setLoaded(false);
       setError(errorMessage(reason));
     } finally {
       setBusy(false);
     }
   }
+
+  useEffect(() => { void loadBattles(); }, []);
 
   async function createBattle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,10 +113,10 @@ export default function BattlesPage() {
   }
 
   return (
-    <main style={{ maxWidth: 920, margin: "0 auto", padding: "32px 16px" }}>
+    <main>
       <a href="/">← Retour à la régie</a>
-      <h1>Régie des grands directs</h1>
-      <p style={{ color: "var(--muted)" }}>
+      <h1 className="page-title">Régie des grands directs</h1>
+      <p className="page-subtitle">
         Les transitions, l’ouverture des votes et leur fermeture sont décidées par le serveur. Aucun décompte de voix
         n’est affiché avant le verdict.
       </p>
@@ -123,7 +127,7 @@ export default function BattlesPage() {
 
       <section>
         <h2>Créer une bataille ordinaire</h2>
-        <form onSubmit={createBattle} style={{ display: "grid", gap: 12, maxWidth: 520 }}>
+        <form onSubmit={createBattle} className="narrow-form">
           <label>
             Identifiant du créateur A
             <input required maxLength={64} value={form.creatorA} onChange={(event) => setForm({ ...form, creatorA: event.target.value })} />
@@ -147,18 +151,19 @@ export default function BattlesPage() {
         </form>
       </section>
 
+      {busy && <p role="status">Chargement des batailles…</p>}
       {message && <p role="status">{message}</p>}
-      {error && <p role="alert" style={{ color: "var(--err)" }}>{error}</p>}
+      {error && <><p role="alert">{error}</p><button type="button" onClick={() => void loadBattles()}>Réessayer</button></>}
 
       <section>
         <h2>Batailles</h2>
-        {battles.length === 0 ? <p style={{ color: "var(--muted)" }}>Aucune bataille chargée.</p> : (
-          <ul style={{ display: "grid", gap: 16, padding: 0, listStyle: "none" }}>
+        {loaded && !busy && !error && battles.length === 0 ? <p className="empty-state">Aucune bataille chargée.</p> : !error && battles.length > 0 ? (
+          <ul className="record-list">
             {battles.map((battle) => (
-              <li key={battle.id} style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 16 }}>
+              <li key={battle.id} className="card">
                 <strong>{battle.creatorAId} contre {battle.creatorBId}</strong>
                 <p>État : {battle.status} · Événement officiel n° {battle.lastSeq}</p>
-                <p style={{ overflowWrap: "anywhere" }}>Bataille : {battle.id}</p>
+                <p className="break-anywhere">Bataille : {battle.id}</p>
                 <BattleControls
                   battle={battle}
                   events={events[battle.id] ?? []}
@@ -168,7 +173,7 @@ export default function BattlesPage() {
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
       </section>
     </main>
   );
@@ -202,37 +207,31 @@ function BattleControls({
   if (battle.status === "ENDED") return <p>Direct terminé.</p>;
 
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-      {battle.status === "SCHEDULED" && <button disabled={busy} onClick={() => run("preparation")}>Préparer</button>}
-      {battle.status === "PREPARATION" && <button disabled={busy} onClick={() => run("start")}>Démarrer le direct</button>}
-      {battle.status === "LIVE" && (
-        <>
-          {(lastType === "BATTLE_STATUS_CHANGED" || lastType === "ROUND_REPLAYED" ||
-            (lastType === "ROUND_REVEALED" && !isDecided)) &&
-            <button disabled={busy} onClick={() => run("rounds")}>Ouvrir la manche suivante</button>}
-          {lastType === "ROUND_STARTED" &&
-            <button disabled={busy} onClick={() => run("performances", { side: "A" })}>Passage A</button>}
-          {lastType === "PERFORMANCE_STARTED" && lastPerformanceSide === "A" &&
-            <button disabled={busy} onClick={() => run("performances", { side: "B" })}>Passage B</button>}
-          {lastType === "PERFORMANCE_STARTED" && lastPerformanceSide === "B" &&
-            <button disabled={busy} onClick={() => run("vote/open")}>Ouvrir les votes</button>}
-          {lastType === "VOTE_OPENED" &&
-            <p>Vote ouvert ; fermeture automatique par l’horloge du serveur.</p>}
-          {lastType === "VOTE_CLOSED" &&
-            <button disabled={busy} onClick={() => run("reveal")}>Révéler la manche</button>}
-          {lastType === "ROUND_REVEALED" && Number(round) >= 3 && isDecided &&
-            <button disabled={busy} onClick={() => run("truth")}>Déclencher le verdict</button>}
+    <div className="battle-controls">
+      <section className="control-panel"><h3>Déroulé</h3><div className="control-grid">
+        {battle.status === "SCHEDULED" && <button disabled={busy} onClick={() => run("preparation")}>Préparer</button>}
+        {battle.status === "PREPARATION" && <button disabled={busy} onClick={() => run("start")}>Démarrer le direct</button>}
+        {battle.status === "LIVE" && <>
+          {(lastType === "BATTLE_STATUS_CHANGED" || lastType === "ROUND_REPLAYED" || (lastType === "ROUND_REVEALED" && !isDecided)) && <button disabled={busy} onClick={() => run("rounds")}>Ouvrir la manche suivante</button>}
+          {lastType === "ROUND_STARTED" && <button disabled={busy} onClick={() => run("performances", { side: "A" })}>Passage A</button>}
+          {lastType === "PERFORMANCE_STARTED" && lastPerformanceSide === "A" && <button disabled={busy} onClick={() => run("performances", { side: "B" })}>Passage B</button>}
+          {lastType === "PERFORMANCE_STARTED" && lastPerformanceSide === "B" && <button disabled={busy} onClick={() => run("vote/open")}>Ouvrir les votes</button>}
+          {lastType === "VOTE_OPENED" && <p>Vote ouvert ; fermeture automatique par l’horloge du serveur.</p>}
+          {lastType === "VOTE_CLOSED" && <button disabled={busy} onClick={() => run("reveal")}>Révéler la manche</button>}
+          {lastType === "ROUND_REVEALED" && Number(round) >= 3 && isDecided && <button disabled={busy} onClick={() => run("truth")}>Déclencher le verdict</button>}
           {lastMoment === "TRUTH" && <button disabled={busy} onClick={() => run("end")}>Terminer le direct</button>}
-          <button disabled={busy || !["PERFORMANCE_STARTED", "VOTE_OPENED", "ROUND_PAUSED"].includes(String(lastType))}
-            onClick={() => run("pause", { reason: "Incident signalé par la régie" })}>Mettre en pause</button>
-          {lastType === "ROUND_PAUSED" && <button disabled={busy} onClick={() => run("resume")}>Reprendre</button>}
-          {lastType === "ROUND_PAUSED" && <button disabled={busy} onClick={() => run("replay")}>Rejouer la manche</button>}
-          <button disabled={busy} onClick={() => run("moments", { moment: "CREATORS_ENTRANCE" })}>Entrée des créateurs</button>
-          <button disabled={busy} onClick={() => run("moments", { moment: "FINAL_COUNTDOWN" })}>Compte à rebours final</button>
-        </>
-      )}
-      {lastType === "VOTE_OPENED" &&
-        <p>Manche {String(round)} · résultats cachés jusqu’à la révélation.</p>}
+        </>}
+        {lastType === "VOTE_OPENED" && <p>Manche {String(round)} · résultats cachés jusqu’à la révélation.</p>}
+      </div></section>
+      {battle.status === "LIVE" && <section className="control-panel"><h3>Moments</h3><div className="control-grid">
+        <button disabled={busy} onClick={() => run("moments", { moment: "CREATORS_ENTRANCE" })}>Entrée des créateurs</button>
+        <button disabled={busy} onClick={() => run("moments", { moment: "FINAL_COUNTDOWN" })}>Compte à rebours final</button>
+      </div></section>}
+      {battle.status === "LIVE" && <section className="control-panel incident-panel"><h3>Incidents</h3><div className="control-grid">
+        <button className="btn-danger" disabled={busy || !["PERFORMANCE_STARTED", "VOTE_OPENED", "ROUND_PAUSED"].includes(String(lastType))} onClick={() => run("pause", { reason: "Incident signalé par la régie" })}>Mettre en pause</button>
+        {lastType === "ROUND_PAUSED" && <button className="btn-danger" disabled={busy} onClick={() => run("resume")}>Reprendre</button>}
+        {lastType === "ROUND_PAUSED" && <button className="btn-danger" disabled={busy} onClick={() => run("replay")}>Rejouer la manche</button>}
+      </div></section>}
     </div>
   );
 }

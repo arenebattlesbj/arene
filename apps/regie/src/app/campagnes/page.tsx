@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 type CampaignStatus = "planned" | "active" | "paused" | "ended";
 
@@ -33,7 +33,7 @@ const STATUS_LABELS: Record<CampaignStatus, string> = {
 export default function CampaignsPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [form, setForm] = useState<CampaignForm>(EMPTY_FORM);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true); const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -44,13 +44,17 @@ export default function CampaignsPage() {
     try {
       const result = await request<{ items: Campaign[] }>("/api/campagnes", "GET", undefined, isCampaignPage);
       setCampaigns(result.items);
+      setLoaded(true);
       setMessage(`${result.items.length} campagne(s) chargée(s).`);
     } catch (reason) {
+      setLoaded(false);
       setError(errorMessage(reason));
     } finally {
       setBusy(false);
     }
   }
+
+  useEffect(() => { void loadCampaigns(); }, []);
 
   async function createCampaign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,10 +104,10 @@ export default function CampaignsPage() {
   }
 
   return (
-    <main style={{ maxWidth: 860, margin: "0 auto", padding: "32px 16px" }}>
+    <main>
       <a href="/">← Retour à la régie</a>
-      <h1>Campagnes sponsorisées</h1>
-      <p style={{ color: "var(--muted)" }}>
+      <h1 className="page-title">Campagnes sponsorisées</h1>
+      <p className="page-subtitle">
         Une campagne présente un duel votable. Elle ne modifie ni les voix ni le verdict.
       </p>
 
@@ -113,7 +117,7 @@ export default function CampaignsPage() {
 
       <section>
         <h2>Créer une campagne</h2>
-        <form onSubmit={createCampaign} style={{ display: "grid", gap: 12, maxWidth: 520 }}>
+        <form onSubmit={createCampaign} className="narrow-form">
           <label>
             Marque
             <input
@@ -156,17 +160,18 @@ export default function CampaignsPage() {
         </form>
       </section>
 
+      {busy && <p role="status">Chargement des campagnes…</p>}
       {message && <p role="status">{message}</p>}
-      {error && <p role="alert" style={{ color: "var(--err)" }}>{error}</p>}
+      {error && <><p role="alert">{error}</p><button type="button" onClick={() => void loadCampaigns()}>Réessayer</button></>}
 
       <section>
         <h2>Campagnes enregistrées</h2>
-        {campaigns.length === 0 ? (
-          <p style={{ color: "var(--muted)" }}>Aucune campagne chargée.</p>
-        ) : (
-          <ul style={{ display: "grid", gap: 16, padding: 0, listStyle: "none" }}>
+        {loaded && !busy && !error && campaigns.length === 0 ? (
+          <p className="empty-state">Aucune campagne chargée.</p>
+        ) : !error && campaigns.length > 0 ? (
+          <ul className="record-list">
             {campaigns.map((campaign) => (
-              <li key={campaign.id} style={{ border: "1px solid var(--line)", borderRadius: 8, padding: 16 }}>
+              <li key={campaign.id} className="card">
                 <strong>{campaign.brandName}</strong>
                 <p>Duel : {campaign.duelId}</p>
                 <p>
@@ -192,7 +197,7 @@ export default function CampaignsPage() {
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
       </section>
     </main>
   );

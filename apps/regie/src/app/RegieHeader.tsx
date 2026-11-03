@@ -1,20 +1,28 @@
-import { cookies } from "next/headers";
-import { PSEUDO_COOKIE } from "../lib/session";
+"use client";
+
+import { usePathname } from "next/navigation";
 import LogoutButton from "./LogoutButton";
 
-export default async function RegieHeader() {
-  const store = await cookies();
-  const pseudo = store.get(PSEUDO_COOKIE)?.value;
+const links = [
+  ["/", "Accueil"], ["/batailles", "Grands directs"], ["/duels", "Duels"],
+  ["/medias", "Médias"], ["/campagnes", "Campagnes"],
+] as const;
+
+export default function RegieHeader({ pseudo }: { pseudo?: string }) {
+  const pathname = usePathname();
   if (!pseudo) return null;
-  return <header>
-    <strong>{decodeURIComponent(pseudo)}</strong>
-    <nav>
-      <a href="/">Accueil</a>
-      <a href="/batailles">Batailles</a>
-      <a href="/campagnes">Campagnes</a>
-      <a href="/medias">Médias</a>
-      <a href="/duels">Duels</a>
-    </nav>
-    <LogoutButton />
-  </header>;
+  const navigation = links.map(([href, label]) => (
+    <a key={href} href={href} data-active={pathname === href}>{label}</a>
+  ));
+  return <>
+    <aside className="sidebar">
+      <div className="brand">ARÈNE <span>· Régie</span></div>
+      <nav>{navigation}</nav>
+      <div className="sidebar-footer"><strong>{pseudo}</strong><LogoutButton /></div>
+    </aside>
+    <details className="mobile-menu">
+      <summary>ARÈNE · Régie</summary>
+      <nav>{navigation}<strong>{pseudo}</strong><LogoutButton /></nav>
+    </details>
+  </>;
 }

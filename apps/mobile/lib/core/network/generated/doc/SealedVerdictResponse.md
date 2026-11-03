@@ -14,6 +14,9 @@ Name | Type | Description | Notes
 **status** | **String** |  | 
 **revealAt** | **String** |  | 
 **sealed_** | [**SealedPayloadResponse**](SealedPayloadResponse.md) |  | 
+**duel** | [**DuelVerdictDetailsResponse**](DuelVerdictDetailsResponse.md) |  | [optional] 
+**myVoteCandidateId** | **String** |  | [optional] 
+**isDecisiveVoter** | **bool** |  | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

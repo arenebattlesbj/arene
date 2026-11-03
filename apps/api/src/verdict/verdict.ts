@@ -14,6 +14,53 @@ export interface PublicVerdictResult extends PublicVerdictInput {
   decisiveVoterIds: string[];
 }
 
+export interface EncryptedVerdictParts {
+  publicKey: Buffer;
+  publicPayload: { nonce: Buffer; ciphertext: Buffer; authTag: Buffer };
+  effectsKey: Buffer;
+  encryptedEffects: { nonce: Buffer; ciphertext: Buffer; authTag: Buffer };
+}
+
+export function isDecisiveVote(
+  result: {
+    candidateAId?: string;
+    candidateBId?: string;
+    winnerId: VerdictWinner;
+    votesA: number;
+    votesB: number;
+  },
+  voteCandidateId: string | null,
+): boolean {
+  if (!voteCandidateId || result.winnerId === null) return false;
+  if (Math.abs(result.votesA - result.votesB) !== 1) return false;
+  return voteCandidateId === result.winnerId;
+}
+
+export async function processIndependently<T>(
+  items: readonly T[],
+  processItem: (item: T) => Promise<void>,
+  onError: (item: T, error: unknown) => void,
+): Promise<void> {
+  for (const item of items) {
+    try {
+      await processItem(item);
+    } catch (error) {
+      onError(item, error);
+    }
+  }
+}
+
+export function encryptVerdictParts(publicValue: unknown, effects: unknown): EncryptedVerdictParts {
+  const publicKey = randomBytes(32);
+  const effectsKey = randomBytes(32);
+  return {
+    publicKey,
+    publicPayload: encryptVerdict(publicValue, publicKey),
+    effectsKey,
+    encryptedEffects: encryptVerdict(effects, effectsKey),
+  };
+}
+
 export function calculatePublicVerdict(
   input: PublicVerdictInput,
   votes: readonly { voterId: string; candidateId: string }[],
@@ -40,11 +87,9 @@ export function calculatePublicVerdict(
       : input.votesA > input.votesB
         ? input.candidateAId
         : input.candidateBId;
-  const winningVotes = votes.filter((vote) => vote.candidateId === winnerId);
-  const decisiveVoterIds =
-    winnerId === null || Math.abs(input.votesA - input.votesB) > 1
-      ? []
-      : [...new Set(winningVotes.map((vote) => vote.voterId))].sort();
+  const decisiveVoterIds = [...new Set(votes
+    .filter((vote) => isDecisiveVote({ ...input, winnerId }, vote.candidateId))
+    .map((vote) => vote.voterId))].sort();
   return { ...input, winnerId, decisiveVoterIds };
 }
 

@@ -105,6 +105,11 @@ export interface OfficialDuelSnapshot {
   predictions: Array<{ userId: string; candidateId: string }>;
 }
 
+export interface DuelVerdictCursor {
+  verdictAt: Date;
+  id: string;
+}
+
 @Injectable()
 export class DuelsRepository {
   private readonly pool: Pool;
@@ -172,6 +177,48 @@ export class DuelsRepository {
       [viewerId, id, excludedCreatorIds],
     );
     return result.rows[0] ? toDuelRecord(result.rows[0]) : null;
+  }
+
+  async findForVerdict(
+    id: string,
+    viewerId: string,
+    excludedCreatorIds: string[],
+    now: Date,
+  ): Promise<DuelRecord | null> {
+    const result = await this.pool.query<DuelRow>(
+      `${DUEL_SELECT}
+       where d.id = $2 and d.status in ('published', 'completed')
+         and d.opens_at <= $4::timestamptz
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($3::uuid[])
+         )`,
+      [viewerId, id, excludedCreatorIds, now],
+    );
+    return result.rows[0] ? toDuelRecord(result.rows[0]) : null;
+  }
+
+  async verdictsForDay(
+    activityDay: string,
+    cursor: DuelVerdictCursor | null,
+    limit: number,
+    viewerId: string,
+    excludedCreatorIds: string[],
+    now: Date,
+  ): Promise<DuelRecord[]> {
+    const result = await this.pool.query<DuelRow>(
+      `${DUEL_SELECT}
+       where d.status in ('published', 'completed')
+         and d.opens_at <= $7::timestamptz
+         and (d.verdict_at at time zone 'Africa/Porto-Novo')::date = $2::date
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($6::uuid[])
+         )
+         and ($3::timestamptz is null or (d.verdict_at, d.id) > ($3::timestamptz, $4::uuid))
+       order by d.verdict_at, d.id
+       limit $5`,
+      [viewerId, activityDay, cursor?.verdictAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds, now],
+    );
+    return result.rows.map(toDuelRecord);
   }
 
   async page(

@@ -195,6 +195,7 @@ Class | Method | HTTP request | Description
 [*StoriesApi*](doc/StoriesApi.md) | [**storiesControllerWithdrawComment**](doc/StoriesApi.md#storiescontrollerwithdrawcomment) | **DELETE** /stories/comments/{id} | 
 [*VerdictsApi*](doc/VerdictsApi.md) | [**verdictControllerGet**](doc/VerdictsApi.md#verdictcontrollerget) | **GET** /verdicts/{id} | 
 [*VerdictsApi*](doc/VerdictsApi.md) | [**verdictControllerGetBySource**](doc/VerdictsApi.md#verdictcontrollergetbysource) | **GET** /verdicts/source/{sourceType}/{sourceId} | 
+[*VerdictsApi*](doc/VerdictsApi.md) | [**verdictControllerGetToday**](doc/VerdictsApi.md#verdictcontrollergettoday) | **GET** /verdicts/today | 
 [*VerdictsApi*](doc/VerdictsApi.md) | [**verdictControllerTriggerBattleTruth**](doc/VerdictsApi.md#verdictcontrollertriggerbattletruth) | **POST** /verdicts/battles/{battleId}/truth | 
 
 
@@ -206,6 +207,7 @@ Class | Method | HTTP request | Description
  - [BATTLECONFIGURED](doc/BATTLECONFIGURED.md)
  - [BATTLEENDED](doc/BATTLEENDED.md)
  - [BATTLESTATUSCHANGED](doc/BATTLESTATUSCHANGED.md)
+ - [BattleResultResponse](doc/BattleResultResponse.md)
  - [BattleTruthResponse](doc/BattleTruthResponse.md)
  - [BattleVideoTokenResponse](doc/BattleVideoTokenResponse.md)
  - [BlockResponse](doc/BlockResponse.md)
@@ -230,7 +232,10 @@ Class | Method | HTTP request | Description
  - [CreatorVerificationRequestResponse](doc/CreatorVerificationRequestResponse.md)
  - [CreatorVerificationStateResponse](doc/CreatorVerificationStateResponse.md)
  - [DeleteAccountDto](doc/DeleteAccountDto.md)
+ - [DuelCandidateResponse](doc/DuelCandidateResponse.md)
  - [DuelPageResponse](doc/DuelPageResponse.md)
+ - [DuelResultResponse](doc/DuelResultResponse.md)
+ - [DuelVerdictDetailsResponse](doc/DuelVerdictDetailsResponse.md)
  - [DuelsControllerPronostic201Response](doc/DuelsControllerPronostic201Response.md)
  - [EmailChangeDto](doc/EmailChangeDto.md)
  - [FeedItemResponse](doc/FeedItemResponse.md)
@@ -302,6 +307,7 @@ Class | Method | HTTP request | Description
  - [ResetPasswordDto](doc/ResetPasswordDto.md)
  - [RestoreAccountDto](doc/RestoreAccountDto.md)
  - [RevealedVerdictResponse](doc/RevealedVerdictResponse.md)
+ - [RevealedVerdictResponseResult](doc/RevealedVerdictResponseResult.md)
  - [RoundResultResponse](doc/RoundResultResponse.md)
  - [RuleViolationError](doc/RuleViolationError.md)
  - [STREAMCUT](doc/STREAMCUT.md)
@@ -322,6 +328,8 @@ Class | Method | HTTP request | Description
  - [StoryResponse](doc/StoryResponse.md)
  - [TitleCatalogItemResponse](doc/TitleCatalogItemResponse.md)
  - [TitleCatalogResponse](doc/TitleCatalogResponse.md)
+ - [TodayVerdictItemResponse](doc/TodayVerdictItemResponse.md)
+ - [TodayVerdictsResponse](doc/TodayVerdictsResponse.md)
  - [TwoFactorDto](doc/TwoFactorDto.md)
  - [UpdateProfileDto](doc/UpdateProfileDto.md)
  - [UpdateSponsorCampaignDto](doc/UpdateSponsorCampaignDto.md)

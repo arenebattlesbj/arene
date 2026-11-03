@@ -4,8 +4,10 @@
 
 // ignore_for_file: unused_element
 import 'package:arene_api_client/src/model/sealed_payload_response.dart';
+import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response.dart';
 import 'package:arene_api_client/src/model/sealed_verdict_response.dart';
+import 'package:arene_api_client/src/model/revealed_verdict_response_result.dart';
 import 'package:copy_with_extension/copy_with_extension.dart';
 import 'package:json_annotation/json_annotation.dart';
 
@@ -34,6 +36,12 @@ class VerdictControllerGetBySource200Response {
     required  this.revealAt,
 
     required  this.sealed_,
+
+     this.duel,
+
+     this.myVoteCandidateId,
+
+     this.isDecisiveVoter,
 
     required  this.revealedAt,
 
@@ -116,6 +124,42 @@ class VerdictControllerGetBySource200Response {
 
   @JsonKey(
     
+    name: r'duel',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final DuelVerdictDetailsResponse? duel;
+
+
+
+  @JsonKey(
+    
+    name: r'myVoteCandidateId',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final String? myVoteCandidateId;
+
+
+
+  @JsonKey(
+    
+    name: r'isDecisiveVoter',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? isDecisiveVoter;
+
+
+
+  @JsonKey(
+    
     name: r'revealedAt',
     required: true,
     includeIfNull: false,
@@ -146,7 +190,7 @@ class VerdictControllerGetBySource200Response {
   )
 
 
-  final Map<String, Object> result;
+  final RevealedVerdictResponseResult result;
 
 
 
@@ -160,6 +204,9 @@ class VerdictControllerGetBySource200Response {
       other.status == status &&
       other.revealAt == revealAt &&
       other.sealed_ == sealed_ &&
+      other.duel == duel &&
+      other.myVoteCandidateId == myVoteCandidateId &&
+      other.isDecisiveVoter == isDecisiveVoter &&
       other.revealedAt == revealedAt &&
       other.key == key &&
       other.result == result;
@@ -172,6 +219,9 @@ class VerdictControllerGetBySource200Response {
         status.hashCode +
         revealAt.hashCode +
         sealed_.hashCode +
+        duel.hashCode +
+        (myVoteCandidateId == null ? 0 : myVoteCandidateId.hashCode) +
+        isDecisiveVoter.hashCode +
         revealedAt.hashCode +
         key.hashCode +
         result.hashCode;

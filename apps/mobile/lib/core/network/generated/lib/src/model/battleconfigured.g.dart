@@ -25,13 +25,17 @@ abstract class _$BATTLECONFIGUREDCWProxy {
 
   BATTLECONFIGURED creatorACampName(String creatorACampName);
 
-  BATTLECONFIGURED creatorACampColorId(String creatorACampColorId);
+  BATTLECONFIGURED creatorACampColorId(
+    BATTLECONFIGUREDCreatorACampColorIdEnum creatorACampColorId,
+  );
 
   BATTLECONFIGURED creatorBName(String creatorBName);
 
   BATTLECONFIGURED creatorBCampName(String creatorBCampName);
 
-  BATTLECONFIGURED creatorBCampColorId(String creatorBCampColorId);
+  BATTLECONFIGURED creatorBCampColorId(
+    BATTLECONFIGUREDCreatorBCampColorIdEnum creatorBCampColorId,
+  );
 
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `BATTLECONFIGURED(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
@@ -49,10 +53,10 @@ abstract class _$BATTLECONFIGUREDCWProxy {
     int juryWeightPercent,
     String creatorAName,
     String creatorACampName,
-    String creatorACampColorId,
+    BATTLECONFIGUREDCreatorACampColorIdEnum creatorACampColorId,
     String creatorBName,
     String creatorBCampName,
-    String creatorBCampColorId,
+    BATTLECONFIGUREDCreatorBCampColorIdEnum creatorBCampColorId,
   });
 }
 
@@ -95,8 +99,9 @@ class _$BATTLECONFIGUREDCWProxyImpl implements _$BATTLECONFIGUREDCWProxy {
       this(creatorACampName: creatorACampName);
 
   @override
-  BATTLECONFIGURED creatorACampColorId(String creatorACampColorId) =>
-      this(creatorACampColorId: creatorACampColorId);
+  BATTLECONFIGURED creatorACampColorId(
+    BATTLECONFIGUREDCreatorACampColorIdEnum creatorACampColorId,
+  ) => this(creatorACampColorId: creatorACampColorId);
 
   @override
   BATTLECONFIGURED creatorBName(String creatorBName) =>
@@ -107,8 +112,9 @@ class _$BATTLECONFIGUREDCWProxyImpl implements _$BATTLECONFIGUREDCWProxy {
       this(creatorBCampName: creatorBCampName);
 
   @override
-  BATTLECONFIGURED creatorBCampColorId(String creatorBCampColorId) =>
-      this(creatorBCampColorId: creatorBCampColorId);
+  BATTLECONFIGURED creatorBCampColorId(
+    BATTLECONFIGUREDCreatorBCampColorIdEnum creatorBCampColorId,
+  ) => this(creatorBCampColorId: creatorBCampColorId);
 
   @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `BATTLECONFIGURED(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
@@ -172,7 +178,7 @@ class _$BATTLECONFIGUREDCWProxyImpl implements _$BATTLECONFIGUREDCWProxy {
       creatorACampColorId: creatorACampColorId == const $CopyWithPlaceholder()
           ? _value.creatorACampColorId
           // ignore: cast_nullable_to_non_nullable
-          : creatorACampColorId as String,
+          : creatorACampColorId as BATTLECONFIGUREDCreatorACampColorIdEnum,
       creatorBName: creatorBName == const $CopyWithPlaceholder()
           ? _value.creatorBName
           // ignore: cast_nullable_to_non_nullable
@@ -184,7 +190,7 @@ class _$BATTLECONFIGUREDCWProxyImpl implements _$BATTLECONFIGUREDCWProxy {
       creatorBCampColorId: creatorBCampColorId == const $CopyWithPlaceholder()
           ? _value.creatorBCampColorId
           // ignore: cast_nullable_to_non_nullable
-          : creatorBCampColorId as String,
+          : creatorBCampColorId as BATTLECONFIGUREDCreatorBCampColorIdEnum,
     );
   }
 }
@@ -241,13 +247,13 @@ BATTLECONFIGURED _$BATTLECONFIGUREDFromJson(
     creatorACampName: $checkedConvert('creatorACampName', (v) => v as String),
     creatorACampColorId: $checkedConvert(
       'creatorACampColorId',
-      (v) => v as String,
+      (v) => $enumDecode(_$BATTLECONFIGUREDCreatorACampColorIdEnumEnumMap, v),
     ),
     creatorBName: $checkedConvert('creatorBName', (v) => v as String),
     creatorBCampName: $checkedConvert('creatorBCampName', (v) => v as String),
     creatorBCampColorId: $checkedConvert(
       'creatorBCampColorId',
-      (v) => v as String,
+      (v) => $enumDecode(_$BATTLECONFIGUREDCreatorBCampColorIdEnumEnumMap, v),
     ),
   );
   return val;
@@ -264,12 +270,38 @@ Map<String, dynamic> _$BATTLECONFIGUREDToJson(BATTLECONFIGURED instance) =>
       'juryWeightPercent': instance.juryWeightPercent,
       'creatorAName': instance.creatorAName,
       'creatorACampName': instance.creatorACampName,
-      'creatorACampColorId': instance.creatorACampColorId,
+      'creatorACampColorId':
+          _$BATTLECONFIGUREDCreatorACampColorIdEnumEnumMap[instance
+              .creatorACampColorId]!,
       'creatorBName': instance.creatorBName,
       'creatorBCampName': instance.creatorBCampName,
-      'creatorBCampColorId': instance.creatorBCampColorId,
+      'creatorBCampColorId':
+          _$BATTLECONFIGUREDCreatorBCampColorIdEnumEnumMap[instance
+              .creatorBCampColorId]!,
     };
 
 const _$BATTLECONFIGUREDTypeEnumEnumMap = {
   BATTLECONFIGUREDTypeEnum.BATTLE_CONFIGURED: 'BATTLE_CONFIGURED',
+};
+
+const _$BATTLECONFIGUREDCreatorACampColorIdEnumEnumMap = {
+  BATTLECONFIGUREDCreatorACampColorIdEnum.lagoon: 'lagoon',
+  BATTLECONFIGUREDCreatorACampColorIdEnum.electricBlue: 'electric_blue',
+  BATTLECONFIGUREDCreatorACampColorIdEnum.jade: 'jade',
+  BATTLECONFIGUREDCreatorACampColorIdEnum.violet: 'violet',
+  BATTLECONFIGUREDCreatorACampColorIdEnum.rose: 'rose',
+  BATTLECONFIGUREDCreatorACampColorIdEnum.coral: 'coral',
+  BATTLECONFIGUREDCreatorACampColorIdEnum.turquoise: 'turquoise',
+  BATTLECONFIGUREDCreatorACampColorIdEnum.citron: 'citron',
+};
+
+const _$BATTLECONFIGUREDCreatorBCampColorIdEnumEnumMap = {
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.lagoon: 'lagoon',
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.electricBlue: 'electric_blue',
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.jade: 'jade',
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.violet: 'violet',
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.rose: 'rose',
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.coral: 'coral',
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.turquoise: 'turquoise',
+  BATTLECONFIGUREDCreatorBCampColorIdEnum.citron: 'citron',
 };

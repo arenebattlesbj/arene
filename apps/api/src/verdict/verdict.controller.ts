@@ -1,4 +1,16 @@
-import { Controller, Get, HttpCode, Param, ParseEnumPipe, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
+import {
+  Controller,
+  DefaultValuePipe,
+  Get,
+  HttpCode,
+  Param,
+  ParseEnumPipe,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -7,12 +19,15 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
-  ApiProperty,
   getSchemaPath,
 } from "@nestjs/swagger";
-import { AuthGuard, RegieAccess } from "../auth/auth.guards.ts";
+import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
+import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { VerdictService } from "./verdict.service.ts";
 
 const VERDICT_SOURCE_TYPES = { duel: "duel", battle: "battle" } as const;
@@ -24,6 +39,48 @@ class SealedPayloadResponse {
   @ApiProperty() authTag!: string;
 }
 
+class DuelCandidateResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: ["A", "B"] }) camp!: "A" | "B";
+  @ApiProperty() campName!: string;
+  @ApiProperty() campColorId!: string;
+  @ApiProperty({ type: String, nullable: true }) profilePictureUrl!: string | null;
+  @ApiProperty({ type: "object", nullable: true, additionalProperties: true }) media!: Record<string, unknown> | null;
+}
+
+class DuelVerdictDetailsResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() question!: string;
+  @ApiProperty() category!: string;
+  @ApiProperty() verdictAt!: string;
+  @ApiProperty({ type: DuelCandidateResponse, isArray: true }) candidates!: DuelCandidateResponse[];
+}
+
+class DuelResultResponse {
+  @ApiProperty({ enum: ["duel"] }) sourceType!: "duel";
+  @ApiProperty() sourceId!: string;
+  @ApiProperty() decidedAt!: string;
+  @ApiProperty() candidateAId!: string;
+  @ApiProperty() candidateBId!: string;
+  @ApiProperty({ type: String, nullable: true }) winnerId!: string | null;
+  @ApiProperty() votesA!: number;
+  @ApiProperty() votesB!: number;
+}
+
+class BattleResultResponse {
+  @ApiProperty({ enum: ["battle"] }) sourceType!: "battle";
+  @ApiProperty() sourceId!: string;
+  @ApiProperty() decidedAt!: string;
+  @ApiProperty() winnerId!: string;
+  @ApiProperty({ enum: ["A", "B"] }) winnerSide!: "A" | "B";
+  @ApiProperty() pointsA!: number;
+  @ApiProperty() pointsB!: number;
+  @ApiProperty() votesA!: number;
+  @ApiProperty() votesB!: number;
+  @ApiProperty() specialEvent!: boolean;
+}
+
 class SealedVerdictResponse {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: Object.values(VERDICT_SOURCE_TYPES) }) sourceType!: VerdictSourceType;
@@ -31,6 +88,9 @@ class SealedVerdictResponse {
   @ApiProperty({ enum: ["sealed"] }) status!: "sealed";
   @ApiProperty() revealAt!: string;
   @ApiProperty({ type: SealedPayloadResponse }) sealed!: SealedPayloadResponse;
+  @ApiPropertyOptional({ type: DuelVerdictDetailsResponse }) duel?: DuelVerdictDetailsResponse;
+  @ApiPropertyOptional({ type: String, nullable: true }) myVoteCandidateId?: string | null;
+  @ApiPropertyOptional() isDecisiveVoter?: boolean;
 }
 
 class RevealedVerdictResponse {
@@ -41,7 +101,42 @@ class RevealedVerdictResponse {
   @ApiProperty() revealAt!: string;
   @ApiProperty() revealedAt!: string;
   @ApiProperty() key!: string;
-  @ApiProperty({ type: "object", additionalProperties: true }) result!: Record<string, unknown>;
+  @ApiProperty({
+    oneOf: [
+      { $ref: getSchemaPath(DuelResultResponse) },
+      { $ref: getSchemaPath(BattleResultResponse) },
+    ],
+  })
+  result!: DuelResultResponse | BattleResultResponse;
+  @ApiPropertyOptional({ type: DuelVerdictDetailsResponse }) duel?: DuelVerdictDetailsResponse;
+  @ApiPropertyOptional({ type: String, nullable: true }) myVoteCandidateId?: string | null;
+  @ApiPropertyOptional() isDecisiveVoter?: boolean;
+}
+
+class TodayVerdictItemResponse {
+  @ApiProperty({ type: String, nullable: true }) id!: string | null;
+  @ApiProperty({ enum: ["duel"] }) sourceType!: "duel";
+  @ApiProperty() sourceId!: string;
+  @ApiProperty({ enum: ["pending", "sealed", "revealed"] }) status!: "pending" | "sealed" | "revealed";
+  @ApiProperty() revealAt!: string;
+  @ApiProperty({ type: DuelVerdictDetailsResponse }) duel!: DuelVerdictDetailsResponse;
+  @ApiPropertyOptional({ type: SealedPayloadResponse }) sealed?: SealedPayloadResponse;
+  @ApiPropertyOptional() revealedAt?: string;
+  @ApiPropertyOptional() key?: string;
+  @ApiPropertyOptional({
+    oneOf: [
+      { $ref: getSchemaPath(DuelResultResponse) },
+      { $ref: getSchemaPath(BattleResultResponse) },
+    ],
+  })
+  result?: DuelResultResponse | BattleResultResponse;
+  @ApiProperty({ type: String, nullable: true }) myVoteCandidateId!: string | null;
+  @ApiProperty() isDecisiveVoter!: boolean;
+}
+
+class TodayVerdictsResponse {
+  @ApiProperty({ type: TodayVerdictItemResponse, isArray: true }) items!: TodayVerdictItemResponse[];
+  @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
 }
 
 class BattleTruthResponse {
@@ -51,7 +146,18 @@ class BattleTruthResponse {
 @ApiTags("Verdicts")
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
-@ApiExtraModels(SealedPayloadResponse, SealedVerdictResponse, RevealedVerdictResponse, BattleTruthResponse)
+@ApiExtraModels(
+  SealedPayloadResponse,
+  DuelCandidateResponse,
+  DuelVerdictDetailsResponse,
+  DuelResultResponse,
+  BattleResultResponse,
+  SealedVerdictResponse,
+  RevealedVerdictResponse,
+  TodayVerdictItemResponse,
+  TodayVerdictsResponse,
+  BattleTruthResponse,
+)
 @Controller("verdicts")
 export class VerdictController {
   private readonly verdicts: VerdictService;
@@ -77,8 +183,23 @@ export class VerdictController {
   getBySource(
     @Param("sourceType", new ParseEnumPipe(VERDICT_SOURCE_TYPES)) sourceType: VerdictSourceType,
     @Param("sourceId", ParseUUIDPipe) sourceId: string,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
   ) {
-    return this.verdicts.getVerdictBySource(sourceType, sourceId);
+    return this.verdicts.getVerdictBySource(sourceType, sourceId, identity.userId);
+  }
+
+  @Get("today")
+  @ApiQuery({ name: "cursor", required: false, description: "Curseur opaque de la page précédente." })
+  @ApiQuery({ name: "limit", required: false, type: Number, description: "Taille de page (1 à 50)." })
+  @ApiOkResponse({ type: TodayVerdictsResponse, description: "Verdicts des duels du jour béninois, y compris ceux en attente." })
+  @ApiBadRequestResponse({ description: "Curseur ou taille de page invalide." })
+  @ApiUnauthorizedResponse({ description: "Authentification requise." })
+  getToday(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Query("cursor") cursor?: string,
+    @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit = 20,
+  ) {
+    return this.verdicts.getToday(identity.userId, cursor, limit);
   }
 
   @Post("battles/:battleId/truth")
@@ -105,7 +226,7 @@ export class VerdictController {
   @ApiBadRequestResponse({ description: "Identifiant de verdict invalide." })
   @ApiUnauthorizedResponse({ description: "Authentification requise." })
   @ApiNotFoundResponse({ description: "Verdict introuvable." })
-  get(@Param("id", ParseUUIDPipe) id: string) {
-    return this.verdicts.getVerdict(id);
+  get(@Param("id", ParseUUIDPipe) id: string, @CurrentIdentity() identity: AuthenticatedIdentity) {
+    return this.verdicts.getVerdict(id, identity.userId);
   }
 }

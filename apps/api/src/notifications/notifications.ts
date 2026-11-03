@@ -13,7 +13,14 @@ export const NOTIFICATION_CATEGORIES = [
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
-export type NotificationRouteType = "duel" | "profile" | "post" | "challenge" | "battle" | "moderation";
+export type NotificationRouteType =
+  | "duel"
+  | "profile"
+  | "post"
+  | "challenge"
+  | "battle"
+  | "moderation"
+  | "ceremony";
 
 export interface NotificationInput {
   recipientId: string;
@@ -36,7 +43,7 @@ export function isNotificationCategory(value: string): value is NotificationCate
 }
 
 export function isNotificationRouteType(value: string): value is NotificationRouteType {
-  return ["duel", "profile", "post", "challenge", "battle", "moderation"].includes(value);
+  return ["duel", "profile", "post", "challenge", "battle", "moderation", "ceremony"].includes(value);
 }
 
 export function hashPushToken(token: string): string {

@@ -263,7 +263,7 @@ class OfficialEvent {
   )
 
 
-  final String creatorACampColorId;
+  final OfficialEventCreatorACampColorIdEnum creatorACampColorId;
 
 
 
@@ -299,7 +299,7 @@ class OfficialEvent {
   )
 
 
-  final String creatorBCampColorId;
+  final OfficialEventCreatorBCampColorIdEnum creatorBCampColorId;
 
 
 
@@ -939,6 +939,60 @@ VERDICT_SEALED(r'VERDICT_SEALED'),
 VERDICT_REVEALED(r'VERDICT_REVEALED');
 
 const OfficialEventTypeEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+
+enum OfficialEventCreatorACampColorIdEnum {
+@JsonValue(r'lagoon')
+lagoon(r'lagoon'),
+@JsonValue(r'electric_blue')
+electricBlue(r'electric_blue'),
+@JsonValue(r'jade')
+jade(r'jade'),
+@JsonValue(r'violet')
+violet(r'violet'),
+@JsonValue(r'rose')
+rose(r'rose'),
+@JsonValue(r'coral')
+coral(r'coral'),
+@JsonValue(r'turquoise')
+turquoise(r'turquoise'),
+@JsonValue(r'citron')
+citron(r'citron');
+
+const OfficialEventCreatorACampColorIdEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+
+enum OfficialEventCreatorBCampColorIdEnum {
+@JsonValue(r'lagoon')
+lagoon(r'lagoon'),
+@JsonValue(r'electric_blue')
+electricBlue(r'electric_blue'),
+@JsonValue(r'jade')
+jade(r'jade'),
+@JsonValue(r'violet')
+violet(r'violet'),
+@JsonValue(r'rose')
+rose(r'rose'),
+@JsonValue(r'coral')
+coral(r'coral'),
+@JsonValue(r'turquoise')
+turquoise(r'turquoise'),
+@JsonValue(r'citron')
+citron(r'citron');
+
+const OfficialEventCreatorBCampColorIdEnum(this.value);
 
 final String value;
 

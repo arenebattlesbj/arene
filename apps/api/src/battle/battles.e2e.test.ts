@@ -19,10 +19,12 @@ import { DuelsRepository } from "../duels/duels.repository.ts";
 import { DuelsService } from "../duels/duels.service.ts";
 import { GloryService } from "../glory/glory.service.ts";
 import { MediaRepository } from "../media/media.repository.ts";
+import { InMemoryMediaStorage, MEDIA_STORAGE } from "../media/media.storage.ts";
 import { SeasonsService } from "../seasons/seasons.service.ts";
 import { VerdictRepository } from "../verdict/verdict.repository.ts";
 import { VerdictService } from "../verdict/verdict.service.ts";
 import { NotificationsService } from "../notifications/push-sender.ts";
+import { decryptVerdict, encryptVerdict } from "../verdict/verdict.ts";
 import * as rules from "./rules.ts";
 
 // Bout en bout contre un vrai PostgreSQL, dans un schéma jetable. Exemple :
@@ -774,7 +776,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
       [id],
     );
     assert.deepEqual(officialResult.rows[0], { winner_side: "A", points_a: 4, points_b: 0 });
-    const returnedVerdict = await verdictService.getVerdictBySource("battle", id);
+    const returnedVerdict = await verdictService.getVerdictBySource("battle", id, creatorAId);
     assert.equal(returnedVerdict.status, "revealed");
     assert.equal((returnedVerdict as { result: { winnerId: string } }).result.winnerId, creatorAId);
     const resynchronized = await fetch(`${url}/verdicts/source/battle/${id}`, {
@@ -796,7 +798,15 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     const closesAt = new Date("2026-11-01T19:55:00Z");
     const verdictAt = new Date("2026-11-01T20:00:00Z");
     clock = closesAt.getTime() - 1;
-    const subscriptionEvents: Array<{ type: string; seq: number; key?: string; resultJson?: string }> = [];
+    const subscriptionEvents: Array<{
+      type: string;
+      seq: number;
+      key?: string;
+      resultJson?: string;
+      nonce?: string;
+      ciphertext?: string;
+      authTag?: string;
+    }> = [];
     const subscription = verdictService.broadcasts.subscribe((event) => subscriptionEvents.push(event));
 
     try {
@@ -826,6 +836,12 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
         );
         const approved = await app.get(MediaRepository).moderate(id, true, null, ownerId);
         assert.equal(approved?.status, "ready");
+        const storage = app.get(MEDIA_STORAGE);
+        if (!(storage instanceof InMemoryMediaStorage)) {
+          throw new Error("Le test E2E exige le stockage média mémoire.");
+        }
+        storage.seed(`processed/${id}/image`, { sizeBytes: 1, contentType: "image/jpeg" });
+        storage.seed(`processed/${id}/preview`, { sizeBytes: 1, contentType: "image/jpeg" });
         return id;
       }
 
@@ -868,6 +884,31 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
         [duelId, voterIds[2], creatorBId],
       );
 
+      const todayResponse = await fetch(`${url}/verdicts/today`, {
+        headers: { authorization: `Bearer ${TOKEN}` },
+      });
+      assert.equal(todayResponse.status, 200);
+      const todayPending = (await todayResponse.json()) as {
+        items: Array<{ sourceId: string; status: string; result?: unknown; duel: { candidates: unknown[] } }>;
+        nextCursor: string | null;
+      };
+      assert.equal(todayPending.items.length, 1);
+      assert.equal(todayPending.items[0]?.sourceId, duelId);
+      assert.equal(todayPending.items[0]?.status, "pending");
+      assert.equal("result" in (todayPending.items[0] ?? {}), false);
+      assert.equal(todayPending.items[0]?.duel.candidates.length, 2);
+      assert.equal(todayPending.nextCursor, null);
+      const blockedViewerId = await createUser("verdict-blocked-viewer");
+      await db.query(
+        "insert into blocks (blocker_id, blocked_id) values ($1, $2)",
+        [blockedViewerId, creatorAId],
+      );
+      assert.deepEqual((await verdictService.getToday(blockedViewerId)).items, []);
+      await assert.rejects(
+        verdictService.getVerdictBySource("duel", duelId, blockedViewerId),
+        NotFoundException,
+      );
+
       await verdictService.processDue();
       assert.deepEqual(subscriptionEvents, []);
 
@@ -875,14 +916,21 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
       await verdictService.processDue();
       assert.deepEqual(subscriptionEvents.map(({ type, seq }) => [type, seq]), [["VERDICT_SEALED", 1]]);
       assert.equal("key" in subscriptionEvents[0]!, false);
+      const sealedFromService = await verdictService.getVerdictBySource("duel", duelId, voterIds[0]!);
+      assert.equal(sealedFromService.status, "sealed");
       const sealedResponse = await fetch(`${url}/verdicts/source/duel/${duelId}`, {
         headers: { authorization: `Bearer ${TOKEN}` },
       });
-      assert.equal(sealedResponse.status, 200);
-      const sealed = (await sealedResponse.json()) as Record<string, unknown>;
+      const sealedBody = await sealedResponse.text();
+      assert.equal(sealedResponse.status, 200, sealedBody);
+      const sealed = JSON.parse(sealedBody) as Record<string, unknown>;
       assert.equal(sealed.status, "sealed");
       assert.equal("key" in sealed, false);
       assert.equal("result" in sealed, false);
+      const todaySealed = await verdictService.getToday(voterIds[0]!);
+      assert.equal(todaySealed.items[0]?.status, "sealed");
+      assert.equal(todaySealed.items[0]?.myVoteCandidateId, null);
+      assert.equal(todaySealed.items[0]?.isDecisiveVoter, false);
       assert.equal(
         (await db.query("select 1 from duel_official_results where duel_id = $1", [duelId])).rowCount,
         0,
@@ -903,7 +951,15 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
         app.get(CONFIG),
         app.get(NotificationsService),
       );
-      const restartedEvents: Array<{ type: string; seq: number; key?: string; resultJson?: string }> = [];
+      const restartedEvents: Array<{
+        type: string;
+        seq: number;
+        key?: string;
+        resultJson?: string;
+        nonce?: string;
+        ciphertext?: string;
+        authTag?: string;
+      }> = [];
       const restartedSubscription = restartedService.broadcasts.subscribe((event) => restartedEvents.push(event));
       await Promise.all([verdictService.processDue(), restartedService.processDue()]);
       await verdictService.processDue();
@@ -913,29 +969,241 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
         ["VERDICT_SEALED", 1],
         ["VERDICT_REVEALED", 2],
       ]);
-      const revealed = await verdictService.getVerdictBySource("duel", duelId) as {
+      const sealedEvent = allEvents.find((event) => event.type === "VERDICT_SEALED");
+      const revealedEvent = allEvents.find((event) => event.type === "VERDICT_REVEALED");
+      assert.ok(sealedEvent?.nonce && sealedEvent.ciphertext && sealedEvent.authTag);
+      assert.ok(revealedEvent?.key);
+      const publicResult = decryptVerdict(
+        {
+          nonce: Buffer.from(sealedEvent.nonce, "base64url"),
+          ciphertext: Buffer.from(sealedEvent.ciphertext, "base64url"),
+          authTag: Buffer.from(sealedEvent.authTag, "base64url"),
+        },
+        Buffer.from(revealedEvent.key, "base64url"),
+      );
+      const publicResultJson = JSON.stringify(publicResult);
+      for (const voterId of voterIds) assert.equal(publicResultJson.includes(voterId), false);
+      assert.equal(publicResultJson.includes("decisiveVoterIds"), false);
+      const revealed = await verdictService.getVerdictBySource("duel", duelId, voterIds[0]!) as {
         status: string;
         result: {
           winnerId: string;
           votesA: number;
           votesB: number;
-          decisiveVoterIds: string[];
-          effects?: unknown;
         };
+        myVoteCandidateId: string | null;
+        isDecisiveVoter: boolean;
       };
       assert.equal(revealed.status, "revealed");
-      assert.equal(revealed.result.effects, undefined);
       assert.deepEqual(
         { winnerId: revealed.result.winnerId, votesA: revealed.result.votesA, votesB: revealed.result.votesB },
         { winnerId: creatorAId, votesA: 2, votesB: 1 },
       );
-      assert.equal(revealed.result.decisiveVoterIds.length, 2);
+      assert.equal(revealed.myVoteCandidateId, creatorAId);
+      assert.equal(revealed.isDecisiveVoter, true);
+      const todayRevealed = await verdictService.getToday(voterIds[0]!);
+      assert.equal(todayRevealed.items[0]?.status, "revealed");
+      assert.equal(todayRevealed.items[0]?.myVoteCandidateId, creatorAId);
+      assert.equal(todayRevealed.items[0]?.isDecisiveVoter, true);
+      const otherViewer = await verdictService.getVerdictBySource("duel", duelId, voterIds[2]!) as {
+        myVoteCandidateId: string | null;
+        isDecisiveVoter: boolean;
+      };
+      assert.equal(otherViewer.myVoteCandidateId, creatorBId);
+      assert.equal(otherViewer.isDecisiveVoter, false);
       assert.equal(
         (await db.query("select 1 from duel_official_results where duel_id = $1", [duelId])).rowCount,
         1,
       );
+
+      await db.query(
+        "update verdicts set effects_encryption_key = $1 where source_type = 'duel' and source_id = $2",
+        [randomBytes(32), duelId],
+      );
+      const sourceAfterPrivateKeyLoss = await verdictService.getVerdictBySource("duel", duelId, voterIds[0]!);
+      assert.deepEqual(
+        {
+          status: sourceAfterPrivateKeyLoss.status,
+          winnerId: (sourceAfterPrivateKeyLoss as any).result.winnerId,
+          myVoteCandidateId: sourceAfterPrivateKeyLoss.myVoteCandidateId,
+          isDecisiveVoter: sourceAfterPrivateKeyLoss.isDecisiveVoter,
+        },
+        { status: "revealed", winnerId: creatorAId, myVoteCandidateId: creatorAId, isDecisiveVoter: true },
+      );
+      const todayAfterPrivateKeyLoss = await verdictService.getToday(voterIds[0]!);
+      assert.deepEqual(
+        {
+          status: todayAfterPrivateKeyLoss.items[0]?.status,
+          winnerId: (todayAfterPrivateKeyLoss.items[0] as any)?.result?.winnerId,
+          myVoteCandidateId: todayAfterPrivateKeyLoss.items[0]?.myVoteCandidateId,
+          isDecisiveVoter: todayAfterPrivateKeyLoss.items[0]?.isDecisiveVoter,
+        },
+        { status: "revealed", winnerId: creatorAId, myVoteCandidateId: creatorAId, isDecisiveVoter: true },
+      );
+
+      const legacyDuelId = randomUUID();
+      const legacyVerdictId = randomUUID();
+      await app.get(DuelsRepository).create({
+        id: legacyDuelId,
+        question: "Ancien verdict",
+        category: "Création",
+        opensAt: new Date("2026-11-01T19:00:00Z"),
+        closesAt,
+        verdictAt,
+        createdBy: creatorAId,
+        creatorAId,
+        creatorACampName: "Les Créateurs A",
+        creatorACampColorId: "lagoon",
+        mediaAId,
+        creatorBId,
+        creatorBCampName: "Les Créateurs B",
+        creatorBCampColorId: "electric_blue",
+        mediaBId,
+      });
+      const legacyKey = randomBytes(32);
+      const legacyPayload = {
+        result: {
+          sourceType: "duel",
+          sourceId: legacyDuelId,
+          decidedAt: verdictAt.toISOString(),
+          candidateAId: creatorAId,
+          candidateBId: creatorBId,
+          winnerId: null,
+          votesA: 0,
+          votesB: 0,
+          decisiveVoterIds: [],
+        },
+        effects: {
+          creators: [],
+          predictions: [],
+          decisiveVoterIds: [],
+          votedUserIds: [],
+        },
+      };
+      const legacySealed = encryptVerdict(legacyPayload, legacyKey);
+      await db.query(
+        `insert into verdicts (id, source_type, source_id, reveal_at, nonce, ciphertext, auth_tag)
+         values ($1, 'duel', $2, $3, $4, $5, $6)`,
+        [
+          legacyVerdictId,
+          legacyDuelId,
+          verdictAt,
+          legacySealed.nonce,
+          legacySealed.ciphertext,
+          legacySealed.authTag,
+        ],
+      );
+      await db.query(
+        "insert into verdict_keys (verdict_id, encryption_key) values ($1, $2)",
+        [legacyVerdictId, legacyKey],
+      );
+      await verdictService.processDue();
+      const legacyRevealed = await verdictService.getVerdict(legacyVerdictId, voterIds[0]!) as {
+        status: string;
+        result: Record<string, unknown>;
+      };
+      assert.equal(legacyRevealed.status, "revealed");
+      assert.equal("decisiveVoterIds" in legacyRevealed.result, false);
     } finally {
       subscription.unsubscribe();
+      clock = previousClock;
+    }
+  });
+
+  it("isole les échecs de scellement et de révélation sur VerdictService.processDue", async () => {
+    const previousClock = clock;
+    const now = new Date("2026-11-01T20:00:00Z");
+    clock = now.getTime();
+    const duelsService = app.get(DuelsService);
+    const gloryService = app.get(GloryService);
+    const duelsWithInternals = duelsService as any;
+    const gloryWithInternals = gloryService as any;
+    let originalSnapshot: any;
+    let originalRevealEffects: any;
+    try {
+      async function createUser(label: string): Promise<string> {
+        const suffix = randomUUID();
+        const result = await db.query<{ id: string }>(
+          "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+          [`${label}-${suffix}@example.test`, `${label}${suffix.slice(0, 8)}`],
+        );
+        return result.rows[0]!.id;
+      }
+      async function createMedia(ownerId: string): Promise<string> {
+        const id = randomUUID();
+        await db.query(
+          `insert into media_assets
+             (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+              source_key, variant_keys, status, delete_after)
+           values ($1, $2, $3, 'image', 'image/jpeg', 1, $4, $5, 'ready', now() + interval '1 day')`,
+          [id, ownerId, `isolation-${id}`, `originals/${id}/source`, JSON.stringify({ image: `processed/${id}/image`, preview: `processed/${id}/preview` })],
+        );
+        const storage = app.get(MEDIA_STORAGE);
+        if (!(storage instanceof InMemoryMediaStorage)) throw new Error("Le test E2E exige le stockage média mémoire.");
+        storage.seed(`processed/${id}/image`, { sizeBytes: 1, contentType: "image/jpeg" });
+        storage.seed(`processed/${id}/preview`, { sizeBytes: 1, contentType: "image/jpeg" });
+        return id;
+      }
+
+      const creatorA = await createUser("isolation-a");
+      const creatorB = await createUser("isolation-b");
+      const voter = await createUser("isolation-voter");
+      const mediaA = await createMedia(creatorA);
+      const mediaB = await createMedia(creatorB);
+      const duelIds = [randomUUID(), randomUUID(), randomUUID()];
+      for (const duelId of duelIds) {
+        await app.get(DuelsRepository).create({
+          id: duelId,
+          question: "Test d'isolation",
+          category: "Test",
+          opensAt: new Date("2026-11-01T19:00:00Z"),
+          closesAt: new Date("2026-11-01T19:55:00Z"),
+          verdictAt: now,
+          createdBy: creatorA,
+          creatorAId: creatorA,
+          creatorACampName: "Camp A",
+          creatorACampColorId: "lagoon",
+          mediaAId: mediaA,
+          creatorBId: creatorB,
+          creatorBCampName: "Camp B",
+          creatorBCampColorId: "electric_blue",
+          mediaBId: mediaB,
+        });
+        await db.query(
+          "insert into duel_votes (duel_id, voter_id, device_id, candidate_id, idempotency_key) values ($1, $2, $3, $4, $5)",
+          [duelId, voter, `isolation-${duelId}`, creatorA, `isolation-vote-${duelId}`],
+        );
+      }
+
+      originalSnapshot = duelsWithInternals.officialSnapshotInTransaction;
+      originalRevealEffects = gloryWithInternals.applyVerdictEffectsInTransaction;
+      duelsWithInternals.officialSnapshotInTransaction = async (...args: any[]) => {
+        if (args[1] === duelIds[0]) throw new Error("scellement simulé en échec");
+        return originalSnapshot.apply(duelsService, args);
+      };
+      gloryWithInternals.applyVerdictEffectsInTransaction = async (...args: any[]) => {
+        if (args[1]?.sourceId === duelIds[1]) throw new Error("révélation simulée en échec");
+        return originalRevealEffects.apply(gloryService, args);
+      };
+
+      await verdictService.processDue();
+      assert.equal((await db.query("select 1 from verdicts where source_id = $1", [duelIds[0]])).rowCount, 0);
+      assert.equal((await db.query("select status from verdicts where source_id = $1", [duelIds[1]])).rows[0]?.status, "sealed");
+      assert.equal((await db.query("select 1 from duel_official_results where duel_id = $1", [duelIds[1]])).rowCount, 0);
+      assert.equal((await db.query("select status from verdicts where source_id = $1", [duelIds[2]])).rows[0]?.status, "revealed");
+
+      duelsWithInternals.officialSnapshotInTransaction = originalSnapshot;
+      gloryWithInternals.applyVerdictEffectsInTransaction = originalRevealEffects;
+      await verdictService.processDue();
+      await verdictService.processDue();
+      for (const duelId of duelIds) {
+        assert.equal((await db.query("select 1 from duel_official_results where duel_id = $1", [duelId])).rowCount, 1);
+      }
+      assert.equal((await db.query("select count(*)::int as count from notifications where recipient_id = $1 and event_key like 'duel-verdict:%'", [voter])).rows[0]?.count, 3);
+      assert.equal((await db.query("select count(*)::int as count from (select recipient_id, event_key from notifications group by recipient_id, event_key having count(*) > 1) duplicates")).rows[0]?.count, 0);
+    } finally {
+      if (originalSnapshot) duelsWithInternals.officialSnapshotInTransaction = originalSnapshot;
+      if (originalRevealEffects) gloryWithInternals.applyVerdictEffectsInTransaction = originalRevealEffects;
       clock = previousClock;
     }
   });

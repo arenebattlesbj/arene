@@ -4,6 +4,7 @@
 
 // ignore_for_file: unused_element
 import 'package:arene_api_client/src/model/sealed_payload_response.dart';
+import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
 import 'package:copy_with_extension/copy_with_extension.dart';
 import 'package:json_annotation/json_annotation.dart';
 
@@ -32,6 +33,12 @@ class SealedVerdictResponse {
     required  this.revealAt,
 
     required  this.sealed_,
+
+     this.duel,
+
+     this.myVoteCandidateId,
+
+     this.isDecisiveVoter,
   });
 
   @JsonKey(
@@ -106,6 +113,42 @@ class SealedVerdictResponse {
 
 
 
+  @JsonKey(
+    
+    name: r'duel',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final DuelVerdictDetailsResponse? duel;
+
+
+
+  @JsonKey(
+    
+    name: r'myVoteCandidateId',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final String? myVoteCandidateId;
+
+
+
+  @JsonKey(
+    
+    name: r'isDecisiveVoter',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? isDecisiveVoter;
+
+
+
 
 
     @override
@@ -115,7 +158,10 @@ class SealedVerdictResponse {
       other.sourceId == sourceId &&
       other.status == status &&
       other.revealAt == revealAt &&
-      other.sealed_ == sealed_;
+      other.sealed_ == sealed_ &&
+      other.duel == duel &&
+      other.myVoteCandidateId == myVoteCandidateId &&
+      other.isDecisiveVoter == isDecisiveVoter;
 
     @override
     int get hashCode =>
@@ -124,7 +170,10 @@ class SealedVerdictResponse {
         sourceId.hashCode +
         status.hashCode +
         revealAt.hashCode +
-        sealed_.hashCode;
+        sealed_.hashCode +
+        duel.hashCode +
+        (myVoteCandidateId == null ? 0 : myVoteCandidateId.hashCode) +
+        isDecisiveVoter.hashCode;
 
   factory SealedVerdictResponse.fromJson(Map<String, dynamic> json) => _$SealedVerdictResponseFromJson(json);
 

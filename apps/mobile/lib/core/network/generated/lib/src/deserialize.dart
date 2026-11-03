@@ -4,6 +4,7 @@ import 'package:arene_api_client/src/model/auth_tokens_response.dart';
 import 'package:arene_api_client/src/model/battleconfigured.dart';
 import 'package:arene_api_client/src/model/battleended.dart';
 import 'package:arene_api_client/src/model/battlestatuschanged.dart';
+import 'package:arene_api_client/src/model/battle_result_response.dart';
 import 'package:arene_api_client/src/model/battle_truth_response.dart';
 import 'package:arene_api_client/src/model/battle_video_token_response.dart';
 import 'package:arene_api_client/src/model/block_response.dart';
@@ -28,7 +29,10 @@ import 'package:arene_api_client/src/model/creator_verification_dto.dart';
 import 'package:arene_api_client/src/model/creator_verification_request_response.dart';
 import 'package:arene_api_client/src/model/creator_verification_state_response.dart';
 import 'package:arene_api_client/src/model/delete_account_dto.dart';
+import 'package:arene_api_client/src/model/duel_candidate_response.dart';
 import 'package:arene_api_client/src/model/duel_page_response.dart';
+import 'package:arene_api_client/src/model/duel_result_response.dart';
+import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
 import 'package:arene_api_client/src/model/duels_controller_pronostic201_response.dart';
 import 'package:arene_api_client/src/model/email_change_dto.dart';
 import 'package:arene_api_client/src/model/feed_item_response.dart';
@@ -100,6 +104,7 @@ import 'package:arene_api_client/src/model/register_push_token_dto.dart';
 import 'package:arene_api_client/src/model/reset_password_dto.dart';
 import 'package:arene_api_client/src/model/restore_account_dto.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response.dart';
+import 'package:arene_api_client/src/model/revealed_verdict_response_result.dart';
 import 'package:arene_api_client/src/model/round_result_response.dart';
 import 'package:arene_api_client/src/model/rule_violation_error.dart';
 import 'package:arene_api_client/src/model/streamcut.dart';
@@ -120,6 +125,8 @@ import 'package:arene_api_client/src/model/story_reaction_dto.dart';
 import 'package:arene_api_client/src/model/story_response.dart';
 import 'package:arene_api_client/src/model/title_catalog_item_response.dart';
 import 'package:arene_api_client/src/model/title_catalog_response.dart';
+import 'package:arene_api_client/src/model/today_verdict_item_response.dart';
+import 'package:arene_api_client/src/model/today_verdicts_response.dart';
 import 'package:arene_api_client/src/model/two_factor_dto.dart';
 import 'package:arene_api_client/src/model/update_profile_dto.dart';
 import 'package:arene_api_client/src/model/update_sponsor_campaign_dto.dart';
@@ -167,6 +174,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return BATTLEENDED.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'BATTLESTATUSCHANGED':
           return BATTLESTATUSCHANGED.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'BattleResultResponse':
+          return BattleResultResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'BattleTruthResponse':
           return BattleTruthResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'BattleVideoTokenResponse':
@@ -215,8 +224,14 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return CreatorVerificationStateResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'DeleteAccountDto':
           return DeleteAccountDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'DuelCandidateResponse':
+          return DuelCandidateResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'DuelPageResponse':
           return DuelPageResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'DuelResultResponse':
+          return DuelResultResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'DuelVerdictDetailsResponse':
+          return DuelVerdictDetailsResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'DuelsControllerPronostic201Response':
           return DuelsControllerPronostic201Response.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'EmailChangeDto':
@@ -359,6 +374,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return RestoreAccountDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'RevealedVerdictResponse':
           return RevealedVerdictResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'RevealedVerdictResponseResult':
+          return RevealedVerdictResponseResult.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'RoundResultResponse':
           return RoundResultResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'RuleViolationError':
@@ -399,6 +416,10 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return TitleCatalogItemResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'TitleCatalogResponse':
           return TitleCatalogResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'TodayVerdictItemResponse':
+          return TodayVerdictItemResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'TodayVerdictsResponse':
+          return TodayVerdictsResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'TwoFactorDto':
           return TwoFactorDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'UpdateProfileDto':

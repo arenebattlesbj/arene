@@ -3,6 +3,8 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
+import 'package:arene_api_client/src/model/revealed_verdict_response_result.dart';
 import 'package:copy_with_extension/copy_with_extension.dart';
 import 'package:json_annotation/json_annotation.dart';
 
@@ -35,6 +37,12 @@ class RevealedVerdictResponse {
     required  this.key,
 
     required  this.result,
+
+     this.duel,
+
+     this.myVoteCandidateId,
+
+     this.isDecisiveVoter,
   });
 
   @JsonKey(
@@ -129,7 +137,43 @@ class RevealedVerdictResponse {
   )
 
 
-  final Map<String, Object> result;
+  final RevealedVerdictResponseResult result;
+
+
+
+  @JsonKey(
+    
+    name: r'duel',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final DuelVerdictDetailsResponse? duel;
+
+
+
+  @JsonKey(
+    
+    name: r'myVoteCandidateId',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final String? myVoteCandidateId;
+
+
+
+  @JsonKey(
+    
+    name: r'isDecisiveVoter',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? isDecisiveVoter;
 
 
 
@@ -144,7 +188,10 @@ class RevealedVerdictResponse {
       other.revealAt == revealAt &&
       other.revealedAt == revealedAt &&
       other.key == key &&
-      other.result == result;
+      other.result == result &&
+      other.duel == duel &&
+      other.myVoteCandidateId == myVoteCandidateId &&
+      other.isDecisiveVoter == isDecisiveVoter;
 
     @override
     int get hashCode =>
@@ -155,7 +202,10 @@ class RevealedVerdictResponse {
         revealAt.hashCode +
         revealedAt.hashCode +
         key.hashCode +
-        result.hashCode;
+        result.hashCode +
+        duel.hashCode +
+        (myVoteCandidateId == null ? 0 : myVoteCandidateId.hashCode) +
+        isDecisiveVoter.hashCode;
 
   factory RevealedVerdictResponse.fromJson(Map<String, dynamic> json) => _$RevealedVerdictResponseFromJson(json);
 

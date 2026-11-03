@@ -164,7 +164,7 @@ class BATTLECONFIGURED {
   )
 
 
-  final String creatorACampColorId;
+  final BATTLECONFIGUREDCreatorACampColorIdEnum creatorACampColorId;
 
 
 
@@ -200,7 +200,7 @@ class BATTLECONFIGURED {
   )
 
 
-  final String creatorBCampColorId;
+  final BATTLECONFIGUREDCreatorBCampColorIdEnum creatorBCampColorId;
 
 
 
@@ -254,6 +254,60 @@ enum BATTLECONFIGUREDTypeEnum {
 BATTLE_CONFIGURED(r'BATTLE_CONFIGURED');
 
 const BATTLECONFIGUREDTypeEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+
+enum BATTLECONFIGUREDCreatorACampColorIdEnum {
+@JsonValue(r'lagoon')
+lagoon(r'lagoon'),
+@JsonValue(r'electric_blue')
+electricBlue(r'electric_blue'),
+@JsonValue(r'jade')
+jade(r'jade'),
+@JsonValue(r'violet')
+violet(r'violet'),
+@JsonValue(r'rose')
+rose(r'rose'),
+@JsonValue(r'coral')
+coral(r'coral'),
+@JsonValue(r'turquoise')
+turquoise(r'turquoise'),
+@JsonValue(r'citron')
+citron(r'citron');
+
+const BATTLECONFIGUREDCreatorACampColorIdEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+
+enum BATTLECONFIGUREDCreatorBCampColorIdEnum {
+@JsonValue(r'lagoon')
+lagoon(r'lagoon'),
+@JsonValue(r'electric_blue')
+electricBlue(r'electric_blue'),
+@JsonValue(r'jade')
+jade(r'jade'),
+@JsonValue(r'violet')
+violet(r'violet'),
+@JsonValue(r'rose')
+rose(r'rose'),
+@JsonValue(r'coral')
+coral(r'coral'),
+@JsonValue(r'turquoise')
+turquoise(r'turquoise'),
+@JsonValue(r'citron')
+citron(r'citron');
+
+const BATTLECONFIGUREDCreatorBCampColorIdEnum(this.value);
 
 final String value;
 

@@ -11,6 +11,7 @@ Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**verdictControllerGet**](VerdictsApi.md#verdictcontrollerget) | **GET** /verdicts/{id} | 
 [**verdictControllerGetBySource**](VerdictsApi.md#verdictcontrollergetbysource) | **GET** /verdicts/source/{sourceType}/{sourceId} | 
+[**verdictControllerGetToday**](VerdictsApi.md#verdictcontrollergettoday) | **GET** /verdicts/today | 
 [**verdictControllerTriggerBattleTruth**](VerdictsApi.md#verdictcontrollertriggerbattletruth) | **POST** /verdicts/battles/{battleId}/truth | 
 
 
@@ -86,6 +87,49 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**VerdictControllerGetBySource200Response**](VerdictControllerGetBySource200Response.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **verdictControllerGetToday**
+> TodayVerdictsResponse verdictControllerGetToday(cursor, limit)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getVerdictsApi();
+final String cursor = cursor_example; // String | Curseur opaque de la page précédente.
+final num limit = 8.14; // num | Taille de page (1 à 50).
+
+try {
+    final response = api.verdictControllerGetToday(cursor, limit);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling VerdictsApi->verdictControllerGetToday: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **cursor** | **String**| Curseur opaque de la page précédente. | [optional] 
+ **limit** | **num**| Taille de page (1 à 50). | [optional] 
+
+### Return type
+
+[**TodayVerdictsResponse**](TodayVerdictsResponse.md)
 
 ### Authorization
 

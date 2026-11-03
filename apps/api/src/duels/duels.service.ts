@@ -15,6 +15,9 @@ import { ProfilesService } from "../profiles/profiles.service.ts";
 import { BlocksService } from "../moderation/blocks.service.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import type { DatabaseTransaction } from "../db/database.ts";
+
+export const VERDICT_VOTE_CANDIDATE_ID = Symbol("verdictVoteCandidateId");
+
 import {
   createDuelSchedule,
   decodeDuelCursor,
@@ -27,6 +30,7 @@ import {
 } from "./duels.ts";
 import {
   DuelsRepository,
+  type DuelVerdictCursor,
   type DuelRecord,
   type OfficialDuelSnapshot,
   type SponsorCampaignRecord,
@@ -219,6 +223,43 @@ export class DuelsService {
     if (!duel || duel.verdictAt <= this.clock.now()) throw new NotFoundException("Ce duel est introuvable.");
     return this.toResponse(duel, viewerId);
   }
+
+  async verdictDuel(duelId: string, viewerId: string) {
+    const duel = await this.repository.findForVerdict(
+      duelId,
+      viewerId,
+      await this.blocks.blockedIds(viewerId),
+      this.clock.now(),
+    );
+    if (!duel) throw new NotFoundException("Ce duel est introuvable.");
+    return this.toVerdictResponse(duel);
+  }
+
+  async verdictsForDay(
+    activityDay: string,
+    viewerId: string,
+    cursor: DuelVerdictCursor | null,
+    limit: number,
+  ) {
+    const records = await this.repository.verdictsForDay(
+      activityDay,
+      cursor,
+      limit + 1,
+      viewerId,
+      await this.blocks.blockedIds(viewerId),
+      this.clock.now(),
+    );
+    const hasMore = records.length > limit;
+    const items = await Promise.all(
+      records.slice(0, limit).map((duel) => this.toVerdictResponse(duel)),
+    );
+    const last = records[Math.min(records.length, limit) - 1];
+    return {
+      items,
+      nextCursor: hasMore && last ? { verdictAt: last.verdictAt, id: last.id } : null,
+    };
+  }
+
 
   async vote(
     identity: AuthenticatedIdentity,
@@ -427,5 +468,30 @@ export class DuelsService {
         media: mediaById.get(candidate.mediaId),
       })),
     };
+  }
+
+  private async toVerdictResponse(duel: DuelRecord) {
+    const media = await this.media.approvedVariants(duel.candidates.map((candidate) => candidate.mediaId));
+    const mediaById = new Map(media.map((item) => [item.mediaId, item]));
+    const response = {
+      id: duel.id,
+      question: duel.question,
+      category: duel.category,
+      verdictAt: duel.verdictAt,
+      candidates: duel.candidates.map((candidate) => ({
+        id: candidate.id,
+        name: candidate.name,
+        camp: candidate.side,
+        campName: candidate.campName,
+        campColorId: candidate.campColorId,
+        profilePictureUrl: null,
+        media: mediaById.get(candidate.mediaId) ?? null,
+      })),
+    };
+    Object.defineProperty(response, VERDICT_VOTE_CANDIDATE_ID, {
+      value: duel.voteCandidateId,
+      enumerable: false,
+    });
+    return response;
   }
 }

@@ -15,7 +15,10 @@ Name | Type | Description | Notes
 **revealAt** | **String** |  | 
 **revealedAt** | **String** |  | 
 **key** | **String** |  | 
-**result** | **Map&lt;String, Object&gt;** |  | 
+**result** | [**RevealedVerdictResponseResult**](RevealedVerdictResponseResult.md) |  | 
+**duel** | [**DuelVerdictDetailsResponse**](DuelVerdictDetailsResponse.md) |  | [optional] 
+**myVoteCandidateId** | **String** |  | [optional] 
+**isDecisiveVoter** | **bool** |  | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

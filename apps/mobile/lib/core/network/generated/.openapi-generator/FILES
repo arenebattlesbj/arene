@@ -12,6 +12,7 @@ doc/BATTLECONFIGURED.md
 doc/BATTLEENDED.md
 doc/BATTLESTATUSCHANGED.md
 doc/BataillesApi.md
+doc/BattleResultResponse.md
 doc/BattleTruthResponse.md
 doc/BattleVideoTokenResponse.md
 doc/BlockResponse.md
@@ -39,7 +40,10 @@ doc/CreatorVerificationRequestResponse.md
 doc/CreatorVerificationStateResponse.md
 doc/DeleteAccountDto.md
 doc/DfisEtQutesApi.md
+doc/DuelCandidateResponse.md
 doc/DuelPageResponse.md
+doc/DuelResultResponse.md
+doc/DuelVerdictDetailsResponse.md
 doc/DuelsControllerPronostic201Response.md
 doc/DuelsQuotidiensApi.md
 doc/EmailChangeDto.md
@@ -121,6 +125,7 @@ doc/RegisterPushTokenDto.md
 doc/ResetPasswordDto.md
 doc/RestoreAccountDto.md
 doc/RevealedVerdictResponse.md
+doc/RevealedVerdictResponseResult.md
 doc/RgieDesDfisApi.md
 doc/RgieDesSaisonsApi.md
 doc/RoundResultResponse.md
@@ -146,6 +151,8 @@ doc/StoryReactionDto.md
 doc/StoryResponse.md
 doc/TitleCatalogItemResponse.md
 doc/TitleCatalogResponse.md
+doc/TodayVerdictItemResponse.md
+doc/TodayVerdictsResponse.md
 doc/TwoFactorDto.md
 doc/UpdateProfileDto.md
 doc/UpdateSponsorCampaignDto.md
@@ -197,6 +204,7 @@ lib/src/deserialize.dart
 lib/src/model/arenatierreached.dart
 lib/src/model/auth_controller_login201_response.dart
 lib/src/model/auth_tokens_response.dart
+lib/src/model/battle_result_response.dart
 lib/src/model/battle_truth_response.dart
 lib/src/model/battle_video_token_response.dart
 lib/src/model/battleconfigured.dart
@@ -224,7 +232,10 @@ lib/src/model/creator_verification_dto.dart
 lib/src/model/creator_verification_request_response.dart
 lib/src/model/creator_verification_state_response.dart
 lib/src/model/delete_account_dto.dart
+lib/src/model/duel_candidate_response.dart
 lib/src/model/duel_page_response.dart
+lib/src/model/duel_result_response.dart
+lib/src/model/duel_verdict_details_response.dart
 lib/src/model/duels_controller_pronostic201_response.dart
 lib/src/model/email_change_dto.dart
 lib/src/model/feed_item_response.dart
@@ -291,6 +302,7 @@ lib/src/model/register_push_token_dto.dart
 lib/src/model/reset_password_dto.dart
 lib/src/model/restore_account_dto.dart
 lib/src/model/revealed_verdict_response.dart
+lib/src/model/revealed_verdict_response_result.dart
 lib/src/model/round_result_response.dart
 lib/src/model/roundpaused.dart
 lib/src/model/roundreplayed.dart
@@ -316,6 +328,8 @@ lib/src/model/streamcut.dart
 lib/src/model/supporterscupawarded.dart
 lib/src/model/title_catalog_item_response.dart
 lib/src/model/title_catalog_response.dart
+lib/src/model/today_verdict_item_response.dart
+lib/src/model/today_verdicts_response.dart
 lib/src/model/two_factor_dto.dart
 lib/src/model/update_profile_dto.dart
 lib/src/model/update_sponsor_campaign_dto.dart

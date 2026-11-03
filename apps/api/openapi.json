@@ -8693,6 +8693,77 @@
         ]
       }
     },
+    "/verdicts/today": {
+      "get": {
+        "operationId": "VerdictController_getToday",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Curseur opaque de la page précédente.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Taille de page (1 à 50).",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verdicts des duels du jour béninois, y compris ceux en attente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayVerdictsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Curseur ou taille de page invalide."
+          },
+          "401": {
+            "description": "Authentification requise."
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Verdicts"
+        ]
+      }
+    },
     "/verdicts/battles/{battleId}/truth": {
       "post": {
         "operationId": "VerdictController_triggerBattleTruth",
@@ -12468,6 +12539,175 @@
           "authTag"
         ]
       },
+      "DuelCandidateResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "camp": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "campName": {
+            "type": "string"
+          },
+          "campColorId": {
+            "type": "string"
+          },
+          "profilePictureUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "media": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "camp",
+          "campName",
+          "campColorId",
+          "profilePictureUrl",
+          "media"
+        ]
+      },
+      "DuelVerdictDetailsResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "verdictAt": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DuelCandidateResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "category",
+          "verdictAt",
+          "candidates"
+        ]
+      },
+      "DuelResultResponse": {
+        "type": "object",
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "duel"
+            ]
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string"
+          },
+          "candidateAId": {
+            "type": "string"
+          },
+          "candidateBId": {
+            "type": "string"
+          },
+          "winnerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "votesA": {
+            "type": "number"
+          },
+          "votesB": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sourceType",
+          "sourceId",
+          "decidedAt",
+          "candidateAId",
+          "candidateBId",
+          "winnerId",
+          "votesA",
+          "votesB"
+        ]
+      },
+      "BattleResultResponse": {
+        "type": "object",
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "battle"
+            ]
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string"
+          },
+          "winnerId": {
+            "type": "string"
+          },
+          "winnerSide": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "pointsA": {
+            "type": "number"
+          },
+          "pointsB": {
+            "type": "number"
+          },
+          "votesA": {
+            "type": "number"
+          },
+          "votesB": {
+            "type": "number"
+          },
+          "specialEvent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sourceType",
+          "sourceId",
+          "decidedAt",
+          "winnerId",
+          "winnerSide",
+          "pointsA",
+          "pointsB",
+          "votesA",
+          "votesB",
+          "specialEvent"
+        ]
+      },
       "SealedVerdictResponse": {
         "type": "object",
         "properties": {
@@ -12495,6 +12735,16 @@
           },
           "sealed": {
             "$ref": "#/components/schemas/SealedPayloadResponse"
+          },
+          "duel": {
+            "$ref": "#/components/schemas/DuelVerdictDetailsResponse"
+          },
+          "myVoteCandidateId": {
+            "type": "string",
+            "nullable": true
+          },
+          "isDecisiveVoter": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12538,8 +12788,24 @@
             "type": "string"
           },
           "result": {
-            "type": "object",
-            "additionalProperties": true
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DuelResultResponse"
+              },
+              {
+                "$ref": "#/components/schemas/BattleResultResponse"
+              }
+            ]
+          },
+          "duel": {
+            "$ref": "#/components/schemas/DuelVerdictDetailsResponse"
+          },
+          "myVoteCandidateId": {
+            "type": "string",
+            "nullable": true
+          },
+          "isDecisiveVoter": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -12551,6 +12817,93 @@
           "revealedAt",
           "key",
           "result"
+        ]
+      },
+      "TodayVerdictItemResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "duel"
+            ]
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "sealed",
+              "revealed"
+            ]
+          },
+          "revealAt": {
+            "type": "string"
+          },
+          "duel": {
+            "$ref": "#/components/schemas/DuelVerdictDetailsResponse"
+          },
+          "sealed": {
+            "$ref": "#/components/schemas/SealedPayloadResponse"
+          },
+          "revealedAt": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DuelResultResponse"
+              },
+              {
+                "$ref": "#/components/schemas/BattleResultResponse"
+              }
+            ]
+          },
+          "myVoteCandidateId": {
+            "type": "string",
+            "nullable": true
+          },
+          "isDecisiveVoter": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "sourceType",
+          "sourceId",
+          "status",
+          "revealAt",
+          "duel",
+          "myVoteCandidateId",
+          "isDecisiveVoter"
+        ]
+      },
+      "TodayVerdictsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayVerdictItemResponse"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ]
       },
       "BattleTruthResponse": {
@@ -13092,7 +13445,17 @@
             "type": "string"
           },
           "creatorACampColorId": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "lagoon",
+              "electric_blue",
+              "jade",
+              "violet",
+              "rose",
+              "coral",
+              "turquoise",
+              "citron"
+            ]
           },
           "creatorBName": {
             "type": "string"
@@ -13101,7 +13464,17 @@
             "type": "string"
           },
           "creatorBCampColorId": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "lagoon",
+              "electric_blue",
+              "jade",
+              "violet",
+              "rose",
+              "coral",
+              "turquoise",
+              "citron"
+            ]
           }
         },
         "required": [

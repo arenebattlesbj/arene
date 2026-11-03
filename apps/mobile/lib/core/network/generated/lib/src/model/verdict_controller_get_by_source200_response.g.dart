@@ -25,11 +25,25 @@ abstract class _$VerdictControllerGetBySource200ResponseCWProxy {
     SealedPayloadResponse sealed_,
   );
 
+  VerdictControllerGetBySource200Response duel(
+    DuelVerdictDetailsResponse? duel,
+  );
+
+  VerdictControllerGetBySource200Response myVoteCandidateId(
+    String? myVoteCandidateId,
+  );
+
+  VerdictControllerGetBySource200Response isDecisiveVoter(
+    bool? isDecisiveVoter,
+  );
+
   VerdictControllerGetBySource200Response revealedAt(String revealedAt);
 
   VerdictControllerGetBySource200Response key(String key);
 
-  VerdictControllerGetBySource200Response result(Map<String, Object> result);
+  VerdictControllerGetBySource200Response result(
+    RevealedVerdictResponseResult result,
+  );
 
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `VerdictControllerGetBySource200Response(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
@@ -44,9 +58,12 @@ abstract class _$VerdictControllerGetBySource200ResponseCWProxy {
     VerdictControllerGetBySource200ResponseStatusEnum status,
     String revealAt,
     SealedPayloadResponse sealed_,
+    DuelVerdictDetailsResponse? duel,
+    String? myVoteCandidateId,
+    bool? isDecisiveVoter,
     String revealedAt,
     String key,
-    Map<String, Object> result,
+    RevealedVerdictResponseResult result,
   });
 }
 
@@ -84,6 +101,21 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
   ) => this(sealed_: sealed_);
 
   @override
+  VerdictControllerGetBySource200Response duel(
+    DuelVerdictDetailsResponse? duel,
+  ) => this(duel: duel);
+
+  @override
+  VerdictControllerGetBySource200Response myVoteCandidateId(
+    String? myVoteCandidateId,
+  ) => this(myVoteCandidateId: myVoteCandidateId);
+
+  @override
+  VerdictControllerGetBySource200Response isDecisiveVoter(
+    bool? isDecisiveVoter,
+  ) => this(isDecisiveVoter: isDecisiveVoter);
+
+  @override
   VerdictControllerGetBySource200Response revealedAt(String revealedAt) =>
       this(revealedAt: revealedAt);
 
@@ -91,8 +123,9 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
   VerdictControllerGetBySource200Response key(String key) => this(key: key);
 
   @override
-  VerdictControllerGetBySource200Response result(Map<String, Object> result) =>
-      this(result: result);
+  VerdictControllerGetBySource200Response result(
+    RevealedVerdictResponseResult result,
+  ) => this(result: result);
 
   @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `VerdictControllerGetBySource200Response(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
@@ -108,6 +141,9 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
     Object? status = const $CopyWithPlaceholder(),
     Object? revealAt = const $CopyWithPlaceholder(),
     Object? sealed_ = const $CopyWithPlaceholder(),
+    Object? duel = const $CopyWithPlaceholder(),
+    Object? myVoteCandidateId = const $CopyWithPlaceholder(),
+    Object? isDecisiveVoter = const $CopyWithPlaceholder(),
     Object? revealedAt = const $CopyWithPlaceholder(),
     Object? key = const $CopyWithPlaceholder(),
     Object? result = const $CopyWithPlaceholder(),
@@ -137,6 +173,18 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
           ? _value.sealed_
           // ignore: cast_nullable_to_non_nullable
           : sealed_ as SealedPayloadResponse,
+      duel: duel == const $CopyWithPlaceholder()
+          ? _value.duel
+          // ignore: cast_nullable_to_non_nullable
+          : duel as DuelVerdictDetailsResponse?,
+      myVoteCandidateId: myVoteCandidateId == const $CopyWithPlaceholder()
+          ? _value.myVoteCandidateId
+          // ignore: cast_nullable_to_non_nullable
+          : myVoteCandidateId as String?,
+      isDecisiveVoter: isDecisiveVoter == const $CopyWithPlaceholder()
+          ? _value.isDecisiveVoter
+          // ignore: cast_nullable_to_non_nullable
+          : isDecisiveVoter as bool?,
       revealedAt: revealedAt == const $CopyWithPlaceholder()
           ? _value.revealedAt
           // ignore: cast_nullable_to_non_nullable
@@ -148,7 +196,7 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
       result: result == const $CopyWithPlaceholder()
           ? _value.result
           // ignore: cast_nullable_to_non_nullable
-          : result as Map<String, Object>,
+          : result as RevealedVerdictResponseResult,
     );
   }
 }
@@ -166,60 +214,71 @@ extension $VerdictControllerGetBySource200ResponseCopyWith
 // **************************************************************************
 
 VerdictControllerGetBySource200Response
-_$VerdictControllerGetBySource200ResponseFromJson(Map<String, dynamic> json) =>
-    $checkedCreate(
-      'VerdictControllerGetBySource200Response',
+_$VerdictControllerGetBySource200ResponseFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate(
+  'VerdictControllerGetBySource200Response',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
       json,
-      ($checkedConvert) {
-        $checkKeys(
-          json,
-          requiredKeys: const [
-            'id',
-            'sourceType',
-            'sourceId',
-            'status',
-            'revealAt',
-            'sealed',
-            'revealedAt',
-            'key',
-            'result',
-          ],
-        );
-        final val = VerdictControllerGetBySource200Response(
-          id: $checkedConvert('id', (v) => v as String),
-          sourceType: $checkedConvert(
-            'sourceType',
-            (v) => $enumDecode(
-              _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap,
-              v,
-            ),
-          ),
-          sourceId: $checkedConvert('sourceId', (v) => v as String),
-          status: $checkedConvert(
-            'status',
-            (v) => $enumDecode(
-              _$VerdictControllerGetBySource200ResponseStatusEnumEnumMap,
-              v,
-            ),
-          ),
-          revealAt: $checkedConvert('revealAt', (v) => v as String),
-          sealed_: $checkedConvert(
-            'sealed',
-            (v) => SealedPayloadResponse.fromJson(v as Map<String, dynamic>),
-          ),
-          revealedAt: $checkedConvert('revealedAt', (v) => v as String),
-          key: $checkedConvert('key', (v) => v as String),
-          result: $checkedConvert(
-            'result',
-            (v) => (v as Map<String, dynamic>).map(
-              (k, e) => MapEntry(k, e as Object),
-            ),
-          ),
-        );
-        return val;
-      },
-      fieldKeyMap: const {'sealed_': 'sealed'},
+      requiredKeys: const [
+        'id',
+        'sourceType',
+        'sourceId',
+        'status',
+        'revealAt',
+        'sealed',
+        'revealedAt',
+        'key',
+        'result',
+      ],
     );
+    final val = VerdictControllerGetBySource200Response(
+      id: $checkedConvert('id', (v) => v as String),
+      sourceType: $checkedConvert(
+        'sourceType',
+        (v) => $enumDecode(
+          _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap,
+          v,
+        ),
+      ),
+      sourceId: $checkedConvert('sourceId', (v) => v as String),
+      status: $checkedConvert(
+        'status',
+        (v) => $enumDecode(
+          _$VerdictControllerGetBySource200ResponseStatusEnumEnumMap,
+          v,
+        ),
+      ),
+      revealAt: $checkedConvert('revealAt', (v) => v as String),
+      sealed_: $checkedConvert(
+        'sealed',
+        (v) => SealedPayloadResponse.fromJson(v as Map<String, dynamic>),
+      ),
+      duel: $checkedConvert(
+        'duel',
+        (v) => v == null
+            ? null
+            : DuelVerdictDetailsResponse.fromJson(v as Map<String, dynamic>),
+      ),
+      myVoteCandidateId: $checkedConvert(
+        'myVoteCandidateId',
+        (v) => v as String?,
+      ),
+      isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
+      revealedAt: $checkedConvert('revealedAt', (v) => v as String),
+      key: $checkedConvert('key', (v) => v as String),
+      result: $checkedConvert(
+        'result',
+        (v) =>
+            RevealedVerdictResponseResult.fromJson(v as Map<String, dynamic>),
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {'sealed_': 'sealed'},
+);
 
 Map<String, dynamic> _$VerdictControllerGetBySource200ResponseToJson(
   VerdictControllerGetBySource200Response instance,
@@ -234,9 +293,12 @@ Map<String, dynamic> _$VerdictControllerGetBySource200ResponseToJson(
           .status]!,
   'revealAt': instance.revealAt,
   'sealed': instance.sealed_.toJson(),
+  'duel': ?instance.duel?.toJson(),
+  'myVoteCandidateId': ?instance.myVoteCandidateId,
+  'isDecisiveVoter': ?instance.isDecisiveVoter,
   'revealedAt': instance.revealedAt,
   'key': instance.key,
-  'result': instance.result,
+  'result': instance.result.toJson(),
 };
 
 const _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap = {

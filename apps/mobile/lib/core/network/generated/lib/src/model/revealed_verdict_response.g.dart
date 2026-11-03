@@ -23,7 +23,13 @@ abstract class _$RevealedVerdictResponseCWProxy {
 
   RevealedVerdictResponse key(String key);
 
-  RevealedVerdictResponse result(Map<String, Object> result);
+  RevealedVerdictResponse result(RevealedVerdictResponseResult result);
+
+  RevealedVerdictResponse duel(DuelVerdictDetailsResponse? duel);
+
+  RevealedVerdictResponse myVoteCandidateId(String? myVoteCandidateId);
+
+  RevealedVerdictResponse isDecisiveVoter(bool? isDecisiveVoter);
 
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `RevealedVerdictResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
@@ -39,7 +45,10 @@ abstract class _$RevealedVerdictResponseCWProxy {
     String revealAt,
     String revealedAt,
     String key,
-    Map<String, Object> result,
+    RevealedVerdictResponseResult result,
+    DuelVerdictDetailsResponse? duel,
+    String? myVoteCandidateId,
+    bool? isDecisiveVoter,
   });
 }
 
@@ -76,8 +85,20 @@ class _$RevealedVerdictResponseCWProxyImpl
   RevealedVerdictResponse key(String key) => this(key: key);
 
   @override
-  RevealedVerdictResponse result(Map<String, Object> result) =>
+  RevealedVerdictResponse result(RevealedVerdictResponseResult result) =>
       this(result: result);
+
+  @override
+  RevealedVerdictResponse duel(DuelVerdictDetailsResponse? duel) =>
+      this(duel: duel);
+
+  @override
+  RevealedVerdictResponse myVoteCandidateId(String? myVoteCandidateId) =>
+      this(myVoteCandidateId: myVoteCandidateId);
+
+  @override
+  RevealedVerdictResponse isDecisiveVoter(bool? isDecisiveVoter) =>
+      this(isDecisiveVoter: isDecisiveVoter);
 
   @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `RevealedVerdictResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
@@ -95,6 +116,9 @@ class _$RevealedVerdictResponseCWProxyImpl
     Object? revealedAt = const $CopyWithPlaceholder(),
     Object? key = const $CopyWithPlaceholder(),
     Object? result = const $CopyWithPlaceholder(),
+    Object? duel = const $CopyWithPlaceholder(),
+    Object? myVoteCandidateId = const $CopyWithPlaceholder(),
+    Object? isDecisiveVoter = const $CopyWithPlaceholder(),
   }) {
     return RevealedVerdictResponse(
       id: id == const $CopyWithPlaceholder()
@@ -128,7 +152,19 @@ class _$RevealedVerdictResponseCWProxyImpl
       result: result == const $CopyWithPlaceholder()
           ? _value.result
           // ignore: cast_nullable_to_non_nullable
-          : result as Map<String, Object>,
+          : result as RevealedVerdictResponseResult,
+      duel: duel == const $CopyWithPlaceholder()
+          ? _value.duel
+          // ignore: cast_nullable_to_non_nullable
+          : duel as DuelVerdictDetailsResponse?,
+      myVoteCandidateId: myVoteCandidateId == const $CopyWithPlaceholder()
+          ? _value.myVoteCandidateId
+          // ignore: cast_nullable_to_non_nullable
+          : myVoteCandidateId as String?,
+      isDecisiveVoter: isDecisiveVoter == const $CopyWithPlaceholder()
+          ? _value.isDecisiveVoter
+          // ignore: cast_nullable_to_non_nullable
+          : isDecisiveVoter as bool?,
     );
   }
 }
@@ -176,9 +212,19 @@ RevealedVerdictResponse _$RevealedVerdictResponseFromJson(
     key: $checkedConvert('key', (v) => v as String),
     result: $checkedConvert(
       'result',
-      (v) =>
-          (v as Map<String, dynamic>).map((k, e) => MapEntry(k, e as Object)),
+      (v) => RevealedVerdictResponseResult.fromJson(v as Map<String, dynamic>),
     ),
+    duel: $checkedConvert(
+      'duel',
+      (v) => v == null
+          ? null
+          : DuelVerdictDetailsResponse.fromJson(v as Map<String, dynamic>),
+    ),
+    myVoteCandidateId: $checkedConvert(
+      'myVoteCandidateId',
+      (v) => v as String?,
+    ),
+    isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
   );
   return val;
 });
@@ -194,7 +240,10 @@ Map<String, dynamic> _$RevealedVerdictResponseToJson(
   'revealAt': instance.revealAt,
   'revealedAt': instance.revealedAt,
   'key': instance.key,
-  'result': instance.result,
+  'result': instance.result.toJson(),
+  'duel': ?instance.duel?.toJson(),
+  'myVoteCandidateId': ?instance.myVoteCandidateId,
+  'isDecisiveVoter': ?instance.isDecisiveVoter,
 };
 
 const _$RevealedVerdictResponseSourceTypeEnumEnumMap = {

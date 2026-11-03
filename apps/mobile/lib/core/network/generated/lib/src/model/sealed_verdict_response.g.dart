@@ -21,6 +21,12 @@ abstract class _$SealedVerdictResponseCWProxy {
 
   SealedVerdictResponse sealed_(SealedPayloadResponse sealed_);
 
+  SealedVerdictResponse duel(DuelVerdictDetailsResponse? duel);
+
+  SealedVerdictResponse myVoteCandidateId(String? myVoteCandidateId);
+
+  SealedVerdictResponse isDecisiveVoter(bool? isDecisiveVoter);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `SealedVerdictResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -34,6 +40,9 @@ abstract class _$SealedVerdictResponseCWProxy {
     SealedVerdictResponseStatusEnum status,
     String revealAt,
     SealedPayloadResponse sealed_,
+    DuelVerdictDetailsResponse? duel,
+    String? myVoteCandidateId,
+    bool? isDecisiveVoter,
   });
 }
 
@@ -67,6 +76,18 @@ class _$SealedVerdictResponseCWProxyImpl
       this(sealed_: sealed_);
 
   @override
+  SealedVerdictResponse duel(DuelVerdictDetailsResponse? duel) =>
+      this(duel: duel);
+
+  @override
+  SealedVerdictResponse myVoteCandidateId(String? myVoteCandidateId) =>
+      this(myVoteCandidateId: myVoteCandidateId);
+
+  @override
+  SealedVerdictResponse isDecisiveVoter(bool? isDecisiveVoter) =>
+      this(isDecisiveVoter: isDecisiveVoter);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `SealedVerdictResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -80,6 +101,9 @@ class _$SealedVerdictResponseCWProxyImpl
     Object? status = const $CopyWithPlaceholder(),
     Object? revealAt = const $CopyWithPlaceholder(),
     Object? sealed_ = const $CopyWithPlaceholder(),
+    Object? duel = const $CopyWithPlaceholder(),
+    Object? myVoteCandidateId = const $CopyWithPlaceholder(),
+    Object? isDecisiveVoter = const $CopyWithPlaceholder(),
   }) {
     return SealedVerdictResponse(
       id: id == const $CopyWithPlaceholder()
@@ -106,6 +130,18 @@ class _$SealedVerdictResponseCWProxyImpl
           ? _value.sealed_
           // ignore: cast_nullable_to_non_nullable
           : sealed_ as SealedPayloadResponse,
+      duel: duel == const $CopyWithPlaceholder()
+          ? _value.duel
+          // ignore: cast_nullable_to_non_nullable
+          : duel as DuelVerdictDetailsResponse?,
+      myVoteCandidateId: myVoteCandidateId == const $CopyWithPlaceholder()
+          ? _value.myVoteCandidateId
+          // ignore: cast_nullable_to_non_nullable
+          : myVoteCandidateId as String?,
+      isDecisiveVoter: isDecisiveVoter == const $CopyWithPlaceholder()
+          ? _value.isDecisiveVoter
+          // ignore: cast_nullable_to_non_nullable
+          : isDecisiveVoter as bool?,
     );
   }
 }
@@ -151,6 +187,17 @@ SealedVerdictResponse _$SealedVerdictResponseFromJson(
       'sealed',
       (v) => SealedPayloadResponse.fromJson(v as Map<String, dynamic>),
     ),
+    duel: $checkedConvert(
+      'duel',
+      (v) => v == null
+          ? null
+          : DuelVerdictDetailsResponse.fromJson(v as Map<String, dynamic>),
+    ),
+    myVoteCandidateId: $checkedConvert(
+      'myVoteCandidateId',
+      (v) => v as String?,
+    ),
+    isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
   );
   return val;
 }, fieldKeyMap: const {'sealed_': 'sealed'});
@@ -165,6 +212,9 @@ Map<String, dynamic> _$SealedVerdictResponseToJson(
   'status': _$SealedVerdictResponseStatusEnumEnumMap[instance.status]!,
   'revealAt': instance.revealAt,
   'sealed': instance.sealed_.toJson(),
+  'duel': ?instance.duel?.toJson(),
+  'myVoteCandidateId': ?instance.myVoteCandidateId,
+  'isDecisiveVoter': ?instance.isDecisiveVoter,
 };
 
 const _$SealedVerdictResponseSourceTypeEnumEnumMap = {

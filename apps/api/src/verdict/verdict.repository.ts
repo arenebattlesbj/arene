@@ -14,6 +14,10 @@ export interface SealedVerdict {
   ciphertext: Buffer;
   authTag: Buffer;
   encryptionKey: Buffer | null;
+  effectsNonce: Buffer | null;
+  effectsCiphertext: Buffer | null;
+  effectsAuthTag: Buffer | null;
+  effectsEncryptionKey: Buffer | null;
 }
 
 @Injectable()
@@ -50,12 +54,17 @@ export class VerdictRepository {
       ciphertext: Buffer;
       authTag: Buffer;
       encryptionKey: Buffer;
+      effectsNonce: Buffer;
+      effectsCiphertext: Buffer;
+      effectsAuthTag: Buffer;
+      effectsEncryptionKey: Buffer;
     },
   ): Promise<SealedVerdict> {
     const inserted = await tx.query(
       `insert into verdicts
-         (id, source_type, source_id, reveal_at, nonce, ciphertext, auth_tag)
-       values ($1, $2, $3, $4, $5, $6, $7)
+         (id, source_type, source_id, reveal_at, nonce, ciphertext, auth_tag,
+          effects_nonce, effects_ciphertext, effects_auth_tag, effects_encryption_key)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        on conflict (source_type, source_id) do nothing
        returning id`,
       [
@@ -66,6 +75,10 @@ export class VerdictRepository {
         input.nonce,
         input.ciphertext,
         input.authTag,
+        input.effectsNonce,
+        input.effectsCiphertext,
+        input.effectsAuthTag,
+        input.effectsEncryptionKey,
       ],
     );
     if (inserted.rowCount === 1) {
@@ -85,8 +98,13 @@ export class VerdictRepository {
       nonce: Buffer;
       ciphertext: Buffer;
       auth_tag: Buffer;
+      effects_nonce: Buffer | null;
+      effects_ciphertext: Buffer | null;
+      effects_auth_tag: Buffer | null;
+      effects_encryption_key: Buffer | null;
     }>(
-      `select id, source_type, source_id, status, reveal_at, created_at, revealed_at, nonce, ciphertext, auth_tag
+      `select id, source_type, source_id, status, reveal_at, created_at, revealed_at,
+              nonce, ciphertext, auth_tag, effects_nonce, effects_ciphertext, effects_auth_tag, effects_encryption_key
        from verdicts where source_type = $1 and source_id = $2 for update`,
       [input.sourceType, input.sourceId],
     );
@@ -108,6 +126,10 @@ export class VerdictRepository {
       ciphertext: row.ciphertext,
       authTag: row.auth_tag,
       encryptionKey: key.rows[0]?.encryption_key ?? null,
+      effectsNonce: row.effects_nonce,
+      effectsCiphertext: row.effects_ciphertext,
+      effectsAuthTag: row.effects_auth_tag,
+      effectsEncryptionKey: row.effects_encryption_key,
     };
   }
 
@@ -123,8 +145,13 @@ export class VerdictRepository {
       nonce: Buffer;
       ciphertext: Buffer;
       auth_tag: Buffer;
+      effects_nonce: Buffer | null;
+      effects_ciphertext: Buffer | null;
+      effects_auth_tag: Buffer | null;
+      effects_encryption_key: Buffer | null;
     }>(
-      `select id, source_type, source_id, status, reveal_at, created_at, revealed_at, nonce, ciphertext, auth_tag
+      `select id, source_type, source_id, status, reveal_at, created_at, revealed_at,
+              nonce, ciphertext, auth_tag, effects_nonce, effects_ciphertext, effects_auth_tag, effects_encryption_key
        from verdicts where id = $1`,
       [id],
     );
@@ -149,6 +176,10 @@ export class VerdictRepository {
       ciphertext: row.ciphertext,
       authTag: row.auth_tag,
       encryptionKey: key?.rows[0]?.encryption_key ?? null,
+      effectsNonce: row.effects_nonce,
+      effectsCiphertext: row.effects_ciphertext,
+      effectsAuthTag: row.effects_auth_tag,
+      effectsEncryptionKey: row.effects_encryption_key,
     };
   }
 
@@ -159,6 +190,52 @@ export class VerdictRepository {
     );
     const id = result.rows[0]?.id;
     return id ? this.verdict(id) : null;
+  }
+
+  async verdictsForSources(sourceType: "duel" | "battle", sourceIds: string[]): Promise<SealedVerdict[]> {
+    if (sourceIds.length === 0) return [];
+    const result = await this.pool.query<{
+      id: string;
+      source_type: "duel" | "battle";
+      source_id: string;
+      status: "sealed" | "revealed";
+      reveal_at: Date;
+      created_at: Date;
+      revealed_at: Date | null;
+      nonce: Buffer;
+      ciphertext: Buffer;
+      auth_tag: Buffer;
+      encryption_key: Buffer | null;
+      effects_nonce: Buffer | null;
+      effects_ciphertext: Buffer | null;
+      effects_auth_tag: Buffer | null;
+      effects_encryption_key: Buffer | null;
+    }>(
+      `select v.id, v.source_type, v.source_id, v.status, v.reveal_at, v.created_at, v.revealed_at,
+              v.nonce, v.ciphertext, v.auth_tag, k.encryption_key,
+              v.effects_nonce, v.effects_ciphertext, v.effects_auth_tag, v.effects_encryption_key
+       from verdicts v
+       left join verdict_keys k on k.verdict_id = v.id and k.revealed_at is not null
+       where v.source_type = $1 and v.source_id = any($2::text[])`,
+      [sourceType, sourceIds],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      sourceType: row.source_type,
+      sourceId: row.source_id,
+      status: row.status,
+      revealAt: row.reveal_at,
+      createdAt: row.created_at,
+      revealedAt: row.revealed_at,
+      nonce: row.nonce,
+      ciphertext: row.ciphertext,
+      authTag: row.auth_tag,
+      encryptionKey: row.encryption_key,
+      effectsNonce: row.effects_nonce,
+      effectsCiphertext: row.effects_ciphertext,
+      effectsAuthTag: row.effects_auth_tag,
+      effectsEncryptionKey: row.effects_encryption_key,
+    }));
   }
 
   async dueSealed(now: Date, limit = 100): Promise<string[]> {
@@ -192,8 +269,13 @@ export class VerdictRepository {
       nonce: Buffer;
       ciphertext: Buffer;
       auth_tag: Buffer;
+      effects_nonce: Buffer | null;
+      effects_ciphertext: Buffer | null;
+      effects_auth_tag: Buffer | null;
+      effects_encryption_key: Buffer | null;
     }>(
-      `select id, source_type, source_id, status, reveal_at, created_at, nonce, ciphertext, auth_tag
+      `select id, source_type, source_id, status, reveal_at, created_at, nonce, ciphertext, auth_tag,
+              effects_nonce, effects_ciphertext, effects_auth_tag, effects_encryption_key
        from verdicts
        where id = $1 and reveal_at <= $2
          and (
@@ -225,6 +307,10 @@ export class VerdictRepository {
       ciphertext: row.ciphertext,
       authTag: row.auth_tag,
       encryptionKey: storedKey.rows[0].encryption_key,
+      effectsNonce: row.effects_nonce,
+      effectsCiphertext: row.effects_ciphertext,
+      effectsAuthTag: row.effects_auth_tag,
+      effectsEncryptionKey: row.effects_encryption_key,
     };
     await applyEffects(sealed);
     const key = await tx.query<{ encryption_key: Buffer }>(

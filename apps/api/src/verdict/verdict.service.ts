@@ -1,54 +1,67 @@
-import { ConflictException, Inject, Injectable, NotFoundException, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 import type { VerdictEvent } from "@arene/contracts";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { Subject } from "rxjs";
 import { BattlesService } from "../battle/battles.service.ts";
 import { CLOCK, type Clock } from "../clock.ts";
 import { CONFIG, type AppConfig } from "../config.ts";
 import type { DatabaseTransaction } from "../db/database.ts";
-import { DuelsService } from "../duels/duels.service.ts";
+import { DuelsService, VERDICT_VOTE_CANDIDATE_ID } from "../duels/duels.service.ts";
+import type { DuelVerdictCursor } from "../duels/duels.repository.ts";
+import { beninActivityDay } from "../glory/glory.ts";
 import { GloryService } from "../glory/glory.service.ts";
 import type { OfficialGloryVerdict } from "../glory/glory.service.ts";
 import { SeasonsService } from "../seasons/seasons.service.ts";
 import { NotificationsService } from "../notifications/push-sender.ts";
-import { calculatePublicVerdict, decryptVerdict, encryptVerdict } from "./verdict.ts";
+import {
+  calculatePublicVerdict,
+  decryptVerdict,
+  encryptVerdictParts,
+  isDecisiveVote,
+  processIndependently,
+} from "./verdict.ts";
 import { VerdictRepository, type SealedVerdict } from "./verdict.repository.ts";
 
 type VerdictEffects = Pick<OfficialGloryVerdict, "creators" | "predictions" | "decisiveVoterIds"> & {
   votedUserIds?: string[];
 };
 
-type StoredVerdictPayload =
+type PublicVerdictResult =
   | {
-      result: {
-        sourceType: "duel";
-        sourceId: string;
-        decidedAt: string;
-        candidateAId: string;
-        candidateBId: string;
-        winnerId: string | null;
-        votesA: number;
-        votesB: number;
-        decisiveVoterIds: string[];
-      };
-      effects: VerdictEffects;
+      sourceType: "duel";
+      sourceId: string;
+      decidedAt: string;
+      candidateAId: string;
+      candidateBId: string;
+      winnerId: string | null;
+      votesA: number;
+      votesB: number;
     }
   | {
-      result: {
-        sourceType: "battle";
-        sourceId: string;
-        decidedAt: string;
-        winnerId: string;
-        winnerSide: "A" | "B";
-        pointsA: number;
-        pointsB: number;
-        votesA: number;
-        votesB: number;
-        specialEvent: boolean;
-        decisiveVoterIds: [];
-      };
-      effects: VerdictEffects;
+      sourceType: "battle";
+      sourceId: string;
+      decidedAt: string;
+      winnerId: string;
+      winnerSide: "A" | "B";
+      pointsA: number;
+      pointsB: number;
+      votesA: number;
+      votesB: number;
+      specialEvent: boolean;
     };
+
+type StoredVerdictPayload = { result: PublicVerdictResult; effects: VerdictEffects };
+type VerdictDuelResponse = Awaited<ReturnType<DuelsService["verdictDuel"]>>;
+
+type TodayVerdictCursor = DuelVerdictCursor;
 
 @Injectable()
 export class VerdictService implements OnModuleInit, OnModuleDestroy {
@@ -99,19 +112,77 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.timer);
   }
 
-  async getVerdict(id: string) {
+  async getVerdict(id: string, viewerId: string) {
     const verdict = await this.repository.verdict(id);
     if (!verdict) throw new NotFoundException("Ce verdict est introuvable.");
-    return this.presentVerdict(verdict);
+    const duel = verdict.sourceType === "duel"
+      ? await this.duels.verdictDuel(verdict.sourceId, viewerId)
+      : undefined;
+    return this.presentVerdict(verdict, viewerId, duel);
   }
 
-  async getVerdictBySource(sourceType: "duel" | "battle", sourceId: string) {
+  async getVerdictBySource(sourceType: "duel" | "battle", sourceId: string, viewerId: string) {
+    const duel = sourceType === "duel"
+      ? await this.duels.verdictDuel(sourceId, viewerId)
+      : undefined;
     const verdict = await this.repository.verdictBySource(sourceType, sourceId);
     if (!verdict) throw new NotFoundException("Aucun verdict n’est encore disponible pour cette source.");
-    return this.presentVerdict(verdict);
+    return this.presentVerdict(verdict, viewerId, duel);
   }
 
-  private presentVerdict(verdict: SealedVerdict) {
+  async getToday(viewerId: string, cursorInput?: string, limitInput = 20) {
+    const cursor = decodeTodayCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur des verdicts est invalide.");
+    if (!Number.isSafeInteger(limitInput) || limitInput < 1) {
+      throw new BadRequestException("La taille de page des verdicts est invalide.");
+    }
+    const limit = Math.min(limitInput, 50);
+    const page = await this.duels.verdictsForDay(
+      beninActivityDay(this.clock.now()),
+      viewerId,
+      cursor,
+      limit,
+    );
+    const verdicts = await this.repository.verdictsForSources("duel", page.items.map((duel) => duel.id));
+    const bySourceId = new Map(verdicts.map((verdict) => [verdict.sourceId, verdict]));
+    const items = await Promise.all(page.items.map(async (duel) => {
+      const verdict = bySourceId.get(duel.id);
+      if (!verdict) {
+        return {
+          id: null,
+          sourceType: "duel" as const,
+          sourceId: duel.id,
+          status: "pending" as const,
+          revealAt: duel.verdictAt,
+          duel,
+          myVoteCandidateId: null,
+          isDecisiveVoter: false,
+        };
+      }
+      return this.presentVerdict(
+        verdict,
+        viewerId,
+        duel,
+      );
+    }));
+    return {
+      items,
+      nextCursor: page.nextCursor ? encodeTodayCursor(page.nextCursor) : null,
+    };
+  }
+
+  private async presentVerdict(
+    verdict: SealedVerdict,
+    viewerId: string,
+    duel?: VerdictDuelResponse,
+  ) {
+    const duelFields = duel
+      ? {
+          duel,
+          myVoteCandidateId: null as string | null,
+          isDecisiveVoter: false,
+        }
+      : {};
     if (verdict.status === "sealed") {
       return {
         id: verdict.id,
@@ -124,6 +195,7 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
           ciphertext: verdict.ciphertext.toString("base64url"),
           authTag: verdict.authTag.toString("base64url"),
         },
+        ...duelFields,
       };
     }
     if (!verdict.encryptionKey || !verdict.revealedAt) {
@@ -137,7 +209,24 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
       revealAt: verdict.revealAt,
       revealedAt: verdict.revealedAt,
       key: verdict.encryptionKey.toString("base64url"),
-      result: storedPayload(verdict).result,
+      result: publicResult(storedPublicPayload(verdict).result),
+      ...await this.personalVerdictFields(verdict, viewerId, duel),
+    };
+  }
+
+  private async personalVerdictFields(
+    verdict: SealedVerdict,
+    viewerId: string,
+    duel?: VerdictDuelResponse,
+  ) {
+    if (!duel) return {};
+    const myVoteCandidateId = (duel as VerdictDuelResponse & {
+      [VERDICT_VOTE_CANDIDATE_ID]?: string | null;
+    })[VERDICT_VOTE_CANDIDATE_ID] ?? null;
+    return {
+      duel,
+      myVoteCandidateId,
+      isDecisiveVoter: isDecisiveVote(publicResult(storedPublicPayload(verdict).result), myVoteCandidateId),
     };
   }
 
@@ -146,22 +235,40 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
     this.processing = true;
     try {
       const now = this.clock.now();
-      for (const duelId of await this.duels.dueVerdictIds(now)) {
-        const sealed = await this.sealDuel(duelId, now);
-        if (sealed) this.broadcasts.next(toSealedBroadcast(sealed));
-      }
-      for (const battleId of await this.battles.dueVerdictIds()) {
-        const sealed = await this.sealBattle(battleId);
-        if (sealed) this.broadcasts.next(toSealedBroadcast(sealed));
-      }
-      for (const verdictId of await this.repository.dueSealed(this.clock.now())) {
-        const revealed = await this.repository.transaction((tx) =>
-          this.repository.revealInTransaction(tx, verdictId, this.clock.now(), (verdict) =>
-            this.applyRevealedEffectsInTransaction(tx, verdict),
-          ),
-        );
-        if (revealed?.encryptionKey) this.broadcasts.next(toRevealedBroadcast(revealed));
-      }
+      await processIndependently(
+        await this.duels.dueVerdictIds(now),
+        async (duelId) => {
+          const sealed = await this.sealDuel(duelId, now);
+          if (sealed) this.broadcasts.next(toSealedBroadcast(sealed));
+        },
+        (duelId, error) => {
+          console.error(`Scellement du verdict du duel ${duelId} en échec ; nouvel essai au prochain passage.`, error);
+        },
+      );
+      await processIndependently(
+        await this.battles.dueVerdictIds(),
+        async (battleId) => {
+          const sealed = await this.sealBattle(battleId);
+          if (sealed) this.broadcasts.next(toSealedBroadcast(sealed));
+        },
+        (battleId, error) => {
+          console.error(`Scellement du verdict du direct ${battleId} en échec ; nouvel essai au prochain passage.`, error);
+        },
+      );
+      await processIndependently(
+        await this.repository.dueSealed(this.clock.now()),
+        async (verdictId) => {
+          const revealed = await this.repository.transaction((tx) =>
+            this.repository.revealInTransaction(tx, verdictId, this.clock.now(), (verdict) =>
+              this.applyRevealedEffectsInTransaction(tx, verdict),
+            ),
+          );
+          if (revealed?.encryptionKey) this.broadcasts.next(toRevealedBroadcast(revealed));
+        },
+        (verdictId, error) => {
+          console.error(`Révélation du verdict ${verdictId} en échec ; nouvel essai au prochain passage.`, error);
+        },
+      );
     } finally {
       this.processing = false;
     }
@@ -213,7 +320,6 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
         },
         snapshot.votes.map((vote) => ({ voterId: vote.userId, candidateId: vote.candidateId })),
       );
-      const nowKey = randomBytes(32);
       const effects: VerdictEffects = {
         creators: result.winnerId
           ? [
@@ -228,30 +334,30 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
         decisiveVoterIds: result.decisiveVoterIds,
         votedUserIds: [...new Set(snapshot.votes.map((vote) => vote.userId))],
       };
-      const sealed = encryptVerdict(
+      const encrypted = encryptVerdictParts(
         {
-          result: {
-            sourceType: "duel",
-            sourceId: snapshot.id,
-            decidedAt: now.toISOString(),
-            candidateAId: snapshot.creatorAId,
-            candidateBId: snapshot.creatorBId,
-            winnerId: result.winnerId,
-            votesA,
-            votesB,
-            decisiveVoterIds: result.decisiveVoterIds,
-          },
-          effects,
-        } satisfies StoredVerdictPayload,
-        nowKey,
+          sourceType: "duel",
+          sourceId: snapshot.id,
+          decidedAt: now.toISOString(),
+          candidateAId: snapshot.creatorAId,
+          candidateBId: snapshot.creatorBId,
+          winnerId: result.winnerId,
+          votesA,
+          votesB,
+        } satisfies PublicVerdictResult,
+        effects,
       );
       const verdict = await this.repository.saveSealedInTransaction(tx, {
         id: randomUUID(),
         sourceType: "duel",
         sourceId: snapshot.id,
         revealAt: snapshot.verdictAt,
-        ...sealed,
-        encryptionKey: nowKey,
+        ...encrypted.publicPayload,
+        encryptionKey: encrypted.publicKey,
+        effectsNonce: encrypted.encryptedEffects.nonce,
+        effectsCiphertext: encrypted.encryptedEffects.ciphertext,
+        effectsAuthTag: encrypted.encryptedEffects.authTag,
+        effectsEncryptionKey: encrypted.effectsKey,
       });
       return verdict;
     });
@@ -303,9 +409,7 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
       }
       const winnerId = winnerSide === "A" ? creatorAId : creatorBId;
       const counts = await this.battles.voteCountsInTransaction(tx, battleId);
-      const encryptionKey = randomBytes(32);
-      const payload: StoredVerdictPayload = {
-        result: {
+      const result: PublicVerdictResult = {
           sourceType: "battle",
           sourceId: battleId,
           decidedAt: decidedAt.toISOString(),
@@ -316,9 +420,8 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
           votesA: counts.votesA,
           votesB: counts.votesB,
           specialEvent,
-          decisiveVoterIds: [],
-        },
-        effects: {
+      };
+      const effects: VerdictEffects = {
           creators: [
             { userId: creatorAId, outcome: winnerSide === "A" ? "won" : "lost" },
             { userId: creatorBId, outcome: winnerSide === "B" ? "won" : "lost" },
@@ -326,16 +429,19 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
           predictions: [],
           decisiveVoterIds: [],
           votedUserIds: [],
-        },
       };
-      const sealed = encryptVerdict(payload, encryptionKey);
+      const encrypted = encryptVerdictParts(result, effects);
       const verdict = await this.repository.saveSealedInTransaction(tx, {
         id: randomUUID(),
         sourceType: "battle",
         sourceId: battleId,
         revealAt: decidedAt,
-        ...sealed,
-        encryptionKey,
+        ...encrypted.publicPayload,
+        encryptionKey: encrypted.publicKey,
+        effectsNonce: encrypted.encryptedEffects.nonce,
+        effectsCiphertext: encrypted.encryptedEffects.ciphertext,
+        effectsAuthTag: encrypted.encryptedEffects.authTag,
+        effectsEncryptionKey: encrypted.effectsKey,
       });
       return verdict;
     });
@@ -397,7 +503,7 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
           category: "duel_verdict",
           title: "Verdict révélé",
           body: "Le verdict officiel du duel est maintenant disponible.",
-          routeType: "duel",
+          routeType: "ceremony",
           routeId: result.sourceId,
         });
       }
@@ -408,7 +514,7 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
           category: "decisive_vote",
           title: "Ta voix a compté",
           body: "Ta voix fait partie des voix décisives de ce duel.",
-          routeType: "duel",
+          routeType: "ceremony",
           routeId: result.sourceId,
         });
       }
@@ -433,7 +539,7 @@ function toSealedBroadcast(verdict: SealedVerdict): Extract<VerdictEvent, { type
 
 function toRevealedBroadcast(verdict: SealedVerdict): Extract<VerdictEvent, { type: "VERDICT_REVEALED" }> {
   if (!verdict.encryptionKey || !verdict.revealedAt) throw new ConflictException("La clé du verdict n’a pas été libérée.");
-  const resultJson = JSON.stringify(storedPayload(verdict).result);
+  const resultJson = JSON.stringify(publicResult(storedPublicPayload(verdict).result));
   if (resultJson === undefined) throw new ConflictException("Le résultat du verdict ne peut pas être diffusé.");
   return {
     type: "VERDICT_REVEALED",
@@ -448,33 +554,136 @@ function toRevealedBroadcast(verdict: SealedVerdict): Extract<VerdictEvent, { ty
   };
 }
 
-function storedPayload(verdict: SealedVerdict): StoredVerdictPayload {
+function storedPublicPayload(verdict: SealedVerdict): StoredVerdictPayload {
   if (!verdict.encryptionKey) throw new ConflictException("La clé du verdict scellé est indisponible.");
   const decoded = decryptVerdict(
     { nonce: verdict.nonce, ciphertext: verdict.ciphertext, authTag: verdict.authTag },
     verdict.encryptionKey,
   );
+  if (typeof decoded === "object" && decoded !== null && "result" in decoded && "effects" in decoded) {
+    assertPublicResult(decoded.result, verdict);
+    return { result: decoded.result as PublicVerdictResult, effects: {} as VerdictEffects };
+  }
+  assertPublicResult(decoded, verdict);
+  return { result: decoded as PublicVerdictResult, effects: {} as VerdictEffects };
+}
+
+function storedPayload(verdict: SealedVerdict): StoredVerdictPayload {
+  const { result } = storedPublicPayload(verdict);
+  const hasPrivateEffects = [
+    verdict.effectsNonce,
+    verdict.effectsCiphertext,
+    verdict.effectsAuthTag,
+    verdict.effectsEncryptionKey,
+  ].every((value) => value !== null);
+  const hasPartialPrivateEffects = [
+    verdict.effectsNonce,
+    verdict.effectsCiphertext,
+    verdict.effectsAuthTag,
+    verdict.effectsEncryptionKey,
+  ].some((value) => value !== null);
+  if (hasPartialPrivateEffects && !hasPrivateEffects) {
+    throw new ConflictException("Les effets privés du verdict sont incomplets.");
+  }
+  if (hasPrivateEffects) {
+    const effects = decryptVerdict(
+      { nonce: verdict.effectsNonce!, ciphertext: verdict.effectsCiphertext!, authTag: verdict.effectsAuthTag! },
+      verdict.effectsEncryptionKey!,
+    );
+    assertVerdictEffects(effects);
+    return { result, effects: effects as VerdictEffects };
+  }
+
+  if (!verdict.encryptionKey) throw new ConflictException("La clé du verdict scellé est indisponible.");
+  const decoded = decryptVerdict(
+    { nonce: verdict.nonce, ciphertext: verdict.ciphertext, authTag: verdict.authTag },
+    verdict.encryptionKey,
+  );
+  if (typeof decoded !== "object" || decoded === null || !("result" in decoded) || !("effects" in decoded)) {
+    throw new ConflictException("Le contenu authentifié du verdict historique est invalide.");
+  }
+  assertPublicResult(decoded.result, verdict);
+  assertVerdictEffects(decoded.effects);
+  return { result: decoded.result as PublicVerdictResult, effects: decoded.effects as VerdictEffects };
+}
+
+function assertPublicResult(decoded: unknown, verdict: SealedVerdict): asserts decoded is PublicVerdictResult {
   if (
     typeof decoded !== "object" ||
     decoded === null ||
-    !("result" in decoded) ||
-    !("effects" in decoded) ||
-    typeof decoded.result !== "object" ||
-    decoded.result === null ||
-    !("sourceType" in decoded.result) ||
-    decoded.result.sourceType !== verdict.sourceType ||
-    !("sourceId" in decoded.result) ||
-    decoded.result.sourceId !== verdict.sourceId ||
-    typeof decoded.effects !== "object" ||
-    decoded.effects === null ||
-    !("creators" in decoded.effects) ||
-    !Array.isArray(decoded.effects.creators) ||
-    !("predictions" in decoded.effects) ||
-    !Array.isArray(decoded.effects.predictions) ||
-    !("decisiveVoterIds" in decoded.effects) ||
-    !Array.isArray(decoded.effects.decisiveVoterIds)
+    !("sourceType" in decoded) ||
+    decoded.sourceType !== verdict.sourceType ||
+    !("sourceId" in decoded) ||
+    decoded.sourceId !== verdict.sourceId
   ) {
-    throw new ConflictException("Le contenu authentifié du verdict est invalide.");
+    throw new ConflictException("Le résultat authentifié du verdict est invalide.");
   }
-  return decoded as StoredVerdictPayload;
+}
+
+function assertVerdictEffects(value: unknown): asserts value is VerdictEffects {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("creators" in value) ||
+    !Array.isArray(value.creators) ||
+    !("predictions" in value) ||
+    !Array.isArray(value.predictions) ||
+    !("decisiveVoterIds" in value) ||
+    !Array.isArray(value.decisiveVoterIds) ||
+    ("votes" in value && !Array.isArray(value.votes))
+  ) {
+    throw new ConflictException("Les effets authentifiés du verdict sont invalides.");
+  }
+}
+
+function publicResult(result: PublicVerdictResult): PublicVerdictResult {
+  if (result.sourceType === "duel") {
+    return {
+      sourceType: result.sourceType,
+      sourceId: result.sourceId,
+      decidedAt: result.decidedAt,
+      candidateAId: result.candidateAId,
+      candidateBId: result.candidateBId,
+      winnerId: result.winnerId,
+      votesA: result.votesA,
+      votesB: result.votesB,
+    };
+  }
+  return {
+    sourceType: result.sourceType,
+    sourceId: result.sourceId,
+    decidedAt: result.decidedAt,
+    winnerId: result.winnerId,
+    winnerSide: result.winnerSide,
+    pointsA: result.pointsA,
+    pointsB: result.pointsB,
+    votesA: result.votesA,
+    votesB: result.votesB,
+    specialEvent: result.specialEvent,
+  };
+}
+
+function decodeTodayCursor(value: string | undefined): TodayVerdictCursor | null {
+  if (!value || value.length > 512) return null;
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      !("verdictAt" in parsed) ||
+      !("id" in parsed) ||
+      typeof parsed.verdictAt !== "string" ||
+      typeof parsed.id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(parsed.id)
+    ) return null;
+    const verdictAt = new Date(parsed.verdictAt);
+    if (!Number.isFinite(verdictAt.getTime())) return null;
+    return { verdictAt, id: parsed.id };
+  } catch {
+    return null;
+  }
+}
+
+function encodeTodayCursor(cursor: TodayVerdictCursor): string {
+  return Buffer.from(JSON.stringify({ verdictAt: cursor.verdictAt.toISOString(), id: cursor.id })).toString("base64url");
 }

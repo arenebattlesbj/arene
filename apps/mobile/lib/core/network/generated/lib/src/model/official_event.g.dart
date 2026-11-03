@@ -25,13 +25,17 @@ abstract class _$OfficialEventCWProxy {
 
   OfficialEvent creatorACampName(String creatorACampName);
 
-  OfficialEvent creatorACampColorId(String creatorACampColorId);
+  OfficialEvent creatorACampColorId(
+    OfficialEventCreatorACampColorIdEnum creatorACampColorId,
+  );
 
   OfficialEvent creatorBName(String creatorBName);
 
   OfficialEvent creatorBCampName(String creatorBCampName);
 
-  OfficialEvent creatorBCampColorId(String creatorBCampColorId);
+  OfficialEvent creatorBCampColorId(
+    OfficialEventCreatorBCampColorIdEnum creatorBCampColorId,
+  );
 
   OfficialEvent status(OfficialEventStatusEnum status);
 
@@ -127,10 +131,10 @@ abstract class _$OfficialEventCWProxy {
     int juryWeightPercent,
     String creatorAName,
     String creatorACampName,
-    String creatorACampColorId,
+    OfficialEventCreatorACampColorIdEnum creatorACampColorId,
     String creatorBName,
     String creatorBCampName,
-    String creatorBCampColorId,
+    OfficialEventCreatorBCampColorIdEnum creatorBCampColorId,
     OfficialEventStatusEnum status,
     OfficialEventMomentEnum moment,
     int round,
@@ -212,8 +216,9 @@ class _$OfficialEventCWProxyImpl implements _$OfficialEventCWProxy {
       this(creatorACampName: creatorACampName);
 
   @override
-  OfficialEvent creatorACampColorId(String creatorACampColorId) =>
-      this(creatorACampColorId: creatorACampColorId);
+  OfficialEvent creatorACampColorId(
+    OfficialEventCreatorACampColorIdEnum creatorACampColorId,
+  ) => this(creatorACampColorId: creatorACampColorId);
 
   @override
   OfficialEvent creatorBName(String creatorBName) =>
@@ -224,8 +229,9 @@ class _$OfficialEventCWProxyImpl implements _$OfficialEventCWProxy {
       this(creatorBCampName: creatorBCampName);
 
   @override
-  OfficialEvent creatorBCampColorId(String creatorBCampColorId) =>
-      this(creatorBCampColorId: creatorBCampColorId);
+  OfficialEvent creatorBCampColorId(
+    OfficialEventCreatorBCampColorIdEnum creatorBCampColorId,
+  ) => this(creatorBCampColorId: creatorBCampColorId);
 
   @override
   OfficialEvent status(OfficialEventStatusEnum status) => this(status: status);
@@ -448,7 +454,7 @@ class _$OfficialEventCWProxyImpl implements _$OfficialEventCWProxy {
       creatorACampColorId: creatorACampColorId == const $CopyWithPlaceholder()
           ? _value.creatorACampColorId
           // ignore: cast_nullable_to_non_nullable
-          : creatorACampColorId as String,
+          : creatorACampColorId as OfficialEventCreatorACampColorIdEnum,
       creatorBName: creatorBName == const $CopyWithPlaceholder()
           ? _value.creatorBName
           // ignore: cast_nullable_to_non_nullable
@@ -460,7 +466,7 @@ class _$OfficialEventCWProxyImpl implements _$OfficialEventCWProxy {
       creatorBCampColorId: creatorBCampColorId == const $CopyWithPlaceholder()
           ? _value.creatorBCampColorId
           // ignore: cast_nullable_to_non_nullable
-          : creatorBCampColorId as String,
+          : creatorBCampColorId as OfficialEventCreatorBCampColorIdEnum,
       status: status == const $CopyWithPlaceholder()
           ? _value.status
           // ignore: cast_nullable_to_non_nullable
@@ -712,13 +718,13 @@ OfficialEvent _$OfficialEventFromJson(
     creatorACampName: $checkedConvert('creatorACampName', (v) => v as String),
     creatorACampColorId: $checkedConvert(
       'creatorACampColorId',
-      (v) => v as String,
+      (v) => $enumDecode(_$OfficialEventCreatorACampColorIdEnumEnumMap, v),
     ),
     creatorBName: $checkedConvert('creatorBName', (v) => v as String),
     creatorBCampName: $checkedConvert('creatorBCampName', (v) => v as String),
     creatorBCampColorId: $checkedConvert(
       'creatorBCampColorId',
-      (v) => v as String,
+      (v) => $enumDecode(_$OfficialEventCreatorBCampColorIdEnumEnumMap, v),
     ),
     status: $checkedConvert(
       'status',
@@ -798,10 +804,14 @@ Map<String, dynamic> _$OfficialEventToJson(OfficialEvent instance) =>
       'juryWeightPercent': instance.juryWeightPercent,
       'creatorAName': instance.creatorAName,
       'creatorACampName': instance.creatorACampName,
-      'creatorACampColorId': instance.creatorACampColorId,
+      'creatorACampColorId':
+          _$OfficialEventCreatorACampColorIdEnumEnumMap[instance
+              .creatorACampColorId]!,
       'creatorBName': instance.creatorBName,
       'creatorBCampName': instance.creatorBCampName,
-      'creatorBCampColorId': instance.creatorBCampColorId,
+      'creatorBCampColorId':
+          _$OfficialEventCreatorBCampColorIdEnumEnumMap[instance
+              .creatorBCampColorId]!,
       'status': _$OfficialEventStatusEnumEnumMap[instance.status]!,
       'moment': _$OfficialEventMomentEnumEnumMap[instance.moment]!,
       'round': instance.round,
@@ -865,6 +875,28 @@ const _$OfficialEventTypeEnumEnumMap = {
   OfficialEventTypeEnum.STREAM_CUT: 'STREAM_CUT',
   OfficialEventTypeEnum.VERDICT_SEALED: 'VERDICT_SEALED',
   OfficialEventTypeEnum.VERDICT_REVEALED: 'VERDICT_REVEALED',
+};
+
+const _$OfficialEventCreatorACampColorIdEnumEnumMap = {
+  OfficialEventCreatorACampColorIdEnum.lagoon: 'lagoon',
+  OfficialEventCreatorACampColorIdEnum.electricBlue: 'electric_blue',
+  OfficialEventCreatorACampColorIdEnum.jade: 'jade',
+  OfficialEventCreatorACampColorIdEnum.violet: 'violet',
+  OfficialEventCreatorACampColorIdEnum.rose: 'rose',
+  OfficialEventCreatorACampColorIdEnum.coral: 'coral',
+  OfficialEventCreatorACampColorIdEnum.turquoise: 'turquoise',
+  OfficialEventCreatorACampColorIdEnum.citron: 'citron',
+};
+
+const _$OfficialEventCreatorBCampColorIdEnumEnumMap = {
+  OfficialEventCreatorBCampColorIdEnum.lagoon: 'lagoon',
+  OfficialEventCreatorBCampColorIdEnum.electricBlue: 'electric_blue',
+  OfficialEventCreatorBCampColorIdEnum.jade: 'jade',
+  OfficialEventCreatorBCampColorIdEnum.violet: 'violet',
+  OfficialEventCreatorBCampColorIdEnum.rose: 'rose',
+  OfficialEventCreatorBCampColorIdEnum.coral: 'coral',
+  OfficialEventCreatorBCampColorIdEnum.turquoise: 'turquoise',
+  OfficialEventCreatorBCampColorIdEnum.citron: 'citron',
 };
 
 const _$OfficialEventStatusEnumEnumMap = {

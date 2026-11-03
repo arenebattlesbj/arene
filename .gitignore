@@ -69,3 +69,6 @@ __pycache__/
 
 # Journaux et fichiers locaux du PC
 .local/
+
+# Cache du compilateur Kotlin
+apps/mobile/android/.kotlin/

@@ -42,7 +42,7 @@ export default function LoginPage() {
       <button disabled={busy || !identifier || !password}>{busy ? "Connexion…" : "Se connecter"}</button>
     </form> : <form onSubmit={verify}>
       <p>Code envoyé à {emailMasked}.</p>
-      <label>Code de vérification<input inputMode="numeric" pattern="\\d{6}" value={code} onChange={(e) => setCode(e.target.value)} required /></label>
+      <label>Code de vérification<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} required /></label>
       <button disabled={busy || code.length !== 6}>{busy ? "Vérification…" : "Valider"}</button>
     </form>}
     {error && <p role="alert">{error}</p>}

@@ -230,84 +230,208 @@ class _CandidatePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final campColor = _campColor(candidate);
-    return Semantics(
-      button: !locked,
-      selected: selected,
-      label: '${candidate.name}, ${_campLabel(candidate)}',
-      child: GestureDetector(
-        onTap: locked ? null : onTap,
-        child: AnimatedOpacity(
-          duration: AreneTokens.motionFast,
-          opacity: dimmed ? .48 : 1,
-          child: AnimatedContainer(
-            duration: AreneTokens.motionFast,
-            padding: const EdgeInsets.all(AreneTokens.space6),
-            decoration: BoxDecoration(
-              color: AreneColors.abyss,
-              borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-              border: Border.all(
-                color: selected || voted ? campColor : AreneColors.line,
-                width: selected || voted ? AreneTokens.space2 : 1,
-              ),
-              boxShadow: selected || voted
-                  ? [
-                      BoxShadow(
-                        color: campColor.withValues(alpha: .45),
-                        blurRadius: AreneTokens.space12,
+    // Toucher le média l'ouvre en grand (photo) ou le lit (vidéo) : ce n'est jamais un choix.
+    // Le camp se choisit avec le bouton « Choisir », puis le vote se confirme plus bas.
+    return AnimatedOpacity(
+      duration: AreneTokens.motionFast,
+      opacity: dimmed ? .48 : 1,
+      child: AnimatedContainer(
+        duration: AreneTokens.motionFast,
+        padding: const EdgeInsets.all(AreneTokens.space6),
+        decoration: BoxDecoration(
+          color: AreneColors.abyss,
+          borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
+          border: Border.all(
+            color: selected || voted ? campColor : AreneColors.line,
+            width: selected || voted ? AreneTokens.space2 : 1,
+          ),
+          boxShadow: selected || voted
+              ? [
+                  BoxShadow(
+                    color: campColor.withValues(alpha: .45),
+                    blurRadius: AreneTokens.space12,
+                  ),
+                ]
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Semantics(
+                button: true,
+                label: candidate.mediaType == DuelMediaType.video
+                    ? 'Voir la vidéo de ${candidate.name} en grand'
+                    : 'Voir la photo de ${candidate.name} en grand',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _openCandidateMedia(context, candidate, campColor),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      AbsorbPointer(
+                        child: DuelMedia(
+                          initial: candidate.initial,
+                          camp: candidate.camp,
+                          height: 120,
+                          mediaType: candidate.mediaType,
+                          imageUrl: candidate.imageUrl,
+                          videoUrl: candidate.videoUrl,
+                          campColor: campColor,
+                          candidateId: candidate.id,
+                          playbackGroup: playbackGroup,
+                          allowVideoPlayback: false,
+                        ),
                       ),
-                    ]
-                  : null,
+                      Positioned(
+                        right: AreneTokens.space4,
+                        bottom: AreneTokens.space4,
+                        child: Container(
+                          padding: const EdgeInsets.all(AreneTokens.space4),
+                          decoration: BoxDecoration(
+                            color: AreneColors.night.withValues(alpha: .75),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            candidate.mediaType == DuelMediaType.video
+                                ? Icons.play_arrow_rounded
+                                : Icons.open_in_full_rounded,
+                            size: AreneTokens.space16,
+                            color: AreneColors.ivory,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            const SizedBox(height: AreneTokens.space4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Expanded(
-                  child: DuelMedia(
-                    initial: candidate.initial,
-                    camp: candidate.camp,
-                    height: 120,
-                    mediaType: candidate.mediaType,
-                    imageUrl: candidate.imageUrl,
-                    videoUrl: candidate.videoUrl,
-                    campColor: campColor,
-                    candidateId: candidate.id,
-                    playbackGroup: playbackGroup,
-                    allowVideoPlayback: playbackGroup != null,
+                Flexible(
+                  child: Text(
+                    candidate.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge,
                   ),
                 ),
-                const SizedBox(height: AreneTokens.space4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      candidate.name,
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                    const SizedBox(width: AreneTokens.space4),
-                    CreatorEmblem(
-                      rank: candidate.emblem == DuelEmblem.champion
-                          ? CreatorRank.champion
-                          : CreatorRank.creator,
-                      size: AreneTokens.space12,
-                    ),
-                  ],
+                const SizedBox(width: AreneTokens.space4),
+                CreatorEmblem(
+                  rank: candidate.emblem == DuelEmblem.champion
+                      ? CreatorRank.champion
+                      : CreatorRank.creator,
+                  size: AreneTokens.space12,
                 ),
-                Text(
-                  _campLabel(candidate),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: campColor),
-                ),
-                if (voted)
-                  Text(
-                    'Tu as voté',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: AreneColors.success),
-                  ),
               ],
             ),
-          ),
+            Text(
+              _campLabel(candidate),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: campColor),
+            ),
+            const SizedBox(height: AreneTokens.space4),
+            if (voted)
+              Text(
+                'Tu as voté',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: AreneColors.success),
+              )
+            else
+              Semantics(
+                button: true,
+                selected: selected,
+                label: selected
+                    ? '${_campLabel(candidate)} choisi'
+                    : 'Choisir ${_campLabel(candidate)}',
+                child: OutlinedButton(
+                  onPressed: locked ? null : onTap,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(40),
+                    padding: EdgeInsets.zero,
+                    backgroundColor: selected ? campColor : null,
+                    foregroundColor: selected ? AreneColors.night : AreneColors.ivory,
+                    side: BorderSide(color: selected ? campColor : AreneColors.line),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(selected ? 'Choisi' : 'Choisir'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+void _openCandidateMedia(BuildContext context, DuelCandidate candidate, Color campColor) {
+  Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (context) => _CandidateMediaViewer(candidate: candidate, campColor: campColor),
+    ),
+  );
+}
+
+class _CandidateMediaViewer extends StatefulWidget {
+  const _CandidateMediaViewer({required this.candidate, required this.campColor});
+
+  final DuelCandidate candidate;
+  final Color campColor;
+
+  @override
+  State<_CandidateMediaViewer> createState() => _CandidateMediaViewerState();
+}
+
+class _CandidateMediaViewerState extends State<_CandidateMediaViewer> {
+  final _playbackGroup = DuelMediaPlaybackGroup();
+
+  @override
+  Widget build(BuildContext context) {
+    final candidate = widget.candidate;
+    final isVideo = candidate.mediaType == DuelMediaType.video;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: AreneColors.ivory,
+        title: Text('${candidate.name} · ${_campLabel(candidate)}'),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: isVideo
+              ? DuelMedia(
+                  initial: candidate.initial,
+                  camp: candidate.camp,
+                  expand: true,
+                  mediaType: candidate.mediaType,
+                  imageUrl: candidate.imageUrl,
+                  videoUrl: candidate.videoUrl,
+                  campColor: widget.campColor,
+                  candidateId: '${candidate.id}-plein-ecran',
+                  playbackGroup: _playbackGroup,
+                  allowVideoPlayback: true,
+                )
+              : candidate.imageUrl == null
+                  ? Text(
+                      'Image indisponible.',
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    )
+                  : InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 4,
+                      child: Image.network(
+                        candidate.imageUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, _, _) => Text(
+                          'Image indisponible.',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ),
+                    ),
         ),
       ),
     );

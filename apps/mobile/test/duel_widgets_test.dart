@@ -22,22 +22,37 @@ void main() {
     expect(find.textContaining('%'), findsNothing);
     expect(find.text('Choisis ton favori'), findsOneWidget);
 
-    await tester.tap(find.text('Nova').first);
+    await _choose(tester, 'Nova');
     await tester.pumpAndSettle();
     expect(find.text('Voter pour Nova'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
 
-    await tester.tap(find.text('Zenith').first);
+    await _choose(tester, 'Zenith');
     await tester.pumpAndSettle();
     expect(find.text('Voter pour Zenith'), findsOneWidget);
     expect(find.text('Voter pour Nova'), findsNothing);
+  });
+
+  testWidgets('toucher le média l’ouvre en grand sans choisir de camp', (
+    tester,
+  ) async {
+    await _pumpCard(tester, FakeDuelRepository(delay: Duration.zero), duel);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('Voir la (photo|vidéo) de Nova en grand')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer).evaluate().isNotEmpty || find.text('Image indisponible.').evaluate().isNotEmpty, isTrue);
+
+    await tester.tap(find.byType(CloseButton).evaluate().isNotEmpty ? find.byType(CloseButton) : find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Choisis ton favori'), findsOneWidget);
+    expect(find.textContaining('Voter pour'), findsNothing);
   });
 
   testWidgets('la confirmation attend la réponse du dépôt', (tester) async {
     final repository = _CompletingRepository();
     await _pumpCard(tester, repository, duel);
 
-    await tester.tap(find.text('Nova').first);
+    await _choose(tester, 'Nova');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Voter pour Nova'));
     await tester.pump();
@@ -58,7 +73,7 @@ void main() {
     final repository = _FailingOnceRepository();
     await _pumpCard(tester, repository, duel);
 
-    await tester.tap(find.text('Nova').first);
+    await _choose(tester, 'Nova');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Voter pour Nova'));
     await tester.pumpAndSettle();
@@ -76,11 +91,11 @@ void main() {
   ) async {
     await _pumpCard(tester, FakeDuelRepository(delay: Duration.zero), duel);
 
-    await tester.tap(find.text('Nova').first);
+    await _choose(tester, 'Nova');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Voter pour Nova'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Zenith').first);
+    await _choose(tester, 'Zenith');
     await tester.pumpAndSettle();
 
     expect(find.text('Tu as voté'), findsOneWidget);
@@ -171,4 +186,13 @@ class _FailingOnceRepository implements DuelRepository {
     }
     return _receipt;
   }
+}
+
+Future<void> _choose(WidgetTester tester, String creatorName) async {
+  final panel = find
+      .ancestor(of: find.text(creatorName).first, matching: find.byType(Column))
+      .first;
+  await tester.tap(
+    find.descendant(of: panel, matching: find.widgetWithText(OutlinedButton, 'Choisir')),
+  );
 }

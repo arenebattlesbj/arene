@@ -46,8 +46,10 @@ export default function DuelsPage() {
       let opensAt: string; let votingClosesAt: string;
       try { opensAt = beninDateIso(day, openTime); votingClosesAt = beninDateIso(day, closeTime); }
       catch (reason) { setError(errorMessage(reason)); return; }
-      const duel = await request<RegieDuel>("/api/duels", "POST", { question, category, creatorAId, mediaAId, creatorBId, mediaBId, opensAt, votingClosesAt });
-      setDuels((current) => [...current, duel].sort((a, b) => a.opensAt.localeCompare(b.opensAt))); setMessage("Duel publié.");
+      // La réponse de création n'a pas la forme d'une ligne de liste : on relit la liste de la régie.
+      await request<unknown>("/api/duels", "POST", { question, category, creatorAId, mediaAId, creatorBId, mediaBId, opensAt, votingClosesAt });
+      await load();
+      setMessage("Duel publié.");
     } catch (reason) { setError(errorMessage(reason)); }
     finally { setBusy(false); }
   }

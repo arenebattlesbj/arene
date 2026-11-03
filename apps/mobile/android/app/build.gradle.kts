@@ -7,11 +7,18 @@ plugins {
 
 val facebookAppId = System.getenv("ARENE_FACEBOOK_APP_ID").orEmpty()
 val facebookClientToken = System.getenv("ARENE_FACEBOOK_CLIENT_TOKEN").orEmpty()
+val effectiveFacebookAppId = facebookAppId.ifBlank { "0" }
+val effectiveFacebookClientToken = facebookClientToken.ifBlank { "0" }
 
 android {
     namespace = "com.arene.arene_mobile"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+
+    // Le plugin Android 9 désactive par défaut les resValue (identifiants Facebook ci-dessous).
+    buildFeatures {
+        resValues = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -25,8 +32,10 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        resValue("string", "facebook_app_id", facebookAppId)
-        resValue("string", "facebook_client_token", facebookClientToken)
+        resValue("string", "facebook_app_id", effectiveFacebookAppId)
+        resValue("string", "facebook_client_token", effectiveFacebookClientToken)
+        manifestPlaceholders["facebookAppId"] = effectiveFacebookAppId
+        manifestPlaceholders["facebookClientToken"] = effectiveFacebookClientToken
         manifestPlaceholders["facebookAutoInit"] =
             (facebookAppId.isNotBlank() && facebookClientToken.isNotBlank()).toString()
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

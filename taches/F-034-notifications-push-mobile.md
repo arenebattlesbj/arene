@@ -36,6 +36,15 @@ Compléter la boîte de réception déjà connectée par l’enregistrement/rév
 
 ## Compte rendu
 
+- Correction Android du parcours d'enregistrement : l'application appelle désormais Firebase `register()` puis récupère le jeton FCM avec `getToken()`, au lieu de seulement attendre un événement d'enregistrement qui pouvait rester suspendu lorsque l'appareil n'émettait pas encore l'événement.
+- Ajout explicite dans le manifeste Android des options `firebase_messaging_auto_init_enabled=true` et `firebase_auto_init_enabled=true`, car l'erreur indiquait que Firebase Messaging était désactivé au démarrage Android.
+- Activation runtime de Firebase Messaging avant la vérification de permission et avant l'enregistrement du jeton. L'APK installé contient bien les valeurs manifestes à `true`, mais le gateway force aussi l'activation pour éviter toute persistance d'état antérieur.
+- Cette activation runtime doit être présente dans l'APK installé lors du nouvel essai. Les anciens messages visibles peuvent provenir de la session lancée avant cette modification.
+- Le `google-services.json` local contient bien le package Android `com.arene.arene_mobile` et son projet Firebase.
+- Vérification automatisée : 18 tests de notifications réussis. Analyse ciblée du gateway sans problème.
+- Validation téléphone à refaire après relance d'une version contenant cette correction.
+
+
 - Firebase Messaging est intégré sur Android, avec initialisation avant `runApp`, plugin Google Services et permission de notifications. Le fichier Firebase fourni localement a été contrôlé pour le package `com.arene.arene_mobile` ; ses valeurs n’ont pas été copiées ni ajoutées au compte rendu.
 - L’utilisateur autorise l’ajout des dépendances Firebase et la mise à niveau compatible de `flutter_secure_storage` vers `^10.3.4`. Le choix explicite est enregistré dans `pubspec.yaml` et `pubspec.lock`.
 - La page Notifications explique l’activation et demande la permission seulement après l’action explicite. Après accord, l’identifiant d’installation Firebase est enregistré via l’API authentifiée ; son renouvellement est propagé. La révocation appelle l’API et le choix de désactivation est mémorisé par utilisateur pour empêcher une réactivation silencieuse au prochain lancement.

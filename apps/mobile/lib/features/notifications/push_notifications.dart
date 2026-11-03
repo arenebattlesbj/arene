@@ -68,12 +68,14 @@ class FirebasePushMessagingGateway implements PushMessagingGateway {
 
   @override
   Future<bool> hasPermission() async {
+    await _messaging.setAutoInitEnabled(true);
     final settings = await _messaging.getNotificationSettings();
     return _isAllowed(settings.authorizationStatus);
   }
 
   @override
   Future<bool> requestPermission() async {
+    await _messaging.setAutoInitEnabled(true);
     final settings = await _messaging.requestPermission(
       alert: true,
       badge: true,
@@ -84,9 +86,8 @@ class FirebasePushMessagingGateway implements PushMessagingGateway {
 
   @override
   Future<String?> register() async {
-    final registeredId = _messaging.onRegistered.first;
-    await _messaging.register();
-    return registeredId;
+    await _messaging.setAutoInitEnabled(true);
+    return _messaging.getToken();
   }
 
   @override

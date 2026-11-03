@@ -1,4 +1,4 @@
-# Base de développement : docker compose up -d db
+# Base et Redis de développement : docker compose up -d --wait db redis
 services:
   db:
     image: postgres:17-alpine
@@ -12,6 +12,16 @@ services:
       - arene-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U arene"]
+      interval: 2s
+      retries: 15
+  # Limite de fréquence (anti-abus des connexions) et files de tâches : docker compose up -d redis
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       retries: 15
 

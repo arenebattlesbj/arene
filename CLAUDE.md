@@ -120,7 +120,7 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
 - Mesures sur téléphone : `adb logcat -s Unity | grep ARENE_PERF` ; écran du téléphone sur le PC : `scrcpy`.
 - Contrats d'événements (après modification de `packages/contracts/src/schema.ts`) :
   `pnpm --filter @arene/contracts generate`, puis `pnpm --filter @arene/contracts test` et `pnpm --filter @arene/contracts check`.
-- Base PostgreSQL de développement (port 5435 ; 5433 et 5434 sont pris par d'autres projets) : `docker compose up -d --wait db`
+- Base PostgreSQL de développement (port 5435 ; 5433 et 5434 sont pris par d'autres projets) et Redis (port 6379, exigé par l'anti-abus des connexions) : `docker compose up -d --wait db redis`
 - Serveur : `pnpm --filter @arene/api build`, puis `pnpm --filter @arene/api start` (migrations, puis API et Socket.IO sur le port 3000 ; lit `.env`).
 - Tests du serveur (moteur + bout en bout contre PostgreSQL) :
   `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` (sans la variable, le bout en bout est ignoré).

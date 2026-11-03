@@ -12,6 +12,7 @@
 |  | 4 | [B-019](B-019-voter-des-l-inscription.md) | Voter dès que son compte est vérifié (D-038) | Validée |
 |  | 5 | [R-002](R-002-connexion-regie.md) | Régie : connexion sécurisée avec un vrai compte | Validée, essai du fondateur à finir |
 |  | 6 | [R-003](R-003-regie-medias-et-duels.md) | Régie : approuver les vidéos et photos, créer et voir les duels programmés | Validée, essai du fondateur à faire |
+| | 6 bis | [R-005](R-005-habiller-la-regie.md) | Habiller la régie : Tailwind et charte d'Arène (exception au gel demandée par le fondateur, environ une demi-journée) | À donner à Copilot |
 |  | 7 | B-029 | « Défier » côté serveur (D-039) : défier, accepter ou refuser, et dans la régie, programmer un duel proposé | À écrire |
 |  | 8 | F-046 | « Défier » dans l'application : lancer un défi, le recevoir, accepter avec sa vidéo | À écrire |
 |  | 9 | R-004 | Régie : signalements, vérification des créateurs, validation des campagnes | À écrire |

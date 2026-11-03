@@ -58,6 +58,7 @@ Le statut à jour reste en tête de chaque fiche. Une fiche n'est validée que s
 | [B-013](B-013-lecture-invitee-duels-fil.md) | Lecture invitée du fil et des duels |
 | [B-014](B-014-envoi-emails-brevo.md) | Envoi des e-mails d’authentification avec Brevo |
 | [B-015](B-015-reactions-et-audience-live.md) | Réactions et audience du grand direct |
+| [B-016](B-016-verdict-confidentiel-et-complet.md) | Verdict confidentiel, robuste et complet |
 
 ### Branchement mobile
 
@@ -91,6 +92,7 @@ Le statut à jour reste en tête de chaque fiche. Une fiche n'est validée que s
 
 | Fiche | Contenu |
 |---|---|
+| [R-001](R-001-relecture-complete.md) | Relecture complète par Claude : constats et ordre de correction |
 | [V-001](V-001-verification-technique.md) | Vérification technique de l’état actuel |
 | [V-002](V-002-diagnostic-echecs-flutter.md) | Diagnostic détaillé des échecs Flutter |
 | [V-003](V-003-parcours-direct-accueil.md) | Parcours du direct depuis l’accueil |

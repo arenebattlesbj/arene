@@ -36,7 +36,7 @@ Arène est le réseau social où le public décide : des défis et des votes qui
 - Pas d'argent dans les pronostics. Jamais de duel sur le physique d'une personne, ni pays, ethnie ou religion (D-013). Le perdant sort la tête haute.
 - Pas de fausse urgence : aucun compte à rebours inventé, aucune fenêtre qui pousse à acheter. Les prix sont affichés en FCFA.
 
-## Charte graphique « néon de Cotonou » (D-027)
+## Charte graphique « néon de Cotonou » (D-027, D-035, D-036)
 
 | Rôle | Code | Classe Tailwind de la maquette |
 |---|---|---|
@@ -48,15 +48,17 @@ Arène est le réseau social où le public décide : des défis et des votes qui
 | Texte principal (presque blanc) | `#F5F7FA` | `text-ivoire` |
 | Texte secondaire | `#93A4B8` | `text-gris` |
 | Orange d'Arène (actions) | `#F25F14` | `bg-action`, `text-action`, `neon-action` |
-| Camp A (orange) | `#F25F14` | `text-camp-a`, `bg-camp-a` |
-| Camp B (bleu) | `#2489E8` | `text-camp-b`, `bg-camp-b` |
+| Couleurs de camp d'un duel, choisies par chaque créateur | Lagon `#35C8FF`, Bleu électrique `#4D8DFF`, Violet `#C084FC`, Rose `#FF74B8`, Turquoise `#35D6C1`, Citron `#C3E86D` | Code : `CampPalette` |
+| Camps de la semaine seulement (D-033) | Orange `#F25F14`, bleu `#2489E8` | `text-camp-a`, `text-camp-b` |
 | Or | `#FFC23D` | `text-or` |
 | Succès | `#3FBF8F` | `text-succes` |
 | Erreur | `#FF5A4E` | `text-erreur` |
 
-- L'orange est la couleur d'Arène : boutons d'action, onglet actif, bouton +. Texte blanc sur orange ou sur bleu seulement en gras et en grand (boutons) ; ailleurs, texte foncé.
-- **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme le créateur (« Voter pour Nova », en bleu).
-- Une couleur n'est jamais seule : un camp, c'est une couleur plus le nom et la photo du créateur ; un état, c'est une couleur plus un texte ou une icône.
+- L'orange est la couleur d'Arène : boutons d'action, onglet actif, bouton +. Texte blanc sur orange seulement en gras et en grand (boutons) ; ailleurs, texte foncé.
+- **Texte sur une couleur de camp :** toujours nuit `#020C18` (D-036). Le blanc y est illisible.
+- **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme ce camp (« Voter pour Les Lions », sur Lagon, texte nuit).
+- Une couleur n'est jamais seule : un camp, c'est une couleur plus le nom de camp, le nom et la photo du créateur ; un état, c'est une couleur plus un texte ou une icône.
+- Deux adversaires n'affichent jamais la même couleur dans un duel : le serveur en décide à la création (D-036).
 - L'or est rare, réservé à la gloire : coupes, verdict, titres de champion.
 - Contraste du texte : 4,5:1 au minimum. Un seul thème, sombre.
 

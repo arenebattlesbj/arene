@@ -271,7 +271,7 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - Ordre de réalisation : fiches B-001 (comptes) à B-012 (notifications et modération). Restent au fondateur : l'hébergement, le stockage, l'envoi d'e-mails, le fournisseur vidéo et le juriste.
 
 ## D-035 — Identité de camp personnalisable
-**Statut :** Décision du fondateur — 2026-11-02 ; à relire avec Claude
+**Statut :** Prise — 2026-11-02 ; relue avec Claude le 2026-11-03, complétée et corrigée par D-036
 
 - Chaque créateur peut définir dans son profil un nom de camp et choisir une couleur dans une palette Arène d'au moins huit couleurs. Ces réglages identifient son camp pendant les duels et restent distincts de son nom public, de sa photo et de sa tribu.
 - Palette initiale : Lagon `#35C8FF`, Bleu électrique `#4D8DFF`, Jade `#54D6A4`, Violet `#C084FC`, Rose `#FF74B8`, Corail `#FF7474`, Turquoise `#35D6C1`, Citron `#C3E86D`. Contraste mesuré avec le fond nuit `#020C18` : au moins 6:1.
@@ -280,3 +280,18 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - Deux créateurs peuvent choisir la même couleur : elle n'est jamais un repère unique ; le nom de camp, le nom public et la photo identifient aussi chaque personne.
 - Les deux candidats gardent le même poids visuel. Le bouton de vote reste neutre jusqu'au choix, puis reprend la couleur du camp choisi et nomme ce camp. Aucune tendance avant le vote individuel. Les votes sont gratuits ; la couleur ne touche ni le score ni l'énergie. Le serveur valide et enregistre toutes les données.
 - Cette décision fait évoluer D-027 et D-033. Le fondateur demande que Claude la relise avec lui après l'implémentation.
+
+## D-036 — Identité de camp : ce que la relecture ajoute à D-035
+**Statut :** Prise — 2026-11-03 (recommandations de Claude, acceptées par le fondateur)
+
+- **Palette de six couleurs :** Lagon `#35C8FF`, Bleu électrique `#4D8DFF`, Violet `#C084FC`, Rose `#FF74B8`, Turquoise `#35D6C1`, Citron `#C3E86D`. Jade et Corail sont retirés : trop proches du vert de succès et du rouge d'erreur. Cela remplace le minimum de huit couleurs de D-035.
+- **Texte sur une couleur de camp :** toujours nuit `#020C18` (contraste de 6,1:1 à 14,1:1). Le blanc y est illisible : 1,3:1 sur Citron.
+- **Même couleur dans un duel :** chacun peut la choisir dans son profil, et choisit aussi une couleur de secours. Si les deux adversaires ont la même couleur à la création du duel, le serveur tire au sort celui qui la garde ; l'autre prend sa couleur de secours, ou à défaut la première couleur libre de la palette. Le résultat est figé avec la copie du duel.
+- **Nom de camp :** de 1 à 30 caractères, contrôlé par le serveur. Refusés : pays, ethnies, religions (D-013), insultes, « officiel », « Arène », « admin ». Une modification par mois au plus. Il peut être signalé. La régie peut remplacer un nom abusif, même dans la copie d'un duel archivé, avec une trace dans le journal d'audit : c'est la seule exception aux archives inchangées de D-035.
+- **Les couleurs fixes orange et bleu** ne restent que pour les camps de la semaine (D-033), avec le même poids visuel pour les deux.
+
+## D-037 — Pronostics et votes des créateurs
+**Statut :** Prise — 2026-11-03 (recommandation de Claude, acceptée par le fondateur)
+
+- **Le pronostic se ferme dès qu'on a voté sur ce duel.** Sinon, on pourrait voir la tendance, qui apparaît après le vote, puis pronostiquer le camp en tête pour gagner du flair sans risque. Un pronostic fait avant le vote reste valable.
+- **Un créateur ne vote pas et ne pronostique pas sur son propre duel**, comme pour une bataille (`docs/regles-bataille.md`).

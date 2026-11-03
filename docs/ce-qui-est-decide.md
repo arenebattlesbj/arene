@@ -97,7 +97,8 @@ Pendant un passage, la vidéo du créateur occupe tout l'écran. L'arène devien
 - **La gloire se mérite, elle ne s'achète jamais.** Emblèmes, badges, coupes et titres se gagnent. La boutique vend du style (cadres, couleurs de profil), jamais de la gloire.
 - **L'emblème à côté du nom**, partout : profil, commentaires, fil, cérémonie. C'est un petit signe propre à Arène qui montre le plus haut rang. Il ne copie aucun autre réseau. Formes provisoires : un bouclier pour un créateur, une médaille pour un votant, une couronne d'or pour un champion.
 - **Le bouclier vaut vérification (D-032)** : seuls les créateurs dont Arène a vérifié l'identité l'ont, comme une coche bleue mais à notre façon.
-- **Les camps (D-033)** : orange et bleu le temps d'un duel ; l'appartenance permanente, c'est la tribu du créateur (« Tribu Zenith ») ; chaque semaine, deux camps à rejoindre dans « Choisis ton camp ».
+- **Les camps (D-033, D-035, D-036)** : dans un duel, chaque créateur affiche son nom de camp et sa couleur, choisis dans son profil parmi six ; si les deux ont la même, le serveur tire au sort qui la garde et l'autre prend sa couleur de secours. Le nom de camp est contrôlé, et ces choix sont figés à la création du duel. L'appartenance permanente, c'est la tribu du créateur (« Tribu Zenith ») ; chaque semaine, deux camps à rejoindre dans « Choisis ton camp », en orange et en bleu.
+- **Les pronostics (D-037)** : fermés dès qu'on a voté sur ce duel, donc avant de voir la tendance. Un créateur ne vote ni ne pronostique sur son propre duel.
 - **La vitrine éclairée sur le profil**, comme chez un joaillier, expose les coupes et les badges gagnés.
 - **Trois niveaux :**
   - les **coupes**, rares : Vainqueur de bataille, Coupe des supporters, Champion de saison ;
@@ -129,10 +130,11 @@ Pendant un passage, la vidéo du créateur occupe tout l'écran. L'arène devien
 
 ## 7. L'interface
 
-- **La palette « néon de Cotonou » (D-027, choisie par le fondateur à partir des maquettes de `__Maquette__/`) :** nuit bleu marine, orange d'Arène, bleu du camp B.
-  - Couleurs : fond `#020C18`, surface `#071A2C`, relief `#0D2540`, ligne `#173352`, texte `#F5F7FA`, texte secondaire `#93A4B8`, orange d'Arène et camp A `#F25F14`, camp B `#2489E8`, or `#FFC23D`, succès `#3FBF8F`, erreur `#FF5A4E`.
-  - Les boutons d'action sont orange, avec un texte blanc en gras et en grand. **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme le créateur (« Voter pour Nova », en bleu).
-  - Une couleur n'est jamais seule : un camp, c'est une couleur plus le nom et la photo du créateur.
+- **La palette « néon de Cotonou » (D-027, choisie par le fondateur à partir des maquettes de `__Maquette__/` ; camps : D-035 et D-036) :** nuit bleu marine, orange d'Arène, couleurs de camp au choix des créateurs.
+  - Couleurs : fond `#020C18`, surface `#071A2C`, relief `#0D2540`, ligne `#173352`, texte `#F5F7FA`, texte secondaire `#93A4B8`, orange d'Arène `#F25F14`, or `#FFC23D`, succès `#3FBF8F`, erreur `#FF5A4E`.
+  - Couleurs de camp d'un duel : Lagon `#35C8FF`, Bleu électrique `#4D8DFF`, Violet `#C084FC`, Rose `#FF74B8`, Turquoise `#35D6C1`, Citron `#C3E86D`, toujours avec un texte nuit `#020C18`. Les camps de la semaine gardent l'orange et le bleu `#2489E8`.
+  - Les boutons d'action sont orange, avec un texte blanc en gras et en grand. **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme ce camp (« Voter pour Les Lions », sur Lagon).
+  - Une couleur n'est jamais seule : un camp, c'est une couleur plus le nom de camp, le nom et la photo du créateur.
   - L'or est rare, réservé à la gloire. Le contraste du texte est d'au moins 4,5:1. Un seul thème, sombre.
 - **Le sponsor** garde ses couleurs, seulement dans ses emplacements (panneau, cadeau gratuit, carte de légende).
 - **La référence visuelle** est l'ensemble des maquettes de `__Maquette__/` (couleurs, photos, icônes, effet néon), corrigées par les règles d'Arène (voir [maquette/GUIDE.md](maquette/GUIDE.md)). Le prototype [prototypes/arene-app.html](prototypes/arene-app.html) reste la référence des moments (cérémonie, défis). Barre du bas : Accueil, Duels, + (publier), Défis, Profil ; pas d'onglet Cadeaux.

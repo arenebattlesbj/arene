@@ -59,7 +59,7 @@ Inspire-toi de leur mise en page et de leur éclat. Les photos sont remplacées 
 | Dans les maquettes | Dans Arène |
 |---|---|
 | Pourcentages visibles pendant un duel en cours, « résultat officiel en temps réel » | Le nombre de votants seulement. La tendance s'affiche après son propre vote (duels) ; dans un direct, rien avant le moment de vérité. |
-| Bouton « Voter » orange, quel que soit le candidat | Un bouton neutre jusqu'au choix, puis la couleur du camp choisi, avec le nom du créateur |
+| Bouton « Voter » orange, quel que soit le candidat | Un bouton neutre jusqu'au choix, puis la couleur du camp choisi, avec le nom de ce camp |
 | Coche bleue « vérifié » à côté des noms | L'emblème d'Arène (`<arene-emblem>`) |
 | Cadeaux Rose, Lion, Galaxy | Des cadeaux originaux d'Arène (ces noms viennent d'une autre application) |
 | Onglet « Cadeaux » dans la barre du bas | La barre d'Arène : Accueil, Duels, +, Défis, Profil (un onglet Cadeaux pousserait à acheter) |
@@ -85,8 +85,8 @@ Sur chaque écran concerné :
 
 - **Mise en page :** une marge de 16 px sur les côtés (`px-4`), lisible dès 360 px de large, sans défilement horizontal. Des cibles tactiles de 44 px au moins et un texte de 13 px au moins.
 - **Le néon, avec retenue :** la nuit bleu marine, le blanc, l'orange d'Arène pour les actions, de l'espace et des lignes fines. L'or rare. Pas d'effets partout.
-- **Les camps :** camp A en orange, camp B en bleu, toujours avec le nom et la photo du créateur. Les boutons d'action sont orange (la couleur d'Arène).
-- **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme le créateur (« Voter pour Nova », en bleu).
+- **Les camps (D-035, D-036) :** dans un duel, chaque créateur a sa couleur de camp, avec un texte nuit `#020C18`, toujours avec le nom de camp, le nom et la photo du créateur. Palette : Lagon, Bleu électrique, Violet, Rose, Turquoise, Citron. Les boutons d'action restent orange (la couleur d'Arène). Les camps de la semaine gardent l'orange et le bleu.
+- **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme ce camp (« Voter pour Les Lions », sur Lagon).
 - **Le vote :**
   - Dans un grand direct, on montre le nombre de votants, jamais qui mène.
   - Dans un duel, la tendance n'apparaît qu'après son propre vote, avec « verdict à 21 h ».

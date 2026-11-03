@@ -63,7 +63,7 @@ Le cœur : **des défis et des votes**. Chaque défi finit en vote, chaque vote 
 - La modération des publications ordinaires est un parcours distinct ; ne pas supposer qu'un écran complet de validation est disponible dans la régie.
 - Lors de la reprise, définir et vérifier explicitement les deux parcours (publications et campagnes sponsorisées) avant de considérer la validation en régie comme couverte.
 
-## Charte graphique : palette « néon de Cotonou » (D-027, remplace les couleurs de D-017)
+## Charte graphique : palette « néon de Cotonou » (D-027, D-035, D-036)
 
 L'interface reste sombre et neutre ; la couleur appartient aux camps.
 
@@ -74,17 +74,19 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
 | Ligne | `#173352` | Séparateurs, contours |
 | Texte principal | `#F5F7FA` | Presque blanc |
 | Texte secondaire | `#93A4B8` | Informations moins importantes |
-| Orange d'Arène | `#F25F14` | Boutons d'action, onglet actif, bouton +, et camp A |
-| Camp B | `#2489E8` | Bleu, uniquement ce qui concerne le camp B |
+| Orange d'Arène | `#F25F14` | Boutons d'action, onglet actif, bouton + |
+| Couleurs de camp d'un duel | Lagon `#35C8FF`, Bleu électrique `#4D8DFF`, Violet `#C084FC`, Rose `#FF74B8`, Turquoise `#35D6C1`, Citron `#C3E86D` | Choisies par chaque créateur, texte nuit `#020C18` dessus |
+| Camps de la semaine | Orange `#F25F14`, bleu `#2489E8` | Seulement « Choisis ton camp » (D-033) |
 | Or | `#FFC23D` | Trophées, cadeaux légendaires, moment de vérité |
 | Succès | `#3FBF8F` | Confirmations (vote enregistré, paiement réussi) |
 | Erreur | `#FF5A4E` | Erreurs, toujours avec un texte |
 
 - Boutons d'action en orange d'Arène, texte blanc en gras et en grand (contraste 3,3:1) ; ailleurs, texte foncé sur orange.
-- **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme le créateur (« Voter pour Nova », en bleu).
+- **Équité au moment du vote :** sur un écran de vote, les deux candidats ont le même poids visuel ; le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi, puis prend la couleur du camp choisi et nomme ce camp (« Voter pour Les Lions », sur Lagon).
+- Deux adversaires n'affichent jamais la même couleur dans un duel : le serveur tire au sort qui la garde, l'autre prend sa couleur de secours (D-036).
 - Référence visuelle : les maquettes de `__Maquette__/`, corrigées par les règles d'Arène (`docs/maquette/GUIDE.md`).
 - L'or est rare, réservé aux moments de gloire.
-- Une couleur n'est jamais seule : un camp = couleur + nom et photo du créateur ; un état = couleur + texte ou icône.
+- Une couleur n'est jamais seule : un camp = couleur + nom de camp, nom et photo du créateur ; un état = couleur + texte ou icône.
 - Le sponsor garde ses couleurs, seulement dans ses emplacements (panneau, cadeau gratuit, carte de légende).
 - Contraste du texte : 4,5:1 minimum. Un seul thème (sombre) pour le MVP.
 

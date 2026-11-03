@@ -6,5 +6,5 @@ L'essentiel :
 - Travaille uniquement sur la fiche de `taches/` qu'on t'a confiée, et ne modifie que les fichiers qu'elle autorise.
 - Pas de Git en écriture (ni commit, ni push, ni reset), aucune suppression, aucune nouvelle dépendance sans accord.
 - Le serveur décide de tout ; le vote est gratuit et reste caché jusqu'au verdict ; l'argent ne touche jamais le résultat.
-- Palette « néon de Cotonou » (D-027) : nuit bleu marine, boutons d'action orange, camp A orange, camp B bleu, or réservé à la gloire ; sur un écran de vote, bouton neutre jusqu'au choix, puis couleur du camp choisi.
+- Palette « néon de Cotonou » (D-027, D-036) : nuit bleu marine, boutons d'action orange, couleurs de camp choisies par chaque créateur avec un texte nuit, or réservé à la gloire ; sur un écran de vote, bouton neutre jusqu'au choix, puis couleur et nom du camp choisi.
 - Réponds en français, simplement et brièvement.

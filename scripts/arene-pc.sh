@@ -17,7 +17,7 @@ lancer() { # nom port commande...
   elif [ "$port" = "-" ] && pgrep -f "dist/media/worker.js" >/dev/null; then
     echo "· $nom tourne déjà"
   else
-    nohup "$@" >"$JOURNAUX/$nom.log" 2>&1 &
+    setsid nohup "$@" >"$JOURNAUX/$nom.log" 2>&1 < /dev/null &
     echo "✔ $nom démarré (journal : $JOURNAUX/$nom.log)"
   fi
 }

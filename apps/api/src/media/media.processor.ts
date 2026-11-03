@@ -181,7 +181,7 @@ async function createImageOutputs(
   ]);
   await runFfmpeg([
     "-i", inputPath, "-frames:v", "1",
-    "-vf", "scale=w='min(48,iw)':h='min(48,ih)':force_original_aspect_ratio=decrease,boxblur=8:5",
+    "-vf", "scale=w='min(48,iw)':h='min(48,ih)':force_original_aspect_ratio=decrease,gblur=sigma=6",
     "-q:v", "8", outputs[2]!.path,
   ]);
 }
@@ -207,7 +207,7 @@ async function createVideoOutputs(
   const preview = outputs.find((item) => item.name === "preview")!;
   const seek = String(Math.min(1, durationSeconds / 2));
   await runFfmpeg(["-ss", seek, "-i", inputPath, "-frames:v", "1", "-vf", "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease", "-q:v", "5", thumbnail.path]);
-  await runFfmpeg(["-ss", seek, "-i", inputPath, "-frames:v", "1", "-vf", "scale=w='min(48,iw)':h='min(48,ih)':force_original_aspect_ratio=decrease,boxblur=8:5", "-q:v", "8", preview.path]);
+  await runFfmpeg(["-ss", seek, "-i", inputPath, "-frames:v", "1", "-vf", "scale=w='min(48,iw)':h='min(48,ih)':force_original_aspect_ratio=decrease,gblur=sigma=6", "-q:v", "8", preview.path]);
 }
 
 async function runFfmpeg(args: string[]): Promise<void> {

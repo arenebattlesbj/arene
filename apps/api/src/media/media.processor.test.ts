@@ -68,9 +68,10 @@ async function createFixtureMedia(
   mediaType: "image" | "video",
   contentType: string,
   args: string[],
+  fileName = mediaType === "image" ? "source.png" : "source.mp4",
 ): Promise<{ directory: string; media: MediaAsset; storage: FixtureMediaStorage }> {
   const directory = await mkdtemp(join(tmpdir(), "arene-media-test-"));
-  const sourcePath = join(directory, mediaType === "image" ? "source.png" : "source.mp4");
+  const sourcePath = join(directory, fileName);
   await execFile("ffmpeg", ["-nostdin", "-v", "error", ...args, sourcePath], {
     timeout: 30_000,
     maxBuffer: 1_000_000,
@@ -92,6 +93,21 @@ test("le traitement photo produit l’image, la vignette et l’aperçu flou", a
     assert.equal(result.height, 48);
     assert.ok([...fixture.storage.uploaded.values()].every((output) => output.contentType === "image/jpeg"));
     assert.ok([...fixture.storage.uploaded.values()].every((output) => output.sizeBytes > 0));
+  } finally {
+    await rm(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test("une photo verticale de téléphone produit aussi son aperçu flou", async () => {
+  // 720 x 1280 donne un aperçu de 27 x 48 : l'ancien flou (boxblur=8:5) dépassait la chrominance et échouait.
+  const fixture = await createFixtureMedia("image", "image/jpeg", [
+    "-f", "lavfi", "-i", "color=c=violet:s=720x1280", "-frames:v", "1", "-pix_fmt", "yuvj420p", "-threads", "1",
+  ], "source.jpg");
+  try {
+    const result = await processMediaFiles(fixture.media, fixture.storage);
+    assert.deepEqual(Object.keys(result.keys).sort(), ["image", "preview", "thumbnail"]);
+    assert.equal(result.width, 720);
+    assert.equal(result.height, 1280);
   } finally {
     await rm(fixture.directory, { recursive: true, force: true });
   }

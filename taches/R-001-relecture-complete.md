@@ -86,6 +86,7 @@
 ## Suivi
 
 - **Constats 2 à 7 et 12 bis :** côté serveur, faits et validés dans B-016 le 3 novembre. Le mobile reste à faire pour les constats 2 à 6.
+- **Constats 13, 14 et 18 :** côté serveur, faits et validés dans B-017 le 3 novembre. Le mobile reste à adapter.
 - **Décisions 1 à 4 ci-dessous :** acceptées et notées dans D-036 et D-037, à appliquer dans le code.
 
 ## Décisions attendues du fondateur

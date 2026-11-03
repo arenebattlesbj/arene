@@ -281,6 +281,9 @@ export class DuelsService {
       await this.blocks.blockedIds(identity.userId),
     );
     if (!duel) throw new NotFoundException("Ce duel n’est pas disponible.");
+    if (duel.candidates.some((candidate) => candidate.id === identity.userId)) {
+      throw new ForbiddenException("Tu ne peux pas voter sur ton propre duel.");
+    }
     if (!duel.candidates.some((candidate) => candidate.id === candidateId)) {
       throw new BadRequestException("Le candidat choisi ne participe pas à ce duel.");
     }
@@ -332,6 +335,9 @@ export class DuelsService {
       await this.blocks.blockedIds(identity.userId),
     );
     if (!duel) throw new NotFoundException("Ce duel n’est pas disponible.");
+    if (duel.candidates.some((candidate) => candidate.id === identity.userId)) {
+      throw new ForbiddenException("Tu ne peux pas pronostiquer sur ton propre duel.");
+    }
     if (!duel.candidates.some((candidate) => candidate.id === candidateId)) {
       throw new BadRequestException("Le candidat choisi ne participe pas à ce duel.");
     }

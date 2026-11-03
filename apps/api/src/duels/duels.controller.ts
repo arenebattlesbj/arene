@@ -20,6 +20,7 @@ import {
   ApiProperty,
   ApiPropertyOptional,
   ApiQuery,
+  ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
@@ -27,6 +28,14 @@ import { IsDateString, IsIn, IsString, IsUUID, Length, ValidateIf } from "class-
 import { AuthGuard, CurrentIdentity, OptionalAuth, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { DuelsService } from "./duels.service.ts";
+
+function httpErrorResponse(status: number, description: string) {
+  return ApiResponse({
+    status,
+    description,
+    schema: { $ref: "#/components/schemas/HttpError" },
+  });
+}
 
 class CreateDuelDto {
   @ApiProperty({ maxLength: 200 })
@@ -198,6 +207,8 @@ export class DuelsController {
   @ApiBearerAuth()
   @ApiHeader({ name: "idempotency-key", required: true })
   @ApiCreatedResponse({ type: VoteResponse })
+  @httpErrorResponse(403, "Le créateur ne peut pas participer à son propre duel.")
+  @httpErrorResponse(409, "La période de vote est fermée ou la voix est déjà enregistrée.")
   vote(
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Param("id", ParseUUIDPipe) id: string,
@@ -220,6 +231,8 @@ export class DuelsController {
       required: ["duelId", "candidateId", "recorded"],
     },
   })
+  @httpErrorResponse(403, "Le créateur ne peut pas pronostiquer sur son propre duel.")
+  @httpErrorResponse(409, "Le pronostic est fermé, déjà enregistré ou le duel est indisponible.")
   pronostic(
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Param("id", ParseUUIDPipe) id: string,

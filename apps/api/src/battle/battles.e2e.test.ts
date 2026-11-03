@@ -341,8 +341,13 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     // Resynchronisation : un écran qui a vu jusqu'au n° 3 reçoit le reste, par Socket.IO ou par HTTP.
     const rejoin = (await send(p2.socket, "battle:join", { battleId: id, lastSeq: 3 })) as { events: OfficialEvent[] };
     assert.deepEqual(rejoin.events, stored.slice(3));
-    const viaHttp = (await (await fetch(`${url}/battles/${id}/events?after=5`)).json()) as OfficialEvent[];
-    assert.deepEqual(viaHttp, stored.slice(5));
+    const guestHttp = await fetch(`${url}/battles/${id}/events?after=5`);
+    assert.equal(guestHttp.status, 200);
+    assert.deepEqual((await guestHttp.json()) as OfficialEvent[], stored.slice(5));
+    const viewerHttp = await fetch(`${url}/battles/${id}/events?after=5`, { headers: { authorization: `Bearer ${TOKEN}` } });
+    assert.equal(viewerHttp.status, 200);
+    assert.deepEqual((await viewerHttp.json()) as OfficialEvent[], stored.slice(5));
+    assert.equal((await fetch(`${url}/battles/${randomUUID()}/events`)).status, 404);
 
     // Le journal officiel est en ajout seul.
     await assert.rejects(db.query("update battle_events set type = 'X' where battle_id = $1", [id]), /ajout seul/);
@@ -449,6 +454,22 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     await service.start(id);
     await service.startRound(id);
     await db.query("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [viewerId, creatorAId]);
+    const viewerDevice = randomUUID();
+    await db.query("insert into devices (user_id, device_key, platform) values ($1, $2, 'web')", [viewerId, viewerDevice]);
+    await db.query("insert into user_roles (user_id, role) values ($1, 'membre')", [viewerId]);
+    const viewerToken = await new SignJWT({
+      roles: ["membre"],
+      accountVerified: true,
+      accountCreatedAt: new Date(clock - 10 * DAY).toISOString(),
+      deviceId: viewerDevice,
+      deviceVersion: 0,
+    })
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(viewerId)
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode(JWT_SECRET_FOR_TESTS));
+    assert.equal((await fetch(`${url}/battles/${id}/events`, { headers: { authorization: `Bearer ${viewerToken}` } })).status, 404);
 
     const { socket } = await phone(viewerId, randomUUID());
     assert.deepEqual(await send(socket, "battle:join", { battleId: id, lastSeq: 0 }), {

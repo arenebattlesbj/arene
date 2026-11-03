@@ -5223,7 +5223,7 @@
             }
           },
           "403": {
-            "description": "Accès interdit.",
+            "description": "Le créateur ne peut pas participer à son propre duel.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5234,6 +5234,16 @@
           },
           "404": {
             "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La période de vote est fermée ou la voix est déjà enregistrée.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5336,7 +5346,7 @@
             }
           },
           "403": {
-            "description": "Accès interdit.",
+            "description": "Le créateur ne peut pas pronostiquer sur son propre duel.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5347,6 +5357,16 @@
           },
           "404": {
             "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Le pronostic est fermé, déjà enregistré ou le duel est indisponible.",
             "content": {
               "application/json": {
                 "schema": {

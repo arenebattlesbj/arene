@@ -2,7 +2,7 @@ import type { GiftTier, Moment, OfficialEvent, Side } from "@arene/contracts";
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Query, DefaultValuePipe, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCreatedResponse, ApiExtraModels, ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from "class-validator";
-import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
+import { AuthGuard, CurrentIdentity, OptionalAuth, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import type { BattleVideoToken } from "./agora-video-provider.ts";
 import { BattleVideoService } from "./battle-video.service.ts";
@@ -252,7 +252,16 @@ export class BattlesController {
   /** Journal officiel après `after` : resynchronisation d'un écran qui a raté des numéros. */
   @Get(":id/events")
   @ApiOkResponse({ description: "Événements officiels, par ordre croissant de numéro." , schema: { type: "array", items: { type: "object", additionalProperties: true } } })
-  async events(@Param("id") id: string, @Query("after", new DefaultValuePipe(0), ParseIntPipe) after: number): Promise<OfficialEvent[]> {
+  @UseGuards(AuthGuard)
+  @OptionalAuth()
+  async events(
+    @CurrentIdentity() identity: AuthenticatedIdentity | undefined,
+    @Param("id") id: string,
+    @Query("after", new DefaultValuePipe(0), ParseIntPipe) after: number,
+  ): Promise<OfficialEvent[]> {
+    if (identity && await this.battles.isBlockedFromBattle(identity.userId, id)) {
+      throw new NotFoundException(`Bataille inconnue : ${id}`);
+    }
     const events = await this.battles.eventsAfter(id, after);
     if (!events) throw new NotFoundException(`Bataille inconnue : ${id}`);
     return events;

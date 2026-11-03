@@ -363,28 +363,48 @@ export class DuelsRepository {
     tx: DatabaseTransaction,
     input: { duelId: string; userId: string; candidateId: string; now: Date },
   ): Promise<PronosticRecord> {
-    const result = await tx.query<{ candidate_id: string; created_at: Date }>(
-      `insert into duel_pronostics (duel_id, user_id, candidate_id)
-       select d.id, $2, $3 from duels d
-       where d.id = $1 and d.status = 'published' and d.verdict_at > $4 and d.voting_closes_at > $4
-       on conflict (duel_id, user_id) do nothing
-       returning candidate_id, created_at`,
-      [input.duelId, input.userId, input.candidateId, input.now],
+    const duel = await tx.query<{ available: boolean }>(
+      `select status = 'published' and verdict_at > $2 and voting_closes_at > $2 as available
+       from duels where id = $1 for update`,
+      [input.duelId, input.now],
     );
-    const inserted = result.rows[0];
-    if (inserted) return { candidateId: inserted.candidate_id, createdAt: inserted.created_at };
+    if (!duel.rows[0]?.available) {
+      throw new ConflictException("La période de pronostic est terminée ou ce duel est indisponible.");
+    }
 
     const existing = await tx.query<{ candidate_id: string; created_at: Date }>(
-      `select p.candidate_id, p.created_at from duel_pronostics p
-       join duels d on d.id = p.duel_id
-       where p.duel_id = $1 and p.user_id = $2 and d.verdict_at > $3`,
-      [input.duelId, input.userId, input.now],
+      `select candidate_id, created_at from duel_pronostics
+       where duel_id = $1 and user_id = $2`,
+      [input.duelId, input.userId],
     );
     if (existing.rows[0]?.candidate_id === input.candidateId) {
       return { candidateId: input.candidateId, createdAt: existing.rows[0].created_at };
     }
     if (existing.rows[0]) throw new ConflictException("Ton pronostic est déjà enregistré et ne peut pas être modifié.");
-    throw new ConflictException("La période de pronostic est terminée ou ce duel est indisponible.");
+
+    const vote = await tx.query("select 1 from duel_votes where duel_id = $1 and voter_id = $2 limit 1", [input.duelId, input.userId]);
+    if (vote.rows[0]) {
+      throw new ConflictException("Le pronostic se ferme dès que tu as voté sur ce duel.");
+    }
+
+    const result = await tx.query<{ candidate_id: string; created_at: Date }>(
+      `insert into duel_pronostics (duel_id, user_id, candidate_id)
+       values ($1, $2, $3)
+       on conflict (duel_id, user_id) do nothing
+       returning candidate_id, created_at`,
+      [input.duelId, input.userId, input.candidateId],
+    );
+    const inserted = result.rows[0];
+    if (inserted) return { candidateId: inserted.candidate_id, createdAt: inserted.created_at };
+
+    const raced = await tx.query<{ candidate_id: string; created_at: Date }>(
+      `select candidate_id, created_at from duel_pronostics where duel_id = $1 and user_id = $2`,
+      [input.duelId, input.userId],
+    );
+    if (raced.rows[0]?.candidate_id === input.candidateId) {
+      return { candidateId: input.candidateId, createdAt: raced.rows[0].created_at };
+    }
+    throw new ConflictException("Ton pronostic est déjà enregistré et ne peut pas être modifié.");
   }
 
   async seasonVoterIdsInTransaction(tx: DatabaseTransaction, duelId: string): Promise<string[]> {

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 class ApiFailure implements Exception {
   final String message;
@@ -9,6 +10,12 @@ class ApiFailure implements Exception {
 
   factory ApiFailure.fromDio(DioException error) {
     if (error.error case final ApiFailure failure) return failure;
+    // Journal d'essai (logcat, étiquette ARENE_RESEAU) : la route, le type et la cause
+    // technique seulement ; jamais le corps, les en-têtes ni les jetons.
+    debugPrint(
+      'ARENE_RESEAU ${error.requestOptions.method} ${error.requestOptions.path} '
+      '${error.type.name} ${error.response?.statusCode ?? '-'} ${error.error ?? error.message ?? ''}',
+    );
 
     final statusCode = error.response?.statusCode;
     final message = _serverMessage(error.response?.data);

@@ -138,17 +138,18 @@ test("le vote est caché : voter n'émet aucun événement (D-010)", () => {
   assert.equal(battle.lastSeq, before);
 });
 
-test("les votes refusés : compte non vérifié, compte récent, participant, doublon, même appareil, passage manqué", () => {
+test("les votes refusés : compte non vérifié, participant, doublon, même appareil, passage manqué", () => {
   const clock = new Clock();
   const battle = liveBattle(clock);
   const regular = crowd(3);
+  const young = voter(21, { accountCreatedAt: new Date(clock.now().getTime() - 60_000) });
   const late = voter(9);
   battle.startRound();
   battle.startPerformance("A");
-  for (const v of regular) battle.markWatching(v.userId, "A");
+  for (const v of [...regular, young]) battle.markWatching(v.userId, "A");
   clock.advance(rules.PERFORMANCE_MS);
   battle.startPerformance("B");
-  for (const v of [...regular, late]) battle.markWatching(v.userId, "B");
+  for (const v of [...regular, young, late]) battle.markWatching(v.userId, "B");
   clock.advance(rules.PERFORMANCE_MS);
   battle.openVote();
 
@@ -157,7 +158,7 @@ test("les votes refusés : compte non vérifié, compte récent, participant, do
     return result.accepted ? "accepted" : result.reason;
   };
   assert.equal(refusal(voter(20, { accountVerified: false })), "NOT_VERIFIED");
-  assert.equal(refusal(voter(21, { accountCreatedAt: new Date(clock.now().getTime() - 60_000) })), "ACCOUNT_TOO_RECENT");
+  assert.equal(refusal(young), "accepted");
   assert.equal(refusal(voter(22, { userId: "sena" })), "PARTICIPANT");
   assert.equal(refusal(voter(23, { userId: "j2" })), "PARTICIPANT");
   assert.equal(refusal(late), "MISSED_PERFORMANCE");

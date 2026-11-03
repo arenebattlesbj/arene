@@ -6,7 +6,6 @@ import {
   encodeDuelCursor,
   isDuelVoteOpen,
   isEligibleToVote,
-  MIN_ACCOUNT_AGE_MS,
   validSponsorCampaign,
   validDuelContent,
 } from "./duels.ts";
@@ -48,11 +47,9 @@ describe("règles des duels quotidiens", () => {
     assert.equal(isDuelVoteOpen(schedule, new Date("2026-10-30T19:55:00Z")), false);
   });
 
-  it("requiert un compte vérifié âgé d’au moins trois jours", () => {
-    const now = new Date("2026-10-30T12:00:00Z");
-    assert.equal(isEligibleToVote(true, new Date(now.getTime() - MIN_ACCOUNT_AGE_MS), now), true);
-    assert.equal(isEligibleToVote(true, new Date(now.getTime() - MIN_ACCOUNT_AGE_MS + 1), now), false);
-    assert.equal(isEligibleToVote(false, new Date(0), now), false);
+  it("requiert un compte vérifié dès sa première minute", () => {
+    assert.equal(isEligibleToVote(true), true);
+    assert.equal(isEligibleToVote(false), false);
   });
 
   it("encode et valide le curseur de fil sans perdre le rythme des sponsors", () => {

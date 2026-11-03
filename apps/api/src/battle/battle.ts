@@ -36,7 +36,6 @@ export interface Voter {
 
 export type VoteRefusal =
   | "NOT_VERIFIED"
-  | "ACCOUNT_TOO_RECENT"
   | "PARTICIPANT"
   | "VOTE_CLOSED"
   | "ALREADY_VOTED"
@@ -295,7 +294,6 @@ export class Battle {
     const round = this.rounds.at(-1);
     const refuse = (reason: VoteRefusal): VoteResult => ({ accepted: false, reason });
     if (!voter.accountVerified) return refuse("NOT_VERIFIED");
-    if (this.nowMs() - voter.accountCreatedAt.getTime() < rules.MIN_ACCOUNT_AGE_MS) return refuse("ACCOUNT_TOO_RECENT");
     if (this.isParticipant(voter.userId)) return refuse("PARTICIPANT");
     if (!round || round.phase !== "VOTING" || round.paused || this.nowMs() >= (round.voteClosesAt ?? 0)) return refuse("VOTE_CLOSED");
     if (round.votes.has(voter.userId)) return refuse("ALREADY_VOTED");

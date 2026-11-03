@@ -1,6 +1,6 @@
 # B-019 — Voter dès que son compte est vérifié
 
-- **Statut :** À faire
+- **Statut :** Validée par Claude (3 novembre 2026)
 - **Outil :** Copilot
 - **Dépendances :** D-038 dans `docs/decisions.md`.
 - **Fichiers autorisés :**
@@ -38,4 +38,17 @@ Aujourd'hui, un compte doit avoir 3 jours pour voter. Un ami qui arrive par un l
 
 ## Compte rendu
 
-À compléter à la fin de la tâche.
+- **Statut final :** À relire
+- **Modifications réalisées :** suppression de l’ancienneté minimale sur les duels et les grands directs ; le vote exige désormais uniquement un compte vérifié. Le type de refus `ACCOUNT_TOO_RECENT` et la constante `MIN_ACCOUNT_AGE_MS` ont été retirés.
+- **Tests mis à jour :** comptes vérifiés âgés d’une minute acceptés sur duels et grands directs ; comptes non vérifiés refusés ; les protections participant, présence aux passages, doublon, appareil et fenêtre restent couvertes.
+- **Vérification PostgreSQL et API :** `docker compose up -d --wait db` réussi. `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` : 175 tests réussis, 0 échec.
+- **Contrat généré :** `pnpm --filter @arene/api openapi:generate` réussi ; aucun fichier généré n’a changé puisque cette tâche ne modifie aucune description OpenAPI.
+- **Vérification demandée :** `grep -rn "ACCOUNT_TOO_RECENT\|MIN_ACCOUNT_AGE" apps/api/src` ne retourne aucun résultat.
+- **Étape MVP :** proposition seule, à cocher par Claude ou le fondateur après validation.
+
+## Validation de Claude (3 novembre 2026)
+
+- Tests API relancés par Claude : **175 réussis, 0 échec**. Aucune trace de `ACCOUNT_TOO_RECENT` ni de `MIN_ACCOUNT_AGE` ; le message de refus ne parle plus d'ancienneté.
+- Un compte vérifié d'une minute vote sur un duel et dans un grand direct ; un compte non vérifié reste refusé ; les autres protections sont inchangées.
+- Le tirage du Jury du Peuple n'a pas été touché.
+- Reste avant la sortie sur Google Play : Play Integrity (B-026).

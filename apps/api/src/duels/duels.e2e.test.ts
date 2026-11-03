@@ -91,7 +91,7 @@ describe("équité des votes et pronostics PostgreSQL", { skip: databaseUrl ? fa
     const identity = (userId: string): AuthenticatedIdentity => ({
       userId,
       deviceId: `device-${randomUUID()}`,
-      accountCreatedAt: new Date(Date.now() - 10 * 86_400_000),
+      accountCreatedAt: new Date(Date.now() - 60_000),
       accountVerified: true,
       roles: ["membre"],
     });
@@ -111,6 +111,10 @@ describe("équité des votes et pronostics PostgreSQL", { skip: databaseUrl ? fa
     await assert.rejects(
       service.pronostic(identity(duel.creatorBId), duel.duelId, duel.creatorAId),
       (error: unknown) => error instanceof ForbiddenException && error.message === "Tu ne peux pas pronostiquer sur ton propre duel.",
+    );
+    await assert.rejects(
+      service.vote({ ...identity(duel.viewerId), accountVerified: false }, duel.duelId, duel.creatorAId, `vote-${randomUUID()}`),
+      (error: unknown) => error instanceof ForbiddenException && error.message === "Un compte vérifié est nécessaire pour voter.",
     );
     assert.equal((await db.query("select 1 from duel_votes where duel_id = $1", [duel.duelId])).rowCount, 0);
     assert.equal((await db.query("select 1 from duel_pronostics where duel_id = $1", [duel.duelId])).rowCount, 0);

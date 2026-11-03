@@ -854,7 +854,7 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
       userId: randomUUID(),
       deviceId: "season-voter-device",
       accountVerified: true,
-      accountCreatedAt: new Date(clock - 10 * DAY),
+      accountCreatedAt: new Date(clock - 60_000),
     };
     const spectator = {
       userId: randomUUID(),

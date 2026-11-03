@@ -272,8 +272,8 @@ export class DuelsService {
       throw new BadRequestException("La clé d’idempotence doit contenir de 8 à 128 caractères.");
     }
     const now = this.clock.now();
-    if (!isEligibleToVote(identity.accountVerified, identity.accountCreatedAt, now)) {
-      throw new ForbiddenException("Un compte vérifié âgé d’au moins trois jours est nécessaire pour voter.");
+    if (!isEligibleToVote(identity.accountVerified)) {
+      throw new ForbiddenException("Un compte vérifié est nécessaire pour voter.");
     }
     const duel = await this.repository.find(
       duelId,

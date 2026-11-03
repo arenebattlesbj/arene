@@ -18,8 +18,6 @@ export const TIEBREAK_VOTE_WINDOW_MS = 30_000;
 /** Une coupure met la manche en pause jusqu'à 3 minutes, puis la régie reprend ou rejoue. */
 export const PAUSE_LIMIT_MS = 3 * 60_000;
 
-/** Ancienneté minimale d'un compte pour voter (D-011, valeur proposée : 3 jours). */
-export const MIN_ACCOUNT_AGE_MS = 3 * 24 * 60 * 60_000;
 
 export const JURY_MIN = 2;
 export const JURY_MAX = 3;

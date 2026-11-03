@@ -1,6 +1,5 @@
 export const MAX_DUEL_QUESTION_LENGTH = 200;
 export const MAX_DUEL_CATEGORY_LENGTH = 80;
-export const MIN_ACCOUNT_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 const BENIN_VERDICT_UTC_HOUR = 20;
 const LATEST_CLOSE_MINUTE = 55;
 const BENIN_TIME_ZONE = "Africa/Porto-Novo";
@@ -37,10 +36,8 @@ export function createDuelSchedule(opensAt: Date, closesAt: Date): DuelSchedule 
   return { opensAt, closesAt, verdictAt };
 }
 
-export function isEligibleToVote(accountVerified: boolean, accountCreatedAt: Date, now: Date): boolean {
-  return accountVerified &&
-    Number.isFinite(accountCreatedAt.getTime()) &&
-    now.getTime() - accountCreatedAt.getTime() >= MIN_ACCOUNT_AGE_MS;
+export function isEligibleToVote(accountVerified: boolean): boolean {
+  return accountVerified;
 }
 
 export function isDuelVoteOpen(schedule: DuelSchedule, now: Date): boolean {

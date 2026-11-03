@@ -66,3 +66,6 @@ __pycache__/
 *firebase-adminsdk*.json
 *service-account*.json
 .config/
+
+# Journaux et fichiers locaux du PC
+.local/

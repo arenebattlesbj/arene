@@ -9,28 +9,30 @@ Une fiche à la fois pour Copilot ; Claude écrit la suivante pendant la relectu
 | 1. Le noyau qui marche | 1 | [B-018](B-018-decouverte-du-grand-direct.md) | Savoir si un grand direct est en cours | Validée |
 | | 2 | [B-019](B-019-voter-des-l-inscription.md) | Voter dès que son compte est vérifié (D-038) | Validée |
 | | 3 | [R-002](R-002-connexion-regie.md) | Régie : connexion sécurisée avec un vrai compte | Validée, essai du fondateur à faire |
-| | 4 | R-003 | Régie : approuver les vidéos et photos, créer un duel | À écrire |
-| | 5 | R-004 | Régie : signalements, vérification des créateurs, validation des campagnes | À écrire |
-| | 6 | B-020 | Photo de profil et de couverture (serveur) | À écrire |
-| | 7 | B-028 | Inscription jamais bloquée : renvoyer le code, reprendre une inscription non vérifiée (l'e-mail qui échoue bloque aujourd'hui le compte pour toujours) | À écrire |
-| | 8 | F-039 | Équité à l'écran : texte nuit sur les couleurs, « Voter pour » le camp, pas de vote sur son propre duel, pronostic fermé après le vote, refus affichés, photos | À écrire |
-| | 9 | F-040 | Cérémonie à la même seconde sur tous les écrans et Heure du Verdict | À écrire |
-| | 10 | F-041 | Déconnexion propre : notifications coupées | À écrire |
-| 2. Attirer et prouver | 11 | B-021 | Liens de partage et lien du créateur (qui a amené qui) | À écrire |
-| | 12 | F-042 | Partage WhatsApp : image du duel et du résultat, lien du créateur | À écrire |
-| | 13 | B-022 | Bilan de confiance après chaque verdict, vérification de son reçu | À écrire |
-| | 14 | F-043 | Bilan de confiance à l'écran | À écrire |
-| | 15 | F-044 | Application légère : moins de 40 Mo, vidéo économe | À écrire |
-| 3. Prêt pour le pilote | 16 | V-004 | Tests au vert : les 18 échecs Flutter, puis les goldens écran par écran | À écrire |
-| | 17 | I-001 | Mise en ligne : serveur, base, stockage, e-mails, notifications, domaine | Attend le choix de l'hébergeur par le fondateur |
-| | 18 | V-005 | Essai complet sur un vrai téléphone (fondateur et Claude) | Après I-001 |
-| 4. Le grand direct et l'argent (janvier-février) | 19 | F-045 | Grand direct mobile : présence pendant les passages pour voter, « Rejoindre le direct », « direct terminé » | À écrire |
-| | 20 | B-023 | Un direct qui tient la foule : réactions groupées, audience une fois par seconde | À écrire |
-| | 21 | B-024 | Argent sûr : achats Google annulés, packs reliés aux produits, outil de cadeau gratuit retiré, cadeaux légendaires | À écrire |
-| | 22 | [F-033](F-033-portefeuille-paiements-mobile.md) | Portefeuille réel, plafond vérifié avant l'achat | À reprendre |
-| | 23 | B-025 | Identité de camp (D-036) : six couleurs, couleur de secours, nom de camp contrôlé | À écrire |
-| | 24 | B-026 | Google Play Integrity avant la sortie sur Google Play (D-038) | À écrire |
-| | 25 | B-027 | Robustesse à forte audience : fil, connexions, votes en parallèle, révélation groupée à 21 h | À écrire |
+| | 4 | R-003 | Régie : approuver les vidéos et photos, créer un duel ou programmer un duel proposé par un créateur | À écrire |
+| | 5 | B-029 | « Défier » côté serveur : un créateur vérifié en défie un autre, accepter ou refuser, duel prêt à programmer | À écrire |
+| | 6 | F-046 | « Défier » dans l'application : lancer un défi, le recevoir, accepter avec sa vidéo | À écrire |
+| | 7 | R-004 | Régie : signalements, vérification des créateurs, validation des campagnes | À écrire |
+| | 8 | B-020 | Photo de profil et de couverture (serveur) | À écrire |
+| | 9 | B-028 | Inscription jamais bloquée : renvoyer le code, reprendre une inscription non vérifiée (l'e-mail qui échoue bloque aujourd'hui le compte pour toujours) | À écrire |
+| | 10 | F-039 | Équité à l'écran : texte nuit sur les couleurs, « Voter pour » le camp, pas de vote sur son propre duel, pronostic fermé après le vote, refus affichés, photos | À écrire |
+| | 11 | F-040 | Cérémonie à la même seconde sur tous les écrans et Heure du Verdict | À écrire |
+| | 12 | F-041 | Déconnexion propre : notifications coupées | À écrire |
+| 2. Attirer et prouver | 13 | B-021 | Liens de partage et lien du créateur (qui a amené qui) | À écrire |
+| | 14 | F-042 | Partage WhatsApp : image du duel et du résultat, lien du créateur | À écrire |
+| | 15 | B-022 | Bilan de confiance après chaque verdict, vérification de son reçu | À écrire |
+| | 16 | F-043 | Bilan de confiance à l'écran | À écrire |
+| | 17 | F-044 | Application légère : moins de 40 Mo, vidéo économe | À écrire |
+| 3. Prêt pour le pilote | 18 | V-004 | Tests au vert : les 18 échecs Flutter, puis les goldens écran par écran | À écrire |
+| | 19 | I-001 | Mise en ligne : serveur, base, stockage, e-mails, notifications, domaine | Attend le choix de l'hébergeur par le fondateur |
+| | 20 | V-005 | Essai complet sur un vrai téléphone (fondateur et Claude) | Après I-001 |
+| 4. Le grand direct et l'argent (janvier-février) | 21 | F-045 | Grand direct mobile : présence pendant les passages pour voter, « Rejoindre le direct », « direct terminé » | À écrire |
+| | 22 | B-023 | Un direct qui tient la foule : réactions groupées, audience une fois par seconde | À écrire |
+| | 23 | B-024 | Argent sûr : achats Google annulés, packs reliés aux produits, outil de cadeau gratuit retiré, cadeaux légendaires | À écrire |
+| | 24 | [F-033](F-033-portefeuille-paiements-mobile.md) | Portefeuille réel, plafond vérifié avant l'achat | À reprendre |
+| | 25 | B-025 | Identité de camp (D-036) : six couleurs, couleur de secours, nom de camp contrôlé | À écrire |
+| | 26 | B-026 | Google Play Integrity avant la sortie sur Google Play (D-038) | À écrire |
+| | 27 | B-027 | Robustesse à forte audience : fil, connexions, votes en parallèle, révélation groupée à 21 h | À écrire |
 
 ## Backend (en cours) : plan dans docs/backend/plan.md (D-034)
 

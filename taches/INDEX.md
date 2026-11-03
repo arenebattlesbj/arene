@@ -7,7 +7,7 @@
 | Vague | Ordre | Fiche | Contenu | État |
 |---|---|---|---|---|
 | 0. Clés et services (cette semaine) | 1 | I-002 | Clés réelles : stockage local, chiffrement des notifications, Firebase (fait par Claude) ; Google et clé d'envoi des notifications (le fondateur, guidé) | En cours |
-|  | 2 | I-001 | Version d'essai en ligne (HTTPS) pour essayer sur le téléphone, avancée à la mi-novembre | Attend le choix de l'hébergeur |
+| | 2 | I-001 | Essais sans frais : tout tourne sur le PC du fondateur, essais sur son téléphone en USB ; pour quelques amis, un tunnel HTTPS gratuit pendant les séances. Serveur payant plus tard, avec des crédits gratuits pour start-up ou des fonds (décision du 3 novembre) | En cours |
 | 1. Le noyau qui marche | 3 | [B-018](B-018-decouverte-du-grand-direct.md) | Savoir si un grand direct est en cours | Validée |
 |  | 4 | [B-019](B-019-voter-des-l-inscription.md) | Voter dès que son compte est vérifié (D-038) | Validée |
 |  | 5 | [R-002](R-002-connexion-regie.md) | Régie : connexion sécurisée avec un vrai compte | Validée, essai du fondateur à finir |

@@ -47,6 +47,10 @@ export class S3MediaStorage implements MediaStorage, OnApplicationShutdown {
       endpoint: config.mediaStorageEndpoint,
       region: config.mediaStorageRegion ?? "auto",
       forcePathStyle: true,
+      // Sinon le SDK signe dans les liens d'envoi l'empreinte CRC32 d'un corps vide :
+      // le stockage refuse alors chaque fichier réel (BadDigest).
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       credentials:
         config.mediaStorageAccessKeyId && config.mediaStorageSecretAccessKey
           ? {

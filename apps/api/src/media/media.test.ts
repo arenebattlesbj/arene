@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { loadConfig } from "../config.ts";
+import { S3MediaStorage } from "./media.storage.ts";
 import {
   MAX_IMAGE_BYTES,
   MAX_IMAGE_DIMENSION,
@@ -47,4 +49,17 @@ test("les transitions ne publient qu’après traitement et modération", () => 
   assert.equal(canTransitionMedia("pending_moderation", "ready"), true);
   assert.equal(canTransitionMedia("failed", "ready"), false);
   assert.equal(canTransitionMedia("rejected", "ready"), false);
+});
+
+test("le lien d’envoi signé n’impose aucune empreinte de fichier calculée à l’avance", async () => {
+  const storage = new S3MediaStorage(loadConfig({
+    MEDIA_STORAGE_ENDPOINT: "https://stockage.example.test",
+    MEDIA_STORAGE_REGION: "auto",
+    MEDIA_STORAGE_BUCKET: "arene-media",
+    MEDIA_STORAGE_ACCESS_KEY_ID: "cle-de-test",
+    MEDIA_STORAGE_SECRET_ACCESS_KEY: "secret-de-test",
+  }));
+  const url = new URL(await storage.createUploadUrl("originals/essai/source", "video/mp4", 1024, 120));
+  const names = [...url.searchParams.keys()].map((name) => name.toLowerCase());
+  assert.equal(names.some((name) => name.startsWith("x-amz-checksum") || name === "x-amz-sdk-checksum-algorithm"), false);
 });

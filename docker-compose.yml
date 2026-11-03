@@ -1,4 +1,4 @@
-# Base et Redis de développement : docker compose up -d --wait db redis
+# Base, Redis et stockage de développement : docker compose up -d --wait db redis storage
 services:
   db:
     image: postgres:17-alpine
@@ -25,5 +25,28 @@ services:
       interval: 2s
       retries: 15
 
+  # Stockage des photos et vidéos en développement (compatible S3, comme Cloudflare R2 en ligne).
+  # Identifiants de développement seulement, comme la base. Bucket : docker compose exec storage sh -c 'echo "s3.bucket.create -name arene-media" | weed shell'
+  storage:
+    image: chrislusf/seaweedfs:4.48
+    command: ["server", "-dir=/data", "-s3", "-s3.port=9000", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=1024", "-volume.max=0"]
+    configs:
+      - source: s3_identites
+        target: /etc/seaweedfs/s3.json
+    ports:
+      - "9000:9000"
+    volumes:
+      - arene-media:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9333/cluster/status"]
+      interval: 3s
+      retries: 20
+
 volumes:
   arene-db:
+  arene-media:
+
+configs:
+  s3_identites:
+    content: |
+      {"identities": [{"name": "arene", "credentials": [{"accessKey": "arene", "secretKey": "arene-storage-dev"}], "actions": ["Admin", "Read", "Write", "List", "Tagging"]}]}

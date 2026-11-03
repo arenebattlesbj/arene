@@ -12,6 +12,7 @@ import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../../core/widgets/vs_badge.dart';
 import '../../duels/duels.dart';
+import '../data/challenge_repository.dart';
 import '../domain/challenge.dart';
 import 'challenge_providers.dart';
 
@@ -37,12 +38,13 @@ class _ChallengesPageState extends ConsumerState<ChallengesPage> {
       _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
         final challenges = ref.read(dailyChallengesProvider).asData?.value;
-        if (challenges == null) return;
+        final flash = challenges?.flash;
+        if (flash == null) return;
         final nextNow = DateTime.now();
-        final label = challenges.flash.remainingLabel(_now);
-        final nextLabel = challenges.flash.remainingLabel(nextNow);
+        final label = flash.remainingLabel(_now);
+        final nextLabel = flash.remainingLabel(nextNow);
         if (label != nextLabel) setState(() => _now = nextNow);
-        if (challenges.flash.remainingAt(nextNow) == Duration.zero) {
+        if (flash.remainingAt(nextNow) == Duration.zero) {
           _countdownTimer?.cancel();
         }
       });
@@ -97,6 +99,11 @@ class _ChallengesFeed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final visibleQuests = challenges.isServerData
+        ? challenges.quests
+              .where((quest) => quest.label != 'Pronostiquer')
+              .toList(growable: false)
+        : challenges.quests;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AreneTokens.space12,
@@ -105,22 +112,45 @@ class _ChallengesFeed extends StatelessWidget {
         AreneTokens.space32,
       ),
       children: [
-        _FlashChallengeCard(challenge: challenges.flash, now: now),
+        if (challenges.flash case final flash?)
+          _FlashChallengeCard(
+            challenge: flash,
+            now: now,
+            isServerData: challenges.isServerData,
+          )
+        else if (challenges.activeChallenges.isEmpty)
+          const Text('Aucun défi n’est ouvert actuellement.'),
         const SizedBox(height: AreneTokens.space12),
-        _DailyQuestsCard(quests: challenges.quests),
+        if (visibleQuests.isEmpty && challenges.isServerData)
+          const Text('Aucune quête disponible actuellement.')
+        else
+          _DailyQuestsCard(
+            quests: visibleQuests,
+            showReward: !challenges.isServerData,
+          ),
         const SizedBox(height: AreneTokens.space12),
-        _StreakCard(
-          days: challenges.streakDays,
-          history: challenges.streakHistory,
-          freezeCount: challenges.freezeCount,
-        ),
+        if (challenges.isServerData)
+          const AreneCard(
+            child: Text(
+              'Les informations de série et de gel ne sont pas disponibles sur le serveur.',
+            ),
+          )
+        else
+          _StreakCard(
+            days: challenges.streakDays!,
+            history: challenges.streakHistory!,
+            freezeCount: challenges.freezeCount!,
+          ),
         const SizedBox(height: AreneTokens.space20),
-        Text(
-          'La suite de la semaine',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: AreneTokens.space8),
-        _SundayMeetupCard(theme: challenges.sundayTheme),
+        if (challenges.sundayTheme case final theme?) ...[
+          Text(
+            'La suite de la semaine',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: AreneTokens.space8),
+          _SundayMeetupCard(theme: theme),
+        ] else if (challenges.isServerData)
+          const Text('Aucun rendez-vous photo n’est ouvert actuellement.'),
         const SizedBox(height: AreneTokens.space12),
         const _ChooseYourCampCard(),
       ],
@@ -129,10 +159,15 @@ class _ChallengesFeed extends StatelessWidget {
 }
 
 class _FlashChallengeCard extends StatelessWidget {
-  const _FlashChallengeCard({required this.challenge, required this.now});
+  const _FlashChallengeCard({
+    required this.challenge,
+    required this.now,
+    required this.isServerData,
+  });
 
   final FlashChallenge challenge;
   final DateTime now;
+  final bool isServerData;
 
   @override
   Widget build(BuildContext context) {
@@ -180,21 +215,29 @@ class _FlashChallengeCard extends StatelessWidget {
                             challenge.title,
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
-                          const SizedBox(height: AreneTokens.space4),
-                          Text(
-                            'Les 3 meilleures réponses passent au vote du grand direct',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AreneColors.muted),
-                          ),
+                          if (!isServerData) ...[
+                            const SizedBox(height: AreneTokens.space4),
+                            Text(
+                              'Les 3 meilleures réponses passent au vote du grand direct',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: AreneColors.muted),
+                            ),
+                          ],
                           const SizedBox(height: AreneTokens.space8),
-                          NeonButton(
-                            label: ended ? 'Défi terminé' : 'Relever le défi',
-                            onPressed: ended
-                                ? null
-                                : () => context.push('/publier'),
-                          ),
+                          if (isServerData)
+                            const Text(
+                              'La participation à ce défi n’est pas encore disponible dans l’application.',
+                              textAlign: TextAlign.center,
+                            )
+                          else
+                            NeonButton(
+                              label: ended ? 'Défi terminé' : 'Relever le défi',
+                              onPressed: ended
+                                  ? null
+                                  : () => context.push('/publier'),
+                            ),
                         ],
                       ),
                     ),
@@ -239,9 +282,10 @@ class _FlashChallengeCard extends StatelessWidget {
 }
 
 class _DailyQuestsCard extends StatelessWidget {
-  const _DailyQuestsCard({required this.quests});
+  const _DailyQuestsCard({required this.quests, required this.showReward});
 
   final List<DailyQuest> quests;
+  final bool showReward;
 
   @override
   Widget build(BuildContext context) {
@@ -260,13 +304,15 @@ class _DailyQuestsCard extends StatelessWidget {
             if (quest != quests.last)
               const SizedBox(height: AreneTokens.space8),
           ],
-          const SizedBox(height: AreneTokens.space8),
-          Text(
-            '+flair et 1 gel de série',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: AreneColors.gold),
-          ),
+          if (showReward) ...[
+            const SizedBox(height: AreneTokens.space8),
+            Text(
+              '+flair et 1 gel de série',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: AreneColors.gold),
+            ),
+          ],
         ],
       ),
     );
@@ -432,7 +478,7 @@ class _SundayMeetupCard extends StatelessWidget {
           ),
           const SizedBox(height: AreneTokens.space8),
           Text(
-            'Rendez-vous du dimanche · 18 h',
+            'Rendez-vous photo du dimanche',
             style: Theme.of(context).textTheme.labelMedium
                 ?.copyWith(color: AreneColors.campB),
           ),
@@ -459,11 +505,18 @@ class _ChooseYourCampCardState extends ConsumerState<_ChooseYourCampCard> {
 
   @override
   Widget build(BuildContext context) {
-    final joinedState = ref.watch(joinedChallengeCampProvider);
-    final joinedCamp = _joinedCamp ?? joinedState.asData?.value;
+    final campState = ref.watch(weeklyChallengeCampProvider);
+    final camp = campState.asData?.value;
+    final joinedCamp =
+        _joinedCamp ??
+        switch (camp?.selectedSide) {
+          'A' => ChallengeCamp.afrobeats,
+          'B' => ChallengeCamp.zinli,
+          _ => null,
+        };
     final visibleError =
         _errorMessage ??
-        (joinedState.hasError ? 'Impossible de charger ton camp.' : null);
+        (campState.hasError ? 'Impossible de charger ton camp.' : null);
     return AreneCard(
       padding: const EdgeInsets.all(AreneTokens.space12),
       child: Column(
@@ -474,60 +527,73 @@ class _ChooseYourCampCardState extends ConsumerState<_ChooseYourCampCard> {
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: AreneTokens.space8),
-          SizedBox(
-            height: 110,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Row(
-                  children: [
-                    _TeamChoice(
-                      name: 'Team Afrobeats',
-                      camp: ChallengeCamp.afrobeats,
-                      selected:
-                          (_pendingCamp ?? joinedCamp) ==
-                          ChallengeCamp.afrobeats,
-                      enabled: joinedCamp == null,
-                      onTap: () => setState(
-                        () => _pendingCamp = ChallengeCamp.afrobeats,
+          if (campState.isLoading)
+            const Center(child: CircularProgressIndicator())
+          else if (campState.hasError)
+            TextButton(
+              onPressed: () => ref.invalidate(weeklyChallengeCampProvider),
+              child: const Text('Réessayer'),
+            )
+          else if (camp == null)
+            const Text('Aucun camp n’est disponible cette semaine.')
+          else
+            SizedBox(
+              height: 110,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Row(
+                    children: [
+                      _TeamChoice(
+                        name: camp.nameA,
+                        members: camp.membersA,
+                        camp: ChallengeCamp.afrobeats,
+                        selected:
+                            (_pendingCamp ?? joinedCamp) ==
+                            ChallengeCamp.afrobeats,
+                        enabled: joinedCamp == null,
+                        onTap: () => setState(
+                          () => _pendingCamp = ChallengeCamp.afrobeats,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AreneTokens.space8),
-                    _TeamChoice(
-                      name: 'Team Zinli',
-                      camp: ChallengeCamp.zinli,
-                      selected:
-                          (_pendingCamp ?? joinedCamp) == ChallengeCamp.zinli,
-                      enabled: joinedCamp == null,
-                      onTap: () =>
-                          setState(() => _pendingCamp = ChallengeCamp.zinli),
-                    ),
-                  ],
-                ),
-                const VsBadge(size: 40),
-              ],
+                      const SizedBox(width: AreneTokens.space8),
+                      _TeamChoice(
+                        name: camp.nameB,
+                        members: camp.membersB,
+                        camp: ChallengeCamp.zinli,
+                        selected:
+                            (_pendingCamp ?? joinedCamp) == ChallengeCamp.zinli,
+                        enabled: joinedCamp == null,
+                        onTap: () =>
+                            setState(() => _pendingCamp = ChallengeCamp.zinli),
+                      ),
+                    ],
+                  ),
+                  const VsBadge(size: 40),
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: AreneTokens.space8),
-          Text(
-            'Tes votes de la semaine comptent pour ton camp',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AreneColors.muted),
-          ),
+          if (camp != null && !campState.hasError)
+            Text(
+              'Les compteurs des camps sont fournis par le serveur.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AreneColors.muted),
+            ),
           if (joinedCamp == null && _pendingCamp != null) ...[
             const SizedBox(height: AreneTokens.space8),
             NeonButton(
               label: _isJoining
                   ? 'Enregistrement…'
-                  : 'Rejoindre ${_teamName(_pendingCamp!)}',
+                  : 'Rejoindre ${_teamName(camp, _pendingCamp!)}',
               onPressed: _isJoining ? null : _joinSelectedCamp,
             ),
           ],
           if (joinedCamp != null) ...[
             const SizedBox(height: AreneTokens.space8),
             Text(
-              'Tu as rejoint ${_teamName(joinedCamp)}',
+              'Tu as rejoint ${_teamName(camp, joinedCamp)}',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelLarge
                   ?.copyWith(color: _teamColor(joinedCamp)),
@@ -558,16 +624,16 @@ class _ChooseYourCampCardState extends ConsumerState<_ChooseYourCampCard> {
     try {
       await ref.read(challengeRepositoryProvider).joinCamp(camp);
       if (mounted) {
-        ref.invalidate(joinedChallengeCampProvider);
+        ref.invalidate(weeklyChallengeCampProvider);
         setState(() {
           _joinedCamp = camp;
           _isJoining = false;
         });
       }
-    } on Exception catch (error) {
+    } on ChallengeRepositoryException catch (error) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Impossible de rejoindre ce camp : $error';
+          _errorMessage = 'Impossible de rejoindre ce camp : ${error.message}';
           _isJoining = false;
         });
       }
@@ -578,6 +644,7 @@ class _ChooseYourCampCardState extends ConsumerState<_ChooseYourCampCard> {
 class _TeamChoice extends StatelessWidget {
   const _TeamChoice({
     required this.name,
+    required this.members,
     required this.camp,
     required this.selected,
     required this.enabled,
@@ -585,6 +652,7 @@ class _TeamChoice extends StatelessWidget {
   });
 
   final String name;
+  final int members;
   final ChallengeCamp camp;
   final bool selected;
   final bool enabled;
@@ -607,13 +675,23 @@ class _TeamChoice extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
           ),
-          child: Text(
-            name,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: selected ? AreneColors.ivory : color,
-              fontWeight: FontWeight.w700,
-            ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                name,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: selected ? AreneColors.ivory : color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '$members membres',
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: AreneColors.muted),
+              ),
+            ],
           ),
         ),
       ),
@@ -624,5 +702,7 @@ class _TeamChoice extends StatelessWidget {
 Color _teamColor(ChallengeCamp camp) =>
     camp == ChallengeCamp.afrobeats ? AreneColors.campA : AreneColors.campB;
 
-String _teamName(ChallengeCamp camp) =>
-    camp == ChallengeCamp.afrobeats ? 'Team Afrobeats' : 'Team Zinli';
+String _teamName(ChallengeWeeklyCamp? camp, ChallengeCamp side) {
+  if (camp == null) return 'ce camp';
+  return side == ChallengeCamp.afrobeats ? camp.nameA : camp.nameB;
+}

@@ -13,6 +13,8 @@ Name | Type | Description | Notes
 **createdAt** | [**DateTime**](DateTime.md) |  | 
 **category** | **String** |  | 
 **presentation** | **String** |  | 
+**campName** | **String** |  | 
+**campColorId** | **String** |  | 
 **verified** | **bool** |  | 
 **followers** | **int** |  | 
 **following** | **int** |  | 

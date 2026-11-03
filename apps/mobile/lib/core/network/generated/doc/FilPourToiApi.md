@@ -13,7 +13,7 @@ Method | HTTP request | Description
 
 
 # **feedControllerPage**
-> FeedPageResponse feedControllerPage(limit)
+> FeedPageResponse feedControllerPage(limit, cursor)
 
 
 
@@ -23,9 +23,10 @@ import 'package:arene_api_client/api.dart';
 
 final api = AreneApiClient().getFilPourToiApi();
 final num limit = 8.14; // num | 
+final String cursor = cursor_example; // String | 
 
 try {
-    final response = api.feedControllerPage(limit);
+    final response = api.feedControllerPage(limit, cursor);
     print(response);
 } on DioException catch (e) {
     print('Exception when calling FilPourToiApi->feedControllerPage: $e\n');
@@ -37,6 +38,7 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **limit** | **num**|  | 
+ **cursor** | **String**|  | [optional] 
 
 ### Return type
 
@@ -44,7 +46,7 @@ Name | Type | Description  | Notes
 
 ### Authorization
 
-[bearer](../README.md#bearer)
+No authorization required
 
 ### HTTP request headers
 

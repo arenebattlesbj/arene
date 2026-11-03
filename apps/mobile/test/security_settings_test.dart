@@ -26,47 +26,46 @@ void main() {
 
     expect(find.byType(AccountSecurityPage), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Appareils connectés'),
+      find.text('Exemples d’appareils connectés'),
       120,
       scrollable: find.byType(Scrollable).last,
     );
-    expect(find.text('Appareils connectés'), findsOneWidget);
+    expect(find.text('Exemples d’appareils connectés'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Code envoyé par e-mail'),
+      find.text('Double vérification (démo)'),
       120,
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('Vérification en deux étapes'), findsOneWidget);
   });
 
-  testWidgets(
-    'un compte social garde son dernier accès et peut créer un mot de passe',
-    (tester) async {
-      await _setViewport(tester);
-      final router = createAreneRouter(initialLocation: '/parametres');
-      addTearDown(router.dispose);
-      await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
-      router.push('/securite', extra: false);
-      await tester.pumpAndSettle();
+  testWidgets('les changements de sécurité restent indisponibles', (
+    tester,
+  ) async {
+    await _setViewport(tester);
+    final router = createAreneRouter(initialLocation: '/parametres');
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    router.push('/securite', extra: false);
+    await tester.pumpAndSettle();
 
-      expect(find.text('Connexion sociale'), findsOneWidget);
-      await tester.tap(find.text('Délier'));
-      await tester.pumpAndSettle();
-      expect(find.text('Compte lié'), findsOneWidget);
-      expect(
-        find.text('Garde au moins un moyen de te connecter.'),
-        findsOneWidget,
-      );
+    expect(find.text('Connexion sociale'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Les actions de sécurité ne sont pas reliées au serveur',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Changer').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Changement d’e-mail indisponible : aucune modification n’a été effectuée.',
+      ),
+      findsOneWidget,
+    );
 
-      await tester.tap(find.text('Créer'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).last, 'nouveau123');
-      await tester.tap(find.text('Enregistrer'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Protégé'), findsOneWidget);
-    },
-  );
+  });
 
   testWidgets('la sécurité du compte a son golden 390 × 844', (tester) async {
     await _setViewport(tester);
@@ -81,79 +80,60 @@ void main() {
     );
   });
 
-  testWidgets(
-    'changer l’e-mail et délier un compte redemandent une confirmation',
-    (tester) async {
-      await _setViewport(tester);
-      final router = createAreneRouter(initialLocation: '/securite');
-      addTearDown(router.dispose);
-      await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Changer').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'nouveau@example.com',
-      );
-      await tester.enterText(find.byType(TextFormField).at(1), '123456');
-      await tester.enterText(find.byType(TextFormField).at(2), 'ancien123');
-      await tester.tap(find.text('Confirmer'));
-      await tester.pumpAndSettle();
-      expect(find.text('nouveau@example.com'), findsOneWidget);
-
-      await tester.scrollUntilVisible(
-        find.text('Délier'),
-        120,
-        scrollable: find.byType(Scrollable).last,
-      );
-      await tester.tap(find.text('Délier'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField).last, 'ancien123');
-      await tester.tap(find.text('Confirmer'));
-      await tester.pumpAndSettle();
-      final googleRow = find.ancestor(
-        of: find.text('Google'),
-        matching: find.byType(ListTile),
-      );
-      expect(
-        find.descendant(of: googleRow, matching: find.text('Non lié')),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets('active la double vérification et traite une alerte', (
+  testWidgets('changer l’e-mail ne modifie pas les données affichées', (
     tester,
   ) async {
+    await _setViewport(tester);
     final router = createAreneRouter(initialLocation: '/securite');
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('Vérification en deux étapes'),
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.text('Code envoyé par e-mail'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
-
-    await tester.scrollUntilVisible(
-      find.text('Ce n’est pas moi'),
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.text('Ce n’est pas moi'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirmer'));
+    await tester.tap(find.text('Changer').first);
     await tester.pumpAndSettle();
     expect(
-      find.text('Appareil déconnecté. Change ton mot de passe sans attendre.'),
+      find.text(
+        'Changement d’e-mail indisponible : aucune modification n’a été effectuée.',
+      ),
       findsOneWidget,
     );
+    expect(find.text('maya@example.com'), findsOneWidget);
   });
+
+  testWidgets(
+    'la double vérification et les alertes ne simulent pas d’action',
+    (tester) async {
+      final router = createAreneRouter(initialLocation: '/securite');
+      addTearDown(router.dispose);
+      await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Vérification en deux étapes'),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(
+        tester.widget<Switch>(find.byType(Switch).first).onChanged,
+        isNull,
+      );
+
+      await tester.scrollUntilVisible(
+        find.text('Ce n’est pas moi'),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.textContaining('Exemple d’alerte'), findsOneWidget);
+      await tester.tap(find.text('Ce n’est pas moi'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Traitement de l’alerte de sécurité indisponible : aucune modification n’a été effectuée.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('la demande de vérification a son golden et son formulaire', (
     tester,
@@ -208,7 +188,7 @@ void main() {
     );
   });
 
-  testWidgets('le formulaire envoie une demande sans pièce d’identité', (
+  testWidgets('le formulaire indique que la demande n’est pas envoyée', (
     tester,
   ) async {
     final router = createAreneRouter(initialLocation: '/verification-createur');
@@ -216,6 +196,10 @@ void main() {
     await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
     await tester.pumpAndSettle();
 
+    expect(
+      find.textContaining('Aucune demande ne sera envoyée'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField).at(0), 'https://exemple.bj');
     await tester.enterText(find.byType(TextField).at(1), '12000');
     await tester.enterText(find.byType(TextField).at(2), 'Créatrice de danse.');
@@ -228,9 +212,10 @@ void main() {
     await tester.tap(find.text('Envoyer ma demande'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Demande envoyée'), findsOneWidget);
     expect(
-      find.textContaining('Notre équipe étudie ta demande'),
+      find.text(
+        'Demande non envoyée : cette fonction n’est pas encore disponible.',
+      ),
       findsOneWidget,
     );
   });

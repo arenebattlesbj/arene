@@ -1,3 +1,8 @@
+import 'package:arene_api_client/arene_api_client.dart';
+import 'package:dio/dio.dart';
+
+import '../../../core/network/api_failure.dart';
+import '../../../core/network/arene_network_client.dart';
 import '../domain/profile.dart';
 
 abstract interface class ProfileRepository {
@@ -5,5 +10,186 @@ abstract interface class ProfileRepository {
 
   Future<CreatorProfile?> fetchCreator(String id);
 
+  Future<CreatorProfile> setFollowing(String id, bool isFollowing);
+
   Future<void> chooseTitle(EarnedTitle title);
+
+  Future<UserProfile> updateCampIdentity({
+    required String campName,
+    required String campColorId,
+  });
 }
+
+class ProfileRepositoryException implements Exception {
+  const ProfileRepositoryException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class ApiProfileRepository implements ProfileRepository {
+  ApiProfileRepository(this._clientFuture);
+
+  final Future<AreneNetworkClient> _clientFuture;
+
+  @override
+  Future<UserProfile> fetchMyProfile() async {
+    try {
+      final client = await _clientFuture;
+      final response = await client.api.getProfilsApi().profilesControllerMe();
+      final profile = response.data;
+      if (profile == null) {
+        throw const FormatException('Le serveur n’a pas renvoyé le profil.');
+      }
+      return _userProfile(profile);
+    } on DioException catch (error) {
+      throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw ProfileRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw ProfileRepositoryException(error.message);
+    }
+  }
+
+  @override
+  Future<CreatorProfile?> fetchCreator(String id) async {
+    try {
+      final client = await _clientFuture;
+      final response = await client.api.getProfilsApi().profilesControllerById(
+        id: id,
+      );
+      final profile = response.data;
+      if (profile == null) {
+        throw const FormatException('Le serveur n’a pas renvoyé le profil.');
+      }
+      return _creatorProfile(profile);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return null;
+      throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw ProfileRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw ProfileRepositoryException(error.message);
+    }
+  }
+
+  @override
+  Future<CreatorProfile> setFollowing(String id, bool isFollowing) async {
+    try {
+      final client = await _clientFuture;
+      final response = isFollowing
+          ? await client.api.getProfilsApi().profilesControllerFollow(id: id)
+          : await client.api.getProfilsApi().profilesControllerUnfollow(id: id);
+      final profile = response.data;
+      if (profile == null ||
+          profile.id != id ||
+          profile.isFollowing != isFollowing) {
+        throw const FormatException(
+          'La confirmation d’abonnement ne correspond pas au profil.',
+        );
+      }
+      return _creatorProfile(profile);
+    } on DioException catch (error) {
+      throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw ProfileRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw ProfileRepositoryException(error.message);
+    }
+  }
+
+  @override
+  Future<void> chooseTitle(EarnedTitle title) {
+    throw const ProfileRepositoryException(
+      'Le choix du titre n’est pas encore disponible sur le serveur.',
+    );
+  }
+
+  @override
+  Future<UserProfile> updateCampIdentity({
+    required String campName,
+    required String campColorId,
+  }) async {
+    try {
+      final client = await _clientFuture;
+      final response = await client.api.getProfilsApi().profilesControllerUpdate(
+        updateProfileDto: UpdateProfileDto(
+          campName: campName,
+          campColorId: _campColorEnum(campColorId),
+        ),
+      );
+      final profile = response.data;
+      if (profile == null ||
+          profile.campName != campName ||
+          profile.campColorId?.value != campColorId) {
+        throw const FormatException(
+          'La confirmation du camp ne correspond pas au choix.',
+        );
+      }
+      return _userProfile(profile);
+    } on DioException catch (error) {
+      throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw ProfileRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw ProfileRepositoryException(error.message);
+    }
+  }
+}
+
+UserProfile _userProfile(ProfileResponse profile) => UserProfile(
+  id: profile.id,
+  name: profile.name,
+  initial: _initial(profile.name),
+  title: const EarnedTitle(name: 'Titre indisponible', isSeasonChampion: false),
+  earnedTitles: const [],
+  followers: profile.followers,
+  following: profile.following,
+  trophies: const [],
+  badges: const [],
+  votes: const [],
+  verified: profile.verified,
+  tribeName: profile.tribe?.name,
+  campName: profile.campName,
+  campColorId: profile.campColorId?.value,
+  isServerData: true,
+);
+
+CreatorProfile _creatorProfile(ProfileResponse profile) => CreatorProfile(
+  id: profile.id,
+  name: profile.name,
+  initial: _initial(profile.name),
+  category: profile.category ?? 'Catégorie non renseignée',
+  followers: _count(profile.followers),
+  publicationCount: 0,
+  likes: '',
+  presentation: profile.presentation ?? 'Aucune présentation renseignée.',
+  publications: const [],
+  verified: profile.verified,
+  tribeName: profile.tribe?.name,
+  tribeSupporters: null,
+  campName: profile.campName,
+  campColorId: profile.campColorId?.value,
+  isFollowing: profile.isFollowing,
+  isServerData: true,
+);
+
+String _initial(String name) => name.isEmpty ? '?' : name[0].toUpperCase();
+
+UpdateProfileDtoCampColorIdEnum _campColorEnum(String id) => switch (id) {
+  'lagoon' => UpdateProfileDtoCampColorIdEnum.lagoon,
+  'electric_blue' => UpdateProfileDtoCampColorIdEnum.electricBlue,
+  'jade' => UpdateProfileDtoCampColorIdEnum.jade,
+  'violet' => UpdateProfileDtoCampColorIdEnum.violet,
+  'rose' => UpdateProfileDtoCampColorIdEnum.rose,
+  'coral' => UpdateProfileDtoCampColorIdEnum.coral,
+  'turquoise' => UpdateProfileDtoCampColorIdEnum.turquoise,
+  'citron' => UpdateProfileDtoCampColorIdEnum.citron,
+  _ => throw FormatException('La couleur de camp "$id" est inconnue.'),
+};
+
+String _count(int value) => value >= 1000
+    ? '${(value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1)} k'
+    : value.toString();

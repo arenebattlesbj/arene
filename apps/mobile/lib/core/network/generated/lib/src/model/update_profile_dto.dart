@@ -23,6 +23,10 @@ class UpdateProfileDto {
      this.category,
 
      this.presentation,
+
+     this.campName,
+
+     this.campColorId,
   });
 
   @JsonKey(
@@ -49,17 +53,45 @@ class UpdateProfileDto {
 
 
 
+  @JsonKey(
+    
+    name: r'campName',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final Object? campName;
+
+
+
+  @JsonKey(
+    
+    name: r'campColorId',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final UpdateProfileDtoCampColorIdEnum? campColorId;
+
+
+
 
 
     @override
     bool operator ==(Object other) => identical(this, other) || other is UpdateProfileDto &&
       other.category == category &&
-      other.presentation == presentation;
+      other.presentation == presentation &&
+      other.campName == campName &&
+      other.campColorId == campColorId;
 
     @override
     int get hashCode =>
         (category == null ? 0 : category.hashCode) +
-        (presentation == null ? 0 : presentation.hashCode);
+        (presentation == null ? 0 : presentation.hashCode) +
+        (campName == null ? 0 : campName.hashCode) +
+        (campColorId == null ? 0 : campColorId.hashCode);
 
   factory UpdateProfileDto.fromJson(Map<String, dynamic> json) => _$UpdateProfileDtoFromJson(json);
 
@@ -71,4 +103,31 @@ class UpdateProfileDto {
   }
 
 }
+
+enum UpdateProfileDtoCampColorIdEnum {
+@JsonValue(r'lagoon')
+lagoon(r'lagoon'),
+@JsonValue(r'electric_blue')
+electricBlue(r'electric_blue'),
+@JsonValue(r'jade')
+jade(r'jade'),
+@JsonValue(r'violet')
+violet(r'violet'),
+@JsonValue(r'rose')
+rose(r'rose'),
+@JsonValue(r'coral')
+coral(r'coral'),
+@JsonValue(r'turquoise')
+turquoise(r'turquoise'),
+@JsonValue(r'citron')
+citron(r'citron');
+
+const UpdateProfileDtoCampColorIdEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
 

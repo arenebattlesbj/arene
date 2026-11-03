@@ -15,6 +15,12 @@ Name | Type | Description | Notes
 **specialEvent** | **bool** |  | 
 **publicWeightPercent** | **int** |  | 
 **juryWeightPercent** | **int** |  | 
+**creatorAName** | **String** |  | 
+**creatorACampName** | **String** |  | 
+**creatorACampColorId** | **String** |  | 
+**creatorBName** | **String** |  | 
+**creatorBCampName** | **String** |  | 
+**creatorBCampColorId** | **String** |  | 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

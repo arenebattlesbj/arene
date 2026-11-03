@@ -5,6 +5,7 @@ import 'package:arene_mobile/core/network/api_failure.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/features/notifications/notifications_provider.dart';
 import 'package:arene_mobile/features/notifications/presentation/notification_destination.dart';
+import 'package:arene_mobile/features/notifications/push_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -263,6 +264,158 @@ void main() {
     expect(state.errorMessage, 'Sauvegarde refusée.');
   });
 
+  test('ne demande pas de jeton si la permission est refusée', () async {
+    final service = _FakeNotificationApiService(pages: {});
+    final gateway = _FakePushMessagingGateway(
+      permissionGranted: false,
+      requestPermissionGranted: false,
+    );
+    final container = _container(service, gateway: gateway);
+    addTearDown(container.dispose);
+    addTearDown(gateway.dispose);
+
+    await container
+        .read(pushRegistrationProvider.notifier)
+        .enableForUser('user-1');
+
+    final state = container.read(pushRegistrationProvider);
+    expect(state.isEnabled, isFalse);
+    expect(state.permissionDenied, isTrue);
+    expect(state.errorMessage, contains('Autorisation refusée'));
+    expect(service.registeredTokens, isEmpty);
+    expect(gateway.tokenRequests, 0);
+  });
+
+  test('signale un jeton absent sans activer les notifications', () async {
+    final service = _FakeNotificationApiService(pages: {});
+    final gateway = _FakePushMessagingGateway(token: null);
+    final container = _container(service, gateway: gateway);
+    addTearDown(container.dispose);
+    addTearDown(gateway.dispose);
+
+    await container
+        .read(pushRegistrationProvider.notifier)
+        .enableForUser('user-1');
+
+    final state = container.read(pushRegistrationProvider);
+    expect(state.isEnabled, isFalse);
+    expect(state.errorMessage, contains('pas fourni de jeton'));
+    expect(service.registeredTokens, isEmpty);
+  });
+
+  test('enregistre le jeton puis son renouvellement', () async {
+    final service = _FakeNotificationApiService(pages: {});
+    final gateway = _FakePushMessagingGateway(token: 'token-initial');
+    final container = _container(service, gateway: gateway);
+    addTearDown(container.dispose);
+    addTearDown(gateway.dispose);
+
+    await container
+        .read(pushRegistrationProvider.notifier)
+        .enableForUser('user-1');
+    gateway.tokenRefreshController.add('token-renouvele');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(container.read(pushRegistrationProvider).isEnabled, isTrue);
+    expect(service.registeredTokens, ['token-initial', 'token-renouvele']);
+  });
+
+  test('ne confirme pas l’activation après une erreur serveur', () async {
+    final service = _FakeNotificationApiService(
+      pages: {},
+      tokenError: const ApiFailure('Enregistrement refusé.'),
+    );
+    final gateway = _FakePushMessagingGateway();
+    final container = _container(service, gateway: gateway);
+    addTearDown(container.dispose);
+    addTearDown(gateway.dispose);
+
+    await container
+        .read(pushRegistrationProvider.notifier)
+        .enableForUser('user-1');
+
+    final state = container.read(pushRegistrationProvider);
+    expect(state.isEnabled, isFalse);
+    expect(state.errorMessage, 'Enregistrement refusé.');
+  });
+
+  test('révoque le jeton auprès du serveur', () async {
+    final service = _FakeNotificationApiService(pages: {});
+    final gateway = _FakePushMessagingGateway();
+    final preferences = _FakePushOptInPreferenceStore();
+    final container = _container(
+      service,
+      gateway: gateway,
+      preferences: preferences,
+    );
+    addTearDown(container.dispose);
+    addTearDown(gateway.dispose);
+    final registration = container.read(pushRegistrationProvider.notifier);
+    await registration.enableForUser('user-1');
+
+    await registration.disableForUser('user-1');
+    await registration.syncAuthenticatedUser('user-1');
+
+    expect(service.unregisterTokenCalls, 1);
+    expect(preferences.values['user-1'], isFalse);
+    expect(gateway.tokenRequests, 1);
+    expect(container.read(pushRegistrationProvider).isEnabled, isFalse);
+  });
+
+  test('respecte le refus précédent sans réenregistrer le jeton', () async {
+    final service = _FakeNotificationApiService(pages: {});
+    final gateway = _FakePushMessagingGateway();
+    final preferences = _FakePushOptInPreferenceStore()
+      ..values['user-1'] = false;
+    final container = _container(
+      service,
+      gateway: gateway,
+      preferences: preferences,
+    );
+    addTearDown(container.dispose);
+    addTearDown(gateway.dispose);
+
+    await container
+        .read(pushRegistrationProvider.notifier)
+        .syncAuthenticatedUser('user-1');
+
+    expect(gateway.tokenRequests, 0);
+    expect(service.registeredTokens, isEmpty);
+    expect(container.read(pushRegistrationProvider).isEnabled, isFalse);
+  });
+
+  test('une notification push n’ouvre que les destinations connues', () async {
+    final gateway = _FakePushMessagingGateway(
+      initialMessage: const PushNotificationMessage({
+        'routeType': 'duel',
+        'routeId': 'duel-42',
+      }),
+    );
+    final destinations = <String>[];
+    var foregroundMessages = 0;
+    final coordinator = PushNotificationCoordinator(
+      messaging: gateway,
+      onOpen: destinations.add,
+      onForegroundMessage: () => foregroundMessages++,
+    );
+    addTearDown(gateway.dispose);
+
+    await coordinator.start();
+
+    expect(destinations, ['/duel/duel-42']);
+    gateway.openedController.add(
+      const PushNotificationMessage({
+        'routeType': 'unknown',
+        'routeId': 'bad-route',
+      }),
+    );
+    gateway.foregroundController.add(const PushNotificationMessage({}));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(destinations, ['/duel/duel-42']);
+    expect(foregroundMessages, 1);
+  });
+
   test(
     'ne construit que les routes connues et exige les identifiants utiles',
     () {
@@ -299,12 +452,21 @@ void main() {
   );
 }
 
-ProviderContainer _container(NotificationApiService service) =>
-    ProviderContainer(
-      overrides: [
-        notificationApiServiceProvider.overrideWith((ref) async => service),
-      ],
-    );
+ProviderContainer _container(
+  _FakeNotificationApiService service, {
+  _FakePushMessagingGateway? gateway,
+  _FakePushOptInPreferenceStore? preferences,
+}) => ProviderContainer(
+  overrides: [
+    notificationApiServiceProvider.overrideWith((ref) async => service),
+    notificationPushTokenServiceProvider.overrideWith((ref) async => service),
+    pushOptInPreferenceStoreProvider.overrideWithValue(
+      preferences ?? _FakePushOptInPreferenceStore(),
+    ),
+    if (gateway != null)
+      pushMessagingGatewayProvider.overrideWithValue(gateway),
+  ],
+);
 
 NotificationPageResponse _page(
   List<NotificationResponse> items,
@@ -327,13 +489,15 @@ NotificationResponse _notification(
   readAt: null,
 );
 
-class _FakeNotificationApiService implements NotificationApiService {
+class _FakeNotificationApiService
+    implements NotificationApiService, NotificationPushTokenService {
   _FakeNotificationApiService({
     required this.pages,
     List<NotificationPushPreference> preferences = const [],
     this.inboxErrorCount = 0,
     this.markReadError,
     this.preferenceError,
+    this.tokenError,
   }) : _preferences = [...preferences];
 
   final Map<String?, NotificationPageResponse> pages;
@@ -343,7 +507,10 @@ class _FakeNotificationApiService implements NotificationApiService {
   int inboxErrorCount;
   final ApiFailure? markReadError;
   final ApiFailure? preferenceError;
+  final ApiFailure? tokenError;
   Completer<void>? preferenceSaveGate;
+  final List<String> registeredTokens = [];
+  var unregisterTokenCalls = 0;
 
   @override
   Future<NotificationPageResponse> loadInbox({
@@ -389,5 +556,87 @@ class _FakeNotificationApiService implements NotificationApiService {
         pushEnabled: pushEnabled,
       );
     }
+  }
+
+  @override
+  Future<void> registerPushToken(String token) async {
+    if (tokenError case final error?) throw error;
+    registeredTokens.add(token);
+  }
+
+  @override
+  Future<void> unregisterPushToken() async {
+    if (tokenError case final error?) throw error;
+    unregisterTokenCalls++;
+  }
+}
+
+class _FakePushMessagingGateway implements PushMessagingGateway {
+  _FakePushMessagingGateway({
+    this.permissionGranted = true,
+    this.requestPermissionGranted = true,
+    this.token = 'token-initial',
+    PushNotificationMessage? initialMessage,
+  }) {
+    _initialMessage = initialMessage;
+  }
+
+  final bool permissionGranted;
+  final bool requestPermissionGranted;
+  final String? token;
+  late final PushNotificationMessage? _initialMessage;
+  final tokenRefreshController = StreamController<String>.broadcast();
+  final openedController =
+      StreamController<PushNotificationMessage>.broadcast();
+  final foregroundController =
+      StreamController<PushNotificationMessage>.broadcast();
+  var tokenRequests = 0;
+  var permissionChecks = 0;
+
+  @override
+  Future<bool> hasPermission() async {
+    permissionChecks++;
+    return permissionGranted;
+  }
+
+  @override
+  Future<bool> requestPermission() async => requestPermissionGranted;
+
+  @override
+  Future<String?> register() async {
+    tokenRequests++;
+    return token;
+  }
+
+  @override
+  Stream<String> get onRegistered => tokenRefreshController.stream;
+
+  @override
+  Stream<PushNotificationMessage> get onMessageOpened =>
+      openedController.stream;
+
+  @override
+  Stream<PushNotificationMessage> get onForegroundMessage =>
+      foregroundController.stream;
+
+  @override
+  Future<PushNotificationMessage?> get initialMessage async => _initialMessage;
+
+  Future<void> dispose() async {
+    await tokenRefreshController.close();
+    await openedController.close();
+    await foregroundController.close();
+  }
+}
+
+class _FakePushOptInPreferenceStore implements PushOptInPreferenceStore {
+  final Map<String, bool> values = {};
+
+  @override
+  Future<bool?> readEnabled(String userId) async => values[userId];
+
+  @override
+  Future<void> writeEnabled(String userId, bool enabled) async {
+    values[userId] = enabled;
   }
 }

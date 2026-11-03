@@ -21,6 +21,10 @@ build/
 local.properties
 *.jks
 *.keystore
+apps/mobile/android/app/google-services.json
+
+# Images de diagnostic des tests Flutter
+apps/mobile/test/**/failures/
 
 # Unity
 apps/arena/[Ll]ibrary/

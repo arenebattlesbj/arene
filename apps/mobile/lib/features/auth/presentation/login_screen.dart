@@ -122,11 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               Align(
                 alignment: Alignment.center,
                 child: TextButton(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('La récupération sera bientôt disponible.'),
-                    ),
-                  ),
+                  onPressed: () => context.push('/mot-de-passe-oublie'),
                   child: const Text('Mot de passe oublié ?'),
                 ),
               ),

@@ -7,9 +7,11 @@ export type BattleStatus = "DRAFT" | "SCHEDULED" | "PREPARATION" | "LIVE" | "END
 export type RoundKind = "NORMAL" | "TIEBREAK";
 export type Moment = "CREATORS_ENTRANCE" | "FINAL_COUNTDOWN" | "TRUTH";
 export type GiftTier = "STANDARD" | "RARE" | "LEGENDARY";
+export type BattleReaction = "FIRE" | "HEART_EYES" | "CLAP" | "DRUM" | "WOW";
+export type CampColor = "lagoon" | "electric_blue" | "jade" | "violet" | "rose" | "coral" | "turquoise" | "citron";
 export type VerdictSource = "duel" | "battle";
 
-/** Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial. */
+/** Poids immuable annoncé avant les manches et identité figée des deux camps. */
 export interface BattleConfigured {
   readonly type: "BATTLE_CONFIGURED";
   readonly battleId: string;
@@ -18,6 +20,12 @@ export interface BattleConfigured {
   readonly specialEvent: boolean;
   readonly publicWeightPercent: number;
   readonly juryWeightPercent: number;
+  readonly creatorAName: string;
+  readonly creatorACampName: string;
+  readonly creatorACampColorId: CampColor;
+  readonly creatorBName: string;
+  readonly creatorBCampName: string;
+  readonly creatorBCampColorId: CampColor;
 }
 
 /** La bataille change de statut. Seul le serveur valide un changement de statut. */
@@ -248,6 +256,14 @@ export interface EnergyTick {
   readonly energyB: number;
 }
 
+/** Réaction prédéfinie d'un spectateur. Éphémère, sans identité ni effet sur le résultat ou l'énergie. */
+export interface Reaction {
+  readonly type: "REACTION";
+  readonly battleId: string;
+  readonly at: string;
+  readonly reaction: BattleReaction;
+}
+
 /** Nombre de spectateurs connectés et de supporters de chaque camp. Éphémère. */
 export interface AudienceCount {
   readonly type: "AUDIENCE_COUNT";
@@ -285,6 +301,7 @@ export type VerdictEvent =
 
 export type EphemeralEvent =
   | EnergyTick
+  | Reaction
   | AudienceCount;
 
 export type ArenaEvent = OfficialEvent | VerdictEvent | EphemeralEvent;

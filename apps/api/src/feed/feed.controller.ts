@@ -7,13 +7,14 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
-  ApiBearerAuth,
   ApiOkResponse,
   ApiProperty,
   ApiPropertyOptional,
+  ApiQuery,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
-import { AuthGuard, CurrentIdentity } from "../auth/auth.guards.ts";
+import { AuthGuard, CurrentIdentity, OptionalAuth } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { FeedService } from "./feed.service.ts";
 
@@ -33,7 +34,6 @@ class FeedPageResponse {
 
 @Controller("feed")
 @ApiTags("Fil Pour toi")
-@ApiBearerAuth()
 @UseGuards(AuthGuard)
 export class FeedController {
   private readonly feed: FeedService;
@@ -43,12 +43,15 @@ export class FeedController {
   }
 
   @Get()
+  @OptionalAuth()
+  @ApiQuery({ name: "cursor", required: false, type: String })
   @ApiOkResponse({ type: FeedPageResponse })
+  @ApiUnauthorizedResponse({ description: "Le jeton fourni est invalide." })
   page(
-    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @CurrentIdentity() identity: AuthenticatedIdentity | undefined,
     @Query("cursor") cursor: string | undefined,
     @Query("limit", new DefaultValuePipe(10), ParseIntPipe) limit: number,
   ) {
-    return this.feed.page(identity.userId, cursor, limit);
+    return this.feed.page(identity?.userId ?? null, cursor, limit);
   }
 }

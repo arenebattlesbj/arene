@@ -1,0 +1,130 @@
+import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/features/duels/data/duel_repository.dart';
+import 'package:arene_mobile/features/duels/domain/duel.dart';
+import 'package:arene_mobile/features/duels/domain/vote_state.dart';
+import 'package:arene_mobile/features/duels/presentation/duel_providers.dart';
+import 'package:arene_mobile/features/duels/presentation/duels_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('accumule les pages sans doublon et termine au curseur nul', () async {
+    final repository = _PagedRepository();
+    final controller = DuelsController(repository);
+
+    await controller.loadNext();
+    expect(controller.state.items.map((duel) => duel.id), ['duel-a']);
+    expect(controller.state.hasMore, isTrue);
+
+    await controller.loadNext();
+    expect(controller.state.items.map((duel) => duel.id), ['duel-a', 'duel-b']);
+    expect(controller.state.hasMore, isFalse);
+    expect(repository.cursors, [null, 'page-2']);
+
+    await controller.loadNext();
+    expect(repository.cursors, [null, 'page-2']);
+    controller.dispose();
+  });
+
+  test(
+    'une erreur de page conserve les duels et permet un nouvel essai',
+    () async {
+      final repository = _PagedRepository(failSecondPageOnce: true);
+      final controller = DuelsController(repository);
+
+      await controller.loadNext();
+      await controller.loadNext();
+      expect(controller.state.items.map((duel) => duel.id), ['duel-a']);
+      expect(controller.state.error, 'Réseau indisponible.');
+      expect(controller.state.hasMore, isTrue);
+
+      await controller.loadNext();
+      expect(controller.state.items.map((duel) => duel.id), [
+        'duel-a',
+        'duel-b',
+      ]);
+      expect(controller.state.error, isNull);
+      expect(repository.cursors, [null, 'page-2', 'page-2']);
+      controller.dispose();
+    },
+  );
+
+  testWidgets('la liste charge la page suivante à la demande', (tester) async {
+    final repository = _PagedRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [duelRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(theme: areneTheme(), home: const DuelsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Qui livre la meilleure danse ?'), findsOneWidget);
+    expect(find.text('Charger la suite'), findsOneWidget);
+    await tester.tap(find.text('Charger la suite'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Qui livre la meilleure danse ?'), findsOneWidget);
+    expect(find.text('Qui livre le meilleur remix ?'), findsOneWidget);
+    expect(find.text('Charger la suite'), findsNothing);
+  });
+}
+
+class _PagedRepository implements PaginatedDuelRepository {
+  _PagedRepository({this.failSecondPageOnce = false});
+
+  final bool failSecondPageOnce;
+  final List<String?> cursors = [];
+  var _failedSecondPage = false;
+
+  @override
+  Future<DuelPage> fetchDuelsPage(String? cursor) async {
+    cursors.add(cursor);
+    if (cursor == 'page-2' && failSecondPageOnce && !_failedSecondPage) {
+      _failedSecondPage = true;
+      throw const DuelRepositoryException('Réseau indisponible.');
+    }
+    if (cursor == null) {
+      return DuelPage(items: [_duelA], nextCursor: 'page-2');
+    }
+    return const DuelPage(items: [_duelA, _duelB], nextCursor: null);
+  }
+
+  @override
+  Future<List<Duel>> fetchDuels() async => [_duelA, _duelB];
+
+  @override
+  Future<VoteReceipt> submitVote(String duelId, String candidateId) =>
+      throw UnimplementedError();
+}
+
+const _candidateA = DuelCandidate(
+  id: 'candidate-a',
+  name: 'Afi',
+  camp: DuelCamp.a,
+  initial: 'A',
+);
+const _candidateB = DuelCandidate(
+  id: 'candidate-b',
+  name: 'Nova',
+  camp: DuelCamp.b,
+  initial: 'N',
+);
+
+const _duelA = Duel(
+  id: 'duel-a',
+  question: 'Qui livre la meilleure danse ?',
+  category: 'Danse',
+  campA: _candidateA,
+  campB: _candidateB,
+  voterCount: 15,
+);
+const _duelB = Duel(
+  id: 'duel-b',
+  question: 'Qui livre le meilleur remix ?',
+  category: 'Musique',
+  campA: _candidateA,
+  campB: _candidateB,
+  voterCount: 12,
+);

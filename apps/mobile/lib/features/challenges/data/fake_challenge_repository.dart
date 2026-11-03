@@ -49,6 +49,25 @@ class FakeChallengeRepository implements ChallengeRepository {
   Future<ChallengeCamp?> fetchJoinedCamp() async => _joinedCamp;
 
   @override
+  Future<ChallengeWeeklyCamp?> fetchCurrentCamp() async {
+    final now = _clock();
+    return ChallengeWeeklyCamp(
+      weekStart: '2026-10-26',
+      nameA: 'Team Afrobeats',
+      nameB: 'Team Zinli',
+      membersA: 152400,
+      membersB: 143700,
+      selectedSide: switch (_joinedCamp) {
+        ChallengeCamp.afrobeats => 'A',
+        ChallengeCamp.zinli => 'B',
+        null => null,
+      },
+      startsAt: now.subtract(const Duration(days: 1)),
+      endsAt: now.add(const Duration(days: 6)),
+    );
+  }
+
+  @override
   Future<void> joinCamp(ChallengeCamp camp) async {
     _joinedCamp = camp;
   }

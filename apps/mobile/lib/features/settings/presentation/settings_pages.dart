@@ -6,6 +6,7 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/settings/gift_sounds_preference.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
+import '../../auth/auth_session_provider.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -220,7 +221,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
     );
-    if (confirmed == true && mounted) context.go('/connexion');
+    if (confirmed != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    await ref.read(authSessionProvider.notifier).logout();
+    if (!mounted) return;
+
+    final errorMessage = ref.read(authSessionProvider).errorMessage;
+    context.go('/connexion');
+    if (errorMessage != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'La session locale est effacée, mais le serveur n’a pas confirmé '
+            'la déconnexion : $errorMessage',
+          ),
+          backgroundColor: AreneColors.error,
+        ),
+      );
+    }
   }
 
   void _showAccountInfo() {

@@ -7,6 +7,9 @@ import type { ReportTargetType } from "../moderation/moderation.ts";
 export interface PostRecord {
   id: string;
   ownerId: string;
+  ownerName: string;
+  ownerAvatarUrl: string | null;
+  isMine: boolean;
   body: string | null;
   visibility: PostVisibility;
   status: string;
@@ -30,6 +33,9 @@ export interface CommentRecord {
 export interface StoryRecord {
   id: string;
   ownerId: string;
+  ownerName: string;
+  ownerAvatarUrl: string | null;
+  isMine: boolean;
   visibility: PostVisibility;
   status: string;
   createdAt: Date;
@@ -102,7 +108,7 @@ export class PostsRepository {
   }
 
   async feed(
-    viewerId: string,
+    viewerId: string | null,
     followingIds: string[],
     ownerId: string | null,
     excludedOwnerIds: string[],
@@ -508,6 +514,9 @@ export class PostsRepository {
 interface PostRow {
   id: string;
   owner_id: string;
+  owner_name: string;
+  owner_avatar_url: string | null;
+  is_mine: boolean;
   body: string | null;
   visibility: PostVisibility;
   status: string;
@@ -531,6 +540,9 @@ interface CommentRow {
 interface StoryRow {
   id: string;
   owner_id: string;
+  owner_name: string;
+  owner_avatar_url: string | null;
+  is_mine: boolean;
   visibility: PostVisibility;
   status: string;
   created_at: Date;
@@ -539,24 +551,33 @@ interface StoryRow {
   viewed: boolean;
 }
 
-const POST_SELECT = `select p.id, p.owner_id, p.body, p.visibility, p.status, p.created_at,
+const POST_SELECT = `select p.id, p.owner_id, max(u.pseudo) as owner_name, null::text as owner_avatar_url,
+  p.owner_id = $1 as is_mine, p.body, p.visibility, p.status, p.created_at,
   coalesce(array_agg(pm.media_id order by pm.position) filter (where pm.media_id is not null), '{}') as media_ids,
   (select count(*)::int from post_likes l where l.post_id = p.id) as like_count,
   (select count(*)::int from post_comments c
    where c.post_id = p.id and c.status = 'published' and not c.moderation_hidden) as comment_count,
   exists(select 1 from post_likes l where l.post_id = p.id and l.user_id = $1) as liked,
   exists(select 1 from post_saves s where s.post_id = p.id and s.user_id = $1) as saved
-  from posts p left join post_media pm on pm.post_id = p.id`;
+  from posts p
+  join users u on u.id = p.owner_id
+  left join post_media pm on pm.post_id = p.id`;
 
-const STORY_SELECT = `select s.id, s.owner_id, s.visibility, s.status, s.created_at, s.expires_at,
+const STORY_SELECT = `select s.id, s.owner_id, max(u.pseudo) as owner_name, null::text as owner_avatar_url,
+  s.owner_id = $1 as is_mine, s.visibility, s.status, s.created_at, s.expires_at,
   coalesce(array_agg(sm.media_id order by sm.position) filter (where sm.media_id is not null), '{}') as media_ids,
   exists(select 1 from story_views v where v.story_id = s.id and v.viewer_id = $1) as viewed
-  from stories s left join story_media sm on sm.story_id = s.id`;
+  from stories s
+  join users u on u.id = s.owner_id
+  left join story_media sm on sm.story_id = s.id`;
 
 function toPost(row: PostRow): PostRecord {
   return {
     id: row.id,
     ownerId: row.owner_id,
+    ownerName: row.owner_name,
+    ownerAvatarUrl: row.owner_avatar_url ?? null,
+    isMine: row.is_mine,
     body: row.body,
     visibility: row.visibility,
     status: row.status,
@@ -577,6 +598,9 @@ function toStory(row: StoryRow): StoryRecord {
   return {
     id: row.id,
     ownerId: row.owner_id,
+    ownerName: row.owner_name,
+    ownerAvatarUrl: row.owner_avatar_url ?? null,
+    isMine: row.is_mine,
     visibility: row.visibility,
     status: row.status,
     createdAt: row.created_at,

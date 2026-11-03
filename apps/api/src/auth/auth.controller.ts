@@ -299,7 +299,9 @@ export class AuthController {
   @ApiResponse({ status: 202, description: "Demande acceptée sans révéler si le compte existe.", type: MessageResponse })
   async forgotPassword(@Body() body: ForgotPasswordDto): Promise<{ message: string }> {
     await this.auth.requestPasswordReset(body.email);
-    return { message: "Si ce compte existe, un code sera envoyé." };
+    return {
+      message: "Si un compte éligible est associé à cette adresse, les instructions seront envoyées si le service e-mail est disponible.",
+    };
   }
 
   @Post("nouveau-mot-de-passe")

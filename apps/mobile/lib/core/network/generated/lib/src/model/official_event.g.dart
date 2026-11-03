@@ -21,6 +21,18 @@ abstract class _$OfficialEventCWProxy {
 
   OfficialEvent juryWeightPercent(int juryWeightPercent);
 
+  OfficialEvent creatorAName(String creatorAName);
+
+  OfficialEvent creatorACampName(String creatorACampName);
+
+  OfficialEvent creatorACampColorId(String creatorACampColorId);
+
+  OfficialEvent creatorBName(String creatorBName);
+
+  OfficialEvent creatorBCampName(String creatorBCampName);
+
+  OfficialEvent creatorBCampColorId(String creatorBCampColorId);
+
   OfficialEvent status(OfficialEventStatusEnum status);
 
   OfficialEvent moment(OfficialEventMomentEnum moment);
@@ -113,6 +125,12 @@ abstract class _$OfficialEventCWProxy {
     bool specialEvent,
     int publicWeightPercent,
     int juryWeightPercent,
+    String creatorAName,
+    String creatorACampName,
+    String creatorACampColorId,
+    String creatorBName,
+    String creatorBCampName,
+    String creatorBCampColorId,
     OfficialEventStatusEnum status,
     OfficialEventMomentEnum moment,
     int round,
@@ -184,6 +202,30 @@ class _$OfficialEventCWProxyImpl implements _$OfficialEventCWProxy {
   @override
   OfficialEvent juryWeightPercent(int juryWeightPercent) =>
       this(juryWeightPercent: juryWeightPercent);
+
+  @override
+  OfficialEvent creatorAName(String creatorAName) =>
+      this(creatorAName: creatorAName);
+
+  @override
+  OfficialEvent creatorACampName(String creatorACampName) =>
+      this(creatorACampName: creatorACampName);
+
+  @override
+  OfficialEvent creatorACampColorId(String creatorACampColorId) =>
+      this(creatorACampColorId: creatorACampColorId);
+
+  @override
+  OfficialEvent creatorBName(String creatorBName) =>
+      this(creatorBName: creatorBName);
+
+  @override
+  OfficialEvent creatorBCampName(String creatorBCampName) =>
+      this(creatorBCampName: creatorBCampName);
+
+  @override
+  OfficialEvent creatorBCampColorId(String creatorBCampColorId) =>
+      this(creatorBCampColorId: creatorBCampColorId);
 
   @override
   OfficialEvent status(OfficialEventStatusEnum status) => this(status: status);
@@ -320,6 +362,12 @@ class _$OfficialEventCWProxyImpl implements _$OfficialEventCWProxy {
     Object? specialEvent = const $CopyWithPlaceholder(),
     Object? publicWeightPercent = const $CopyWithPlaceholder(),
     Object? juryWeightPercent = const $CopyWithPlaceholder(),
+    Object? creatorAName = const $CopyWithPlaceholder(),
+    Object? creatorACampName = const $CopyWithPlaceholder(),
+    Object? creatorACampColorId = const $CopyWithPlaceholder(),
+    Object? creatorBName = const $CopyWithPlaceholder(),
+    Object? creatorBCampName = const $CopyWithPlaceholder(),
+    Object? creatorBCampColorId = const $CopyWithPlaceholder(),
     Object? status = const $CopyWithPlaceholder(),
     Object? moment = const $CopyWithPlaceholder(),
     Object? round = const $CopyWithPlaceholder(),
@@ -389,6 +437,30 @@ class _$OfficialEventCWProxyImpl implements _$OfficialEventCWProxy {
           ? _value.juryWeightPercent
           // ignore: cast_nullable_to_non_nullable
           : juryWeightPercent as int,
+      creatorAName: creatorAName == const $CopyWithPlaceholder()
+          ? _value.creatorAName
+          // ignore: cast_nullable_to_non_nullable
+          : creatorAName as String,
+      creatorACampName: creatorACampName == const $CopyWithPlaceholder()
+          ? _value.creatorACampName
+          // ignore: cast_nullable_to_non_nullable
+          : creatorACampName as String,
+      creatorACampColorId: creatorACampColorId == const $CopyWithPlaceholder()
+          ? _value.creatorACampColorId
+          // ignore: cast_nullable_to_non_nullable
+          : creatorACampColorId as String,
+      creatorBName: creatorBName == const $CopyWithPlaceholder()
+          ? _value.creatorBName
+          // ignore: cast_nullable_to_non_nullable
+          : creatorBName as String,
+      creatorBCampName: creatorBCampName == const $CopyWithPlaceholder()
+          ? _value.creatorBCampName
+          // ignore: cast_nullable_to_non_nullable
+          : creatorBCampName as String,
+      creatorBCampColorId: creatorBCampColorId == const $CopyWithPlaceholder()
+          ? _value.creatorBCampColorId
+          // ignore: cast_nullable_to_non_nullable
+          : creatorBCampColorId as String,
       status: status == const $CopyWithPlaceholder()
           ? _value.status
           // ignore: cast_nullable_to_non_nullable
@@ -572,6 +644,12 @@ OfficialEvent _$OfficialEventFromJson(
       'specialEvent',
       'publicWeightPercent',
       'juryWeightPercent',
+      'creatorAName',
+      'creatorACampName',
+      'creatorACampColorId',
+      'creatorBName',
+      'creatorBCampName',
+      'creatorBCampColorId',
       'status',
       'moment',
       'round',
@@ -629,6 +707,18 @@ OfficialEvent _$OfficialEventFromJson(
     juryWeightPercent: $checkedConvert(
       'juryWeightPercent',
       (v) => (v as num).toInt(),
+    ),
+    creatorAName: $checkedConvert('creatorAName', (v) => v as String),
+    creatorACampName: $checkedConvert('creatorACampName', (v) => v as String),
+    creatorACampColorId: $checkedConvert(
+      'creatorACampColorId',
+      (v) => v as String,
+    ),
+    creatorBName: $checkedConvert('creatorBName', (v) => v as String),
+    creatorBCampName: $checkedConvert('creatorBCampName', (v) => v as String),
+    creatorBCampColorId: $checkedConvert(
+      'creatorBCampColorId',
+      (v) => v as String,
     ),
     status: $checkedConvert(
       'status',
@@ -706,6 +796,12 @@ Map<String, dynamic> _$OfficialEventToJson(OfficialEvent instance) =>
       'specialEvent': instance.specialEvent,
       'publicWeightPercent': instance.publicWeightPercent,
       'juryWeightPercent': instance.juryWeightPercent,
+      'creatorAName': instance.creatorAName,
+      'creatorACampName': instance.creatorACampName,
+      'creatorACampColorId': instance.creatorACampColorId,
+      'creatorBName': instance.creatorBName,
+      'creatorBCampName': instance.creatorBCampName,
+      'creatorBCampColorId': instance.creatorBCampColorId,
       'status': _$OfficialEventStatusEnumEnumMap[instance.status]!,
       'moment': _$OfficialEventMomentEnumEnumMap[instance.moment]!,
       'round': instance.round,

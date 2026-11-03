@@ -21,6 +21,8 @@ class FeedEntry {
     this.title,
     this.description,
     this.creatorNames = const [],
+    this.serverContent,
+    this.sponsorBrandName,
   });
 
   final String id;
@@ -29,6 +31,8 @@ class FeedEntry {
   final String? title;
   final String? description;
   final List<String> creatorNames;
+  final Map<String, Object?>? serverContent;
+  final String? sponsorBrandName;
 }
 
 class FeedPage {

@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../core/network/arene_network_client_provider.dart';
+import '../data/api_duel_repository.dart';
 import '../data/feed_repository.dart';
 
 final feedRepositoryProvider = Provider<FeedRepository>(
-  (ref) => FakeFeedRepository(),
+  (ref) => ApiDuelRepository(ref.watch(areneNetworkClientProvider.future)),
 );
 
 final feedControllerProvider = ChangeNotifierProvider<FeedController>(
@@ -20,7 +22,6 @@ class FeedState {
     this.isLoading = false,
     this.isRefreshing = false,
     this.error,
-    this.hasNewContent = false,
   });
 
   final List<FeedEntry> items;
@@ -29,7 +30,6 @@ class FeedState {
   final bool isLoading;
   final bool isRefreshing;
   final String? error;
-  final bool hasNewContent;
 
   FeedState copyWith({
     List<FeedEntry>? items,
@@ -40,7 +40,6 @@ class FeedState {
     bool? isRefreshing,
     String? error,
     bool clearError = false,
-    bool? hasNewContent,
   }) => FeedState(
     items: items ?? this.items,
     nextCursor: clearNextCursor ? null : nextCursor ?? this.nextCursor,
@@ -48,7 +47,6 @@ class FeedState {
     isLoading: isLoading ?? this.isLoading,
     isRefreshing: isRefreshing ?? this.isRefreshing,
     error: clearError ? null : error ?? this.error,
-    hasNewContent: hasNewContent ?? this.hasNewContent,
   );
 }
 
@@ -102,12 +100,7 @@ class FeedController extends ChangeNotifier {
     if (_state.isRefreshing) return;
     final requestVersion = ++_requestVersion;
     _setState(
-      _state.copyWith(
-        isRefreshing: true,
-        isLoading: false,
-        clearError: true,
-        hasNewContent: false,
-      ),
+      _state.copyWith(isRefreshing: true, isLoading: false, clearError: true),
     );
 
     try {
@@ -118,18 +111,12 @@ class FeedController extends ChangeNotifier {
           items: List.unmodifiable(page.items),
           nextCursor: page.nextCursor,
           hasMore: page.nextCursor != null,
-          hasNewContent: false,
         ),
       );
     } on FeedRepositoryException catch (error) {
       if (requestVersion != _requestVersion) return;
       _setState(_state.copyWith(isRefreshing: false, error: error.toString()));
     }
-  }
-
-  void notifyNewContent() {
-    if (_state.items.isEmpty || _state.hasNewContent) return;
-    _setState(_state.copyWith(hasNewContent: true));
   }
 
   void _setState(FeedState value) {

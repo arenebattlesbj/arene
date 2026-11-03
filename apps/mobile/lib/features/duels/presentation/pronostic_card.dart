@@ -3,29 +3,92 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
+import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/arene_bottom_bar.dart';
 import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../../core/widgets/vs_badge.dart';
+import '../data/duel_repository.dart';
 import '../domain/duel.dart';
 import 'duel_media.dart';
 import 'duel_providers.dart';
 
-class PronosticCard extends StatefulWidget {
+class PronosticCard extends ConsumerStatefulWidget {
   const PronosticCard({super.key, required this.duel, this.fullScreen = false});
 
   final Duel duel;
   final bool fullScreen;
 
   @override
-  State<PronosticCard> createState() => _PronosticCardState();
+  ConsumerState<PronosticCard> createState() => _PronosticCardState();
 }
 
-class _PronosticCardState extends State<PronosticCard> {
-  String? _selectedCandidateId;
-  bool _recorded = false;
+class _PronosticCardState extends ConsumerState<PronosticCard> {
+  late String? _selectedCandidateId = widget.duel.pronosticCandidateId;
+  var _recorded = false;
+  var _sending = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _recorded = _selectedCandidateId != null;
+  }
+
+  @override
+  void didUpdateWidget(covariant PronosticCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.duel.id != widget.duel.id) {
+      _selectedCandidateId = widget.duel.pronosticCandidateId;
+      _recorded = _selectedCandidateId != null;
+      _errorMessage = null;
+    } else if (widget.duel.pronosticCandidateId != null) {
+      _selectedCandidateId = widget.duel.pronosticCandidateId;
+      _recorded = true;
+    }
+  }
+
+  void _selectCandidate(String candidateId) {
+    if (_recorded || _sending || !widget.duel.predictionAvailable) return;
+    setState(() {
+      _selectedCandidateId = candidateId;
+      _errorMessage = null;
+    });
+  }
+
+  Future<void> _submitPrediction() async {
+    final candidateId = _selectedCandidateId;
+    if (candidateId == null ||
+        _recorded ||
+        _sending ||
+        !widget.duel.predictionAvailable) {
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _errorMessage = null;
+    });
+    try {
+      await ref
+          .read(duelPredictionRepositoryProvider)
+          .submitPrediction(widget.duel.id, candidateId);
+      if (!mounted) return;
+      setState(() {
+        _recorded = true;
+        _sending = false;
+      });
+      ref.invalidate(duelsProvider);
+    } on DuelRepositoryException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _errorMessage = error.message;
+      });
+      ref.invalidate(duelsProvider);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +117,12 @@ class _PronosticCardState extends State<PronosticCard> {
                       selected: candidate.id == _selectedCandidateId,
                       height: 72,
                       fullScreen: false,
-                      onTap: _recorded
+                      onTap:
+                          _recorded ||
+                              _sending ||
+                              !widget.duel.predictionAvailable
                           ? null
-                          : () => setState(
-                              () => _selectedCandidateId = candidate.id,
-                            ),
+                          : () => _selectCandidate(candidate.id),
                     ),
                   ),
                 ),
@@ -70,14 +134,17 @@ class _PronosticCardState extends State<PronosticCard> {
             children: [
               const Icon(Icons.bolt, color: AreneColors.gold),
               const SizedBox(width: AreneTokens.space4),
-              Text(
-                '+20 flair si tu as raison',
-                style: Theme.of(context).textTheme.labelLarge,
+              Flexible(
+                child: Text(
+                  'Le flair éventuel sera confirmé après le verdict',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
               ),
             ],
           ),
           Text(
-            'Jamais d’argent en jeu',
+            'Aucun argent n’est en jeu',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium
                 ?.copyWith(color: AreneColors.muted),
@@ -90,13 +157,15 @@ class _PronosticCardState extends State<PronosticCard> {
               style: Theme.of(context).textTheme.labelLarge
                   ?.copyWith(color: AreneColors.success),
             )
-          else if (_selectedCandidateId == null)
-            OutlineNeonButton(label: 'Faire mon pronostic', onPressed: null)
+          else if (!widget.duel.predictionAvailable)
+            Text(
+              'Les pronostics sont fermés pour ce duel.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: AreneColors.muted),
+            )
           else
-            NeonButton(
-              label: 'Faire mon pronostic',
-              onPressed: () => setState(() => _recorded = true),
-            ),
+            ..._submissionControls(context),
         ],
       ),
     );
@@ -149,11 +218,15 @@ class _PronosticCardState extends State<PronosticCard> {
                                               _selectedCandidateId,
                                           height: mediaHeight,
                                           fullScreen: true,
-                                          onTap: _recorded
+                                          onTap:
+                                              _recorded ||
+                                                  _sending ||
+                                                  !widget
+                                                      .duel
+                                                      .predictionAvailable
                                               ? null
-                                              : () => setState(
-                                                  () => _selectedCandidateId =
-                                                      candidate.id,
+                                              : () => _selectCandidate(
+                                                  candidate.id,
                                                 ),
                                         ),
                                       ),
@@ -170,14 +243,17 @@ class _PronosticCardState extends State<PronosticCard> {
                           children: [
                             const Icon(Icons.bolt, color: AreneColors.gold),
                             const SizedBox(width: AreneTokens.space4),
-                            Text(
-                              '+20 flair si tu as raison',
-                              style: Theme.of(context).textTheme.labelLarge,
+                            Flexible(
+                              child: Text(
+                                'Le flair éventuel sera confirmé après le verdict',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
                             ),
                           ],
                         ),
                         Text(
-                          'Jamais d’argent en jeu',
+                          'Aucun argent n’est en jeu',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(color: AreneColors.muted),
@@ -190,16 +266,15 @@ class _PronosticCardState extends State<PronosticCard> {
                             style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(color: AreneColors.success),
                           )
-                        else if (_selectedCandidateId == null)
-                          OutlineNeonButton(
-                            label: 'Faire mon pronostic',
-                            onPressed: null,
+                        else if (!widget.duel.predictionAvailable)
+                          Text(
+                            'Les pronostics sont fermés pour ce duel.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(color: AreneColors.muted),
                           )
                         else
-                          NeonButton(
-                            label: 'Faire mon pronostic',
-                            onPressed: () => setState(() => _recorded = true),
-                          ),
+                          ..._submissionControls(context),
                       ],
                     ),
                   );
@@ -221,6 +296,28 @@ class _PronosticCardState extends State<PronosticCard> {
       ),
     );
   }
+
+  List<Widget> _submissionControls(BuildContext context) => [
+    if (_errorMessage != null) ...[
+      Text(
+        _errorMessage!,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: AreneColors.error),
+      ),
+      const SizedBox(height: AreneTokens.space8),
+    ],
+    if (_selectedCandidateId == null || _sending)
+      OutlineNeonButton(
+        label: _sending ? 'Enregistrement…' : 'Enregistrer mon pronostic',
+        onPressed: null,
+      )
+    else
+      NeonButton(
+        label: 'Enregistrer mon pronostic',
+        onPressed: _submitPrediction,
+      ),
+  ];
 }
 
 class _PronosticCandidate extends StatelessWidget {
@@ -240,9 +337,12 @@ class _PronosticCandidate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = candidate.camp == DuelCamp.a
-        ? AreneColors.campA
-        : AreneColors.campB;
+    final color = CampPalette.colorFor(
+      candidate.campColorId,
+      fallback: candidate.camp == DuelCamp.a
+          ? AreneColors.campA
+          : AreneColors.campB,
+    );
     return Semantics(
       button: onTap != null,
       selected: selected,
@@ -277,6 +377,7 @@ class _PronosticCandidate extends StatelessWidget {
                         initial: candidate.initial,
                         camp: candidate.camp,
                         height: height,
+                        campColor: color,
                         expand: true,
                       ),
                       const DecoratedBox(
@@ -308,9 +409,10 @@ class _PronosticCandidate extends StatelessWidget {
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               Text(
-                                candidate.camp == DuelCamp.a
-                                    ? 'Camp Orange'
-                                    : 'Camp Bleu',
+                                candidate.campName ??
+                                    (candidate.camp == DuelCamp.a
+                                        ? 'Camp A'
+                                        : 'Camp B'),
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(color: color),
                               ),
@@ -327,6 +429,7 @@ class _PronosticCandidate extends StatelessWidget {
                       initial: candidate.initial,
                       camp: candidate.camp,
                       height: height,
+                      campColor: color,
                     ),
                     const SizedBox(height: AreneTokens.space4),
                     Text(
@@ -334,9 +437,10 @@ class _PronosticCandidate extends StatelessWidget {
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                     Text(
-                      candidate.camp == DuelCamp.a
-                          ? 'Camp Orange'
-                          : 'Camp Bleu',
+                      candidate.campName ??
+                          (candidate.camp == DuelCamp.a
+                              ? 'Camp A'
+                              : 'Camp B'),
                       style: Theme.of(context).textTheme.labelMedium
                           ?.copyWith(color: color),
                     ),

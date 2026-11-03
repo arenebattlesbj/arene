@@ -34,6 +34,9 @@ export interface AppConfig {
   firebaseProjectId?: string;
   notificationTokenEncryptionKey?: string;
   firebasePushEnabled?: boolean;
+  brevoApiKey?: string;
+  brevoSenderEmail?: string;
+  brevoSenderName?: string;
 }
 
 export const CONFIG = Symbol("CONFIG");
@@ -69,5 +72,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     firebaseProjectId: env.FIREBASE_PROJECT_ID,
     notificationTokenEncryptionKey: env.PUSH_TOKEN_ENCRYPTION_KEY,
     firebasePushEnabled: env.FIREBASE_PUSH_ENABLED === "1",
+    brevoApiKey: env.BREVO_API_KEY,
+    brevoSenderEmail: env.BREVO_SENDER_EMAIL,
+    brevoSenderName: env.BREVO_SENDER_NAME,
   };
 }

@@ -103,6 +103,45 @@ enum GiftTier {
       );
 }
 
+enum BattleReaction {
+  fire('FIRE'),
+  heartEyes('HEART_EYES'),
+  clap('CLAP'),
+  drum('DRUM'),
+  wow('WOW');
+
+  const BattleReaction(this.value);
+
+  /// Valeur telle qu'elle circule en JSON.
+  final String value;
+
+  static BattleReaction parse(String value) => values.firstWhere(
+        (e) => e.value == value,
+        orElse: () => throw FormatException('BattleReaction inconnu : $value'),
+      );
+}
+
+enum CampColor {
+  lagoon('lagoon'),
+  electricBlue('electric_blue'),
+  jade('jade'),
+  violet('violet'),
+  rose('rose'),
+  coral('coral'),
+  turquoise('turquoise'),
+  citron('citron');
+
+  const CampColor(this.value);
+
+  /// Valeur telle qu'elle circule en JSON.
+  final String value;
+
+  static CampColor parse(String value) => values.firstWhere(
+        (e) => e.value == value,
+        orElse: () => throw FormatException('CampColor inconnu : $value'),
+      );
+}
+
 enum VerdictSource {
   duel('duel'),
   battle('battle');
@@ -150,6 +189,7 @@ sealed class ArenaEvent {
         'VERDICT_SEALED' => VerdictSealed.fromJson(json),
         'VERDICT_REVEALED' => VerdictRevealed.fromJson(json),
         'ENERGY_TICK' => EnergyTick.fromJson(json),
+        'REACTION' => Reaction.fromJson(json),
         'AUDIENCE_COUNT' => AudienceCount.fromJson(json),
         final unknown => throw FormatException('Événement inconnu : $unknown'),
       };
@@ -180,7 +220,7 @@ sealed class EphemeralEvent extends ArenaEvent {
   final String battleId;
 }
 
-/// Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial.
+/// Poids immuable annoncé avant les manches et identité figée des deux camps.
 final class BattleConfigured extends OfficialEvent {
   const BattleConfigured({
     required super.battleId,
@@ -189,6 +229,12 @@ final class BattleConfigured extends OfficialEvent {
     required this.specialEvent,
     required this.publicWeightPercent,
     required this.juryWeightPercent,
+    required this.creatorAName,
+    required this.creatorACampName,
+    required this.creatorACampColorId,
+    required this.creatorBName,
+    required this.creatorBCampName,
+    required this.creatorBCampColorId,
   });
 
   factory BattleConfigured.fromJson(Map<String, dynamic> json) => BattleConfigured(
@@ -198,6 +244,12 @@ final class BattleConfigured extends OfficialEvent {
         specialEvent: json['specialEvent'] as bool,
         publicWeightPercent: json['publicWeightPercent'] as int,
         juryWeightPercent: json['juryWeightPercent'] as int,
+        creatorAName: json['creatorAName'] as String,
+        creatorACampName: json['creatorACampName'] as String,
+        creatorACampColorId: CampColor.parse(json['creatorACampColorId'] as String),
+        creatorBName: json['creatorBName'] as String,
+        creatorBCampName: json['creatorBCampName'] as String,
+        creatorBCampColorId: CampColor.parse(json['creatorBCampColorId'] as String),
       );
 
   @override
@@ -206,6 +258,12 @@ final class BattleConfigured extends OfficialEvent {
   final bool specialEvent;
   final int publicWeightPercent;
   final int juryWeightPercent;
+  final String creatorAName;
+  final String creatorACampName;
+  final CampColor creatorACampColorId;
+  final String creatorBName;
+  final String creatorBCampName;
+  final CampColor creatorBCampColorId;
 }
 
 /// La bataille change de statut. Seul le serveur valide un changement de statut.
@@ -784,6 +842,26 @@ final class EnergyTick extends EphemeralEvent {
 
   final int energyA;
   final int energyB;
+}
+
+/// Réaction prédéfinie d'un spectateur. Éphémère, sans identité ni effet sur le résultat ou l'énergie.
+final class Reaction extends EphemeralEvent {
+  const Reaction({
+    required super.battleId,
+    required super.at,
+    required this.reaction,
+  });
+
+  factory Reaction.fromJson(Map<String, dynamic> json) => Reaction(
+        battleId: json['battleId'] as String,
+        at: DateTime.parse(json['at'] as String),
+        reaction: BattleReaction.parse(json['reaction'] as String),
+      );
+
+  @override
+  String get type => 'REACTION';
+
+  final BattleReaction reaction;
 }
 
 /// Nombre de spectateurs connectés et de supporters de chaque camp. Éphémère.

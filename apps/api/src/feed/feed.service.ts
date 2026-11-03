@@ -26,12 +26,12 @@ interface FeedDuelContent {
 
 interface FeedDuelSource {
   organicFeedPage(
-    viewerId: string,
+    viewerId: string | null,
     cursorInput: string | undefined,
     limit: number,
   ): Promise<{ items: FeedDuelContent[]; hasMore: boolean }>;
   sponsoredFeedPage(
-    viewerId: string,
+    viewerId: string | null,
     cursorInput: string | undefined,
     limit: number,
   ): Promise<{ items: FeedDuelContent[]; hasMore: boolean }>;
@@ -44,7 +44,7 @@ interface FeedPostContent {
 
 interface FeedPostSource {
   feed(
-    viewerId: string,
+    viewerId: string | null,
     cursorInput: string | undefined,
     limitInput: number,
     ownerId: string | undefined,
@@ -74,7 +74,7 @@ export class FeedService {
     this.cursorSecret = config.jwtSecret;
   }
 
-  async page(viewerId: string, cursorInput?: string, limitInput = DEFAULT_PAGE_SIZE) {
+  async page(viewerId: string | null, cursorInput?: string, limitInput = DEFAULT_PAGE_SIZE) {
     const cursor = cursorInput
       ? decodeFeedCursor(cursorInput, this.cursorSecret)
       : createInitialFeedCursor(new Date());

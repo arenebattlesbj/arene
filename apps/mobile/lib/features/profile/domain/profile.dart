@@ -59,38 +59,46 @@ class ProfileVote {
 
 class UserProfile {
   const UserProfile({
+    this.id = '',
     required this.name,
     required this.initial,
     required this.title,
     required this.earnedTitles,
     required this.followers,
     required this.following,
-    required this.flair,
-    required this.decidingVotes,
-    required this.streakDays,
+    this.flair,
+    this.decidingVotes,
+    this.streakDays,
     required this.trophies,
     required this.badges,
     required this.votes,
     this.verified = false,
-    this.tribeName = 'Tribu Zenith',
-    this.tribeSupporters = 12418,
+    this.tribeName,
+    this.tribeSupporters,
+    this.campName,
+    this.campColorId,
+    this.isServerData = false,
   });
 
+  final String id;
   final String name;
   final String initial;
   final EarnedTitle title;
   final List<EarnedTitle> earnedTitles;
   final int followers;
   final int following;
-  final int flair;
-  final int decidingVotes;
-  final int streakDays;
+  final int? flair;
+  final int? decidingVotes;
+  final int? streakDays;
   final List<ProfileTrophy> trophies;
   final List<ProfileBadge> badges;
   final List<ProfileVote> votes;
   final bool verified;
-  final String tribeName;
-  final int tribeSupporters;
+  final String? tribeName;
+  final int? tribeSupporters;
+  final String? campName;
+  final String? campColorId;
+  final bool isServerData;
 }
 
 class CreatorProfile {
@@ -107,10 +115,14 @@ class CreatorProfile {
     this.badges = const [],
     this.trophies = const [],
     this.verified = false,
-    this.tribeName = 'Tribu Zenith',
+    this.tribeName,
     this.tribeSupporters = 12418,
+    this.campName,
+    this.campColorId,
     this.duelCount = 0,
     this.seasons = 0,
+    this.isFollowing = false,
+    this.isServerData = false,
   });
 
   final String id;
@@ -125,8 +137,12 @@ class CreatorProfile {
   final List<ProfileBadge> badges;
   final List<ProfileTrophy> trophies;
   final bool verified;
-  final String tribeName;
-  final int tribeSupporters;
+  final String? tribeName;
+  final int? tribeSupporters;
+  final String? campName;
+  final String? campColorId;
   final int duelCount;
   final int seasons;
+  final bool isFollowing;
+  final bool isServerData;
 }

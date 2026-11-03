@@ -31,6 +31,10 @@ class ProfileResponse {
 
     required  this.presentation,
 
+    required  this.campName,
+
+    required  this.campColorId,
+
     required  this.verified,
 
     required  this.followers,
@@ -99,6 +103,30 @@ class ProfileResponse {
 
 
   final String? presentation;
+
+
+
+  @JsonKey(
+    
+    name: r'campName',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? campName;
+
+
+
+  @JsonKey(
+    
+    name: r'campColorId',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final ProfileResponseCampColorIdEnum? campColorId;
 
 
 
@@ -173,6 +201,8 @@ class ProfileResponse {
       other.createdAt == createdAt &&
       other.category == category &&
       other.presentation == presentation &&
+      other.campName == campName &&
+      other.campColorId == campColorId &&
       other.verified == verified &&
       other.followers == followers &&
       other.following == following &&
@@ -186,6 +216,8 @@ class ProfileResponse {
         createdAt.hashCode +
         (category == null ? 0 : category.hashCode) +
         (presentation == null ? 0 : presentation.hashCode) +
+        (campName == null ? 0 : campName.hashCode) +
+        (campColorId == null ? 0 : campColorId.hashCode) +
         verified.hashCode +
         followers.hashCode +
         following.hashCode +
@@ -202,4 +234,31 @@ class ProfileResponse {
   }
 
 }
+
+enum ProfileResponseCampColorIdEnum {
+@JsonValue(r'lagoon')
+lagoon(r'lagoon'),
+@JsonValue(r'electric_blue')
+electricBlue(r'electric_blue'),
+@JsonValue(r'jade')
+jade(r'jade'),
+@JsonValue(r'violet')
+violet(r'violet'),
+@JsonValue(r'rose')
+rose(r'rose'),
+@JsonValue(r'coral')
+coral(r'coral'),
+@JsonValue(r'turquoise')
+turquoise(r'turquoise'),
+@JsonValue(r'citron')
+citron(r'citron');
+
+const ProfileResponseCampColorIdEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
 

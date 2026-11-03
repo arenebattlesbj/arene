@@ -7,6 +7,21 @@ abstract interface class DuelRepository {
   Future<VoteReceipt> submitVote(String duelId, String candidateId);
 }
 
+abstract interface class DuelPredictionRepository {
+  Future<void> submitPrediction(String duelId, String candidateId);
+}
+
+abstract interface class PaginatedDuelRepository implements DuelRepository {
+  Future<DuelPage> fetchDuelsPage(String? cursor);
+}
+
+class DuelPage {
+  const DuelPage({required this.items, required this.nextCursor});
+
+  final List<Duel> items;
+  final String? nextCursor;
+}
+
 class DuelRepositoryException implements Exception {
   const DuelRepositoryException(this.message);
 

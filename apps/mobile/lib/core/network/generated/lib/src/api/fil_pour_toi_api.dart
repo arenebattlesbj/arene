@@ -23,6 +23,7 @@ class FilPourToiApi {
   ///
   /// Parameters:
   /// * [limit] 
+  /// * [cursor] 
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -34,6 +35,7 @@ class FilPourToiApi {
   /// Throws [DioException] if API call or serialization fails
   Future<Response<FeedPageResponse>> feedControllerPage({ 
     required num limit,
+    String? cursor,
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -48,13 +50,7 @@ class FilPourToiApi {
         ...?headers,
       },
       extra: <String, dynamic>{
-        'secure': <Map<String, String>>[
-          {
-            'type': 'http',
-            'scheme': 'bearer',
-            'name': 'bearer',
-          },
-        ],
+        'secure': <Map<String, String>>[],
         ...?extra,
       },
       validateStatus: validateStatus,
@@ -62,6 +58,7 @@ class FilPourToiApi {
 
     final _queryParameters = <String, dynamic>{
       r'limit': limit,
+      if (cursor != null) r'cursor': cursor,
     };
 
     final _response = await _dio.request<Object>(

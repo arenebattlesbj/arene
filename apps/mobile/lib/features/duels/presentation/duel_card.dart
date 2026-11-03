@@ -1,14 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
+import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_bottom_bar.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/arene_logo.dart';
-import '../../../core/widgets/camp_button.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
@@ -19,21 +21,45 @@ import 'duel_feed.dart';
 import 'duel_media.dart';
 import 'duel_providers.dart';
 
-class DuelCard extends ConsumerWidget {
+class DuelCard extends ConsumerStatefulWidget {
   const DuelCard({super.key, required this.duel, this.compact = false});
 
   final Duel duel;
   final bool compact;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DuelCard> createState() => _DuelCardState();
+}
+
+class _DuelCardState extends ConsumerState<DuelCard> {
+  final _playbackGroup = DuelMediaPlaybackGroup();
+
+  @override
+  void didUpdateWidget(covariant DuelCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.duel.id != widget.duel.id) {
+      unawaited(_playbackGroup.stop());
+    }
+  }
+
+  @override
+  void dispose() {
+    _playbackGroup.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duel = widget.duel;
+    final compact = widget.compact;
     final controller = ref.read(duelVoteProvider.notifier);
     void openDuel() => context.push('/duel/${duel.id}');
-    final vote = ref.watch(
+    final localVote = ref.watch(
       duelVoteProvider.select(
         (votes) => votes[duel.id] ?? const DuelVoteState(),
       ),
     );
+    final vote = _voteForDuel(localVote, duel);
     final selectedId = vote.selectedCandidateId;
 
     final card = AreneCard(
@@ -59,6 +85,7 @@ class DuelCard extends ConsumerWidget {
                     Expanded(
                       child: _CandidatePanel(
                         candidate: duel.campA,
+                        playbackGroup: compact ? null : _playbackGroup,
                         selected: selectedId == duel.campA.id,
                         dimmed:
                             selectedId != null && selectedId != duel.campA.id,
@@ -77,6 +104,7 @@ class DuelCard extends ConsumerWidget {
                     Expanded(
                       child: _CandidatePanel(
                         candidate: duel.campB,
+                        playbackGroup: compact ? null : _playbackGroup,
                         selected: selectedId == duel.campB.id,
                         dimmed:
                             selectedId != null && selectedId != duel.campB.id,
@@ -118,8 +146,13 @@ class DuelCard extends ConsumerWidget {
             onSubmit: () => controller.submit(duel),
             onOpen: openDuel,
           ),
-          if (vote.status == DuelVoteStatus.recorded && vote.receipt != null)
-            _RecordedVote(receipt: vote.receipt!),
+          if (vote.status == DuelVoteStatus.recorded)
+            _RecordedVote(
+              receipt: vote.receipt,
+              trend: vote.trend,
+              candidateA: duel.campA,
+              candidateB: duel.campB,
+            ),
           if (vote.status == DuelVoteStatus.failed)
             Padding(
               padding: const EdgeInsets.only(top: AreneTokens.space8),
@@ -178,6 +211,7 @@ class _RecordedReceipt extends StatelessWidget {
 class _CandidatePanel extends StatelessWidget {
   const _CandidatePanel({
     required this.candidate,
+    required this.playbackGroup,
     required this.selected,
     required this.dimmed,
     required this.voted,
@@ -186,6 +220,7 @@ class _CandidatePanel extends StatelessWidget {
   });
 
   final DuelCandidate candidate;
+  final DuelMediaPlaybackGroup? playbackGroup;
   final bool selected;
   final bool dimmed;
   final bool voted;
@@ -194,11 +229,11 @@ class _CandidatePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final campColor = _campColor(candidate.camp);
+    final campColor = _campColor(candidate);
     return Semantics(
       button: !locked,
       selected: selected,
-      label: '${candidate.name}, ${_campLabel(candidate.camp)}',
+      label: '${candidate.name}, ${_campLabel(candidate)}',
       child: GestureDetector(
         onTap: locked ? null : onTap,
         child: AnimatedOpacity(
@@ -231,6 +266,13 @@ class _CandidatePanel extends StatelessWidget {
                     initial: candidate.initial,
                     camp: candidate.camp,
                     height: 120,
+                    mediaType: candidate.mediaType,
+                    imageUrl: candidate.imageUrl,
+                    videoUrl: candidate.videoUrl,
+                    campColor: campColor,
+                    candidateId: candidate.id,
+                    playbackGroup: playbackGroup,
+                    allowVideoPlayback: playbackGroup != null,
                   ),
                 ),
                 const SizedBox(height: AreneTokens.space4),
@@ -251,7 +293,7 @@ class _CandidatePanel extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  _campLabel(candidate.camp),
+                  _campLabel(candidate),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelMedium
                       ?.copyWith(color: campColor),
@@ -304,7 +346,7 @@ class _VoteAction extends StatelessWidget {
           style: FilledButton.styleFrom(
             backgroundColor: selected == null
                 ? AreneColors.line
-                : _campColor(selected.camp),
+                : _campColor(selected),
             shape: const StadiumBorder(),
           ),
           child: const Text('Envoi…'),
@@ -316,7 +358,7 @@ class _VoteAction extends StatelessWidget {
       final selected = duel.candidate(vote.selectedCandidateId ?? '');
       if (selected != null) {
         if (vote.status == DuelVoteStatus.failed) {
-          final color = _campColor(selected.camp);
+          final color = _campColor(selected);
           return SizedBox(
             height: AreneTokens.buttonHeight,
             child: FilledButton(
@@ -330,10 +372,17 @@ class _VoteAction extends StatelessWidget {
             ),
           );
         } else {
-          return CampButton(
-            creatorName: selected.name,
-            camp: selected.camp == DuelCamp.a ? AreneCamp.a : AreneCamp.b,
-            onPressed: onSubmit,
+          return SizedBox(
+            height: AreneTokens.buttonHeight,
+            child: FilledButton(
+              onPressed: onSubmit,
+              style: FilledButton.styleFrom(
+                backgroundColor: _campColor(selected),
+                foregroundColor: AreneColors.ivory,
+                shape: const StadiumBorder(),
+              ),
+              child: Text('Voter pour ${selected.name}'),
+            ),
           );
         }
       }
@@ -343,75 +392,109 @@ class _VoteAction extends StatelessWidget {
 }
 
 class _RecordedVote extends StatelessWidget {
-  const _RecordedVote({required this.receipt, this.showReceipt = true});
+  const _RecordedVote({
+    this.receipt,
+    this.trend,
+    this.candidateA,
+    this.candidateB,
+    this.showReceipt = true,
+  });
 
-  final VoteReceipt receipt;
+  final VoteReceipt? receipt;
+  final DuelTrend? trend;
+  final DuelCandidate? candidateA;
+  final DuelCandidate? candidateB;
   final bool showReceipt;
 
   @override
   Widget build(BuildContext context) {
+    final visibleTrend =
+        trend ??
+        (receipt == null
+            ? null
+            : DuelTrend(
+                campAPercentage: receipt!.campAPercentage,
+                campBPercentage: receipt!.campBPercentage,
+              ));
     return Padding(
       padding: const EdgeInsets.only(top: AreneTokens.space12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showReceipt) _RecordedReceipt(receipt: receipt),
-          if (showReceipt) const SizedBox(height: AreneTokens.space12),
-          Text(
-            'Tendance',
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: AreneColors.action),
-          ),
-          const SizedBox(height: AreneTokens.space4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: receipt.campAPercentage,
-                  child: Container(
-                    height: AreneTokens.space24,
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AreneTokens.space8,
-                    ),
-                    color: AreneColors.campA,
-                    child: Text(
-                      '${receipt.campAPercentage} %',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AreneColors.ivory,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: receipt.campBPercentage,
-                  child: Container(
-                    height: AreneTokens.space24,
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AreneTokens.space8,
-                    ),
-                    color: AreneColors.campB,
-                    child: Text(
-                      '${receipt.campBPercentage} %',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AreneColors.ivory,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          if (showReceipt && receipt != null)
+            _RecordedReceipt(receipt: receipt!),
+          if (receipt == null)
+            Text(
+              'Tu as déjà voté',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: AreneColors.success),
             ),
-          ),
-          const SizedBox(height: AreneTokens.space4),
-          Text(
-            'Résultat officiel à 21 h',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
+          if (visibleTrend != null) ...[
+            if (showReceipt && receipt != null)
+              const SizedBox(height: AreneTokens.space12),
+            Text(
+              'Tendance',
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: AreneColors.action),
+            ),
+            const SizedBox(height: AreneTokens.space4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: visibleTrend.campAPercentage,
+                    child: Container(
+                      height: AreneTokens.space24,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AreneTokens.space8,
+                      ),
+                      color: candidateA == null
+                          ? AreneColors.campA
+                          : _campColor(candidateA!),
+                      child: Text(
+                        '${visibleTrend.campAPercentage} %',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: AreneColors.ivory,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: visibleTrend.campBPercentage,
+                    child: Container(
+                      height: AreneTokens.space24,
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AreneTokens.space8,
+                      ),
+                      color: candidateB == null
+                          ? AreneColors.campB
+                          : _campColor(candidateB!),
+                      child: Text(
+                        '${visibleTrend.campBPercentage} %',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: AreneColors.ivory,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AreneTokens.space4),
+            Text(
+              'Résultat officiel à 21 h',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+          ],
         ],
       ),
     );
@@ -427,7 +510,7 @@ class DuelPage extends StatelessWidget {
   Widget build(BuildContext context) => DuelFeedScreen(initialDuelId: duelId);
 }
 
-class DuelScreen extends ConsumerWidget {
+class DuelScreen extends ConsumerStatefulWidget {
   const DuelScreen({
     super.key,
     required this.duel,
@@ -440,13 +523,39 @@ class DuelScreen extends ConsumerWidget {
   final bool sponsored;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DuelScreen> createState() => _DuelScreenState();
+}
+
+class _DuelScreenState extends ConsumerState<DuelScreen> {
+  final _playbackGroup = DuelMediaPlaybackGroup();
+
+  @override
+  void didUpdateWidget(covariant DuelScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.duel.id != widget.duel.id ||
+        (oldWidget.isActive && !widget.isActive)) {
+      unawaited(_playbackGroup.stop());
+    }
+  }
+
+  @override
+  void dispose() {
+    _playbackGroup.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duel = widget.duel;
+    final isActive = widget.isActive;
+    final sponsored = widget.sponsored;
     final controller = ref.read(duelVoteProvider.notifier);
-    final vote = ref.watch(
+    final localVote = ref.watch(
       duelVoteProvider.select(
         (votes) => votes[duel.id] ?? const DuelVoteState(),
       ),
     );
+    final vote = _voteForDuel(localVote, duel);
     final selectedId = vote.selectedCandidateId;
 
     return TickerMode(
@@ -505,6 +614,8 @@ class DuelScreen extends ConsumerWidget {
                                             ),
                                             child: _DuelScreenCandidate(
                                               candidate: candidate,
+                                              playbackGroup: _playbackGroup,
+                                              allowVideoPlayback: isActive,
                                               selected:
                                                   candidate.id == selectedId,
                                               dimmed:
@@ -548,10 +659,12 @@ class DuelScreen extends ConsumerWidget {
                             onSubmit: () => controller.submit(duel),
                             onOpen: () {},
                           ),
-                          if (vote.status == DuelVoteStatus.recorded &&
-                              vote.receipt != null)
+                          if (vote.status == DuelVoteStatus.recorded)
                             _RecordedVote(
-                              receipt: vote.receipt!,
+                              receipt: vote.receipt,
+                              trend: vote.trend,
+                              candidateA: duel.campA,
+                              candidateB: duel.campB,
                               showReceipt: false,
                             ),
                           if (vote.status == DuelVoteStatus.failed)
@@ -728,6 +841,8 @@ class _DuelStatus extends StatelessWidget {
 class _DuelScreenCandidate extends StatelessWidget {
   const _DuelScreenCandidate({
     required this.candidate,
+    required this.playbackGroup,
+    required this.allowVideoPlayback,
     required this.selected,
     required this.dimmed,
     required this.voted,
@@ -736,6 +851,8 @@ class _DuelScreenCandidate extends StatelessWidget {
   });
 
   final DuelCandidate candidate;
+  final DuelMediaPlaybackGroup playbackGroup;
+  final bool allowVideoPlayback;
   final bool selected;
   final bool dimmed;
   final bool voted;
@@ -744,11 +861,11 @@ class _DuelScreenCandidate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final campColor = _campColor(candidate.camp);
+    final campColor = _campColor(candidate);
     return Semantics(
       button: !locked,
       selected: selected,
-      label: '${candidate.name}, ${_campLabel(candidate.camp)}',
+      label: '${candidate.name}, ${_campLabel(candidate)}',
       child: GestureDetector(
         onTap: locked ? null : onTap,
         child: AnimatedOpacity(
@@ -779,6 +896,13 @@ class _DuelScreenCandidate extends StatelessWidget {
                     initial: candidate.initial,
                     camp: candidate.camp,
                     expand: true,
+                    mediaType: candidate.mediaType,
+                    imageUrl: candidate.imageUrl,
+                    videoUrl: candidate.videoUrl,
+                    campColor: campColor,
+                    candidateId: candidate.id,
+                    playbackGroup: playbackGroup,
+                    allowVideoPlayback: allowVideoPlayback,
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -827,7 +951,7 @@ class _DuelScreenCandidate extends StatelessWidget {
                             ],
                           ),
                           Text(
-                            _campLabel(candidate.camp),
+                            _campLabel(candidate),
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: campColor),
                           ),
@@ -851,11 +975,28 @@ class _DuelScreenCandidate extends StatelessWidget {
   }
 }
 
-Color _campColor(DuelCamp camp) =>
-    camp == DuelCamp.a ? AreneColors.campA : AreneColors.campB;
+Color _campColor(DuelCandidate candidate) => CampPalette.colorFor(
+  candidate.campColorId,
+  fallback: candidate.camp == DuelCamp.a
+      ? AreneColors.campA
+      : AreneColors.campB,
+);
 
-String _campLabel(DuelCamp camp) =>
-    camp == DuelCamp.a ? 'Camp Orange' : 'Camp Bleu';
+String _campLabel(DuelCandidate candidate) =>
+    candidate.campName ??
+    (candidate.camp == DuelCamp.a ? 'Camp A' : 'Camp B');
+
+DuelVoteState _voteForDuel(DuelVoteState localVote, Duel duel) {
+  if (localVote.status != DuelVoteStatus.none ||
+      duel.selectedCandidateId == null) {
+    return localVote;
+  }
+  return DuelVoteState(
+    status: DuelVoteStatus.recorded,
+    selectedCandidateId: duel.selectedCandidateId,
+    trend: duel.trend,
+  );
+}
 
 String _formatVoterCount(int count) {
   final digits = count.toString();

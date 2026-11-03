@@ -23,24 +23,24 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
 
-  test('aimer puis retirer son J’aime met à jour le compteur', () {
+  test('aimer puis retirer son J’aime met à jour le compteur', () async {
     final repository = FakePostRepository();
     final post = repository.posts.first;
     final originalCount = post.likeCount;
 
-    expect(repository.toggleLike(post.id), isTrue);
+    expect(await repository.toggleLike(post.id), isTrue);
     expect(repository.findPost(post.id)?.likeCount, originalCount + 1);
-    expect(repository.toggleLike(post.id), isFalse);
+    expect(await repository.toggleLike(post.id), isFalse);
     expect(repository.findPost(post.id)?.likeCount, originalCount);
   });
 
-  test('enregistrer puis retrouver une publication dans les favoris', () {
+  test('enregistrer puis retrouver une publication dans les favoris', () async {
     final repository = FakePostRepository();
     final post = repository.posts.first;
 
-    expect(repository.toggleSaved(post.id), isTrue);
+    expect(await repository.toggleSaved(post.id), isTrue);
     expect(repository.savedPosts.map((saved) => saved.id), contains(post.id));
-    expect(repository.toggleSaved(post.id), isFalse);
+    expect(await repository.toggleSaved(post.id), isFalse);
     expect(repository.savedPosts, isEmpty);
   });
 
@@ -68,6 +68,52 @@ void main() {
     expect(find.text(post.creatorName), findsOneWidget);
   });
 
+  testWidgets('copier le lien indique qu’aucun lien n’a été copié', (
+    tester,
+  ) async {
+    final repository = FakePostRepository();
+    final post = repository.posts.first;
+    await _pump(
+      tester: tester,
+      child: PostDetailPage(postId: post.id, initialPost: post),
+      repository: repository,
+    );
+
+    await tester.tap(find.text('Partager'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copier le lien'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Partage indisponible : aucun lien n’a été copié.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('le signalement demande un motif puis confirme la réponse', (
+    tester,
+  ) async {
+    final repository = FakePostRepository();
+    final post = repository.posts.first;
+    await _pump(
+      tester: tester,
+      child: Scaffold(
+        body: SingleChildScrollView(child: PublicationCard(post: post)),
+      ),
+      repository: repository,
+    );
+
+    await tester.ensureVisible(find.byTooltip('Plus d’actions'));
+    await tester.tap(find.byTooltip('Plus d’actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Signaler'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Autre'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Signalement envoyé à la modération.'), findsOneWidget);
+  });
+
   testWidgets('une story vue est marquée et avance au toucher', (tester) async {
     final repository = FakePostRepository();
     final story = repository.stories.firstWhere(
@@ -79,6 +125,7 @@ void main() {
       repository: repository,
       settle: false,
     );
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(
       repository.stories.firstWhere((item) => item.id == story.id).isViewed,
@@ -106,7 +153,7 @@ void main() {
       'Très belle publication !',
     );
     await tester.tap(find.byTooltip('Envoyer le commentaire'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Très belle publication !'), findsOneWidget);
     expect(repository.findPost(post.id)?.commentCount, post.commentCount + 1);
@@ -120,18 +167,14 @@ void main() {
       child: const PostComposerPage(),
       repository: repository,
     );
-    await tester.tap(find.text('Changer le média'));
-    await tester.pump();
-
     final publishButton = tester.widget<NeonButton>(find.byType(NeonButton));
     expect(publishButton.onPressed, isNull);
     expect(repository.posts, hasLength(before));
-    expect(
-      () => repository.publish(
+    await expectLater(
+      repository.publish(
         description: '',
-        kind: PostMediaKind.photo,
         visibility: PostVisibility.everyone,
-        hasMedia: false,
+        mediaIds: const [],
       ),
       throwsArgumentError,
     );

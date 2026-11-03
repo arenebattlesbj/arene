@@ -1,6 +1,16 @@
+import "reflect-metadata";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadConfig } from "../config.ts";
+import { ServiceUnavailableException, UnauthorizedException, type ExecutionContext } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
+import { CLOCK } from "../clock.ts";
+import { CONFIG, loadConfig } from "../config.ts";
+import { AuthGuard, OptionalAuth } from "./auth.guards.ts";
+import { AuthRepository, type AuthUser, type EmailCodePurpose } from "./auth.repository.ts";
+import { AuthService, type AuthenticatedIdentity } from "./auth.service.ts";
+import { IDENTITY_VERIFIER } from "./identity-verifier.ts";
+import { MAILER, type Mailer } from "./mailer.ts";
 import {
   hasAccountCapacity,
   hasValidVerificationCode,
@@ -48,6 +58,75 @@ test("l'identité déclarée de développement n'est autorisée que dans les tes
   assert.equal(loadConfig({ NODE_ENV: "production", ARENE_DEV_IDENTITY: "1" }).devIdentity, false);
 });
 
+test("les paramètres Brevo sont lus depuis l'environnement", () => {
+  const config = loadConfig({
+    BREVO_API_KEY: "brevo-test-key",
+    BREVO_SENDER_EMAIL: "noreply@example.bj",
+    BREVO_SENDER_NAME: "Arène",
+  });
+  assert.equal(config.brevoApiKey, "brevo-test-key");
+  assert.equal(config.brevoSenderEmail, "noreply@example.bj");
+  assert.equal(config.brevoSenderName, "Arène");
+});
+
+test("une panne e-mail ne fait pas échouer la demande de récupération", async () => {
+  const email = "reset@example.bj";
+  const user: AuthUser = {
+    id: "00000000-0000-4000-8000-000000000001",
+    email,
+    emailVerifiedAt: new Date(),
+    passwordHash: "hash",
+    pseudo: "ResetUser",
+    phone: null,
+    status: "active",
+    createdAt: new Date(),
+    roles: ["membre"],
+    twoFactorEnabled: false,
+  };
+  let codeCreated = false;
+  const repository = {
+    findUserByEmail: async () => user,
+    createEmailCode: async (_userId: string, purpose: EmailCodePurpose) => {
+      assert.equal(purpose, "password_reset");
+      codeCreated = true;
+    },
+  };
+  const mailer: Mailer = {
+    async sendCode(receivedEmail, code, purpose) {
+      assert.equal(receivedEmail, email);
+      assert.match(code, /^\d{6}$/u);
+      assert.equal(purpose, "password_reset");
+      throw new ServiceUnavailableException("erreur fournisseur sensible");
+    },
+  };
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      AuthService,
+      { provide: AuthRepository, useValue: repository },
+      {
+        provide: CONFIG,
+        useValue: loadConfig({ NODE_ENV: "test", JWT_SECRET: "test-auth-secret-for-unit-tests-012345" }),
+      },
+      { provide: CLOCK, useValue: { now: () => new Date() } },
+      { provide: MAILER, useValue: mailer },
+      { provide: IDENTITY_VERIFIER, useValue: {} },
+    ],
+  }).compile();
+  const messages: unknown[][] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => messages.push(args);
+
+  try {
+    await assert.doesNotReject(() => moduleRef.get(AuthService).requestPasswordReset(email));
+  } finally {
+    console.error = originalError;
+    await moduleRef.close();
+  }
+
+  assert.equal(codeCreated, true);
+  assert.deepEqual(messages, [["Échec d’envoi du code de récupération par e-mail."]]);
+});
+
 test("trois comptes sur trente jours passent, le quatrième est refusé", () => {
   assert.equal(hasAccountCapacity(0), true);
   assert.equal(hasAccountCapacity(2), true);
@@ -60,3 +139,55 @@ test("les clés d'appareil et les téléphones facultatifs sont validés", () =>
   assert.equal(isValidPhone("+22901234567"), true);
   assert.equal(isValidPhone("letters"), false);
 });
+
+test("les routes de lecture marquées acceptent l’absence de jeton uniquement", async () => {
+  const identity: AuthenticatedIdentity = {
+    userId: "00000000-0000-4000-8000-000000000001",
+    deviceId: "device-key-123",
+    accountCreatedAt: new Date(0),
+    accountVerified: true,
+    roles: ["membre"],
+  };
+  const auth: Pick<AuthService, "verifyAccessToken"> = {
+    verifyAccessToken: async (token) => {
+      if (token !== "valid-token") throw new UnauthorizedException("Jeton d’accès invalide.");
+      return identity;
+    },
+  };
+  const guard = new AuthGuard(auth, new Reflector());
+  const optionalRead = new AuthGuardTestHandlers().optionalRead;
+  const protectedAction = new AuthGuardTestHandlers().protectedAction;
+
+  assert.equal(await guard.canActivate(executionContext(optionalRead)), true);
+  await assert.rejects(
+    () => guard.canActivate(executionContext(protectedAction)),
+    UnauthorizedException,
+  );
+  await assert.rejects(
+    () => guard.canActivate(executionContext(optionalRead, "Bearer invalid-token")),
+    UnauthorizedException,
+  );
+  await assert.rejects(
+    () => guard.canActivate(executionContext(optionalRead, "Bearer ")),
+    UnauthorizedException,
+  );
+  assert.equal(await guard.canActivate(executionContext(optionalRead, "Bearer valid-token")), true);
+});
+
+class AuthGuardTestHandlers {
+  @OptionalAuth()
+  optionalRead(): void {}
+
+  protectedAction(): void {}
+}
+
+function executionContext(handler: () => void, authorization?: string): ExecutionContext {
+  const request: { headers: { authorization?: string }; user?: AuthenticatedIdentity } = {
+    headers: {},
+  };
+  if (authorization !== undefined) request.headers.authorization = authorization;
+  return {
+    switchToHttp: () => ({ getRequest: () => request }),
+    getHandler: () => handler,
+  } as unknown as ExecutionContext;
+}

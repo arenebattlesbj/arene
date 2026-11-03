@@ -6,6 +6,7 @@ import 'package:arene_mobile/core/widgets/arene_card.dart';
 import 'package:arene_mobile/core/widgets/badge_earned_overlay.dart';
 import 'package:arene_mobile/core/widgets/glow_image.dart';
 import 'package:arene_mobile/features/profile/data/fake_profile_repository.dart';
+import 'package:arene_mobile/features/profile/data/profile_repository.dart';
 import 'package:arene_mobile/features/profile/domain/profile.dart';
 import 'package:arene_mobile/features/profile/presentation/creator_profile_page.dart';
 import 'package:arene_mobile/features/profile/presentation/profile_page.dart';
@@ -18,6 +19,26 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
+
+  testWidgets('un créateur enregistre le nom et la couleur de son camp', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final repository = FakeProfileRepository();
+    await _pumpProfile(tester, repository);
+
+    await tester.tap(find.byTooltip('Personnaliser mon camp'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Les Foudres');
+    await tester.tap(find.text('Jade').last);
+    await tester.tap(find.text('Enregistrer mon camp'));
+    await tester.pumpAndSettle();
+
+    final profile = await repository.fetchMyProfile();
+    expect(profile.campName, 'Les Foudres');
+    expect(profile.campColorId, 'jade');
+    expect(find.text('Les Foudres'), findsOneWidget);
+  });
 
   testWidgets('les cinq écrans du profil à 390 × 844', (tester) async {
     _setViewport(tester);
@@ -162,6 +183,56 @@ void main() {
     expect(visibleText, isNot(contains('%')));
   });
 
+  testWidgets('les champs de profil non servis restent indisponibles', (
+    tester,
+  ) async {
+    await _pumpProfile(tester, _ServerProfileRepository());
+
+    expect(find.text('Compte serveur'), findsOneWidget);
+    expect(find.text('Titre indisponible'), findsOneWidget);
+    expect(find.text('MayaStyle'), findsNothing);
+
+    await tester.tap(find.text('Mes badges'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Les badges ne sont pas disponibles sur le serveur.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Retour au profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mes votes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('L’historique des votes n’est pas disponible sur le serveur.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('un suivi public n’est indiqué qu’après confirmation serveur', (
+    tester,
+  ) async {
+    final repository = _ServerProfileRepository();
+    await _pumpCreator(tester, repository);
+    await tester.pumpAndSettle();
+
+    expect(find.text('S’abonner'), findsOneWidget);
+    await tester.tap(find.text('S’abonner'));
+    await tester.pumpAndSettle();
+
+    expect(repository.isFollowing, isTrue);
+    expect(find.text('Abonné'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Les publications de ce profil ne sont pas disponibles ici.'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text('Les publications de ce profil ne sont pas disponibles ici.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('GlowImage ne s’anime pas si disableAnimations est actif', (
     tester,
   ) async {
@@ -207,7 +278,7 @@ void _expectOverlayFontSize(WidgetTester tester, String text, double size) {
 
 Future<void> _pumpProfile(
   WidgetTester tester,
-  FakeProfileRepository repository,
+  ProfileRepository repository,
 ) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -227,11 +298,16 @@ Future<void> _pumpProfile(
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpCreator(WidgetTester tester) async {
+Future<void> _pumpCreator(
+  WidgetTester tester, [
+  ProfileRepository? repository,
+]) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+        profileRepositoryProvider.overrideWithValue(
+          repository ?? FakeProfileRepository(),
+        ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -245,6 +321,60 @@ Future<void> _pumpCreator(WidgetTester tester) async {
       ),
     ),
   );
+}
+
+class _ServerProfileRepository implements ProfileRepository {
+  var isFollowing = false;
+
+  @override
+  Future<UserProfile> fetchMyProfile() async => const UserProfile(
+    name: 'Compte serveur',
+    initial: 'C',
+    title: EarnedTitle(name: 'Titre indisponible', isSeasonChampion: false),
+    earnedTitles: [],
+    followers: 0,
+    following: 0,
+    trophies: [],
+    badges: [],
+    votes: [],
+    isServerData: true,
+  );
+
+  @override
+  Future<CreatorProfile?> fetchCreator(String id) async => CreatorProfile(
+    id: id,
+    name: 'Créateur serveur',
+    initial: 'C',
+    category: 'Catégorie non renseignée',
+    followers: '0',
+    publicationCount: 0,
+    likes: '',
+    presentation: 'Aucune présentation renseignée.',
+    publications: const [],
+    tribeName: null,
+    tribeSupporters: null,
+    isFollowing: isFollowing,
+    isServerData: true,
+  );
+
+  @override
+  Future<CreatorProfile> setFollowing(String id, bool isFollowing) async {
+    this.isFollowing = isFollowing;
+    return (await fetchCreator(id))!;
+  }
+
+  @override
+  Future<void> chooseTitle(EarnedTitle title) async {
+    throw const ProfileRepositoryException(
+      'Le choix du titre n’est pas disponible.',
+    );
+  }
+
+  @override
+  Future<UserProfile> updateCampIdentity({
+    required String campName,
+    required String campColorId,
+  }) async => (await fetchMyProfile());
 }
 
 void _setViewport(WidgetTester tester) {

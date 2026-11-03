@@ -6,6 +6,7 @@ import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
+import 'package:arene_mobile/features/communities/data/community_repository.dart';
 import 'package:arene_mobile/features/communities/presentation/community_pages.dart';
 import 'package:arene_mobile/features/help/presentation/help_page.dart';
 import 'package:arene_mobile/features/notifications/presentation/notifications_page.dart';
@@ -20,95 +21,105 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
 
-  testWidgets('rejoindre puis quitter une communauté', (tester) async {
-    await _pump(tester, const CommunitiesPage());
-    await tester.tap(find.text('Découvrir'));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'les camps viennent du serveur et les communautés indisponibles restent signalées',
+    (tester) async {
+      await _pump(tester, const CommunitiesPage());
 
-    expect(find.text('Gaming'), findsOneWidget);
-    await tester.tap(find.text('Rejoindre').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Membre').first, findsOneWidget);
+      expect(find.text('Team A du serveur'), findsOneWidget);
+      expect(
+        find.text(
+          'Les communautés ne sont pas encore disponibles sur le serveur.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Gaming'), findsNothing);
+    },
+  );
 
-    await tester.tap(find.text('Membre').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Rejoindre').first, findsOneWidget);
-  });
-
-  testWidgets('les camps hebdomadaires restent un seul choix', (tester) async {
-    await _pump(tester, const CommunitiesPage());
-    await tester.tap(find.text('Rejoindre ce camp').first);
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('community-row-afrobeats')),
-        matching: find.text('Membre'),
-      ),
-      findsOneWidget,
+  testWidgets('le choix du camp est confirmé par le serveur', (tester) async {
+    final repository = _TestCommunityRepository();
+    await _pump(
+      tester,
+      const CommunitiesPage(),
+      communityRepository: repository,
     );
 
-    await tester.tap(find.text('Rejoindre ce camp'));
+    await tester.tap(find.text('Choisir').first);
     await tester.pumpAndSettle();
+
+    expect(repository.selectedSide, 'A');
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('community-row-afrobeats')),
-        matching: find.text('Rejoindre ce camp'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('community-row-zinli')),
-        matching: find.text('Membre'),
-      ),
+      find.text('Ton choix est enregistré par le serveur.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('les camps hebdomadaires restent un seul choix', (tester) async {
-    await _pump(tester, const CommunitiesPage());
-    await tester.tap(find.text('Rejoindre ce camp').first);
+  testWidgets('un échec de choix ne présente pas le camp comme rejoint', (
+    tester,
+  ) async {
+    final repository = _TestCommunityRepository(failJoin: true);
+    await _pump(
+      tester,
+      const CommunitiesPage(),
+      communityRepository: repository,
+    );
+
+    await tester.tap(find.text('Choisir').first);
     await tester.pumpAndSettle();
+
+    expect(find.text('Ton choix est enregistré par le serveur.'), findsNothing);
+    expect(find.text('serveur indisponible.'), findsOneWidget);
+  });
+
+  testWidgets('un camp absent et une erreur réseau ont des états explicites', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const CommunitiesPage(),
+      communityRepository: _TestCommunityRepository(noCamp: true),
+    );
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('community-row-afrobeats')),
-        matching: find.text('Membre'),
-      ),
+      find.text('Aucun camp n’est disponible cette semaine.'),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Rejoindre ce camp'));
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('community-row-afrobeats')),
-        matching: find.text('Rejoindre ce camp'),
-      ),
-      findsOneWidget,
+    await _pump(
+      tester,
+      const CommunitiesPage(),
+      communityRepository: _TestCommunityRepository(failFetch: true),
     );
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('community-row-zinli')),
-        matching: find.text('Membre'),
-      ),
+      find.text('Impossible de charger le camp de la semaine.'),
       findsOneWidget,
     );
   });
 
-  testWidgets('suivre puis ne plus suivre un membre', (tester) async {
-    await _pump(tester, const FollowersPage());
-    expect(find.text('Suivi').first, findsOneWidget);
+  testWidgets('les abonnements sont paginés et le désabonnement est confirmé', (
+    tester,
+  ) async {
+    final repository = _TestFollowRepository();
+    await _pump(tester, const FollowersPage(), followRepository: repository);
 
-    await tester.tap(find.text('Suivi').first);
+    expect(find.text('Maya'), findsOneWidget);
+    await tester.tap(find.text('Abonnements'));
     await tester.pumpAndSettle();
-    expect(find.text('Suivre').first, findsOneWidget);
+    expect(find.text('Nova'), findsOneWidget);
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.text('Afi'), findsOneWidget);
 
-    await tester.tap(find.text('Suivre').first);
+    await tester.tap(find.text('Précédent'));
     await tester.pumpAndSettle();
-    expect(find.text('Suivi').first, findsOneWidget);
+    expect(find.text('Nova'), findsOneWidget);
+    await tester.tap(find.text('Se désabonner'));
+    await tester.pumpAndSettle();
+    expect(repository.isFollowing, isFalse);
+    expect(find.text('Aucun membre dans cette liste.'), findsOneWidget);
   });
 
-  testWidgets('un signalement exige un motif avant de pouvoir envoyer', (
+  testWidgets('un signalement indique clairement qu’il n’est pas envoyé', (
     tester,
   ) async {
     await _pump(tester, const HelpPage());
@@ -129,7 +140,25 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, 'Envoyer'));
     await tester.pumpAndSettle();
-    expect(find.text('Signalement envoyé'), findsOneWidget);
+    expect(
+      find.text(
+        'Signalement non envoyé : cette fonction n’est pas encore disponible.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('le contact assistance ne prétend pas envoyer de message', (
+    tester,
+  ) async {
+    await _pump(tester, const HelpPage());
+    await tester.tap(find.text('Nous contacter'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Contact indisponible : aucun message n’a été envoyé.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('se déconnecter demande confirmation', (tester) async {
@@ -209,43 +238,142 @@ void main() {
     expect(find.byType(NotificationsPage), findsOneWidget);
   });
 
-  testWidgets('les six nouveaux écrans ont leurs goldens 390 × 844', (
-    tester,
-  ) async {
-    await _setViewport(tester);
-    final pages = <(String, String)>[
-      ('/communautes', 'goldens/communautes.png'),
-      ('/abonnes', 'goldens/abonnes.png'),
-      ('/notifications', 'goldens/notifications.png'),
-      ('/recherche', 'goldens/recherche.png'),
-      ('/parametres', 'goldens/parametres.png'),
-      ('/aide', 'goldens/centre-aide.png'),
-    ];
+  testWidgets(
+    'les écrans d’aide et de réglage gardent leurs goldens 390 × 844',
+    (tester) async {
+      await _setViewport(tester);
+      final pages = <(String, String)>[
+        ('/notifications', 'goldens/notifications.png'),
+        ('/recherche', 'goldens/recherche.png'),
+        ('/parametres', 'goldens/parametres.png'),
+        ('/aide', 'goldens/centre-aide.png'),
+      ];
 
-    for (final (path, golden) in pages) {
-      final router = createAreneRouter(initialLocation: path);
-      await tester.pumpWidget(
-        ProviderScope(
-          key: UniqueKey(),
-          overrides: [
-            _notificationServiceOverride,
-            giftSoundsPreferenceStoreProvider.overrideWithValue(
-              _MemoryGiftSoundsPreferenceStore(),
-            ),
-          ],
-          child: AreneApp(router: router),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile(golden));
-      await tester.pumpWidget(const SizedBox());
-      router.dispose();
-    }
-  });
+      for (final (path, golden) in pages) {
+        final router = createAreneRouter(initialLocation: path);
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              _notificationServiceOverride,
+              communityRepositoryProvider.overrideWithValue(
+                _TestCommunityRepository(),
+              ),
+              followRepositoryProvider.overrideWithValue(
+                _TestFollowRepository(),
+              ),
+              giftSoundsPreferenceStoreProvider.overrideWithValue(
+                _MemoryGiftSoundsPreferenceStore(),
+              ),
+            ],
+            child: AreneApp(router: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(golden));
+        await tester.pumpWidget(const SizedBox());
+        router.dispose();
+      }
+    },
+  );
 }
 
 final _notificationServiceOverride = notificationApiServiceProvider
     .overrideWith((ref) async => _TestNotificationApiService());
+
+class _TestCommunityRepository implements CommunityRepository {
+  _TestCommunityRepository({
+    this.noCamp = false,
+    this.failFetch = false,
+    this.failJoin = false,
+  });
+
+  final bool noCamp;
+  final bool failFetch;
+  final bool failJoin;
+  String? selectedSide;
+
+  @override
+  Future<WeeklyCamp?> fetchCurrentCamp() async {
+    if (failFetch) {
+      throw const CommunityRepositoryException('serveur indisponible.');
+    }
+    if (noCamp) return null;
+    return _camp();
+  }
+
+  @override
+  Future<WeeklyCamp> joinCamp(String side) async {
+    if (failJoin) {
+      throw const CommunityRepositoryException('serveur indisponible.');
+    }
+    selectedSide = side;
+    return _camp();
+  }
+
+  WeeklyCamp _camp() => WeeklyCamp(
+    weekStart: '2026-10-26',
+    nameA: 'Team A du serveur',
+    nameB: 'Team B du serveur',
+    membersA: 120,
+    membersB: 98,
+    selectedSide: selectedSide,
+    startsAt: DateTime.utc(2026, 10, 26),
+    endsAt: DateTime.utc(2026, 11, 2),
+  );
+}
+
+class _TestFollowRepository implements FollowRepository {
+  var isFollowing = true;
+
+  @override
+  Future<FollowConnectionsPage> fetchConnections({
+    required bool following,
+    String? cursor,
+  }) async {
+    if (following) {
+      if (!isFollowing) return const FollowConnectionsPage(items: []);
+      if (cursor == null) {
+        return const FollowConnectionsPage(
+          items: [
+            FollowMember(
+              id: 'nova-id',
+              name: 'Nova',
+              verified: true,
+              isFollowing: true,
+            ),
+          ],
+          nextCursor: 'next',
+        );
+      }
+      return const FollowConnectionsPage(
+        items: [
+          FollowMember(
+            id: 'afi-id',
+            name: 'Afi',
+            verified: false,
+            isFollowing: true,
+          ),
+        ],
+      );
+    }
+    return const FollowConnectionsPage(
+      items: [
+        FollowMember(
+          id: 'maya-id',
+          name: 'Maya',
+          verified: false,
+          isFollowing: null,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> setFollowing(FollowMember member, bool isFollowing) async {
+    this.isFollowing = isFollowing;
+  }
+}
 
 class _TestNotificationApiService implements NotificationApiService {
   @override
@@ -347,11 +475,22 @@ class _TestNotificationApiService implements NotificationApiService {
   );
 }
 
-Future<void> _pump(WidgetTester tester, Widget page) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget page, {
+  CommunityRepository? communityRepository,
+  FollowRepository? followRepository,
+}) async {
   await _setViewport(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        communityRepositoryProvider.overrideWithValue(
+          communityRepository ?? _TestCommunityRepository(),
+        ),
+        followRepositoryProvider.overrideWithValue(
+          followRepository ?? _TestFollowRepository(),
+        ),
         giftSoundsPreferenceStoreProvider.overrideWithValue(
           _MemoryGiftSoundsPreferenceStore(),
         ),

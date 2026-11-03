@@ -116,14 +116,29 @@ void main() {
   test('le tambour est limité à dix coups par seconde', () async {
     final repository = FakeLiveRepository();
     addTearDown(repository.dispose);
+    final events = <LiveEvent>[];
+    final firstEventReceived = Completer<void>();
+    final subscription = repository.watchEvents('1').listen((event) {
+      events.add(event);
+      if (!firstEventReceived.isCompleted) firstEventReceived.complete();
+    });
+    await firstEventReceived.future;
+    await Future<void>.delayed(Duration.zero);
 
-    final attempts = await Future.wait([
+    await Future.wait<void>([
       for (var index = 0; index < 11; index++)
         repository.sendDrum('1', DuelCamp.a),
     ]);
+    await Future<void>.delayed(Duration.zero);
+    await subscription.cancel();
 
-    expect(attempts.where((sent) => sent), hasLength(10));
-    expect(attempts.last, isFalse);
+    final energyLevels = events
+        .whereType<LiveEnergyTick>()
+        .where((event) => event.camp == DuelCamp.a)
+        .map((event) => event.percentage)
+        .toList();
+    expect(energyLevels.take(10), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(energyLevels, isNot(contains(11)));
   });
 
   test('le vote est fermé hors fenêtre et unique par manche', () async {
@@ -255,7 +270,12 @@ void main() {
     addTearDown(repository.dispose);
     await _pumpDirect(tester, repository, player: player);
 
-    await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+    await repository.sendGift(
+      '1',
+      FakeLiveRepository.gifts[1],
+      DuelCamp.a,
+      idempotencyKey: 'live-gift-request-1',
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -274,7 +294,12 @@ void main() {
     addTearDown(repository.dispose);
     await _pumpDirect(tester, repository, player: player, soundsEnabled: false);
 
-    await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+    await repository.sendGift(
+      '1',
+      FakeLiveRepository.gifts[1],
+      DuelCamp.a,
+      idempotencyKey: 'live-gift-request-2',
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -293,13 +318,23 @@ void main() {
     addTearDown(repository.dispose);
     await _pumpDirect(tester, repository, player: player);
 
-    await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+    await repository.sendGift(
+      '1',
+      FakeLiveRepository.gifts[1],
+      DuelCamp.a,
+      idempotencyKey: 'live-gift-request-3',
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     await player.firstStarted.future;
 
     for (var index = 0; index < 4; index++) {
-      await repository.sendGift('1', FakeLiveRepository.gifts[1], DuelCamp.a);
+      await repository.sendGift(
+        '1',
+        FakeLiveRepository.gifts[1],
+        DuelCamp.a,
+        idempotencyKey: 'live-gift-request-${index + 4}',
+      );
     }
     await tester.pump();
 

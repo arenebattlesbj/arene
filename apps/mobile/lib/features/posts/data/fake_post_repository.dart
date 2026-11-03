@@ -1,6 +1,8 @@
 import '../domain/post.dart';
 import 'post_repository.dart';
 
+import 'package:image_picker/image_picker.dart';
+
 class FakePostRepository implements PostRepository {
   final Map<String, Post> _posts = {
     'maya-1': Post(
@@ -135,12 +137,42 @@ class FakePostRepository implements PostRepository {
   Post? findPost(String id) => _posts[id];
 
   @override
+  Future<void> loadPosts() async {}
+
+  @override
+  Future<Post> loadPost(String id) async {
+    final post = _posts[id];
+    if (post == null) {
+      throw const PostRepositoryException('Cette publication est introuvable.');
+    }
+    return post;
+  }
+
+  @override
+  Future<void> loadSavedPosts() async {}
+
+  @override
+  Future<void> loadStories() async {}
+
+  @override
+  Future<CreatorStory> loadStory(String id) async {
+    final story = _stories[id];
+    if (story == null) {
+      throw PostRepositoryException('Cette story est introuvable ou expirée.');
+    }
+    return story;
+  }
+
+  @override
+  Future<void> loadComments(String postId) async {}
+
+  @override
   void ensurePost(Post post) {
     _posts.putIfAbsent(post.id, () => post);
   }
 
   @override
-  bool toggleLike(String id) {
+  Future<bool> toggleLike(String id) async {
     final post = _requirePost(id);
     final liked = !post.isLiked;
     _posts[id] = post.copyWith(
@@ -151,7 +183,7 @@ class FakePostRepository implements PostRepository {
   }
 
   @override
-  bool toggleFollow(String id) {
+  Future<bool> toggleFollow(String id) async {
     final post = _requirePost(id);
     final following = !post.isFollowing;
     _posts[id] = post.copyWith(isFollowing: following);
@@ -159,7 +191,7 @@ class FakePostRepository implements PostRepository {
   }
 
   @override
-  bool toggleSaved(String id) {
+  Future<bool> toggleSaved(String id) async {
     final post = _requirePost(id);
     final saved = !post.isSaved;
     _posts[id] = post.copyWith(isSaved: saved);
@@ -167,7 +199,7 @@ class FakePostRepository implements PostRepository {
   }
 
   @override
-  void addComment(String postId, String text) {
+  Future<void> addComment(String postId, String text) async {
     final content = text.trim();
     if (content.isEmpty) {
       throw ArgumentError.value(text, 'text', 'Le commentaire est vide.');
@@ -188,7 +220,7 @@ class FakePostRepository implements PostRepository {
   }
 
   @override
-  void markStoryViewed(String storyId) {
+  Future<void> markStoryViewed(String storyId) async {
     final story = _stories[storyId];
     if (story == null) {
       throw ArgumentError.value(storyId, 'storyId', 'Story introuvable.');
@@ -197,13 +229,15 @@ class FakePostRepository implements PostRepository {
   }
 
   @override
-  void publish({
+  Future<void> reactToStory(String storyId, String reaction) async {}
+
+  @override
+  Future<Post> publish({
     required String description,
-    required PostMediaKind kind,
     required PostVisibility visibility,
-    required bool hasMedia,
-  }) {
-    if (description.trim().isEmpty && !hasMedia) {
+    required List<String> mediaIds,
+  }) async {
+    if (description.trim().isEmpty && mediaIds.isEmpty) {
       throw ArgumentError.value(
         description,
         'description',
@@ -216,16 +250,47 @@ class FakePostRepository implements PostRepository {
       creatorName: 'Toi',
       initial: 'T',
       description: description.trim(),
-      media: hasMedia ? const ['T'] : const [],
+      media: mediaIds,
       likeCount: 0,
       commentCount: 0,
       createdAt: DateTime.now(),
       isCreator: false,
-      mediaKind: kind,
       visibility: visibility,
     );
     _posts[post.id] = post;
+    return post;
   }
+
+  @override
+  Future<CreatorStory> createStory({
+    required List<String> mediaIds,
+    required PostVisibility visibility,
+  }) async {
+    throw const PostRepositoryException(
+      'Les stories API ne sont pas simulées.',
+    );
+  }
+
+  @override
+  Future<UploadedMedia> uploadMedia(XFile file) async {
+    throw const PostRepositoryException(
+      'Le téléversement média est indisponible dans ce dépôt de test.',
+    );
+  }
+
+  @override
+  Future<UploadedMedia> refreshMedia(String mediaId) async {
+    throw const PostRepositoryException(
+      'Le téléversement média est indisponible dans ce dépôt de test.',
+    );
+  }
+
+  @override
+  Future<void> reportContent({
+    required String targetType,
+    required String targetId,
+    required String category,
+  }) async {}
 
   Post _requirePost(String id) {
     final post = _posts[id];

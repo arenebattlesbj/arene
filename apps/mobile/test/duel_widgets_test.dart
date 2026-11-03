@@ -87,6 +87,34 @@ void main() {
     expect(find.text('Voter pour Zenith'), findsNothing);
     expect(find.textContaining('52 %'), findsOneWidget);
   });
+
+  testWidgets('un vote serveur verrouille le duel sans inventer de reçu', (
+    tester,
+  ) async {
+    final alreadyVotedDuel = Duel(
+      id: duel.id,
+      question: duel.question,
+      category: duel.category,
+      campA: duel.campA,
+      campB: duel.campB,
+      voterCount: duel.voterCount,
+      selectedCandidateId: duel.campB.id,
+      trend: const DuelTrend(campAPercentage: 52, campBPercentage: 48),
+    );
+    await _pumpCard(
+      tester,
+      FakeDuelRepository(delay: Duration.zero),
+      alreadyVotedDuel,
+    );
+
+    expect(find.text('Tu as voté'), findsOneWidget);
+    expect(find.text('Voter pour'), findsNothing);
+    expect(find.textContaining('Voix enregistrée'), findsNothing);
+    expect(find.textContaining('reçu n°'), findsNothing);
+    expect(find.text('52 %'), findsOneWidget);
+    expect(find.text('48 %'), findsOneWidget);
+    expect(find.text('Résultat officiel à 21 h'), findsOneWidget);
+  });
 }
 
 Future<void> _pumpCard(

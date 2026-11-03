@@ -1,13 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/fake_verdict_repository.dart';
+import '../../../core/network/arene_network_client_provider.dart';
+import '../data/api_verdict_repository.dart';
 import '../data/verdict_repository.dart';
+import '../domain/official_verdict.dart';
 import '../domain/verdict.dart';
 
 final verdictRepositoryProvider = Provider<VerdictRepository>(
-  (ref) => FakeVerdictRepository(),
+  (ref) => ApiVerdictRepository(ref.watch(areneNetworkClientProvider.future)),
 );
 
 final dayVerdictsProvider = FutureProvider<List<Verdict>>(
   (ref) => ref.watch(verdictRepositoryProvider).fetchDayVerdicts(),
+);
+
+final officialDuelVerdictProvider =
+    FutureProvider.family<OfficialVerdict, String>(
+      (ref, duelId) =>
+          ref.watch(verdictRepositoryProvider).fetchDuelVerdict(duelId),
+    );
+
+final currentFlairProvider = FutureProvider<int>(
+  (ref) => ref.watch(verdictRepositoryProvider).fetchCurrentFlair(),
 );

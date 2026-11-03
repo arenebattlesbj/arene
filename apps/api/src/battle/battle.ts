@@ -1,5 +1,6 @@
 import type { BattleStatus, EphemeralEvent, GiftTier, Moment, OfficialEvent, Side } from "@arene/contracts";
 import { EnergyGauge, type EnergyGaugeSnapshot } from "./energy.ts";
+import type { CreatorCampColorId } from "../profiles/profiles.ts";
 import { RuleViolation } from "./errors.ts";
 import { EventLog } from "./event-log.ts";
 import * as rules from "./rules.ts";
@@ -9,6 +10,7 @@ export interface BattleSetup {
   battleId: string;
   /** Identifiants des deux créateurs. */
   creators: Readonly<Record<Side, string>>;
+  campIdentities?: Readonly<Partial<Record<Side, BattleCampIdentity>>>;
   /** Aucun juré, ou 2 à 3 jurés pour un événement spécial (D-025). */
   jurors: readonly string[];
   /** Le jury ne peut participer qu'à un événement spécial explicitement déclaré (D-025). */
@@ -17,6 +19,12 @@ export interface BattleSetup {
   finalTierMinSupporters: number;
   /** Horloge du serveur : la seule qui compte. */
   now: () => Date;
+}
+
+export interface BattleCampIdentity {
+  creatorName: string;
+  campName: string;
+  campColorId: CreatorCampColorId;
 }
 
 export interface Voter {
@@ -151,8 +159,25 @@ export class Battle {
       specialEvent,
       publicWeightPercent: specialEvent ? 50 : 100,
       juryWeightPercent: specialEvent ? 50 : 0,
+      creatorAName: this.campIdentity("A").creatorName,
+      creatorACampName: this.campIdentity("A").campName,
+      creatorACampColorId: this.campIdentity("A").campColorId,
+      creatorBName: this.campIdentity("B").creatorName,
+      creatorBCampName: this.campIdentity("B").campName,
+      creatorBCampColorId: this.campIdentity("B").campColorId,
     });
     this.setStatus("PREPARATION");
+  }
+
+  private campIdentity(side: Side): BattleCampIdentity {
+    const identity = this.setup.campIdentities?.[side];
+    if (identity) return identity;
+    const creatorName = this.setup.creators[side];
+    return {
+      creatorName,
+      campName: `Camp ${creatorName}`,
+      campColorId: side === "A" ? "lagoon" : "electric_blue",
+    };
   }
 
   start(): void {

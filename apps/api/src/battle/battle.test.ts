@@ -364,3 +364,37 @@ test("le jury est facultatif, sinon compte 2 ou 3 personnes différentes", () =>
     );
   }
 });
+
+test("la configuration officielle transporte l'identité figée des camps", () => {
+  const battle = new Battle({
+    battleId: "camp-identity",
+    creators: { A: "creator-a", B: "creator-b" },
+    campIdentities: {
+      A: {
+        creatorName: "Awa",
+        campName: "Les Éclairs",
+        campColorId: "violet",
+      },
+      B: {
+        creatorName: "Malik",
+        campName: "Les Requins",
+        campColorId: "lagoon",
+      },
+    },
+    jurors: [],
+    specialEvent: false,
+    finalTierMinSupporters: 1,
+    now: () => new Date("2026-11-02T18:00:00Z"),
+  });
+  battle.openPreparation();
+  const [event] = battle.eventsAfter(0);
+  assert.ok(event?.type === "BATTLE_CONFIGURED");
+  if (event?.type === "BATTLE_CONFIGURED") {
+    assert.equal(event.creatorAName, "Awa");
+    assert.equal(event.creatorACampName, "Les Éclairs");
+    assert.equal(event.creatorACampColorId, "violet");
+    assert.equal(event.creatorBName, "Malik");
+    assert.equal(event.creatorBCampName, "Les Requins");
+    assert.equal(event.creatorBCampColorId, "lagoon");
+  }
+});

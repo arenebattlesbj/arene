@@ -1,7 +1,22 @@
 export interface ProfileFieldsUpdate {
   category?: string | null;
   presentation?: string | null;
+  campName?: string | null;
+  campColorId?: string | null;
 }
+
+export const CREATOR_CAMP_COLOR_IDS = [
+  "lagoon",
+  "electric_blue",
+  "jade",
+  "violet",
+  "rose",
+  "coral",
+  "turquoise",
+  "citron",
+] as const;
+
+export type CreatorCampColorId = (typeof CREATOR_CAMP_COLOR_IDS)[number];
 
 export interface ProfileCursor {
   createdAt: Date;
@@ -35,4 +50,13 @@ export function isValidProfileCategory(value: string): boolean {
 export function isValidProfilePresentation(value: string): boolean {
   const normalized = value.trim();
   return normalized.length >= 1 && normalized.length <= 500;
+}
+
+export function isValidCampName(value: string): boolean {
+  const normalized = value.trim();
+  return normalized.length >= 1 && normalized.length <= 30;
+}
+
+export function isValidCampColorId(value: string): value is CreatorCampColorId {
+  return CREATOR_CAMP_COLOR_IDS.some((colorId) => colorId === value);
 }

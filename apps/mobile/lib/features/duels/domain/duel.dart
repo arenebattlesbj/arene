@@ -2,20 +2,42 @@ enum DuelCamp { a, b }
 
 enum DuelEmblem { creator, champion }
 
+enum DuelMediaType { image, video }
+
+class DuelTrend {
+  const DuelTrend({
+    required this.campAPercentage,
+    required this.campBPercentage,
+  });
+
+  final int campAPercentage;
+  final int campBPercentage;
+}
+
 class DuelCandidate {
   const DuelCandidate({
     required this.id,
     required this.name,
     required this.camp,
+    this.campName,
+    this.campColorId,
     this.emblem = DuelEmblem.creator,
     required this.initial,
+    this.mediaType,
+    this.imageUrl,
+    this.videoUrl,
   });
 
   final String id;
   final String name;
   final DuelCamp camp;
+  final String? campName;
+  final String? campColorId;
   final DuelEmblem emblem;
   final String initial;
+  final DuelMediaType? mediaType;
+  final String? imageUrl;
+  final String? videoUrl;
 }
 
 class Duel {
@@ -27,6 +49,10 @@ class Duel {
     required this.campB,
     required this.voterCount,
     this.verdictTime = '21 h',
+    this.selectedCandidateId,
+    this.pronosticCandidateId,
+    this.predictionAvailable = true,
+    this.trend,
   });
 
   final String id;
@@ -36,6 +62,10 @@ class Duel {
   final DuelCandidate campB;
   final int voterCount;
   final String verdictTime;
+  final String? selectedCandidateId;
+  final String? pronosticCandidateId;
+  final bool predictionAvailable;
+  final DuelTrend? trend;
 
   List<DuelCandidate> get candidates => [campA, campB];
 

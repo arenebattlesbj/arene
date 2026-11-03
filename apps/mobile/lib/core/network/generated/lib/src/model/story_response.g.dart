@@ -11,6 +11,12 @@ abstract class _$StoryResponseCWProxy {
 
   StoryResponse ownerId(String ownerId);
 
+  StoryResponse ownerName(String ownerName);
+
+  StoryResponse ownerAvatarUrl(String? ownerAvatarUrl);
+
+  StoryResponse isMine(bool isMine);
+
   StoryResponse visibility(StoryResponseVisibilityEnum visibility);
 
   StoryResponse status(StoryResponseStatusEnum status);
@@ -32,6 +38,9 @@ abstract class _$StoryResponseCWProxy {
   StoryResponse call({
     String id,
     String ownerId,
+    String ownerName,
+    String? ownerAvatarUrl,
+    bool isMine,
     StoryResponseVisibilityEnum visibility,
     StoryResponseStatusEnum status,
     DateTime createdAt,
@@ -52,6 +61,16 @@ class _$StoryResponseCWProxyImpl implements _$StoryResponseCWProxy {
 
   @override
   StoryResponse ownerId(String ownerId) => this(ownerId: ownerId);
+
+  @override
+  StoryResponse ownerName(String ownerName) => this(ownerName: ownerName);
+
+  @override
+  StoryResponse ownerAvatarUrl(String? ownerAvatarUrl) =>
+      this(ownerAvatarUrl: ownerAvatarUrl);
+
+  @override
+  StoryResponse isMine(bool isMine) => this(isMine: isMine);
 
   @override
   StoryResponse visibility(StoryResponseVisibilityEnum visibility) =>
@@ -82,6 +101,9 @@ class _$StoryResponseCWProxyImpl implements _$StoryResponseCWProxy {
   StoryResponse call({
     Object? id = const $CopyWithPlaceholder(),
     Object? ownerId = const $CopyWithPlaceholder(),
+    Object? ownerName = const $CopyWithPlaceholder(),
+    Object? ownerAvatarUrl = const $CopyWithPlaceholder(),
+    Object? isMine = const $CopyWithPlaceholder(),
     Object? visibility = const $CopyWithPlaceholder(),
     Object? status = const $CopyWithPlaceholder(),
     Object? createdAt = const $CopyWithPlaceholder(),
@@ -98,6 +120,18 @@ class _$StoryResponseCWProxyImpl implements _$StoryResponseCWProxy {
           ? _value.ownerId
           // ignore: cast_nullable_to_non_nullable
           : ownerId as String,
+      ownerName: ownerName == const $CopyWithPlaceholder()
+          ? _value.ownerName
+          // ignore: cast_nullable_to_non_nullable
+          : ownerName as String,
+      ownerAvatarUrl: ownerAvatarUrl == const $CopyWithPlaceholder()
+          ? _value.ownerAvatarUrl
+          // ignore: cast_nullable_to_non_nullable
+          : ownerAvatarUrl as String?,
+      isMine: isMine == const $CopyWithPlaceholder()
+          ? _value.isMine
+          // ignore: cast_nullable_to_non_nullable
+          : isMine as bool,
       visibility: visibility == const $CopyWithPlaceholder()
           ? _value.visibility
           // ignore: cast_nullable_to_non_nullable
@@ -144,6 +178,9 @@ StoryResponse _$StoryResponseFromJson(
     requiredKeys: const [
       'id',
       'ownerId',
+      'ownerName',
+      'ownerAvatarUrl',
+      'isMine',
       'visibility',
       'status',
       'createdAt',
@@ -155,6 +192,9 @@ StoryResponse _$StoryResponseFromJson(
   final val = StoryResponse(
     id: $checkedConvert('id', (v) => v as String),
     ownerId: $checkedConvert('ownerId', (v) => v as String),
+    ownerName: $checkedConvert('ownerName', (v) => v as String),
+    ownerAvatarUrl: $checkedConvert('ownerAvatarUrl', (v) => v as String?),
+    isMine: $checkedConvert('isMine', (v) => v as bool),
     visibility: $checkedConvert(
       'visibility',
       (v) => $enumDecode(_$StoryResponseVisibilityEnumEnumMap, v),
@@ -180,6 +220,9 @@ Map<String, dynamic> _$StoryResponseToJson(StoryResponse instance) =>
     <String, dynamic>{
       'id': instance.id,
       'ownerId': instance.ownerId,
+      'ownerName': instance.ownerName,
+      'ownerAvatarUrl': instance.ownerAvatarUrl,
+      'isMine': instance.isMine,
       'visibility': _$StoryResponseVisibilityEnumEnumMap[instance.visibility]!,
       'status': _$StoryResponseStatusEnumEnumMap[instance.status]!,
       'createdAt': instance.createdAt.toIso8601String(),

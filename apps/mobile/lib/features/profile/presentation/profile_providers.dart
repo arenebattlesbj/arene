@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/fake_profile_repository.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile.dart';
+import '../../../core/network/arene_network_client_provider.dart';
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
-  (ref) => FakeProfileRepository(),
+  (ref) => ApiProfileRepository(ref.watch(areneNetworkClientProvider.future)),
 );
 
 final myProfileProvider = FutureProvider<UserProfile>(

@@ -1,3 +1,5 @@
+import 'duel.dart';
+
 enum DuelVoteStatus { none, selected, sending, recorded, failed }
 
 class VoteReceipt {
@@ -19,20 +21,24 @@ class DuelVoteState {
     this.status = DuelVoteStatus.none,
     this.selectedCandidateId,
     this.receipt,
+    this.trend,
     this.errorMessage,
   });
 
   final DuelVoteStatus status;
   final String? selectedCandidateId;
   final VoteReceipt? receipt;
+  final DuelTrend? trend;
   final String? errorMessage;
 
-  bool get trendVisible => status == DuelVoteStatus.recorded && receipt != null;
+  bool get trendVisible =>
+      status == DuelVoteStatus.recorded && (receipt != null || trend != null);
 
   DuelVoteState copyWith({
     DuelVoteStatus? status,
     String? selectedCandidateId,
     VoteReceipt? receipt,
+    DuelTrend? trend,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -40,6 +46,7 @@ class DuelVoteState {
       status: status ?? this.status,
       selectedCandidateId: selectedCandidateId ?? this.selectedCandidateId,
       receipt: receipt ?? this.receipt,
+      trend: trend ?? this.trend,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
     );
   }

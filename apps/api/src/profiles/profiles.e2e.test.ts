@@ -112,6 +112,8 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
       createdAt: (await db.query<{ created_at: Date }>("select created_at from users where id = $1", [creatorId])).rows[0]!.created_at.toISOString(),
       category: null,
       presentation: null,
+      campName: null,
+      campColorId: null,
       verified: true,
       followers: 0,
       following: 0,
@@ -120,18 +122,39 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     });
   });
 
-  it("modifie uniquement la catégorie et la présentation, avec possibilité de les effacer", async () => {
+  it("modifie les champs du profil et l'identité de camp, avec possibilité d'effacer la présentation", async () => {
     const response = await request(
       "/profiles/me",
       "PATCH",
       creatorToken,
-      { category: "  Mode  ", presentation: "  La mode est une expression de soi.  " },
+      {
+        category: "  Mode  ",
+        presentation: "  La mode est une expression de soi.  ",
+        campName: "  Les Éclairs  ",
+        campColorId: "violet",
+      },
     );
     assert.equal(response.status, 200);
-    const profile = await response.json() as { name: string; category: string; presentation: string };
+    const profile = await response.json() as {
+      name: string;
+      category: string;
+      presentation: string;
+      campName: string;
+      campColorId: string;
+    };
     assert.equal(profile.name, "ProfileCreator");
     assert.equal(profile.category, "Mode");
     assert.equal(profile.presentation, "La mode est une expression de soi.");
+    assert.equal(profile.campName, "Les Éclairs");
+    assert.equal(profile.campColorId, "violet");
+
+    const invalidColor = await request(
+      "/profiles/me",
+      "PATCH",
+      creatorToken,
+      { campColorId: "#FFFFFF" },
+    );
+    assert.equal(invalidColor.status, 400);
 
     const clear = await request("/profiles/me", "PATCH", creatorToken, { presentation: null });
     assert.equal(clear.status, 200);

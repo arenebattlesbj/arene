@@ -197,7 +197,7 @@ Un jury qui pèse 50 % contredit la promesse « le réseau social où le public 
 - Coupes et trophées en images préparées avec Blender, pas en 3D calculée en direct (téléphones de 3 Go).
 
 ## D-027 — Palette « néon de Cotonou » (remplace les couleurs de D-017)
-**Statut :** Prise — 2026-10-29 (le fondateur choisit les couleurs des maquettes faites avec GPT, dans `__Maquette__/`)
+**Statut :** Prise — 2026-10-29 ; évolution demandée par le fondateur le 2026-11-02, voir D-035
 
 | Rôle | Code |
 |---|---|
@@ -208,8 +208,8 @@ Un jury qui pèse 50 % contredit la promesse « le réseau social où le public 
 | Ligne | `#173352` |
 | Texte principal (presque blanc) | `#F5F7FA` |
 | Texte secondaire | `#93A4B8` |
-| Orange d'Arène : actions, onglet actif, bouton +, et camp A | `#F25F14` |
-| Bleu : camp B | `#2489E8` |
+| Orange d'Arène : actions, onglet actif, bouton + | `#F25F14` |
+| Couleurs de camp | Palette personnalisable définie par D-035 |
 | Or : gloire seulement (coupes, verdict, titres de champion) | `#FFC23D` |
 | Succès | `#3FBF8F` |
 | Erreur | `#FF5A4E` |
@@ -258,7 +258,7 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 ## D-033 — Les couleurs de camp le temps d'un duel ; les tribus pour toujours ; les camps de la semaine
 **Statut :** Prise — 2026-10-30 (tranche l'étape 1.8 du MVP)
 
-- **Dans un duel**, orange à gauche et bleu à droite, le temps du duel seulement. Un créateur n'est pas « orange » ou « bleu » pour toujours : sinon, deux créateurs du même camp face à face rendraient le duel illisible et casseraient l'équité du vote.
+- **Dans un duel**, chaque créateur affiche le nom et la couleur de camp choisis dans son profil, selon D-035. L'identité de camp reste distincte de l'appartenance permanente à sa tribu.
 - **L'appartenance permanente, c'est la tribu du créateur** : « Tribu Zenith · 12 418 supporters ». Un profil affiche sa tribu, jamais « Camp Orange ».
 - **Les camps de la semaine** : « Choisis ton camp » oppose chaque semaine deux équipes (par exemple Team Afrobeats en orange contre Team Zinli en bleu). Les communautés « Camp Orange » et « Camp Bleu » des maquettes deviennent ces deux camps de la semaine. On peut en changer la semaine suivante. Jamais pays, ethnie ni religion (D-013).
 
@@ -269,3 +269,14 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - L'API REST est décrite en OpenAPI et le client Dart est généré à partir d'elle ; les événements temps réel restent dans `packages/contracts`.
 - **Un verdict = une seule transaction** : le résultat, le tableau de la saison, les coupes, les titres, les badges « Voix décisive », le flair et les tribus changent ensemble, puis sont diffusés. Le verdict part chiffré à l'avance et la clé arrive au boum.
 - Ordre de réalisation : fiches B-001 (comptes) à B-012 (notifications et modération). Restent au fondateur : l'hébergement, le stockage, l'envoi d'e-mails, le fournisseur vidéo et le juriste.
+
+## D-035 — Identité de camp personnalisable
+**Statut :** Décision du fondateur — 2026-11-02 ; à relire avec Claude
+
+- Chaque créateur peut définir dans son profil un nom de camp et choisir une couleur dans une palette Arène d'au moins huit couleurs. Ces réglages identifient son camp pendant les duels et restent distincts de son nom public, de sa photo et de sa tribu.
+- Palette initiale : Lagon `#35C8FF`, Bleu électrique `#4D8DFF`, Jade `#54D6A4`, Violet `#C084FC`, Rose `#FF74B8`, Corail `#FF7474`, Turquoise `#35D6C1`, Citron `#C3E86D`. Contraste mesuré avec le fond nuit `#020C18` : au moins 6:1.
+- L'orange `#F25F14` reste la couleur des actions d'Arène et l'or `#FFC23D` reste réservé à la gloire ; ils ne sont pas dans la palette de camp.
+- À la création du duel, le serveur enregistre une copie du nom et de la couleur du camp. Une modification ultérieure du profil ne change pas les duels existants ni leurs archives.
+- Deux créateurs peuvent choisir la même couleur : elle n'est jamais un repère unique ; le nom de camp, le nom public et la photo identifient aussi chaque personne.
+- Les deux candidats gardent le même poids visuel. Le bouton de vote reste neutre jusqu'au choix, puis reprend la couleur du camp choisi et nomme ce camp. Aucune tendance avant le vote individuel. Les votes sont gratuits ; la couleur ne touche ni le score ni l'énergie. Le serveur valide et enregistre toutes les données.
+- Cette décision fait évoluer D-027 et D-033. Le fondateur demande que Claude la relise avec lui après l'implémentation.

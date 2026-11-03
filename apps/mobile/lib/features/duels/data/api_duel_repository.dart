@@ -1,0 +1,522 @@
+import 'dart:math';
+
+import 'package:arene_api_client/arene_api_client.dart';
+import 'package:dio/dio.dart';
+
+import '../../../core/network/api_failure.dart';
+import '../../../core/network/arene_network_client.dart';
+import '../domain/duel.dart';
+import '../domain/vote_state.dart';
+import 'duel_repository.dart';
+import 'feed_repository.dart';
+
+class ApiDuelRepository
+    implements
+        PaginatedDuelRepository,
+        FeedRepository,
+        DuelPredictionRepository {
+  ApiDuelRepository(this._clientFuture);
+
+  final Future<AreneNetworkClient> _clientFuture;
+  final Map<String, ({String candidateId, String key})> _voteKeys = {};
+  final Set<String> _acceptedVotes = {};
+
+  @override
+  Future<List<Duel>> fetchDuels() async {
+    final page = await fetchDuelsPage(null);
+    return page.items;
+  }
+
+  @override
+  Future<DuelPage> fetchDuelsPage(String? cursor) async {
+    try {
+      final client = await _clientFuture;
+      final queryParameters = <String, Object?>{'limit': 10};
+      if (cursor != null) queryParameters['cursor'] = cursor;
+      final response = await client.dio.get<Map<String, dynamic>>(
+        '/duels',
+        queryParameters: queryParameters,
+      );
+      final data = _requiredMap(response.data, 'La réponse des duels');
+      final items = data['items'];
+      if (items is! List<Object?>) {
+        throw const FormatException('La liste des duels est invalide.');
+      }
+      final nextCursor = data['nextCursor'];
+      if (nextCursor != null && nextCursor is! String) {
+        throw const FormatException('Le curseur des duels est invalide.');
+      }
+      return DuelPage(
+        items: List.unmodifiable(
+          items.map((item) => _duel(_requiredMap(item, 'Un duel'))),
+        ),
+        nextCursor: nextCursor as String?,
+      );
+    } on DioException catch (error) {
+      throw DuelRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw DuelRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw DuelRepositoryException(error.message);
+    }
+  }
+
+  @override
+  Future<VoteReceipt> submitVote(String duelId, String candidateId) async {
+    if (_acceptedVotes.contains(duelId)) {
+      throw const DuelRepositoryException('Tu as déjà voté pour ce duel.');
+    }
+    final previous = _voteKeys[duelId];
+    final key = previous != null && previous.candidateId == candidateId
+        ? previous.key
+        : _newIdempotencyKey();
+    _voteKeys[duelId] = (candidateId: candidateId, key: key);
+
+    try {
+      final client = await _clientFuture;
+      final response = await client.api
+          .getDuelsQuotidiensApi()
+          .duelsControllerVote(
+            id: duelId,
+            idempotencyKey: key,
+            voteDto: VoteDto(candidateId: candidateId),
+          );
+      final data = response.data;
+      if (data == null ||
+          data.duelId != duelId ||
+          data.selectedCandidateId != candidateId) {
+        throw const FormatException(
+          'La confirmation du vote ne correspond pas au duel choisi.',
+        );
+      }
+      final number = _integer(data.receipt['number'], 'Le numéro du reçu');
+      final time = _dateTime(data.receipt['time'], 'L’heure du reçu');
+      final trend = _requiredMap(data.trend, 'La tendance du vote');
+      final campA = _percentage(trend['campAPercentage']);
+      final campB = _percentage(trend['campBPercentage']);
+      if ((campA + campB - 100).abs() > 1) {
+        throw const FormatException(
+          'Les pourcentages de tendance sont incohérents.',
+        );
+      }
+      _voteKeys.remove(duelId);
+      _acceptedVotes.add(duelId);
+      return VoteReceipt(
+        time: _beninTime(time),
+        number: number,
+        campAPercentage: campA,
+        campBPercentage: campB,
+      );
+    } on DioException catch (error) {
+      throw DuelRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw DuelRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw DuelRepositoryException(error.message);
+    }
+  }
+
+  @override
+  Future<void> submitPrediction(String duelId, String candidateId) async {
+    try {
+      final client = await _clientFuture;
+      final response = await client.dio.post<Map<String, dynamic>>(
+        '/duels/${Uri.encodeComponent(duelId)}/pronostics',
+        data: {'candidateId': candidateId},
+      );
+      final data = _requiredMap(response.data, 'La confirmation du pronostic');
+      if (data['duelId'] != duelId ||
+          data['candidateId'] != candidateId ||
+          data['recorded'] != true) {
+        throw const FormatException(
+          'La confirmation du pronostic ne correspond pas au choix envoyé.',
+        );
+      }
+    } on DioException catch (error) {
+      throw DuelRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw DuelRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw DuelRepositoryException(error.message);
+    }
+  }
+
+  @override
+  Future<FeedPage> page(String? cursor) async {
+    try {
+      final client = await _clientFuture;
+      final queryParameters = <String, Object?>{'limit': 10};
+      if (cursor != null) queryParameters['cursor'] = cursor;
+      final response = await client.dio.get<Map<String, dynamic>>(
+        '/feed',
+        queryParameters: queryParameters,
+      );
+      final data = _requiredMap(response.data, 'La réponse du fil');
+      final rawItems = data['items'];
+      if (rawItems is! List<Object?>) {
+        throw const FormatException('La liste du fil est invalide.');
+      }
+      final nextCursor = data['nextCursor'];
+      if (nextCursor != null && nextCursor is! String) {
+        throw const FormatException('Le curseur du fil est invalide.');
+      }
+      final items = <FeedEntry>[];
+      for (final item in rawItems) {
+        final entry = _requiredMap(item, 'Un élément du fil');
+        final id = _requiredString(entry['id'], 'L’identifiant du fil');
+        _dateTime(entry['createdAt'], 'La date de l’élément du fil');
+        final type = _requiredString(entry['type'], 'Le type du fil');
+        final content = _requiredMap(entry['content'], 'Le contenu du fil');
+        final sponsored = entry['sponsored'];
+        if (sponsored is! bool) {
+          throw const FormatException('Le statut sponsorisé est invalide.');
+        }
+        final sponsorBrandName = entry['sponsorBrandName'];
+        if (sponsorBrandName != null && sponsorBrandName is! String) {
+          throw const FormatException('La marque sponsorisée est invalide.');
+        }
+        if (sponsored &&
+            (sponsorBrandName is! String || sponsorBrandName.trim().isEmpty)) {
+          throw const FormatException(
+            'La marque du contenu sponsorisé est invalide.',
+          );
+        }
+        if (type == 'live' || type == 'ceremony') {
+          if (sponsored) {
+            throw const FormatException(
+              'Un direct ou une cérémonie ne peut pas être sponsorisé ici.',
+            );
+          }
+          items.add(
+            FeedEntry(
+              id: id,
+              type: type == 'live' ? FeedItemType.live : FeedItemType.ceremony,
+              serverContent: content,
+            ),
+          );
+          continue;
+        }
+        if (type == 'duel') {
+          final duel = _duel(content);
+          if (duel.id != id) {
+            throw const FormatException(
+              'Le duel ne correspond pas à son élément de fil.',
+            );
+          }
+          items.add(
+            FeedEntry(
+              id: id,
+              type: sponsored ? FeedItemType.sponsorise : FeedItemType.duel,
+              duel: duel,
+              serverContent: content,
+              sponsorBrandName: sponsorBrandName as String?,
+            ),
+          );
+          continue;
+        }
+        if (type == 'publication') {
+          _validatePublication(id, content);
+          if (sponsored) {
+            throw const FormatException(
+              'Une publication ne peut pas être sponsorisée ici.',
+            );
+          }
+          items.add(
+            FeedEntry(
+              id: id,
+              type: FeedItemType.publication,
+              serverContent: content,
+            ),
+          );
+          continue;
+        }
+        throw FormatException(
+          'Type de contenu du fil non pris en charge : $type.',
+        );
+      }
+      return FeedPage(
+        items: List.unmodifiable(items),
+        nextCursor: nextCursor as String?,
+      );
+    } on DioException catch (error) {
+      throw FeedRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw FeedRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw FeedRepositoryException(error.message);
+    }
+  }
+
+  static Duel _duel(Map<String, Object?> data) {
+    final id = _requiredString(data['id'], 'L’identifiant du duel');
+    final question = _requiredString(data['question'], 'La question du duel');
+    final category = _requiredString(data['category'], 'La catégorie du duel');
+    final voterCount = _integer(data['voterCount'], 'Le nombre de votants');
+    final state = _requiredString(data['state'], 'L’état du duel');
+    if (!const {'scheduled', 'open', 'closed'}.contains(state)) {
+      throw const FormatException('L’état du duel est invalide.');
+    }
+    final candidates = data['candidates'];
+    if (candidates is! List<Object?> || candidates.length != 2) {
+      throw const FormatException('Les deux candidats du duel sont requis.');
+    }
+    final first = _candidate(
+      _requiredMap(candidates[0], 'Le premier candidat'),
+    );
+    final second = _candidate(
+      _requiredMap(candidates[1], 'Le second candidat'),
+    );
+    if (first.camp != DuelCamp.a ||
+        second.camp != DuelCamp.b ||
+        first.id == second.id) {
+      throw const FormatException(
+        'Les camps ou les identifiants des candidats sont invalides.',
+      );
+    }
+
+    _dateTime(data['verdictAt'], 'L’heure du verdict');
+    final selected = data['selectedCandidateId'];
+    if (selected != null && selected is! String) {
+      throw const FormatException('Le vote enregistré est invalide.');
+    }
+    if (selected != null && first.id != selected && second.id != selected) {
+      throw const FormatException(
+        'Le vote enregistré ne correspond à aucun candidat.',
+      );
+    }
+    final pronosticCandidateId = data['pronosticCandidateId'];
+    if (pronosticCandidateId != null && pronosticCandidateId is! String) {
+      throw const FormatException('Le pronostic enregistré est invalide.');
+    }
+    if (pronosticCandidateId != null &&
+        first.id != pronosticCandidateId &&
+        second.id != pronosticCandidateId) {
+      throw const FormatException(
+        'Le pronostic enregistré ne correspond à aucun candidat.',
+      );
+    }
+    final trend = data['trend'];
+    if (trend != null && selected == null) {
+      throw const FormatException(
+        'Une tendance ne peut être fournie avant le vote personnel.',
+      );
+    }
+    final parsedTrend = trend == null
+        ? null
+        : _trend(_requiredMap(trend, 'La tendance'));
+
+    return Duel(
+      id: id,
+      question: question,
+      category: category,
+      campA: first,
+      campB: second,
+      voterCount: voterCount,
+      verdictTime: '21 h',
+      selectedCandidateId: selected as String?,
+      pronosticCandidateId: pronosticCandidateId as String?,
+      predictionAvailable: state == 'open',
+      trend: parsedTrend,
+    );
+  }
+
+  static DuelCandidate _candidate(Map<String, Object?> data) {
+    final id = _requiredString(data['id'], 'L’identifiant du candidat');
+    final name = _requiredString(data['name'], 'Le nom du candidat');
+    final campName = _requiredString(data['campName'], 'Le nom du camp');
+    final campColorId = _requiredString(
+      data['campColorId'],
+      'La couleur du camp',
+    );
+    if (!const {
+      'lagoon',
+      'electric_blue',
+      'jade',
+      'violet',
+      'rose',
+      'coral',
+      'turquoise',
+      'citron',
+    }.contains(campColorId)) {
+      throw const FormatException('La couleur du camp est invalide.');
+    }
+    final camp = switch (data['camp']) {
+      'A' => DuelCamp.a,
+      'B' => DuelCamp.b,
+      _ => throw const FormatException('Le camp du candidat est invalide.'),
+    };
+    final media = data['media'];
+    DuelMediaType? duelMediaType;
+    String? imageUrl;
+    String? videoUrl;
+    if (media != null) {
+      final mediaData = _requiredMap(media, 'Le média du candidat');
+      final mediaType = _requiredString(
+        mediaData['mediaType'],
+        'Le type de média',
+      );
+      duelMediaType = switch (mediaType) {
+        'image' => DuelMediaType.image,
+        'video' => DuelMediaType.video,
+        _ => throw const FormatException('Le type de média est invalide.'),
+      };
+      final variants = _requiredMap(
+        mediaData['variants'],
+        'Les variantes du média',
+      );
+      final signedVariants = <String, String>{};
+      for (final entry in variants.entries) {
+        final url = entry.value;
+        if (url is! String) {
+          throw const FormatException('L’adresse du média est invalide.');
+        }
+        final uri = Uri.tryParse(url);
+        if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) {
+          throw const FormatException(
+            'L’adresse du média n’est pas sécurisée.',
+          );
+        }
+        signedVariants[entry.key] = url;
+      }
+      if (duelMediaType == DuelMediaType.image) {
+        imageUrl = signedVariants['image'];
+        if (imageUrl == null) {
+          throw const FormatException('L’adresse de l’image est invalide.');
+        }
+      } else {
+        videoUrl = _preferredVideoUrl(signedVariants);
+      }
+    }
+    final firstRune = name.runes.first;
+    return DuelCandidate(
+      id: id,
+      name: name,
+      camp: camp,
+      campName: campName,
+      campColorId: campColorId,
+      initial: String.fromCharCode(firstRune).toUpperCase(),
+      mediaType: duelMediaType,
+      imageUrl: imageUrl,
+      videoUrl: videoUrl,
+    );
+  }
+
+  static String? _preferredVideoUrl(Map<String, String> variants) {
+    final videoVariants =
+        variants.entries
+            .where((entry) => RegExp(r'^\d+p$').hasMatch(entry.key))
+            .toList()
+          ..sort((left, right) {
+            final leftResolution = int.parse(
+              left.key.substring(0, left.key.length - 1),
+            );
+            final rightResolution = int.parse(
+              right.key.substring(0, right.key.length - 1),
+            );
+            return leftResolution.compareTo(rightResolution);
+          });
+    return videoVariants.isEmpty ? null : videoVariants.first.value;
+  }
+
+  static DuelTrend _trend(Map<String, Object?> data) {
+    final campA = _percentage(data['campAPercentage']);
+    final campB = _percentage(data['campBPercentage']);
+    if ((campA + campB - 100).abs() > 1) {
+      throw const FormatException(
+        'Les pourcentages de tendance sont incohérents.',
+      );
+    }
+    return DuelTrend(campAPercentage: campA, campBPercentage: campB);
+  }
+
+  static void _validatePublication(String id, Map<String, Object?> data) {
+    if (_requiredString(data['id'], 'L’identifiant de la publication') != id) {
+      throw const FormatException(
+        'La publication ne correspond pas à son élément de fil.',
+      );
+    }
+    _requiredString(data['ownerId'], 'Le propriétaire de la publication');
+    _dateTime(data['createdAt'], 'La date de publication');
+    if (data['status'] != 'published' ||
+        !const {'public', 'followers'}.contains(data['visibility'])) {
+      throw const FormatException('L’état de publication est invalide.');
+    }
+    final body = data['body'];
+    if (body != null && body is! String) {
+      throw const FormatException('Le texte de la publication est invalide.');
+    }
+    final media = data['media'];
+    if (media is! List<Object?>) {
+      throw const FormatException(
+        'Les médias de la publication sont invalides.',
+      );
+    }
+    if ((body as String?)?.trim().isEmpty != false && media.isEmpty) {
+      throw const FormatException('La publication ne contient aucun contenu.');
+    }
+  }
+
+  static Map<String, Object?> _requiredMap(Object? value, String label) {
+    if (value is! Map) throw FormatException('$label est invalide.');
+    return value.map<String, Object?>((key, value) {
+      if (key is! String) throw FormatException('$label est invalide.');
+      return MapEntry(key, value);
+    });
+  }
+
+  static String _requiredString(Object? value, String label) {
+    if (value is! String || value.trim().isEmpty) {
+      throw FormatException('$label est invalide.');
+    }
+    return value;
+  }
+
+  static int _integer(Object? value, String label) {
+    if (value is int && value >= 0) return value;
+    if (value is num &&
+        value.isFinite &&
+        value >= 0 &&
+        value == value.roundToDouble()) {
+      return value.toInt();
+    }
+    if (value is String) {
+      final parsed = int.tryParse(value);
+      if (parsed != null && parsed >= 0) return parsed;
+    }
+    throw FormatException('$label est invalide.');
+  }
+
+  static int _percentage(Object? value) {
+    final parsed = _integer(value, 'Un pourcentage');
+    if (parsed > 100) {
+      throw const FormatException('Un pourcentage est hors limites.');
+    }
+    return parsed;
+  }
+
+  static DateTime _dateTime(Object? value, String label) {
+    final date = value is DateTime
+        ? value
+        : value is String
+        ? DateTime.tryParse(value)
+        : null;
+    if (date == null) throw FormatException('$label est invalide.');
+    return date.toLocal();
+  }
+
+  static String _beninTime(DateTime value) {
+    final benin = value.toUtc().add(const Duration(hours: 1));
+    return '${benin.hour.toString().padLeft(2, '0')} h ${benin.minute.toString().padLeft(2, '0')}';
+  }
+
+  static String _newIdempotencyKey() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+}

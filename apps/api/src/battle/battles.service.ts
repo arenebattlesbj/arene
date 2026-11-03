@@ -19,8 +19,10 @@ import { WalletService } from "../wallet/wallet.service.ts";
 import { BlocksService } from "../moderation/blocks.service.ts";
 import { ProfilesService } from "../profiles/profiles.service.ts";
 import { NotificationsService } from "../notifications/push-sender.ts";
+import { isValidCampColorId } from "../profiles/profiles.ts";
 import {
   Battle,
+  type BattleCampIdentity,
   type BattleTruthPreview,
   type ConfirmedGift,
   type GiftMutationSnapshot,
@@ -120,7 +122,19 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
 
   async create(input: CreateBattle): Promise<string> {
     const id = randomUUID();
-    const battle = new Battle({ battleId: id, ...input, now: () => this.clock.now() });
+    const ids = [...new Set(Object.values(input.creators).filter(isUuid))];
+    const profiles = await this.profiles.campIdentities(ids);
+    const profileById = new Map(profiles.map((profile) => [profile.creatorId, profile]));
+    const campIdentities = {
+      A: this.resolveCampIdentity(input.creators.A, "A", profileById.get(input.creators.A)),
+      B: this.resolveCampIdentity(input.creators.B, "B", profileById.get(input.creators.B)),
+    } satisfies Record<Side, BattleCampIdentity>;
+    const battle = new Battle({
+      battleId: id,
+      ...input,
+      campIdentities,
+      now: () => this.clock.now(),
+    });
     await this.repository.createBattle({ id, ...input, status: battle.currentStatus });
     this.live.set(id, {
       battle,
@@ -132,6 +146,27 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
       battleOperation: null,
     });
     return id;
+  }
+
+  private resolveCampIdentity(
+    creatorId: string,
+    side: Side,
+    profile: {
+      creatorName: string;
+      campName: string | null;
+      campColorId: string | null;
+    } | undefined,
+  ): BattleCampIdentity {
+    const creatorName = profile?.creatorName ?? creatorId;
+    const colorId = profile?.campColorId ?? (side === "A" ? "lagoon" : "electric_blue");
+    if (!isValidCampColorId(colorId)) {
+      throw new ConflictException("La couleur enregistrée pour ce camp est invalide.");
+    }
+    return {
+      creatorName,
+      campName: profile?.campName ?? `Camp ${creatorName}`,
+      campColorId: colorId,
+    };
   }
 
   dueVerdictIds(): Promise<string[]> {
@@ -335,6 +370,13 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     } finally {
       release();
     }
+  }
+
+  /** Nombre de personnes distinctes ayant contribué à l'énergie, jamais calculé à partir des votes. */
+  audienceSupporterCounts(id: string): { A: number; B: number } | null {
+    const live = this.live.get(id);
+    if (!live || live.battle.currentStatus !== "LIVE") return null;
+    return { A: live.energySupporters.A.size, B: live.energySupporters.B.size };
   }
 
   /** Note d'un juré : validée par le moteur, puis enregistrée (un juré peut corriger jusqu'au résultat). */

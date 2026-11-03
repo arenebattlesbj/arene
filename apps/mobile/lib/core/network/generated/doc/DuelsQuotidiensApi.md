@@ -47,7 +47,7 @@ Name | Type | Description  | Notes
 
 ### Authorization
 
-[bearer](../README.md#bearer)
+No authorization required
 
 ### HTTP request headers
 
@@ -57,7 +57,7 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **duelsControllerPage**
-> DuelPageResponse duelsControllerPage(limit)
+> DuelPageResponse duelsControllerPage(limit, cursor)
 
 
 
@@ -67,9 +67,10 @@ import 'package:arene_api_client/api.dart';
 
 final api = AreneApiClient().getDuelsQuotidiensApi();
 final num limit = 8.14; // num | 
+final String cursor = cursor_example; // String | 
 
 try {
-    final response = api.duelsControllerPage(limit);
+    final response = api.duelsControllerPage(limit, cursor);
     print(response);
 } on DioException catch (e) {
     print('Exception when calling DuelsQuotidiensApi->duelsControllerPage: $e\n');
@@ -81,6 +82,7 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **limit** | **num**|  | 
+ **cursor** | **String**|  | [optional] 
 
 ### Return type
 
@@ -88,7 +90,7 @@ Name | Type | Description  | Notes
 
 ### Authorization
 
-[bearer](../README.md#bearer)
+No authorization required
 
 ### HTTP request headers
 

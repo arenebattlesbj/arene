@@ -13,6 +13,12 @@ final notificationApiServiceProvider = FutureProvider<NotificationApiService>((
   return ApiNotificationApiService(client);
 }, retry: (_, _) => null);
 
+final notificationPushTokenServiceProvider =
+    FutureProvider<NotificationPushTokenService>((ref) async {
+      final client = await ref.watch(areneNetworkClientProvider.future);
+      return ApiNotificationApiService(client);
+    }, retry: (_, _) => null);
+
 abstract interface class NotificationApiService {
   Future<NotificationPageResponse> loadInbox({String? cursor, int limit = 20});
   Future<void> markRead(String id);
@@ -22,6 +28,11 @@ abstract interface class NotificationApiService {
     required String category,
     required bool pushEnabled,
   });
+}
+
+abstract interface class NotificationPushTokenService {
+  Future<void> registerPushToken(String token);
+  Future<void> unregisterPushToken();
 }
 
 class NotificationPushPreference {
@@ -34,12 +45,33 @@ class NotificationPushPreference {
   final bool pushEnabled;
 }
 
-class ApiNotificationApiService implements NotificationApiService {
+class ApiNotificationApiService
+    implements NotificationApiService, NotificationPushTokenService {
   const ApiNotificationApiService(this.client);
 
   final AreneNetworkClient client;
 
   NotificationsApi get _api => client.api.getNotificationsApi();
+
+  @override
+  Future<void> registerPushToken(String token) async {
+    try {
+      await _api.notificationsControllerRegisterToken(
+        registerPushTokenDto: RegisterPushTokenDto(token: token),
+      );
+    } on DioException catch (error) {
+      throw ApiFailure.fromDio(error);
+    }
+  }
+
+  @override
+  Future<void> unregisterPushToken() async {
+    try {
+      await _api.notificationsControllerUnregisterToken();
+    } on DioException catch (error) {
+      throw ApiFailure.fromDio(error);
+    }
+  }
 
   @override
   Future<NotificationPageResponse> loadInbox({

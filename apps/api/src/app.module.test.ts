@@ -122,7 +122,18 @@ test("le contrat OpenAPI décrit les routes, les DTO, l’authentification et le
     assert.ok(document.paths["/duels/{id}/votes"]?.post);
     assert.ok(document.paths["/duels/{id}/pronostics"]?.post);
     assert.ok(document.paths["/duels"]?.post);
-    assert.ok(document.paths["/feed"]?.get?.security?.some((requirement) => "bearer" in requirement));
+    assert.equal(document.paths["/feed"]?.get?.security, undefined);
+    assert.equal(document.paths["/duels"]?.get?.security, undefined);
+    assert.equal(document.paths["/duels/{id}"]?.get?.security, undefined);
+    assert.ok(document.paths["/feed"]?.get?.parameters?.some((parameter) =>
+      "name" in parameter && parameter.name === "cursor"));
+    assert.ok(document.paths["/duels"]?.get?.parameters?.some((parameter) =>
+      "name" in parameter && parameter.name === "cursor"));
+    assert.ok(document.paths["/feed"]?.get?.responses["401"]);
+    assert.ok(document.paths["/duels"]?.get?.responses["401"]);
+    assert.ok(document.paths["/duels/{id}"]?.get?.responses["401"]);
+    assert.ok(document.paths["/duels/{id}/votes"]?.post?.security?.some((requirement) => "bearer" in requirement));
+    assert.ok(document.paths["/duels/{id}/pronostics"]?.post?.security?.some((requirement) => "bearer" in requirement));
     assert.ok(document.paths["/regie/campagnes"]?.get?.security?.some((requirement) => "bearer" in requirement));
     assert.ok(document.paths["/regie/campagnes"]?.post?.security?.some((requirement) => "bearer" in requirement));
     assert.ok(document.paths["/regie/campagnes"]?.patch?.security?.some((requirement) => "bearer" in requirement));

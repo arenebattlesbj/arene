@@ -2,6 +2,20 @@ enum PostMediaKind { photo, video }
 
 enum PostVisibility { everyone, followers, tribe }
 
+class PostMedia {
+  const PostMedia({
+    required this.id,
+    required this.kind,
+    this.imageUrl,
+    this.videoUrl,
+  });
+
+  final String id;
+  final PostMediaKind kind;
+  final String? imageUrl;
+  final String? videoUrl;
+}
+
 class Post {
   const Post({
     required this.id,
@@ -23,6 +37,8 @@ class Post {
     this.tags = const ['mode', 'style', 'afrique'],
     this.mediaKind = PostMediaKind.photo,
     this.visibility = PostVisibility.everyone,
+    this.mediaAssets = const [],
+    this.status = 'published',
   });
 
   final String id;
@@ -44,6 +60,10 @@ class Post {
   final List<String> tags;
   final PostMediaKind mediaKind;
   final PostVisibility visibility;
+  final List<PostMedia> mediaAssets;
+  final String status;
+
+  int get mediaCount => mediaAssets.isEmpty ? media.length : mediaAssets.length;
 
   Post copyWith({
     int? likeCount,
@@ -53,6 +73,8 @@ class Post {
     bool? isSaved,
     PostMediaKind? mediaKind,
     PostVisibility? visibility,
+    List<PostMedia>? mediaAssets,
+    String? status,
   }) => Post(
     id: id,
     creatorId: creatorId,
@@ -73,6 +95,8 @@ class Post {
     tags: tags,
     mediaKind: mediaKind ?? this.mediaKind,
     visibility: visibility ?? this.visibility,
+    mediaAssets: mediaAssets ?? this.mediaAssets,
+    status: status ?? this.status,
   );
 }
 
@@ -103,6 +127,8 @@ class CreatorStory {
     required this.expiresAt,
     this.isViewed = false,
     this.isMine = false,
+    this.mediaAssets = const [],
+    this.status = 'published',
   });
 
   final String id;
@@ -112,6 +138,8 @@ class CreatorStory {
   final DateTime expiresAt;
   final bool isViewed;
   final bool isMine;
+  final List<PostMedia> mediaAssets;
+  final String status;
 
   CreatorStory copyWith({bool? isViewed}) => CreatorStory(
     id: id,
@@ -121,5 +149,7 @@ class CreatorStory {
     expiresAt: expiresAt,
     isViewed: isViewed ?? this.isViewed,
     isMine: isMine,
+    mediaAssets: mediaAssets,
+    status: status,
   );
 }

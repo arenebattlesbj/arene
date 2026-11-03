@@ -52,13 +52,7 @@ class DuelsQuotidiensApi {
         ...?headers,
       },
       extra: <String, dynamic>{
-        'secure': <Map<String, String>>[
-          {
-            'type': 'http',
-            'scheme': 'bearer',
-            'name': 'bearer',
-          },
-        ],
+        'secure': <Map<String, String>>[],
         ...?extra,
       },
       validateStatus: validateStatus,
@@ -105,6 +99,7 @@ _responseData = rawData == null ? null : deserialize<Object, Object>(rawData, 'O
   ///
   /// Parameters:
   /// * [limit] 
+  /// * [cursor] 
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -116,6 +111,7 @@ _responseData = rawData == null ? null : deserialize<Object, Object>(rawData, 'O
   /// Throws [DioException] if API call or serialization fails
   Future<Response<DuelPageResponse>> duelsControllerPage({ 
     required num limit,
+    String? cursor,
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -130,13 +126,7 @@ _responseData = rawData == null ? null : deserialize<Object, Object>(rawData, 'O
         ...?headers,
       },
       extra: <String, dynamic>{
-        'secure': <Map<String, String>>[
-          {
-            'type': 'http',
-            'scheme': 'bearer',
-            'name': 'bearer',
-          },
-        ],
+        'secure': <Map<String, String>>[],
         ...?extra,
       },
       validateStatus: validateStatus,
@@ -144,6 +134,7 @@ _responseData = rawData == null ? null : deserialize<Object, Object>(rawData, 'O
 
     final _queryParameters = <String, dynamic>{
       r'limit': limit,
+      if (cursor != null) r'cursor': cursor,
     };
 
     final _response = await _dio.request<Object>(

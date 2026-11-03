@@ -93,6 +93,12 @@ test("le décompte des votes n'est jamais diffusé en direct (D-010)", () => {
   }
 });
 
-test("seuls l'énergie et l'audience sont éphémères", () => {
-  assert.deepEqual(types.filter((t) => !events[t].official).sort(), ["AUDIENCE_COUNT", "ENERGY_TICK"]);
+test("l'énergie, l'audience et les réactions prédéfinies sont éphémères", () => {
+  assert.deepEqual(types.filter((t) => !events[t].official).sort(), ["AUDIENCE_COUNT", "ENERGY_TICK", "REACTION"]);
+});
+
+test("une réaction ne contient ni identité ni donnée de vote ou d'énergie", () => {
+  const event = sample("REACTION");
+  assert.deepEqual(Object.keys(event).sort(), ["at", "battleId", "reaction", "type"]);
+  assert.equal(parseEvent(event).type, "REACTION");
 });

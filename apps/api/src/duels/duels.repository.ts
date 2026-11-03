@@ -12,8 +12,12 @@ export interface NewDuelRecord {
   verdictAt: Date;
   createdBy: string;
   creatorAId: string;
+  creatorACampName: string;
+  creatorACampColorId: string;
   mediaAId: string;
   creatorBId: string;
+  creatorBCampName: string;
+  creatorBCampColorId: string;
   mediaBId: string;
 }
 
@@ -22,6 +26,8 @@ export interface DuelCandidateRecord {
   name: string;
   side: "A" | "B";
   mediaId: string;
+  campName: string;
+  campColorId: string;
 }
 
 export interface DuelRecord {
@@ -62,9 +68,13 @@ interface DuelRow {
   created_at: Date;
   creator_a_id: string;
   creator_a_name: string;
+  creator_a_camp_name: string;
+  creator_a_camp_color_id: string;
   media_a_id: string;
   creator_b_id: string;
   creator_b_name: string;
+  creator_b_camp_name: string;
+  creator_b_camp_color_id: string;
   media_b_id: string;
   voter_count: number;
   vote_candidate_id: string | null;
@@ -129,9 +139,19 @@ export class DuelsRepository {
         [input.id, input.question, input.category, input.opensAt, input.closesAt, input.verdictAt, input.createdBy],
       );
       await client.query(
-        `insert into duel_candidates (duel_id, creator_id, media_id, side)
-         values ($1, $2, $3, 'A'), ($1, $4, $5, 'B')`,
-        [input.id, input.creatorAId, input.mediaAId, input.creatorBId, input.mediaBId],
+        `insert into duel_candidates (duel_id, creator_id, media_id, side, camp_name, camp_color_id)
+         values ($1, $2, $3, 'A', $4, $5), ($1, $6, $7, 'B', $8, $9)`,
+        [
+          input.id,
+          input.creatorAId,
+          input.mediaAId,
+          input.creatorACampName,
+          input.creatorACampColorId,
+          input.creatorBId,
+          input.mediaBId,
+          input.creatorBCampName,
+          input.creatorBCampColorId,
+        ],
       );
       await client.query("commit");
     } catch (error) {
@@ -145,11 +165,11 @@ export class DuelsRepository {
   async find(id: string, viewerId: string | null, excludedCreatorIds: string[] = []): Promise<DuelRecord | null> {
     const result = await this.pool.query<DuelRow>(
       `${DUEL_SELECT}
-       where d.id = $1 and d.status = 'published'
+       where d.id = $2 and d.status = 'published'
          and not exists (
            select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($3::uuid[])
          )`,
-      [id, viewerId, excludedCreatorIds],
+      [viewerId, id, excludedCreatorIds],
     );
     return result.rows[0] ? toDuelRecord(result.rows[0]) : null;
   }
@@ -164,15 +184,15 @@ export class DuelsRepository {
     const result = await this.pool.query<DuelRow>(
       `${DUEL_SELECT}
        where d.status = 'published'
-         and d.opens_at <= $3
-         and d.verdict_at > $3
+         and d.opens_at <= $2
+         and d.verdict_at > $2
          and not exists (
-           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($7::uuid[])
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($6::uuid[])
          )
-         and ($4::timestamptz is null or (d.created_at, d.id) < ($4::timestamptz, $5::uuid))
+         and ($3::timestamptz is null or (d.created_at, d.id) < ($3::timestamptz, $4::uuid))
        order by d.created_at desc, d.id desc
-       limit $6`,
-      [null, viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
+       limit $5`,
+      [viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
     );
     return result.rows.map(toDuelRecord);
   }
@@ -181,25 +201,25 @@ export class DuelsRepository {
     cursor: DuelCursor | null,
     limit: number,
     now: Date,
-    viewerId: string,
+    viewerId: string | null,
     excludedCreatorIds: string[] = [],
   ): Promise<DuelRecord[]> {
     const result = await this.pool.query<DuelRow>(
       `${DUEL_SELECT}
        where d.status = 'published'
-         and d.opens_at <= $3
-         and d.verdict_at > $3
+         and d.opens_at <= $2
+         and d.verdict_at > $2
          and not exists (
-           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($7::uuid[])
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($6::uuid[])
          )
          and not exists (
            select 1 from sponsor_campaigns c
-           where c.duel_id = d.id and c.status = 'active' and c.starts_at <= $3 and c.ends_at > $3
+           where c.duel_id = d.id and c.status = 'active' and c.starts_at <= $2 and c.ends_at > $2
          )
-         and ($4::timestamptz is null or (d.created_at, d.id) < ($4::timestamptz, $5::uuid))
+         and ($3::timestamptz is null or (d.created_at, d.id) < ($3::timestamptz, $4::uuid))
        order by d.created_at desc, d.id desc
-       limit $6`,
-      [null, viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
+       limit $5`,
+      [viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
     );
     return result.rows.map(toDuelRecord);
   }
@@ -208,25 +228,25 @@ export class DuelsRepository {
     cursor: DuelCursor | null,
     limit: number,
     now: Date,
-    viewerId: string,
+    viewerId: string | null,
     excludedCreatorIds: string[] = [],
   ): Promise<DuelRecord[]> {
     const result = await this.pool.query<DuelRow>(
       `${DUEL_SELECT}
        where d.status = 'published'
-         and d.opens_at <= $3
-         and d.verdict_at > $3
+         and d.opens_at <= $2
+         and d.verdict_at > $2
          and not exists (
-           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($7::uuid[])
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($6::uuid[])
          )
          and exists (
            select 1 from sponsor_campaigns c
-           where c.duel_id = d.id and c.status = 'active' and c.starts_at <= $3 and c.ends_at > $3
+           where c.duel_id = d.id and c.status = 'active' and c.starts_at <= $2 and c.ends_at > $2
          )
-         and ($4::timestamptz is null or (d.created_at, d.id) < ($4::timestamptz, $5::uuid))
+         and ($3::timestamptz is null or (d.created_at, d.id) < ($3::timestamptz, $4::uuid))
        order by d.created_at desc, d.id desc
-       limit $6`,
-      [null, viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
+       limit $5`,
+      [viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
     );
     return result.rows.map(toDuelRecord);
   }
@@ -500,13 +520,19 @@ interface SponsorCampaignRow {
 
 const DUEL_SELECT = `
   select d.id, d.question, d.category, d.opens_at, d.voting_closes_at, d.verdict_at, d.created_at,
-         a.creator_id as creator_a_id, ua.pseudo as creator_a_name, a.media_id as media_a_id,
-         b.creator_id as creator_b_id, ub.pseudo as creator_b_name, b.media_id as media_b_id,
+         a.creator_id as creator_a_id, ua.pseudo as creator_a_name,
+         coalesce(a.camp_name, 'Camp ' || ua.pseudo) as creator_a_camp_name,
+         coalesce(a.camp_color_id, 'lagoon') as creator_a_camp_color_id,
+         a.media_id as media_a_id,
+         b.creator_id as creator_b_id, ub.pseudo as creator_b_name,
+         coalesce(b.camp_name, 'Camp ' || ub.pseudo) as creator_b_camp_name,
+         coalesce(b.camp_color_id, 'electric_blue') as creator_b_camp_color_id,
+         b.media_id as media_b_id,
          (select count(*)::int from duel_votes v where v.duel_id = d.id) as voter_count,
-         (select v.candidate_id from duel_votes v where v.duel_id = d.id and v.voter_id = $2) as vote_candidate_id,
+         (select v.candidate_id from duel_votes v where v.duel_id = d.id and v.voter_id = $1) as vote_candidate_id,
          (select count(*)::int from duel_votes v where v.duel_id = d.id and v.candidate_id = a.creator_id) as votes_a,
          (select count(*)::int from duel_votes v where v.duel_id = d.id and v.candidate_id = b.creator_id) as votes_b,
-         (select p.candidate_id from duel_pronostics p where p.duel_id = d.id and p.user_id = $2) as pronostic_candidate_id,
+         (select p.candidate_id from duel_pronostics p where p.duel_id = d.id and p.user_id = $1) as pronostic_candidate_id,
          (select c.brand_name from sponsor_campaigns c
           where c.duel_id = d.id and c.status = 'active' and c.starts_at <= now() and c.ends_at > now()
           order by c.starts_at desc limit 1) as sponsor_brand_name
@@ -526,8 +552,22 @@ function toDuelRecord(row: DuelRow): DuelRecord {
     verdictAt: row.verdict_at,
     createdAt: row.created_at,
     candidates: [
-      { id: row.creator_a_id, name: row.creator_a_name, side: "A", mediaId: row.media_a_id },
-      { id: row.creator_b_id, name: row.creator_b_name, side: "B", mediaId: row.media_b_id },
+      {
+        id: row.creator_a_id,
+        name: row.creator_a_name,
+        side: "A",
+        mediaId: row.media_a_id,
+        campName: row.creator_a_camp_name,
+        campColorId: row.creator_a_camp_color_id,
+      },
+      {
+        id: row.creator_b_id,
+        name: row.creator_b_name,
+        side: "B",
+        mediaId: row.media_b_id,
+        campName: row.creator_b_camp_name,
+        campColorId: row.creator_b_camp_color_id,
+      },
     ],
     voterCount: row.voter_count,
     voteCandidateId: row.vote_candidate_id,

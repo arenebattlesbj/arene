@@ -154,7 +154,11 @@ class _HelpPageState extends State<HelpPage> {
                   : () {
                       Navigator.pop(dialogContext);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Signalement envoyé')),
+                        const SnackBar(
+                          content: Text(
+                            'Signalement non envoyé : cette fonction n’est pas encore disponible.',
+                          ),
+                        ),
                       );
                     },
               child: const Text('Envoyer'),
@@ -183,7 +187,9 @@ class _HelpPageState extends State<HelpPage> {
 
   void _contactSupport() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Prépare ton message pour l’assistance.')),
+      const SnackBar(
+        content: Text('Contact indisponible : aucun message n’a été envoyé.'),
+      ),
     );
   }
 }

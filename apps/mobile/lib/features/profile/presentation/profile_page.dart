@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
+import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/badge_earned_overlay.dart';
@@ -13,6 +14,7 @@ import '../../../core/widgets/glow_image.dart';
 import '../../duels/duels.dart';
 import '../../posts/presentation/post_providers.dart';
 import '../../posts/posts.dart';
+import '../data/profile_repository.dart';
 import '../domain/profile.dart';
 import 'profile_providers.dart';
 
@@ -46,6 +48,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         actions: _selectedTab == ProfileTab.badges
             ? null
             : [
+                if (profile.asData?.value.verified == true)
+                  IconButton(
+                    tooltip: 'Personnaliser mon camp',
+                    onPressed: () =>
+                        _editCampIdentity(profile.asData!.value),
+                    icon: const Icon(Icons.flag_outlined),
+                  ),
                 IconButton(
                   tooltip: 'Portefeuille',
                   onPressed: () => context.push('/portefeuille'),
@@ -81,7 +90,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   Widget _buildProfile(BuildContext context, UserProfile profile) {
     if (_selectedTab == ProfileTab.badges) {
-      return _BadgesTab(badges: profile.badges, onShowEarned: _showEarnedBadge);
+      return _BadgesTab(
+        badges: profile.badges,
+        onShowEarned: _showEarnedBadge,
+        available: !profile.isServerData,
+      );
     }
 
     return Column(
@@ -98,7 +111,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           child: IndexedStack(
             index: _selectedTab.index,
             children: [
-              _ShowcaseTab(trophies: profile.trophies),
+              _ShowcaseTab(
+                trophies: profile.trophies,
+                available: !profile.isServerData,
+              ),
               const SizedBox.shrink(),
               _VotesTab(profile: profile),
               const _PublicationsTab(),
@@ -111,6 +127,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _chooseTitle(UserProfile profile) async {
+    if (profile.isServerData) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Le choix du titre n’est pas encore disponible sur le serveur.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final chosen = await showModalBottomSheet<EarnedTitle>(
       context: context,
       backgroundColor: AreneColors.surface,
@@ -147,6 +174,112 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Impossible de choisir ce titre : $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _editCampIdentity(UserProfile profile) async {
+    var campName = profile.campName ?? 'Camp ${profile.name}';
+    var selectedColorId = profile.campColorId ?? CampPalette.options.first.id;
+    final draft = await showModalBottomSheet<_CampIdentityDraft>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AreneColors.surface,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              AreneTokens.space16,
+              AreneTokens.space16,
+              AreneTokens.space16,
+              MediaQuery.viewInsetsOf(context).bottom + AreneTokens.space16,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'L’identité de ton camp',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: AreneTokens.space8),
+                Text(
+                  'Ton nom public et ta photo restent visibles avec ce nom et cette couleur.',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: AreneColors.muted),
+                ),
+                const SizedBox(height: AreneTokens.space16),
+                TextFormField(
+                  initialValue: campName,
+                  maxLength: 30,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Nom du camp',
+                    hintText: 'Ex. Les Éclairs',
+                  ),
+                  onChanged: (value) => setSheetState(() => campName = value),
+                ),
+                const SizedBox(height: AreneTokens.space8),
+                Text(
+                  'Choisis une couleur',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AreneTokens.space8),
+                Wrap(
+                  spacing: AreneTokens.space8,
+                  runSpacing: AreneTokens.space8,
+                  children: [
+                    for (final option in CampPalette.options)
+                      ChoiceChip(
+                        avatar: CircleAvatar(
+                          backgroundColor: option.color,
+                          radius: AreneTokens.space8,
+                        ),
+                        label: Text(option.name),
+                        selected: selectedColorId == option.id,
+                        onSelected: (_) =>
+                            setSheetState(() => selectedColorId = option.id),
+                        selectedColor: AreneColors.raised,
+                        backgroundColor: AreneColors.abyss,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AreneTokens.space16),
+                FilledButton(
+                  onPressed: campName.trim().isEmpty
+                      ? null
+                      : () => Navigator.pop(
+                          context,
+                          _CampIdentityDraft(
+                            name: campName.trim(),
+                            colorId: selectedColorId,
+                          ),
+                        ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AreneColors.action,
+                    foregroundColor: AreneColors.ivory,
+                  ),
+                  child: const Text('Enregistrer mon camp'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (draft == null) return;
+    try {
+      await ref.read(profileRepositoryProvider).updateCampIdentity(
+        campName: draft.name,
+        campColorId: draft.colorId,
+      );
+      ref.invalidate(myProfileProvider);
+    } on ProfileRepositoryException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Impossible de modifier ton camp : ${error.message}'),
+          ),
         );
       }
     }
@@ -288,20 +421,37 @@ class _ProfileHeader extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AreneTokens.space16,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '${profile.tribeName} · ${_grouped(profile.tribeSupporters)} supporters',
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: AreneColors.muted),
+          if (profile.tribeName != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AreneTokens.space16,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  profile.tribeSupporters == null
+                      ? profile.tribeName!
+                      : '${profile.tribeName} · ${_grouped(profile.tribeSupporters!)} supporters',
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: AreneColors.muted),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AreneTokens.space8),
+            if (profile.verified)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AreneTokens.space16,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _CampIdentityLabel(
+                    name: profile.campName ?? 'Camp ${profile.name}',
+                    colorId:
+                        profile.campColorId ?? CampPalette.options.first.id,
+                  ),
+                ),
+              ),
+            const SizedBox(height: AreneTokens.space8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
@@ -313,11 +463,52 @@ class _ProfileHeader extends StatelessWidget {
                 value: _compact(profile.following),
                 label: 'Abonnements',
               ),
-              _ProfileStat(value: _compact(profile.flair), label: 'Flair'),
+              _ProfileStat(
+                value: profile.flair == null
+                    ? 'Indisponible'
+                    : _compact(profile.flair!),
+                label: 'Flair',
+              ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+}
+
+class _CampIdentityDraft {
+  const _CampIdentityDraft({required this.name, required this.colorId});
+
+  final String name;
+  final String colorId;
+}
+
+class _CampIdentityLabel extends StatelessWidget {
+  const _CampIdentityLabel({required this.name, required this.colorId});
+
+  final String name;
+  final String colorId;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = CampPalette.optionFor(colorId)?.color ?? AreneColors.muted;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.flag, size: AreneTokens.emblemSize, color: color),
+        const SizedBox(width: AreneTokens.space4),
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: color),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -392,12 +583,23 @@ class _ProfileTabs extends StatelessWidget {
 }
 
 class _ShowcaseTab extends StatelessWidget {
-  const _ShowcaseTab({required this.trophies});
+  const _ShowcaseTab({required this.trophies, required this.available});
 
   final List<ProfileTrophy> trophies;
+  final bool available;
 
   @override
   Widget build(BuildContext context) {
+    if (!available) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AreneTokens.space24),
+          child: Text(
+            'La vitrine des coupes n’est pas disponible sur le serveur.',
+          ),
+        ),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.all(AreneTokens.space12),
       children: [
@@ -488,10 +690,15 @@ class _TrophyItem extends StatelessWidget {
 }
 
 class _BadgesTab extends StatelessWidget {
-  const _BadgesTab({required this.badges, required this.onShowEarned});
+  const _BadgesTab({
+    required this.badges,
+    required this.onShowEarned,
+    required this.available,
+  });
 
   final List<ProfileBadge> badges;
   final ValueChanged<ProfileBadge> onShowEarned;
+  final bool available;
 
   static const _families = {
     BadgeFamily.creator: 'Créateur',
@@ -501,6 +708,14 @@ class _BadgesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!available) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AreneTokens.space24),
+          child: Text('Les badges ne sont pas disponibles sur le serveur.'),
+        ),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.all(AreneTokens.space12),
       children: [
@@ -631,6 +846,16 @@ class _VotesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (profile.isServerData) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AreneTokens.space24),
+          child: Text(
+            'L’historique des votes n’est pas disponible sur le serveur.',
+          ),
+        ),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.all(AreneTokens.space12),
       children: [

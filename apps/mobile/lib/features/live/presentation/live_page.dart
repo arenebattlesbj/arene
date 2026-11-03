@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
+import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/nombres.dart';
 import '../../../core/settings/gift_sounds_preference.dart';
@@ -34,8 +34,8 @@ class _LivePageState extends ConsumerState<LivePage> {
   final ValueNotifier<LiveEnergyFrame> _energy = ValueNotifier(
     const LiveEnergyFrame(),
   );
-  final ValueNotifier<int> _drumCount = ValueNotifier(0);
   DuelCamp? _supportCamp;
+  DuelCamp? _selectedVoteCamp;
   LiveGiftConfirmed? _visibleGift;
   LiveReactionSent? _visibleReaction;
   Timer? _giftTimer;
@@ -48,6 +48,8 @@ class _LivePageState extends ConsumerState<LivePage> {
   String? _streamError;
   var _arenaFlare = false;
   Timer? _flareTimer;
+  final Map<String, String> _pendingGiftRequestKeys = {};
+  final Set<String> _sendingGiftRequests = {};
 
   @override
   void dispose() {
@@ -58,7 +60,6 @@ class _LivePageState extends ConsumerState<LivePage> {
     _flareTimer?.cancel();
     _giftCryQueue?.clearPending();
     _energy.dispose();
-    _drumCount.dispose();
     super.dispose();
   }
 
@@ -82,58 +83,61 @@ class _LivePageState extends ConsumerState<LivePage> {
     });
 
     final size = MediaQuery.sizeOf(context);
-    final activeName = _state.activeCamp == DuelCamp.a ? 'Zenith' : 'Nova';
-    final activeInitial = _state.activeCamp == DuelCamp.a ? 'Z' : 'N';
     return Scaffold(
       backgroundColor: AreneColors.abyss,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned.fill(
-            child: DuelMedia(
-              initial: activeInitial,
-              camp: _state.activeCamp,
-              height: size.height,
-            ),
-          ),
+          const Positioned.fill(child: _VideoUnavailableSurface()),
           const _LiveBackdropShade(),
           SafeArea(
             child: Stack(
               children: [
                 _LiveTopBar(
                   round: _state.round,
-                  remainingSeconds: _state.passageRemainingSeconds,
                   spectatorCount: _state.spectatorCount,
                   scoreA: _state.scoreA,
                   scoreB: _state.scoreB,
+                  connected: _state.connected,
+                  isLive: _state.isLive,
+                  hasAudienceCount: _state.hasAudienceCount,
+                  scoresVisible: _state.scoresVisible,
+                  creatorAName: _state.creatorAName,
+                  campAName: _state.campAName,
+                  campAColor: _campColor(_state.campAColorId, DuelCamp.a),
+                  creatorBName: _state.creatorBName,
+                  campBName: _state.campBName,
+                  campBColor: _campColor(_state.campBColorId, DuelCamp.b),
                   onBack: () => context.pop(),
                 ),
-                Positioned(
-                  top: size.height * .25,
-                  bottom: size.height * .31,
-                  left: AreneTokens.space4,
-                  child: RepaintBoundary(
-                    child: _LiveEnergyGauge(
-                      camp: DuelCamp.a,
-                      name: 'Zenith',
-                      color: AreneColors.campA,
-                      energy: _energy,
+                if (_state.hasEnergy) ...[
+                  Positioned(
+                    top: size.height * .25,
+                    bottom: size.height * .31,
+                    left: AreneTokens.space4,
+                    child: RepaintBoundary(
+                      child: _LiveEnergyGauge(
+                        camp: DuelCamp.a,
+                        name: 'A',
+                        color: _campColor(_state.campAColorId, DuelCamp.a),
+                        energy: _energy,
+                      ),
                     ),
                   ),
-                ),
-                Positioned(
-                  top: size.height * .25,
-                  bottom: size.height * .31,
-                  right: AreneTokens.space4,
-                  child: RepaintBoundary(
-                    child: _LiveEnergyGauge(
-                      camp: DuelCamp.b,
-                      name: 'Nova',
-                      color: AreneColors.campB,
-                      energy: _energy,
+                  Positioned(
+                    top: size.height * .25,
+                    bottom: size.height * .31,
+                    right: AreneTokens.space4,
+                    child: RepaintBoundary(
+                      child: _LiveEnergyGauge(
+                        camp: DuelCamp.b,
+                        name: 'B',
+                        color: _campColor(_state.campBColorId, DuelCamp.b),
+                        energy: _energy,
+                      ),
                     ),
                   ),
-                ),
+                ],
                 if (_state.voteOpen || _state.voteClosed)
                   Positioned(
                     left: AreneTokens.space12,
@@ -141,6 +145,8 @@ class _LivePageState extends ConsumerState<LivePage> {
                     bottom: AreneTokens.space16,
                     child: _LiveVotePanel(
                       state: _state,
+                      selectedCamp: _selectedVoteCamp,
+                      onSelectCamp: _selectVoteCamp,
                       onVote: _vote,
                       onMomentOfTruth: () =>
                           context.go('/ceremonie/${widget.battleId}'),
@@ -151,14 +157,25 @@ class _LivePageState extends ConsumerState<LivePage> {
                     left: AreneTokens.space8,
                     right: AreneTokens.space8,
                     bottom: AreneTokens.space12,
-                    child: _LiveActions(
-                      supportCamp: _supportCamp,
-                      drumCount: _drumCount,
-                      onSelectCamp: _selectSupportCamp,
-                      onDrum: _sendDrum,
-                      onGifts: _showGiftPanel,
-                      onReaction: _sendReaction,
-                    ),
+                    child: _state.connected && _state.isLive
+                        ? _LiveActions(
+                            supportCamp: _supportCamp,
+                            campAName: _state.campAName,
+                            campAColor: _campColor(
+                              _state.campAColorId,
+                              DuelCamp.a,
+                            ),
+                            campBName: _state.campBName,
+                            campBColor: _campColor(
+                              _state.campBColorId,
+                              DuelCamp.b,
+                            ),
+                            onSelectCamp: _selectSupportCamp,
+                            onDrum: _sendDrum,
+                            onGifts: _showGiftPanel,
+                            onReaction: _sendReaction,
+                          )
+                        : _LiveWaitingPanel(connected: _state.connected),
                   ),
                 if (_visibleGift case final gift?)
                   _GiftFlightOverlay(confirmed: gift),
@@ -199,22 +216,6 @@ class _LivePageState extends ConsumerState<LivePage> {
               child: const ColoredBox(color: AreneColors.gold),
             ),
           ),
-          Positioned(
-            top: size.height * .19,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Text(
-                activeName,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: AreneColors.ivory,
-                  shadows: const [
-                    Shadow(color: AreneColors.abyss, blurRadius: 12),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -224,7 +225,11 @@ class _LivePageState extends ConsumerState<LivePage> {
     final oldEnergy = _energy.value;
     final nextState = event.applyTo(_state);
     if (event is LiveEnergyTick) {
-      _state = nextState;
+      if (!_state.hasEnergy) {
+        setState(() => _state = nextState);
+      } else {
+        _state = nextState;
+      }
       final nextEnergy = event.camp == DuelCamp.a
           ? oldEnergy.energyA
           : oldEnergy.energyB;
@@ -241,7 +246,11 @@ class _LivePageState extends ConsumerState<LivePage> {
     setState(() {
       _state = nextState;
       _streamError = null;
-      if (event is LiveGiftConfirmed) {
+      if (event is LiveVoteOpened) _selectedVoteCamp = null;
+      if (event is LiveVoteRegistered) {
+        _selectedVoteCamp = event.camp;
+      }
+      if (event is LiveGiftConfirmed && !event.isHistorical) {
         _visibleGift = event;
         _giftTimer?.cancel();
         _giftTimer = Timer(const Duration(milliseconds: 1100), () {
@@ -255,7 +264,7 @@ class _LivePageState extends ConsumerState<LivePage> {
         });
       }
     });
-    if (event is LiveGiftConfirmed) {
+    if (event is LiveGiftConfirmed && !event.isHistorical) {
       if (event.gift.lightsUpArena) _flashArena();
       if (event.donorName.trim().isEmpty) {
         _showGiftSoundUnavailable(event);
@@ -332,17 +341,16 @@ class _LivePageState extends ConsumerState<LivePage> {
     setState(() => _supportCamp = camp);
   }
 
+  void _selectVoteCamp(DuelCamp camp) {
+    if (_selectedVoteCamp == camp || _state.voteRecorded) return;
+    setState(() => _selectedVoteCamp = camp);
+  }
+
   Future<void> _sendDrum() async {
     final camp = _supportCamp;
     if (camp == null) return;
     try {
-      final sent = await ref
-          .read(liveRepositoryProvider)
-          .sendDrum(widget.battleId, camp);
-      if (sent) {
-        _drumCount.value++;
-        unawaited(HapticFeedback.selectionClick());
-      }
+      await ref.read(liveRepositoryProvider).sendDrum(widget.battleId, camp);
     } on Exception catch (error) {
       _showError('Impossible d’envoyer le tambour : $error');
     }
@@ -365,17 +373,20 @@ class _LivePageState extends ConsumerState<LivePage> {
       context: context,
       backgroundColor: AreneColors.surface,
       isScrollControlled: true,
-      builder: (context) => _GiftPanel(gifts: giftCatalog, camp: camp),
+      builder: (context) => _GiftPanel(
+        gifts: giftCatalog.where((gift) => !gift.isSponsorGift).toList(),
+        camp: camp,
+      ),
     );
     if (gift == null || !mounted) return;
-    final purchased = await showShopGiftConfirmation(
-      context,
-      gift,
-      idempotencyKey:
+    final requestId = '${camp.name}:${gift.id}';
+    if (!_sendingGiftRequests.add(requestId)) return;
+    final idempotencyKey = _pendingGiftRequestKeys.putIfAbsent(
+      requestId,
+      () =>
           'live-${widget.battleId}-${gift.id}-'
           '${DateTime.now().microsecondsSinceEpoch}',
     );
-    if (purchased != true || !mounted) return;
     try {
       await ref
           .read(liveRepositoryProvider)
@@ -391,9 +402,13 @@ class _LivePageState extends ConsumerState<LivePage> {
               lightsUpArena: gift.lightsUpArena,
             ),
             camp,
+            idempotencyKey: idempotencyKey,
           );
+      _pendingGiftRequestKeys.remove(requestId);
     } on Exception catch (error) {
-      _showError('Paiement enregistré, mais cadeau non envoyé : $error');
+      _showError('Impossible d’envoyer le cadeau : $error');
+    } finally {
+      _sendingGiftRequests.remove(requestId);
     }
   }
 
@@ -442,6 +457,61 @@ class LiveEnergyFrame {
       LiveEnergyFrame(energyA: energyA, energyB: energyB);
 }
 
+class _VideoUnavailableSurface extends StatelessWidget {
+  const _VideoUnavailableSurface();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: AreneColors.abyss,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AreneTokens.space32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.videocam_off_outlined,
+              color: AreneColors.muted,
+              size: 48,
+            ),
+            const SizedBox(height: AreneTokens.space12),
+            Text(
+              'Flux vidéo non connecté',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AreneTokens.space4),
+            Text(
+              'Le fournisseur vidéo reste à choisir.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AreneColors.muted),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _LiveWaitingPanel extends StatelessWidget {
+  const _LiveWaitingPanel({required this.connected});
+
+  final bool connected;
+
+  @override
+  Widget build(BuildContext context) => AreneCard(
+    padding: const EdgeInsets.all(AreneTokens.space12),
+    child: Text(
+      connected
+          ? 'En attente de l’état officiel du direct.'
+          : 'Connexion au serveur du direct…',
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.labelLarge,
+    ),
+  );
+}
+
 class _LiveBackdropShade extends StatelessWidget {
   const _LiveBackdropShade();
 
@@ -465,21 +535,43 @@ class _LiveBackdropShade extends StatelessWidget {
   );
 }
 
+Color _campColor(String? colorId, DuelCamp camp) => CampPalette.colorFor(
+  colorId,
+  fallback: camp == DuelCamp.a ? AreneColors.campA : AreneColors.campB,
+);
+
 class _LiveTopBar extends StatelessWidget {
   const _LiveTopBar({
     required this.round,
-    required this.remainingSeconds,
     required this.spectatorCount,
     required this.scoreA,
     required this.scoreB,
+    required this.connected,
+    required this.isLive,
+    required this.hasAudienceCount,
+    required this.scoresVisible,
+    required this.creatorAName,
+    required this.campAName,
+    required this.campAColor,
+    required this.creatorBName,
+    required this.campBName,
+    required this.campBColor,
     required this.onBack,
   });
-
   final int round;
-  final int remainingSeconds;
   final int spectatorCount;
   final int scoreA;
   final int scoreB;
+  final bool connected;
+  final bool isLive;
+  final bool hasAudienceCount;
+  final bool scoresVisible;
+  final String creatorAName;
+  final String campAName;
+  final Color campAColor;
+  final String creatorBName;
+  final String campBName;
+  final Color campBColor;
   final VoidCallback onBack;
 
   @override
@@ -504,21 +596,23 @@ class _LiveTopBar extends StatelessWidget {
               const Center(child: AreneLogo(size: AreneTokens.space24)),
               Align(
                 alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.remove_red_eye_outlined,
-                      color: AreneColors.ivory,
-                    ),
-                    const SizedBox(width: AreneTokens.space4),
-                    Text(
-                      formatCompact(spectatorCount),
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                    const SizedBox(width: AreneTokens.space8),
-                  ],
-                ),
+                child: hasAudienceCount
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.remove_red_eye_outlined,
+                            color: AreneColors.ivory,
+                          ),
+                          const SizedBox(width: AreneTokens.space4),
+                          Text(
+                            formatCompact(spectatorCount),
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                          const SizedBox(width: AreneTokens.space8),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
           ),
@@ -531,11 +625,19 @@ class _LiveTopBar extends StatelessWidget {
               vertical: AreneTokens.space4,
             ),
             decoration: BoxDecoration(
-              color: AreneColors.error,
+              color: isLive
+                  ? AreneColors.error
+                  : connected
+                  ? AreneColors.action
+                  : AreneColors.muted,
               borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
             ),
             child: Text(
-              'EN DIRECT',
+              isLive
+                  ? 'EN DIRECT'
+                  : connected
+                  ? 'EN ATTENTE'
+                  : 'CONNEXION',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: AreneColors.ivory,
                 fontWeight: FontWeight.w800,
@@ -547,9 +649,11 @@ class _LiveTopBar extends StatelessWidget {
           children: [
             Expanded(
               child: _ScorePlate(
-                name: 'Zenith',
-                camp: DuelCamp.a,
+                creatorName: creatorAName,
+                name: campAName,
+                color: campAColor,
                 score: scoreA,
+                showScore: scoresVisible,
               ),
             ),
             Container(
@@ -563,15 +667,17 @@ class _LiveTopBar extends StatelessWidget {
                 border: Border.all(color: AreneColors.line),
               ),
               child: Text(
-                'Manche $round sur 3 · ${_formatTime(remainingSeconds)}',
+                round > 0 ? 'Manche $round' : 'État du direct en attente',
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ),
             Expanded(
               child: _ScorePlate(
-                name: 'Nova',
-                camp: DuelCamp.b,
+                creatorName: creatorBName,
+                name: campBName,
+                color: campBColor,
                 score: scoreB,
+                showScore: scoresVisible,
                 alignEnd: true,
               ),
             ),
@@ -584,26 +690,29 @@ class _LiveTopBar extends StatelessWidget {
 
 class _ScorePlate extends StatelessWidget {
   const _ScorePlate({
+    required this.creatorName,
     required this.name,
-    required this.camp,
+    required this.color,
     required this.score,
+    required this.showScore,
     this.alignEnd = false,
   });
 
+  final String creatorName;
   final String name;
-  final DuelCamp camp;
+  final Color color;
   final int score;
+  final bool showScore;
   final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
-    final color = camp == DuelCamp.a ? AreneColors.campA : AreneColors.campB;
     return Row(
       mainAxisAlignment: alignEnd
           ? MainAxisAlignment.end
           : MainAxisAlignment.start,
       children: [
-        if (alignEnd) ...[
+        if (alignEnd && showScore) ...[
           Text(
             '$score',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -614,14 +723,28 @@ class _ScorePlate extends StatelessWidget {
           const SizedBox(width: AreneTokens.space6),
         ],
         Flexible(
-          child: Text(
-            name,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(color: color, fontWeight: FontWeight.w700),
+          child: Column(
+            crossAxisAlignment:
+                alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            children: [
+              Text(
+                creatorName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: AreneColors.ivory),
+              ),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: color, fontWeight: FontWeight.w700),
+              ),
+            ],
           ),
         ),
-        if (!alignEnd) ...[
+        if (!alignEnd && showScore) ...[
           const SizedBox(width: AreneTokens.space6),
           Text(
             '$score',
@@ -753,7 +876,10 @@ class _LiveEnergyGauge extends StatelessWidget {
 class _LiveActions extends StatelessWidget {
   const _LiveActions({
     required this.supportCamp,
-    required this.drumCount,
+    required this.campAName,
+    required this.campAColor,
+    required this.campBName,
+    required this.campBColor,
     required this.onSelectCamp,
     required this.onDrum,
     required this.onGifts,
@@ -761,7 +887,10 @@ class _LiveActions extends StatelessWidget {
   });
 
   final DuelCamp? supportCamp;
-  final ValueListenable<int> drumCount;
+  final String campAName;
+  final Color campAColor;
+  final String campBName;
+  final Color campBColor;
   final ValueChanged<DuelCamp> onSelectCamp;
   final VoidCallback onDrum;
   final VoidCallback onGifts;
@@ -817,16 +946,16 @@ class _LiveActions extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _CampSupportButton(
-                      camp: DuelCamp.a,
-                      name: 'Zenith',
+                      name: campAName,
+                      color: campAColor,
                       onPressed: () => onSelectCamp(DuelCamp.a),
                     ),
                   ),
                   const SizedBox(width: AreneTokens.space8),
                   Expanded(
                     child: _CampSupportButton(
-                      camp: DuelCamp.b,
-                      name: 'Nova',
+                      name: campBName,
+                      color: campBColor,
                       onPressed: () => onSelectCamp(DuelCamp.b),
                     ),
                   ),
@@ -842,47 +971,42 @@ class _LiveActions extends StatelessWidget {
               child: OutlineNeonButton(label: 'Cadeaux', onPressed: onGifts),
             ),
             const SizedBox(width: AreneTokens.space12),
-            RepaintBoundary(
-              child: ValueListenableBuilder<int>(
-                valueListenable: drumCount,
-                builder: (context, count, child) => DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AreneColors.action,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AreneColors.action.withValues(alpha: .55),
-                        blurRadius: 20,
-                      ),
-                    ],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: AreneColors.action,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: AreneColors.action.withValues(alpha: .55),
+                    blurRadius: 20,
                   ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: onDrum,
-                      customBorder: const CircleBorder(),
-                      child: SizedBox(
-                        width: 68,
-                        height: 68,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.shopping_basket_outlined,
-                              color: AreneColors.ivory,
-                              size: 25,
-                            ),
-                            Text(
-                              count == 0 ? 'Tambour' : 'Tambour $count',
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: AreneColors.ivory,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ],
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onDrum,
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    width: 68,
+                    height: 68,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.shopping_basket_outlined,
+                          color: AreneColors.ivory,
+                          size: 25,
                         ),
-                      ),
+                        Text(
+                          'Tambour',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: AreneColors.ivory,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -891,12 +1015,12 @@ class _LiveActions extends StatelessWidget {
             const SizedBox(width: AreneTokens.space12),
             Expanded(
               child: Text(
-                'Camp ${supportCamp == DuelCamp.a ? 'Zenith' : 'Nova'}',
+                supportCamp == DuelCamp.a ? campAName : campBName,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: supportCamp == DuelCamp.a
-                      ? AreneColors.campA
-                      : AreneColors.campB,
+                      ? campAColor
+                      : campBColor,
                 ),
               ),
             ),
@@ -908,18 +1032,17 @@ class _LiveActions extends StatelessWidget {
 
 class _CampSupportButton extends StatelessWidget {
   const _CampSupportButton({
-    required this.camp,
     required this.name,
+    required this.color,
     required this.onPressed,
   });
 
-  final DuelCamp camp;
   final String name;
+  final Color color;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final color = camp == DuelCamp.a ? AreneColors.campA : AreneColors.campB;
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
@@ -927,7 +1050,7 @@ class _CampSupportButton extends StatelessWidget {
         side: BorderSide(color: color),
         padding: const EdgeInsets.symmetric(vertical: AreneTokens.space8),
       ),
-      child: Text('Camp $name'),
+      child: Text(name),
     );
   }
 }
@@ -935,71 +1058,100 @@ class _CampSupportButton extends StatelessWidget {
 class _LiveVotePanel extends StatelessWidget {
   const _LiveVotePanel({
     required this.state,
+    required this.selectedCamp,
+    required this.onSelectCamp,
     required this.onVote,
     required this.onMomentOfTruth,
   });
 
   final LiveBattleState state;
+  final DuelCamp? selectedCamp;
+  final ValueChanged<DuelCamp> onSelectCamp;
   final ValueChanged<DuelCamp> onVote;
   final VoidCallback onMomentOfTruth;
 
   @override
-  Widget build(BuildContext context) => AreneCard(
-    padding: const EdgeInsets.all(AreneTokens.space12),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (state.voteClosed) ...[
-          Text(
-            'Moment de vérité',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: AreneColors.gold),
-          ),
-          const SizedBox(height: AreneTokens.space8),
-          NeonButton(label: 'Voir la cérémonie', onPressed: onMomentOfTruth),
-        ] else ...[
-          Text(
-            'Vote ouvert · ${state.voteRemainingSeconds} s',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: AreneTokens.space8),
-          if (state.voteRecorded)
+  Widget build(BuildContext context) {
+    final voteCamp = selectedCamp;
+    return AreneCard(
+      padding: const EdgeInsets.all(AreneTokens.space12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (state.voteClosed) ...[
+            if (state.truthMomentReached) ...[
+              Text(
+                'Moment de vérité',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: AreneColors.gold),
+              ),
+              const SizedBox(height: AreneTokens.space8),
+              NeonButton(
+                label: 'Voir la cérémonie',
+                onPressed: onMomentOfTruth,
+              ),
+            ] else
+              Text(
+                'Vote scellé · verdict au moment de vérité',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+          ] else ...[
+            Text('Vote ouvert', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AreneTokens.space8),
+            if (state.voteRecorded)
+              Text(
+                'Voix enregistrée',
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(color: AreneColors.success),
+              )
+            else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: _VoteChoiceButton(
+                      label: '${state.creatorAName} · ${state.campAName}',
+                      color: _campColor(state.campAColorId, DuelCamp.a),
+                      selected: selectedCamp == DuelCamp.a,
+                      onPressed: () => onSelectCamp(DuelCamp.a),
+                    ),
+                  ),
+                  const SizedBox(width: AreneTokens.space8),
+                  Expanded(
+                    child: _VoteChoiceButton(
+                      label: '${state.creatorBName} · ${state.campBName}',
+                      color: _campColor(state.campBColorId, DuelCamp.b),
+                      selected: selectedCamp == DuelCamp.b,
+                      onPressed: () => onSelectCamp(DuelCamp.b),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AreneTokens.space8),
+              _VoteButton(
+                label: selectedCamp == null
+                    ? 'Choisis ton favori'
+                    : 'Voter pour ${selectedCamp == DuelCamp.a ? state.creatorAName : state.creatorBName}',
+                color: selectedCamp == DuelCamp.a
+                    ? _campColor(state.campAColorId, DuelCamp.a)
+                    : selectedCamp == DuelCamp.b
+                    ? _campColor(state.campBColorId, DuelCamp.b)
+                    : AreneColors.surface,
+                onPressed: voteCamp == null ? null : () => onVote(voteCamp),
+              ),
+            ],
+            const SizedBox(height: AreneTokens.space8),
             Text(
-              'Voix enregistrée',
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: AreneColors.success),
-            )
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: _VoteButton(
-                    label: 'Voter pour Zenith',
-                    color: AreneColors.campA,
-                    onPressed: () => onVote(DuelCamp.a),
-                  ),
-                ),
-                const SizedBox(width: AreneTokens.space8),
-                Expanded(
-                  child: _VoteButton(
-                    label: 'Voter pour Nova',
-                    color: AreneColors.campB,
-                    onPressed: () => onVote(DuelCamp.b),
-                  ),
-                ),
-              ],
+              'Vote gratuit · Le résultat reste secret jusqu’au moment de vérité',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: AreneColors.muted),
             ),
-          const SizedBox(height: AreneTokens.space8),
-          Text(
-            '${formatCompact(state.voterCount)} votants · Le résultat reste secret jusqu’au moment de vérité',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AreneColors.muted),
-          ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _VoteButton extends StatelessWidget {
@@ -1011,7 +1163,7 @@ class _VoteButton extends StatelessWidget {
 
   final String label;
   final Color color;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -1027,6 +1179,32 @@ class _VoteButton extends StatelessWidget {
       ),
       child: Text(label, textAlign: TextAlign.center),
     ),
+  );
+}
+
+class _VoteChoiceButton extends StatelessWidget {
+  const _VoteChoiceButton({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      foregroundColor: color,
+      backgroundColor: selected ? color.withValues(alpha: .12) : null,
+      side: BorderSide(color: color, width: selected ? 2 : 1),
+      padding: const EdgeInsets.symmetric(vertical: AreneTokens.space8),
+    ),
+    child: Text(label),
   );
 }
 
@@ -1046,12 +1224,18 @@ class _GiftPanel extends StatelessWidget {
           Text('Cadeaux', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: AreneTokens.space4),
           Text(
-            'Camp ${camp == DuelCamp.a ? 'Zenith' : 'Nova'}',
+            'Camp ${camp == DuelCamp.a ? 'A' : 'B'}',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: camp == DuelCamp.a ? AreneColors.campA : AreneColors.campB,
             ),
           ),
           const SizedBox(height: AreneTokens.space8),
+          Text(
+            'Le serveur vérifie la disponibilité du cadeau dans ton inventaire.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: AreneColors.muted),
+          ),
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,
@@ -1151,13 +1335,20 @@ class _GiftFlightOverlay extends StatelessWidget {
           ),
           child: Opacity(
             opacity: (1 - (progress - .78).clamp(0, .22) / .22),
-            child: GlowImage(
-              image: confirmed.gift.image,
-              size: 64,
-              glowColor: AreneColors.gold,
-              intensite: .8,
-              semanticLabel: confirmed.gift.name,
-            ),
+            child: switch (confirmed.gift.image) {
+              final image? => GlowImage(
+                image: image,
+                size: 64,
+                glowColor: AreneColors.gold,
+                intensite: .8,
+                semanticLabel: confirmed.gift.name,
+              ),
+              _ => const Icon(
+                Icons.card_giftcard,
+                color: AreneColors.gold,
+                size: 64,
+              ),
+            },
           ),
         ),
       ),
@@ -1230,10 +1421,4 @@ class _ReactionToast extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatTime(int seconds) {
-  final minutes = seconds ~/ 60;
-  final remaining = seconds % 60;
-  return '${minutes.toString().padLeft(2, '0')}:${remaining.toString().padLeft(2, '0')}';
 }

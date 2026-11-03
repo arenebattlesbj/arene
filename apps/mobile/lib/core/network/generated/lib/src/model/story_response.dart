@@ -25,6 +25,12 @@ class StoryResponse {
 
     required  this.ownerId,
 
+    required  this.ownerName,
+
+    required  this.ownerAvatarUrl,
+
+    required  this.isMine,
+
     required  this.visibility,
 
     required  this.status,
@@ -59,6 +65,42 @@ class StoryResponse {
 
 
   final String ownerId;
+
+
+
+  @JsonKey(
+    
+    name: r'ownerName',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String ownerName;
+
+
+
+  @JsonKey(
+    
+    name: r'ownerAvatarUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? ownerAvatarUrl;
+
+
+
+  @JsonKey(
+    
+    name: r'isMine',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool isMine;
 
 
 
@@ -140,6 +182,9 @@ class StoryResponse {
     bool operator ==(Object other) => identical(this, other) || other is StoryResponse &&
       other.id == id &&
       other.ownerId == ownerId &&
+      other.ownerName == ownerName &&
+      other.ownerAvatarUrl == ownerAvatarUrl &&
+      other.isMine == isMine &&
       other.visibility == visibility &&
       other.status == status &&
       other.createdAt == createdAt &&
@@ -151,6 +196,9 @@ class StoryResponse {
     int get hashCode =>
         id.hashCode +
         ownerId.hashCode +
+        ownerName.hashCode +
+        (ownerAvatarUrl == null ? 0 : ownerAvatarUrl.hashCode) +
+        isMine.hashCode +
         visibility.hashCode +
         status.hashCode +
         createdAt.hashCode +

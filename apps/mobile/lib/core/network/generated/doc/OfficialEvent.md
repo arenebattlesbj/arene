@@ -15,6 +15,12 @@ Name | Type | Description | Notes
 **specialEvent** | **bool** |  | 
 **publicWeightPercent** | **int** |  | 
 **juryWeightPercent** | **int** |  | 
+**creatorAName** | **String** |  | 
+**creatorACampName** | **String** |  | 
+**creatorACampColorId** | **String** |  | 
+**creatorBName** | **String** |  | 
+**creatorBCampName** | **String** |  | 
+**creatorBCampColorId** | **String** |  | 
 **status** | **String** |  | 
 **moment** | **String** |  | 
 **round** | **int** |  | 

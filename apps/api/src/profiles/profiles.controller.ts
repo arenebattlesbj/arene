@@ -22,11 +22,12 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsOptional, IsString, MaxLength } from "class-validator";
+import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 import { AuthGuard, CurrentIdentity } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { ProfileRateLimitGuard } from "./profile-rate-limit.guard.ts";
 import { ProfilesService } from "./profiles.service.ts";
+import { CREATOR_CAMP_COLOR_IDS } from "./profiles.ts";
 
 class UpdateProfileDto {
   @ApiPropertyOptional({ nullable: true, maxLength: 80 })
@@ -42,6 +43,19 @@ class UpdateProfileDto {
   @IsString()
   @MaxLength(500)
   presentation?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 30 })
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  campName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, enum: CREATOR_CAMP_COLOR_IDS })
+  @IsOptional()
+  @IsString()
+  @IsIn(CREATOR_CAMP_COLOR_IDS)
+  campColorId?: string | null;
 }
 
 class ProfileResponse {
@@ -50,6 +64,9 @@ class ProfileResponse {
   @ApiProperty({ format: "date-time" }) createdAt!: Date;
   @ApiProperty({ type: "string", nullable: true }) category!: string | null;
   @ApiProperty({ type: "string", nullable: true }) presentation!: string | null;
+  @ApiProperty({ type: "string", nullable: true }) campName!: string | null;
+  @ApiProperty({ type: "string", nullable: true, enum: CREATOR_CAMP_COLOR_IDS })
+  campColorId!: string | null;
   @ApiProperty() verified!: boolean;
   @ApiProperty({ type: "integer", minimum: 0 }) followers!: number;
   @ApiProperty({ type: "integer", minimum: 0 }) following!: number;

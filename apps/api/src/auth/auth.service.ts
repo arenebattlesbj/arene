@@ -264,7 +264,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (!user || user.status !== "active" || !user.emailVerifiedAt || !user.passwordHash) return;
     const code = this.newCode();
     await this.repository.createEmailCode(user.id, "password_reset", this.hash(code));
-    await this.mailer.sendCode(email, code, "password_reset");
+    try {
+      await this.mailer.sendCode(email, code, "password_reset");
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+      console.error("Échec d’envoi du code de récupération par e-mail.");
+    }
   }
 
   async resetPassword(emailInput: string, code: string, newPassword: string): Promise<void> {

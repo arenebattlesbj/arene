@@ -2,12 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/neon_button.dart';
+import '../data/post_repository.dart';
 import '../domain/post.dart';
 import 'post_providers.dart';
 
@@ -19,91 +23,212 @@ class StoriesStrip extends ConsumerStatefulWidget {
 }
 
 class _StoriesStripState extends ConsumerState<StoriesStrip> {
+  var _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStories();
+  }
+
+  Future<void> _loadStories() async {
+    try {
+      await ref.read(postRepositoryProvider).loadStories();
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      }
+    } on PostRepositoryException catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = error.message;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final stories = ref.watch(postRepositoryProvider).stories;
+    final stories = ref
+        .watch(postRepositoryProvider)
+        .stories
+        .where((story) => !story.isMine)
+        .toList(growable: false);
+    if (_loading) {
+      return const SizedBox(
+        height: 110,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return _UnavailablePostMedia(message: 'Stories indisponibles : $_error');
+    }
     return SizedBox(
       height: 110,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space8),
         scrollDirection: Axis.horizontal,
-        itemCount: stories.length,
+        itemCount: stories.length + 1,
         separatorBuilder: (_, _) => const SizedBox(width: AreneTokens.space8),
         itemBuilder: (context, index) {
-          final story = stories[index];
+          if (index == 0) {
+            return _StoryTile(
+              id: 'my-story',
+              name: 'Mon story',
+              initial: '+',
+              isMine: true,
+              isViewed: true,
+              onTap: _createStory,
+            );
+          }
+          final story = stories[index - 1];
           return SizedBox(
-            width: 68,
-            child: InkWell(
-              key: ValueKey('story-${story.id}'),
-              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+            child: _StoryTile(
+              id: story.id,
+              name: story.creatorName,
+              initial: story.initial,
+              isMine: false,
+              isViewed: story.isViewed,
+              media: story.mediaAssets.isEmpty ? null : story.mediaAssets.first,
               onTap: () async {
-                if (story.isMine) {
-                  await context.push('/publier');
-                } else {
-                  await context.push('/stories/${story.id}');
-                }
-                if (mounted) setState(() {});
+                await context.push('/stories/${story.id}');
+                if (mounted) await _loadStories();
               },
-              child: Column(
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: story.isViewed && !story.isMine
-                              ? AreneColors.muted
-                              : AreneColors.action,
-                          boxShadow: story.isViewed
-                              ? null
-                              : [
-                                  BoxShadow(
-                                    color: AreneColors.action.withValues(
-                                      alpha: .35,
-                                    ),
-                                    blurRadius: AreneTokens.space8,
-                                  ),
-                                ],
-                        ),
-                        child: CircleAvatar(
-                          radius: 27,
-                          backgroundColor: AreneColors.raised,
-                          child: Text(
-                            story.initial,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(color: AreneColors.ivory),
-                          ),
-                        ),
-                      ),
-                      if (story.isMine)
-                        const Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: CircleAvatar(
-                            radius: 10,
-                            backgroundColor: AreneColors.action,
-                            child: Icon(Icons.add, size: 15),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AreneTokens.space4),
-                  Text(
-                    story.creatorName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                ],
-              ),
             ),
           );
         },
       ),
     );
   }
+
+  Future<void> _createStory() async {
+    try {
+      final file = await ImagePicker().pickMedia();
+      if (file == null || !mounted) return;
+      final repository = ref.read(postRepositoryProvider);
+      final uploaded = await repository.uploadMedia(file);
+      if (!mounted) return;
+      if (uploaded.status != 'ready') {
+        _showMessage(
+          context,
+          'Média envoyé au traitement (${uploaded.status}). La story n’a pas encore été publiée.',
+        );
+        return;
+      }
+      final story = await repository.createStory(
+        mediaIds: [uploaded.id],
+        visibility: PostVisibility.everyone,
+      );
+      if (!mounted) return;
+      _showMessage(
+        context,
+        story.status == 'published'
+            ? 'Story publiée.'
+            : 'Story envoyée à la modération.',
+      );
+      await _loadStories();
+    } on PostRepositoryException catch (error) {
+      if (mounted) _showMessage(context, error.message);
+    } on PlatformException catch (error) {
+      if (mounted) {
+        _showMessage(
+          context,
+          error.message ?? 'Impossible d’ouvrir les médias.',
+        );
+      }
+    }
+  }
+}
+
+class _StoryTile extends StatelessWidget {
+  const _StoryTile({
+    required this.id,
+    required this.name,
+    required this.initial,
+    required this.isMine,
+    required this.isViewed,
+    required this.onTap,
+    this.media,
+  });
+
+  final String id;
+  final String name;
+  final String initial;
+  final bool isMine;
+  final bool isViewed;
+  final VoidCallback onTap;
+  final PostMedia? media;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 68,
+    child: InkWell(
+      key: ValueKey('story-$id'),
+      borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+      onTap: onTap,
+      child: Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isViewed && !isMine
+                      ? AreneColors.muted
+                      : AreneColors.action,
+                  boxShadow: isViewed
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: AreneColors.action.withValues(alpha: .35),
+                            blurRadius: AreneTokens.space8,
+                          ),
+                        ],
+                ),
+                child: CircleAvatar(
+                  radius: 27,
+                  backgroundColor: AreneColors.raised,
+                  backgroundImage: media?.imageUrl == null
+                      ? null
+                      : NetworkImage(media!.imageUrl!),
+                  child: media?.imageUrl == null
+                      ? Text(
+                          initial,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: AreneColors.ivory),
+                        )
+                      : null,
+                ),
+              ),
+              if (isMine)
+                const Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: CircleAvatar(
+                    radius: 10,
+                    backgroundColor: AreneColors.action,
+                    child: Icon(Icons.add, size: 15),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AreneTokens.space4),
+          Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class PublicationCard extends ConsumerStatefulWidget {
@@ -117,6 +242,7 @@ class PublicationCard extends ConsumerStatefulWidget {
 
 class _PublicationCardState extends ConsumerState<PublicationCard> {
   late Post _post;
+  var _busy = false;
 
   @override
   void initState() {
@@ -128,6 +254,19 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
   void _refresh() {
     final post = ref.read(postRepositoryProvider).findPost(_post.id);
     if (post != null && mounted) setState(() => _post = post);
+  }
+
+  Future<void> _perform(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      _refresh();
+    } on PostRepositoryException catch (error) {
+      if (mounted) _showMessage(context, error.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _openCreator() {
@@ -193,16 +332,18 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                   ),
                 ),
                 if (!_post.isFollowing)
-                  TextButton(
-                    onPressed: () {
-                      repository.toggleFollow(_post.id);
-                      _refresh();
-                    },
-                    child: const Text('Suivre'),
+                  const Text(
+                    'Suivi indisponible',
+                    style: TextStyle(color: AreneColors.muted),
                   ),
                 PopupMenuButton<String>(
                   tooltip: 'Plus d’actions',
-                  onSelected: (action) => _postAction(context, action),
+                  onSelected: (action) => _postAction(
+                    context,
+                    action,
+                    targetId: _post.id,
+                    ref: ref,
+                  ),
                   itemBuilder: (context) => [
                     if (_post.isCreator)
                       const PopupMenuItem(
@@ -231,7 +372,11 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
           const SizedBox(height: AreneTokens.space8),
           InkWell(
             onTap: () => context.push('/publication/${_post.id}', extra: _post),
-            child: _PostMedia(initial: _post.initial, height: 236),
+            child: _PostMedia(
+              initial: _post.initial,
+              height: 236,
+              asset: _post.mediaAssets.isEmpty ? null : _post.mediaAssets.first,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(AreneTokens.space8),
@@ -246,10 +391,11 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                     color: _post.isLiked
                         ? AreneColors.error
                         : AreneColors.muted,
-                    onPressed: () {
-                      repository.toggleLike(_post.id);
-                      _refresh();
-                    },
+                    onPressed: _busy
+                        ? null
+                        : () => _perform(() async {
+                            await repository.toggleLike(_post.id);
+                          }),
                   ),
                 ),
                 Expanded(
@@ -280,8 +426,10 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
               ),
               child: OutlineNeonButton(
                 label: 'Rejoindre sa tribu',
-                onPressed: () =>
-                    _showMessage(context, 'Tu as rejoint ${_post.tribeName}.'),
+                onPressed: () => _showMessage(
+                  context,
+                  'Rejoindre une tribu n’est pas encore disponible.',
+                ),
               ),
             ),
         ],
@@ -305,13 +453,21 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   final _commentFocusNode = FocusNode();
   late Post? _post = widget.initialPost;
   var _mediaIndex = 0;
+  var _loading = true;
+  var _commentsLoading = true;
+  var _busy = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     if (_post case final post?) {
       ref.read(postRepositoryProvider).ensurePost(post);
+      _loading = false;
+    } else {
+      _loadPost();
     }
+    _loadComments();
   }
 
   @override
@@ -327,6 +483,51 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     });
   }
 
+  Future<void> _loadPost() async {
+    try {
+      final post = await ref
+          .read(postRepositoryProvider)
+          .loadPost(widget.postId);
+      if (mounted) {
+        setState(() {
+          _post = post;
+          _loading = false;
+          _error = null;
+        });
+      }
+    } on PostRepositoryException catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = error.message;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadComments() async {
+    try {
+      await ref.read(postRepositoryProvider).loadComments(widget.postId);
+    } on PostRepositoryException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _commentsLoading = false);
+    }
+  }
+
+  Future<void> _perform(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+      _refresh();
+    } on PostRepositoryException catch (error) {
+      if (mounted) _showMessage(context, error.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final post =
@@ -334,7 +535,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     if (post == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Publication')),
-        body: const Center(child: Text('Cette publication est introuvable.')),
+        body: Center(
+          child: _loading
+              ? const CircularProgressIndicator()
+              : Text(_error ?? 'Cette publication est introuvable.'),
+        ),
       );
     }
     final repository = ref.read(postRepositoryProvider);
@@ -355,19 +560,24 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                if (post.media.isNotEmpty)
+                if (post.mediaCount > 0)
                   Stack(
                     children: [
                       SizedBox(
                         height: 330,
                         child: PageView.builder(
-                          itemCount: post.media.length,
+                          itemCount: post.mediaCount,
                           onPageChanged: (index) =>
                               setState(() => _mediaIndex = index),
                           itemBuilder: (context, index) => _PostMedia(
-                            initial: post.media[index],
+                            initial: post.media.isEmpty
+                                ? post.initial
+                                : post.media[index],
                             height: 330,
                             squareCorners: true,
+                            asset: post.mediaAssets.isEmpty
+                                ? null
+                                : post.mediaAssets[index],
                           ),
                         ),
                       ),
@@ -375,7 +585,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         right: AreneTokens.space12,
                         top: AreneTokens.space12,
                         child: _Pill(
-                          label: '${_mediaIndex + 1}/${post.media.length}',
+                          label: '${_mediaIndex + 1}/${post.mediaCount}',
                         ),
                       ),
                     ],
@@ -396,10 +606,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           color: post.isLiked
                               ? AreneColors.error
                               : AreneColors.muted,
-                          onPressed: () {
-                            repository.toggleLike(post.id);
-                            _refresh();
-                          },
+                          onPressed: _busy
+                              ? null
+                              : () => _perform(() async {
+                                  await repository.toggleLike(post.id);
+                                }),
                         ),
                       ),
                       Expanded(
@@ -420,10 +631,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         tooltip: post.isSaved
                             ? 'Retirer des enregistrements'
                             : 'Enregistrer',
-                        onPressed: () {
-                          repository.toggleSaved(post.id);
-                          _refresh();
-                        },
+                        onPressed: _busy
+                            ? null
+                            : () => _perform(() async {
+                                await repository.toggleSaved(post.id);
+                              }),
                         icon: Icon(
                           post.isSaved ? Icons.bookmark : Icons.bookmark_border,
                           color: post.isSaved
@@ -475,11 +687,22 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: AreneTokens.space8),
-                      for (final comment in comments)
-                        _CommentTile(
-                          key: ValueKey(comment.id),
-                          comment: comment,
+                      if (_error != null)
+                        Text(
+                          _error!,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AreneColors.error),
                         ),
+                      if (_commentsLoading)
+                        const Center(child: CircularProgressIndicator())
+                      else if (comments.isEmpty)
+                        const Text('Aucun commentaire publié pour le moment.')
+                      else
+                        for (final comment in comments)
+                          _CommentTile(
+                            key: ValueKey(comment.id),
+                            comment: comment,
+                          ),
                     ],
                   ),
                 ),
@@ -497,6 +720,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       key: const ValueKey('post-comment-input'),
                       controller: _commentController,
                       focusNode: _commentFocusNode,
+                      enabled: !_busy,
                       decoration: const InputDecoration(
                         hintText: 'Écrire un commentaire…',
                       ),
@@ -505,7 +729,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                   ),
                   IconButton.filled(
                     tooltip: 'Envoyer le commentaire',
-                    onPressed: () => _addComment(post),
+                    onPressed: _busy ? null : () => _addComment(post),
                     style: IconButton.styleFrom(
                       backgroundColor: AreneColors.action,
                     ),
@@ -520,12 +744,14 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     );
   }
 
-  void _addComment(Post post) {
+  Future<void> _addComment(Post post) async {
     final text = _commentController.text;
     if (text.trim().isEmpty) return;
-    ref.read(postRepositoryProvider).addComment(post.id, text);
-    _commentController.clear();
-    _refresh();
+    await _perform(() async {
+      await ref.read(postRepositoryProvider).addComment(post.id, text);
+      _commentController.clear();
+      await ref.read(postRepositoryProvider).loadComments(post.id);
+    });
   }
 
   void _focusComment(BuildContext context) {
@@ -548,25 +774,19 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
     vsync: this,
     duration: const Duration(seconds: 5),
   )..addStatusListener(_onProgressStatus);
-  late List<CreatorStory> _stories;
+  List<CreatorStory> _stories = const [];
   var _storyIndex = 0;
   var _frameIndex = 0;
   var _paused = false;
+  var _loading = true;
+  String? _error;
 
   CreatorStory get _story => _stories[_storyIndex];
 
   @override
   void initState() {
     super.initState();
-    _stories = ref
-        .read(postRepositoryProvider)
-        .stories
-        .where((story) => !story.isMine)
-        .toList(growable: false);
-    _storyIndex = _stories.indexWhere((story) => story.id == widget.storyId);
-    if (_storyIndex < 0) _storyIndex = 0;
-    _markViewed();
-    _progress.forward();
+    _loadStory();
   }
 
   @override
@@ -577,7 +797,23 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
 
   @override
   Widget build(BuildContext context) {
+    if (_loading || _stories.isEmpty) {
+      return Scaffold(
+        backgroundColor: AreneColors.abyss,
+        body: Center(
+          child: _loading
+              ? const CircularProgressIndicator()
+              : Text(
+                  _error ?? 'Cette story est introuvable ou expirée.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+        ),
+      );
+    }
     final frame = _story.frames[_frameIndex];
+    final asset = _story.mediaAssets.isEmpty
+        ? null
+        : _story.mediaAssets[_frameIndex];
     return Scaffold(
       backgroundColor: AreneColors.abyss,
       body: GestureDetector(
@@ -602,7 +838,12 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            _PostMedia(initial: frame, height: double.infinity),
+            _PostMedia(
+              initial: frame,
+              height: double.infinity,
+              asset: asset,
+              squareCorners: true,
+            ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -688,9 +929,12 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
                         ])
                           IconButton(
                             tooltip: label,
-                            onPressed: () => _showMessage(
-                              context,
-                              'Réaction envoyée : $label.',
+                            onPressed: () => _sendReaction(
+                              label == 'J’aime'
+                                  ? '❤️'
+                                  : label == 'Applaudir'
+                                  ? '👏'
+                                  : '🔥',
                             ),
                             icon: Icon(icon, color: color, size: 28),
                           ),
@@ -710,8 +954,59 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
     if (status == AnimationStatus.completed) _nextFrame();
   }
 
-  void _markViewed() {
-    ref.read(postRepositoryProvider).markStoryViewed(_story.id);
+  Future<void> _loadStory() async {
+    try {
+      final repository = ref.read(postRepositoryProvider);
+      await repository.loadStories();
+      var stories = repository.stories
+          .where((story) => !story.isMine)
+          .toList(growable: false);
+      if (!stories.any((story) => story.id == widget.storyId)) {
+        await repository.loadStory(widget.storyId);
+        stories = repository.stories
+            .where((story) => !story.isMine)
+            .toList(growable: false);
+      }
+      final index = stories.indexWhere((story) => story.id == widget.storyId);
+      if (index < 0) {
+        throw const PostRepositoryException(
+          'Cette story est introuvable ou expirée.',
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _stories = stories;
+          _storyIndex = index;
+          _loading = false;
+        });
+      }
+      await _markViewed();
+      if (mounted) _progress.forward();
+    } on PostRepositoryException catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = error.message;
+        });
+      }
+    }
+  }
+
+  Future<void> _markViewed() async {
+    try {
+      await ref.read(postRepositoryProvider).markStoryViewed(_story.id);
+    } on PostRepositoryException catch (error) {
+      if (mounted) _showMessage(context, error.message);
+    }
+  }
+
+  Future<void> _sendReaction(String reaction) async {
+    try {
+      await ref.read(postRepositoryProvider).reactToStory(_story.id, reaction);
+      if (mounted) _showMessage(context, 'Réaction enregistrée.');
+    } on PostRepositoryException catch (error) {
+      if (mounted) _showMessage(context, error.message);
+    }
   }
 
   void _nextFrame() {
@@ -754,18 +1049,61 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
   }
 }
 
-class SavedPostsPage extends ConsumerWidget {
+class SavedPostsPage extends ConsumerStatefulWidget {
   const SavedPostsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SavedPostsPage> createState() => _SavedPostsPageState();
+}
+
+class _SavedPostsPageState extends ConsumerState<SavedPostsPage> {
+  var _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      await ref.read(postRepositoryProvider).loadSavedPosts();
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = null;
+        });
+      }
+    } on PostRepositoryException catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = error.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final posts = ref.watch(postRepositoryProvider).savedPosts;
     return Scaffold(
       appBar: AppBar(title: const Text('Mes enregistrements')),
-      body: posts.isEmpty
-          ? const Center(
-              child: Text('Tes publications enregistrées apparaîtront ici.'),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!),
+                  TextButton(onPressed: _load, child: const Text('Réessayer')),
+                ],
+              ),
             )
+          : posts.isEmpty
+          ? const Center(child: Text('Aucune publication enregistrée.'))
           : ListView.separated(
               padding: const EdgeInsets.all(AreneTokens.space12),
               itemCount: posts.length,
@@ -787,10 +1125,14 @@ class PostComposerPage extends ConsumerStatefulWidget {
 
 class _PostComposerPageState extends ConsumerState<PostComposerPage> {
   final _description = TextEditingController();
+  final _picker = ImagePicker();
+  final _selectedFiles = <XFile>[];
+  final _uploadedIds = <String>[];
   var _kind = PostMediaKind.photo;
   var _visibility = PostVisibility.everyone;
-  var _hasMedia = true;
   var _multiple = false;
+  var _publishing = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -800,7 +1142,8 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final canPublish = _description.text.trim().isNotEmpty || _hasMedia;
+    final hasMedia = _selectedFiles.isNotEmpty;
+    final canPublish = _description.text.trim().isNotEmpty || hasMedia;
     return Scaffold(
       backgroundColor: AreneColors.night,
       appBar: AppBar(
@@ -883,6 +1226,8 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                         onSelected: (_) => setState(() {
                           _kind = kind;
                           _multiple = false;
+                          _selectedFiles.clear();
+                          _uploadedIds.clear();
                         }),
                       ),
                     ),
@@ -906,7 +1251,8 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                       onSelected: (_) => setState(() {
                         _kind = PostMediaKind.photo;
                         _multiple = true;
-                        _hasMedia = true;
+                        _selectedFiles.clear();
+                        _uploadedIds.clear();
                       }),
                     ),
                   ),
@@ -929,43 +1275,48 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                       hintText: 'Qu’est-ce que tu veux partager ?',
                     ),
                   ),
-                  if (_hasMedia)
+                  if (hasMedia)
                     Padding(
                       padding: const EdgeInsets.only(
                         top: AreneTokens.space8,
                         bottom: AreneTokens.space8,
                       ),
-                      child: _PostMedia(
-                        initial: _kind == PostMediaKind.video ? '▶' : 'M',
-                        height: 156,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AreneTokens.space12),
+                        decoration: BoxDecoration(
+                          color: AreneColors.surface,
+                          borderRadius: BorderRadius.circular(
+                            AreneTokens.radiusSmall,
+                          ),
+                          border: Border.all(color: AreneColors.line),
+                        ),
+                        child: Text(
+                          '${_selectedFiles.length} média${_selectedFiles.length > 1 ? 's' : ''} sélectionné${_selectedFiles.length > 1 ? 's' : ''}',
+                        ),
                       ),
                     ),
                   OutlinedButton.icon(
-                    onPressed: () => setState(() => _hasMedia = !_hasMedia),
+                    onPressed: _publishing ? null : _pickMedia,
                     icon: const Icon(Icons.add_photo_alternate_outlined),
                     label: Text(
-                      _hasMedia ? 'Changer le média' : 'Choisir un média',
+                      hasMedia ? 'Changer le média' : 'Choisir un média',
                     ),
                   ),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => _showMessage(
-                        context,
-                        'La position sera ajoutée à cette publication.',
-                      ),
-                      icon: const Icon(Icons.location_on_outlined),
-                      label: const Text('Ajouter une position'),
+                    child: const Text(
+                      'L’ajout de position n’est pas encore disponible.',
+                      style: TextStyle(color: AreneColors.muted),
                     ),
                   ),
-                  Wrap(
-                    spacing: AreneTokens.space8,
-                    children: [
-                      for (final tag in const ['#mode', '#talent', '#duel'])
-                        Chip(label: Text(tag)),
-                    ],
-                  ),
                   const SizedBox(height: AreneTokens.space12),
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: AreneColors.error),
+                    ),
                   Text(
                     'Qui peut voir cette publication ?',
                     style: Theme.of(context).textTheme.labelLarge,
@@ -981,10 +1332,6 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                         value: PostVisibility.followers,
                         child: Text('Mes abonnés'),
                       ),
-                      DropdownMenuItem(
-                        value: PostVisibility.tribe,
-                        child: Text('Ma tribu'),
-                      ),
                     ],
                     onChanged: (value) {
                       if (value != null) setState(() => _visibility = value);
@@ -996,8 +1343,8 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
             Padding(
               padding: const EdgeInsets.all(AreneTokens.space16),
               child: NeonButton(
-                label: 'Publier',
-                onPressed: canPublish ? _publish : null,
+                label: _publishing ? 'Envoi en cours…' : 'Publier',
+                onPressed: canPublish && !_publishing ? _publish : null,
               ),
             ),
           ],
@@ -1006,34 +1353,91 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
     );
   }
 
-  void _publish() {
-    if (_description.text.trim().isEmpty && !_hasMedia) return;
-    ref
-        .read(postRepositoryProvider)
-        .publish(
-          description: _description.text,
-          kind: _kind,
-          visibility: _visibility,
-          hasMedia: _hasMedia,
+  Future<void> _pickMedia() async {
+    try {
+      final selected = _multiple
+          ? await _picker.pickMultiImage(limit: 10)
+          : <XFile?>[
+              if (_kind == PostMediaKind.photo)
+                await _picker.pickImage(source: ImageSource.gallery)
+              else
+                await _picker.pickVideo(source: ImageSource.gallery),
+            ].whereType<XFile>().toList(growable: false);
+      if (selected.isEmpty || !mounted) return;
+      setState(() {
+        _selectedFiles
+          ..clear()
+          ..addAll(selected.take(10));
+        _uploadedIds.clear();
+        _error = null;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error.message ?? 'Impossible d’ouvrir les médias.',
         );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Envoyée en vérification : elle sera en ligne dans quelques minutes',
-        ),
-      ),
-    );
-    context.pop();
+      }
+    }
+  }
+
+  Future<void> _publish() async {
+    if (_description.text.trim().isEmpty && _selectedFiles.isEmpty) return;
+    setState(() {
+      _publishing = true;
+      _error = null;
+    });
+    try {
+      final repository = ref.read(postRepositoryProvider);
+      while (_uploadedIds.length < _selectedFiles.length) {
+        final uploaded = await repository.uploadMedia(
+          _selectedFiles[_uploadedIds.length],
+        );
+        _uploadedIds.add(uploaded.id);
+        if (uploaded.status != 'ready') {
+          throw PostRepositoryException(
+            'Média transmis au traitement (${uploaded.status}). La publication n’a pas été envoyée. Réessaie pour vérifier son état.',
+          );
+        }
+      }
+      for (final mediaId in _uploadedIds) {
+        final uploaded = await repository.refreshMedia(mediaId);
+        if (uploaded.status != 'ready') {
+          final reason = uploaded.rejectionReason;
+          throw PostRepositoryException(
+            uploaded.status == 'rejected'
+                ? 'Média refusé${reason == null ? '.' : ' : $reason'}'
+                : 'Média en cours de traitement (${uploaded.status}). La publication n’a pas été envoyée.',
+          );
+        }
+      }
+      final post = await repository.publish(
+        description: _description.text,
+        visibility: _visibility,
+        mediaIds: List.unmodifiable(_uploadedIds),
+      );
+      if (!mounted) return;
+      _showMessage(
+        context,
+        post.status == 'published'
+            ? 'Publication publiée.'
+            : 'Publication reçue et en attente de modération.',
+      );
+      context.pop();
+    } on PostRepositoryException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _publishing = false);
+    }
   }
 }
 
-class _CommentTile extends StatelessWidget {
+class _CommentTile extends ConsumerWidget {
   const _CommentTile({super.key, required this.comment});
 
   final PostComment comment;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
     padding: const EdgeInsets.only(bottom: AreneTokens.space12),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1059,11 +1463,12 @@ class _CommentTile extends StatelessWidget {
                   const Spacer(),
                   PopupMenuButton<String>(
                     tooltip: 'Actions sur le commentaire',
-                    onSelected: (value) {
-                      if (value == 'report') {
-                        _showMessage(context, 'Commentaire signalé.');
-                      }
-                    },
+                    onSelected: (value) => _reportContent(
+                      context,
+                      ref,
+                      targetType: 'comment',
+                      targetId: comment.id,
+                    ),
                     itemBuilder: (context) => const [
                       PopupMenuItem(value: 'report', child: Text('Signaler')),
                     ],
@@ -1102,37 +1507,189 @@ class _PostMedia extends StatelessWidget {
     required this.initial,
     required this.height,
     this.squareCorners = false,
+    this.asset,
   });
 
   final String initial;
   final double height;
   final bool squareCorners;
+  final PostMedia? asset;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    width: double.infinity,
-    decoration: BoxDecoration(
-      borderRadius: squareCorners
-          ? BorderRadius.zero
-          : BorderRadius.circular(AreneTokens.radiusSmall),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: initial == 'N'
-            ? const [AreneColors.campB, AreneColors.abyss]
-            : const [AreneColors.campA, AreneColors.abyss],
+  Widget build(BuildContext context) {
+    final borderRadius = squareCorners
+        ? BorderRadius.zero
+        : BorderRadius.circular(AreneTokens.radiusSmall);
+    if (asset?.kind == PostMediaKind.photo && asset?.imageUrl != null) {
+      return ClipRRect(
+        borderRadius: borderRadius,
+        child: Image.network(
+          asset!.imageUrl!,
+          height: height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _UnavailablePostMedia(
+            message: 'Image indisponible.',
+            height: height,
+          ),
+        ),
+      );
+    }
+    if (asset?.kind == PostMediaKind.video && asset?.videoUrl != null) {
+      return _PostNetworkVideo(
+        url: asset!.videoUrl!,
+        height: height,
+        borderRadius: borderRadius,
+      );
+    }
+    return Container(
+      height: height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: initial == 'N'
+              ? const [AreneColors.campB, AreneColors.abyss]
+              : const [AreneColors.campA, AreneColors.abyss],
+        ),
       ),
-    ),
-    alignment: Alignment.center,
-    child: Text(
-      initial,
-      style: Theme.of(context).textTheme.displayLarge?.copyWith(
-        color: AreneColors.ivory,
-        shadows: const [Shadow(color: AreneColors.abyss, blurRadius: 16)],
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: Theme.of(context).textTheme.displayLarge?.copyWith(
+          color: AreneColors.ivory,
+          shadows: const [Shadow(color: AreneColors.abyss, blurRadius: 16)],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _PostNetworkVideo extends StatefulWidget {
+  const _PostNetworkVideo({
+    required this.url,
+    required this.height,
+    required this.borderRadius,
+  });
+
+  final String url;
+  final double height;
+  final BorderRadius borderRadius;
+
+  @override
+  State<_PostNetworkVideo> createState() => _PostNetworkVideoState();
+}
+
+class _PostNetworkVideoState extends State<_PostNetworkVideo> {
+  VideoPlayerController? _controller;
+  var _loading = false;
+  String? _error;
+
+  @override
+  void didUpdateWidget(covariant _PostNetworkVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _disposeController();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeController();
+    super.dispose();
+  }
+
+  Future<void> _togglePlayback() async {
+    final controller = _controller;
+    if (controller != null && controller.value.isInitialized) {
+      if (controller.value.isPlaying) {
+        await controller.pause();
+      } else {
+        await controller.play();
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+    final uri = Uri.tryParse(widget.url);
+    if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) {
+      setState(() => _error = 'Vidéo indisponible : adresse non sécurisée.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final next = VideoPlayerController.networkUrl(uri);
+    _controller = next;
+    try {
+      await next.initialize();
+      await next.play();
+      if (mounted) setState(() => _loading = false);
+    } on PlatformException {
+      await next.dispose();
+      if (identical(_controller, next)) _controller = null;
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Impossible de lire cette vidéo.';
+        });
+      }
+    }
+  }
+
+  void _disposeController() {
+    final controller = _controller;
+    _controller = null;
+    if (controller != null) unawaited(controller.dispose());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return ClipRRect(
+      borderRadius: widget.borderRadius,
+      child: SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            if (controller?.value.isInitialized == true)
+              SizedBox.expand(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(
+                    width: controller!.value.size.width,
+                    height: controller.value.size.height,
+                    child: VideoPlayer(controller),
+                  ),
+                ),
+              )
+            else
+              const ColoredBox(color: AreneColors.abyss),
+            if (_error != null)
+              _UnavailablePostMedia(message: _error!, height: widget.height)
+            else if (_loading)
+              const CircularProgressIndicator()
+            else
+              IconButton.filled(
+                tooltip: controller?.value.isPlaying == true
+                    ? 'Mettre en pause'
+                    : 'Lire la vidéo',
+                onPressed: _togglePlayback,
+                icon: Icon(
+                  controller?.value.isPlaying == true
+                      ? Icons.pause
+                      : Icons.play_arrow,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _PostAvatar extends StatelessWidget {
@@ -1149,6 +1706,28 @@ class _PostAvatar extends StatelessWidget {
   );
 }
 
+class _UnavailablePostMedia extends StatelessWidget {
+  const _UnavailablePostMedia({required this.message, this.height = 156});
+
+  final String message;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    width: double.infinity,
+    alignment: Alignment.center,
+    padding: const EdgeInsets.all(AreneTokens.space12),
+    color: AreneColors.raised,
+    child: Text(
+      message,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.labelMedium
+          ?.copyWith(color: AreneColors.muted),
+    ),
+  );
+}
+
 class _PostAction extends StatelessWidget {
   const _PostAction({
     required this.icon,
@@ -1159,7 +1738,7 @@ class _PostAction extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final Color color;
 
   @override
@@ -1201,9 +1780,61 @@ class _Pill extends StatelessWidget {
   );
 }
 
-void _postAction(BuildContext context, String action) {
+Future<void> _postAction(
+  BuildContext context,
+  String action, {
+  required String targetId,
+  required WidgetRef ref,
+}) async {
   if (action == 'challenge') context.go('/duels');
-  if (action == 'report') _showMessage(context, 'Publication signalée.');
+  if (action == 'report') {
+    await _reportContent(context, ref, targetType: 'post', targetId: targetId);
+  }
+}
+
+Future<void> _reportContent(
+  BuildContext context,
+  WidgetRef ref, {
+  required String targetType,
+  required String targetId,
+}) async {
+  final category = await showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Motif du signalement'),
+      children: [
+        for (final (value, label) in const [
+          ('harassment', 'Harcèlement'),
+          ('hate_discrimination', 'Haine ou discrimination'),
+          ('violence_danger', 'Violence ou danger'),
+          ('sexual_content', 'Contenu sexuel'),
+          ('spam_scam', 'Spam ou fraude'),
+          ('impersonation', 'Usurpation'),
+          ('intellectual_property', 'Droits d’auteur'),
+          ('other', 'Autre'),
+        ])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, value),
+            child: Text(label),
+          ),
+      ],
+    ),
+  );
+  if (category == null || !context.mounted) return;
+  try {
+    await ref
+        .read(postRepositoryProvider)
+        .reportContent(
+          targetType: targetType,
+          targetId: targetId,
+          category: category,
+        );
+    if (context.mounted) {
+      _showMessage(context, 'Signalement envoyé à la modération.');
+    }
+  } on PostRepositoryException catch (error) {
+    if (context.mounted) _showMessage(context, error.message);
+  }
 }
 
 Future<void> _showShare(BuildContext context) => showModalBottomSheet<void>(
@@ -1228,7 +1859,10 @@ Future<void> _showShare(BuildContext context) => showModalBottomSheet<void>(
           title: const Text('Copier le lien'),
           onTap: () {
             Navigator.pop(context);
-            _showMessage(context, 'Lien copié.');
+            _showMessage(
+              context,
+              'Partage indisponible : aucun lien n’a été copié.',
+            );
           },
         ),
       ],

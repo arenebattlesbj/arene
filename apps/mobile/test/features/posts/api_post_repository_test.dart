@@ -1,0 +1,282 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:arene_mobile/core/network/arene_network_client.dart';
+import 'package:arene_mobile/core/network/token_store.dart';
+import 'package:arene_mobile/features/posts/data/api_post_repository.dart';
+import 'package:arene_mobile/features/posts/data/post_repository.dart';
+import 'package:arene_mobile/features/posts/domain/post.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _MemoryTokenStore implements TokenStore {
+  @override
+  Future<String?> readAccessToken() async => null;
+
+  @override
+  Future<String?> readRefreshToken() async => null;
+
+  @override
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {}
+
+  @override
+  Future<void> clear() async {}
+}
+
+class _TestAdapter implements HttpClientAdapter {
+  _TestAdapter(this.respond);
+
+  final Future<ResponseBody> Function(RequestOptions options) respond;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => respond(options);
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody _jsonResponse(int status, Object body) => ResponseBody.fromString(
+  jsonEncode(body),
+  status,
+  headers: {
+    Headers.contentTypeHeader: [Headers.jsonContentType],
+  },
+);
+
+AreneNetworkClient _client(HttpClientAdapter adapter) {
+  final dio = Dio(BaseOptions(baseUrl: 'https://api.arene.test'))
+    ..httpClientAdapter = adapter;
+  final refreshDio = Dio(BaseOptions(baseUrl: 'https://api.arene.test'));
+  return AreneNetworkClient(
+    baseUrl: 'https://api.arene.test',
+    tokenStore: _MemoryTokenStore(),
+    deviceKey: 'device-key-test',
+    dio: dio,
+    refreshDio: refreshDio,
+  );
+}
+
+Map<String, Object?> _postJson({bool liked = false, bool saved = false, bool isMine = false}) => {
+  'id': 'post-1',
+  'ownerId': 'creator-1',
+  'ownerName': 'Nova',
+  'ownerAvatarUrl': null,
+  'isMine': isMine,
+  'body': 'Une publication',
+  'status': 'published',
+  'visibility': 'public',
+  'media': [
+    {
+      'mediaId': 'media-1',
+      'mediaType': 'image',
+      'variants': {'image': 'https://media.arene.test/photo'},
+    },
+  ],
+  'likeCount': 3,
+  'commentCount': 1,
+  'liked': liked,
+  'saved': saved,
+  'createdAt': '2026-10-30T10:00:00.000Z',
+};
+
+Map<String, Object?> _storyJson({bool isMine = false}) => {
+  'id': 'story-1',
+  'ownerId': 'creator-1',
+  'ownerName': 'Nova',
+  'ownerAvatarUrl': null,
+  'isMine': isMine,
+  'status': 'published',
+  'visibility': 'public',
+  'media': [
+    {
+      'mediaId': 'story-media-1',
+      'mediaType': 'image',
+      'variants': {'image': 'https://media.arene.test/story'},
+    },
+  ],
+  'viewed': false,
+  'createdAt': '2026-10-30T10:00:00.000Z',
+  'expiresAt': '2026-10-31T10:00:00.000Z',
+};
+
+void main() {
+  test('charge les publications et leurs médias depuis le serveur', () async {
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter(
+            (_) async => _jsonResponse(200, {
+              'items': [_postJson()],
+              'nextCursor': null,
+            }),
+          ),
+        ),
+      ),
+    );
+
+    await repository.loadPosts();
+
+    expect(repository.posts, hasLength(1));
+    expect(repository.posts.single.description, 'Une publication');
+    expect(
+      repository.posts.single.mediaAssets.single.imageUrl,
+      'https://media.arene.test/photo',
+    );
+  });
+
+  test('confirme le J’aime uniquement après la réponse serveur', () async {
+    final requests = <RequestOptions>[];
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter((request) async {
+            requests.add(request);
+            return _jsonResponse(
+              200,
+              request.path == '/posts'
+                  ? {
+                      'items': [_postJson()],
+                      'nextCursor': null,
+                    }
+                  : {'postId': 'post-1', 'liked': true, 'likeCount': 4},
+            );
+          }),
+        ),
+      ),
+    );
+    await repository.loadPosts();
+
+    expect(await repository.toggleLike('post-1'), isTrue);
+
+    expect(requests.map((request) => request.path), [
+      '/posts',
+      '/posts/post-1/like',
+    ]);
+    expect(repository.findPost('post-1')?.likeCount, 4);
+    expect(repository.findPost('post-1')?.isLiked, isTrue);
+  });
+
+  test('affiche le profil public et l’état isMine sur les publications', () async {
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter(
+            (_) async => _jsonResponse(200, {'items': [_postJson(isMine: true)]}),
+          ),
+        ),
+      ),
+    );
+
+    await repository.loadPosts();
+
+    expect(repository.posts.single.creatorName, 'Nova');
+    expect(repository.posts.single.isCreator, isTrue);
+  });
+
+  test('charge les stories avec le nom public et le bon drapeau propriétaire', () async {
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter(
+            (_) async => _jsonResponse(200, {'items': [_storyJson(isMine: true)]}),
+          ),
+        ),
+      ),
+    );
+
+    await repository.loadStories();
+
+    expect(repository.stories.single.creatorName, 'Nova');
+    expect(repository.stories.single.isMine, isTrue);
+  });
+
+  test('préserve une liste vide renvoyée par le serveur', () async {
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(_TestAdapter((_) async => _jsonResponse(200, {'items': []}))),
+      ),
+    );
+
+    await repository.loadPosts();
+
+    expect(repository.posts, isEmpty);
+  });
+
+  test(
+    'signale une erreur réseau au lieu de renvoyer un faux succès',
+    () async {
+      final repository = ApiPostRepository(
+        Future.value(
+          _client(
+            _TestAdapter(
+              (_) async => _jsonResponse(503, {'message': 'En panne'}),
+            ),
+          ),
+        ),
+      );
+
+      await expectLater(
+        repository.loadPosts(),
+        throwsA(isA<PostRepositoryException>()),
+      );
+    },
+  );
+
+  test('refuse une publication vide sans appeler le serveur', () async {
+    var requests = 0;
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter((_) async {
+            requests++;
+            return _jsonResponse(200, {});
+          }),
+        ),
+      ),
+    );
+
+    await expectLater(
+      repository.publish(
+        description: ' ',
+        visibility: PostVisibility.everyone,
+        mediaIds: const [],
+      ),
+      throwsA(isA<PostRepositoryException>()),
+    );
+    expect(requests, 0);
+  });
+
+  test('envoie un signalement vers la modération', () async {
+    RequestOptions? request;
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter((options) async {
+            request = options;
+            return _jsonResponse(201, {'accepted': true});
+          }),
+        ),
+      ),
+    );
+
+    await repository.reportContent(
+      targetType: 'post',
+      targetId: 'post-1',
+      category: 'other',
+    );
+
+    expect(request?.path, '/moderation/reports');
+    expect(request?.data, {
+      'targetType': 'post',
+      'targetId': 'post-1',
+      'category': 'other',
+    });
+  });
+}

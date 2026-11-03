@@ -10,6 +10,9 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **id** | **String** |  | 
 **ownerId** | **String** |  | 
+**ownerName** | **String** |  | 
+**ownerAvatarUrl** | **String** |  | 
+**isMine** | **bool** |  | 
 **body** | **String** |  | 
 **visibility** | **String** |  | 
 **status** | **String** |  | 

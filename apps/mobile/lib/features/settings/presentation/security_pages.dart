@@ -14,14 +14,12 @@ class AccountSecurityPage extends StatefulWidget {
 }
 
 class _AccountSecurityPageState extends State<AccountSecurityPage> {
-  String _email = 'maya@example.com';
-  String? _phone;
-  late bool _hasPassword;
-  bool _googleLinked = true;
-  bool _facebookLinked = false;
-  bool _twoFactorEnabled = false;
-  bool _alertHandled = false;
-  bool _deletionRequested = false;
+  final String _email = 'maya@example.com';
+  final String? _phone = null;
+  late final bool _hasPassword;
+  final bool _googleLinked = true;
+  final bool _facebookLinked = false;
+  final bool _twoFactorEnabled = false;
   final List<_ConnectedDevice> _devices = [
     _ConnectedDevice(
       name: 'Tecno Spark',
@@ -52,6 +50,12 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
       body: ListView(
         padding: const EdgeInsets.all(AreneTokens.space16),
         children: [
+          const AreneCard(
+            child: Text(
+              'Démo : les informations affichées sont des exemples. Les actions de sécurité ne sont pas reliées au serveur et ne modifient pas ton compte.',
+            ),
+          ),
+          const SizedBox(height: AreneTokens.space20),
           _sectionTitle(context, 'Tes coordonnées'),
           AreneCard(
             child: Column(
@@ -60,7 +64,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
                   icon: Icons.email_outlined,
                   title: 'Mon e-mail',
                   value: _email,
-                  status: 'Vérifié · ✓',
+                  status: 'Exemple non vérifié',
                   action: 'Changer',
                   onPressed: _changeEmail,
                 ),
@@ -104,7 +108,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
             ),
           ),
           const SizedBox(height: AreneTokens.space20),
-          _sectionTitle(context, 'Appareils connectés'),
+          _sectionTitle(context, 'Exemples d’appareils connectés'),
           AreneCard(
             padding: EdgeInsets.zero,
             child: Column(
@@ -150,41 +154,34 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
             child: Material(
               color: AreneColors.surface,
               child: SwitchListTile(
-                title: const Text('Code envoyé par e-mail'),
+                title: const Text('Double vérification (démo)'),
                 subtitle: Text(
                   _twoFactorEnabled
                       ? 'Activée sur les nouveaux appareils'
                       : 'Facultative pour ton compte',
                 ),
                 value: _twoFactorEnabled,
-                onChanged: (value) => setState(() => _twoFactorEnabled = value),
+                onChanged: null,
               ),
             ),
           ),
           const SizedBox(height: AreneTokens.space20),
           _sectionTitle(context, 'Alertes de sécurité'),
-          if (!_alertHandled)
-            AreneCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Nouvelle connexion sur un Samsung Galaxy A14 : est-ce toi ?',
-                  ),
-                  const SizedBox(height: AreneTokens.space8),
-                  TextButton(
-                    onPressed: _reportUnknownDevice,
-                    child: const Text('Ce n’est pas moi'),
-                  ),
-                ],
-              ),
-            )
-          else
-            const AreneCard(
-              child: Text(
-                'Appareil déconnecté. Change ton mot de passe sans attendre.',
-              ),
+          AreneCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Exemple d’alerte : nouvelle connexion sur un Samsung Galaxy A14.',
+                ),
+                const SizedBox(height: AreneTokens.space8),
+                TextButton(
+                  onPressed: _reportUnknownDevice,
+                  child: const Text('Ce n’est pas moi'),
+                ),
+              ],
             ),
+          ),
           const SizedBox(height: AreneTokens.space20),
           _sectionTitle(context, 'Données personnelles'),
           AreneCard(
@@ -192,21 +189,15 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'La suppression désactive ton compte tout de suite. Tu peux revenir dans les 30 jours.',
+                  'La gestion de la suppression du compte n’est pas encore disponible.',
                 ),
                 const SizedBox(height: AreneTokens.space8),
                 TextButton(
-                  onPressed: _deletionRequested
-                      ? _restoreDeletion
-                      : _confirmDeletion,
+                  onPressed: _confirmDeletion,
                   style: TextButton.styleFrom(
                     foregroundColor: AreneColors.error,
                   ),
-                  child: Text(
-                    _deletionRequested
-                        ? 'Restaurer mon compte'
-                        : 'Supprimer mon compte',
-                  ),
+                  child: const Text('Supprimer mon compte'),
                 ),
               ],
             ),
@@ -225,330 +216,34 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
     child: Text(title, style: Theme.of(context).textTheme.titleSmall),
   );
 
-  Future<void> _changeEmail() async {
-    var email = _email;
-    var code = '';
-    var confirmation = '';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Changer d’e-mail'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              initialValue: _email,
-              keyboardType: TextInputType.emailAddress,
-              onChanged: (value) => email = value,
-              decoration: const InputDecoration(labelText: 'Nouvelle adresse'),
-            ),
-            const SizedBox(height: AreneTokens.space8),
-            const Text('Un code sera envoyé à cette adresse.'),
-            TextFormField(
-              keyboardType: TextInputType.number,
-              onChanged: (value) => code = value,
-              decoration: const InputDecoration(labelText: 'Code à 6 chiffres'),
-            ),
-            TextFormField(
-              obscureText: true,
-              onChanged: (value) => confirmation = value,
-              decoration: const InputDecoration(
-                labelText: 'Mot de passe ou code de confirmation',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              context,
-              email.contains('@') &&
-                  RegExp(r'^\d{6}$').hasMatch(code) &&
-                  confirmation.isNotEmpty,
-            ),
-            child: const Text('Confirmer'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      setState(() => _email = email.trim());
-      _showMessage('Nouvelle adresse vérifiée.');
-    }
-  }
+  void _changeEmail() => _showUnavailable('Changement d’e-mail');
 
-  Future<void> _changePhone() async {
-    final phone = await _askForValue(
-      title: _phone == null ? 'Ajouter un téléphone' : 'Changer de téléphone',
-      label: 'Téléphone (facultatif)',
-      initialValue: _phone ?? '',
-      keyboardType: TextInputType.phone,
-      action: 'Enregistrer',
-    );
-    if (phone != null && mounted) {
-      setState(() => _phone = phone.trim().isEmpty ? null : phone.trim());
-    }
-  }
+  void _changePhone() => _showUnavailable('Changement de téléphone');
 
-  Future<void> _changePassword() async {
-    var oldPassword = '';
-    var newPassword = '';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          _hasPassword ? 'Changer de mot de passe' : 'Créer un mot de passe',
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_hasPassword)
-              TextFormField(
-                obscureText: true,
-                onChanged: (value) => oldPassword = value,
-                decoration: const InputDecoration(
-                  labelText: 'Ancien mot de passe',
-                ),
-              ),
-            TextFormField(
-              obscureText: true,
-              onChanged: (value) => newPassword = value,
-              decoration: const InputDecoration(
-                labelText: 'Nouveau mot de passe',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              context,
-              newPassword.length >= 8 &&
-                  (!_hasPassword || oldPassword.isNotEmpty),
-            ),
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      setState(() => _hasPassword = true);
-      _showMessage('Mot de passe mis à jour.');
-    }
-  }
+  void _changePassword() => _showUnavailable('Changement de mot de passe');
 
-  Future<void> _toggleProvider(String provider) async {
-    final linked = provider == 'google' ? _googleLinked : _facebookLinked;
-    final otherLinked = provider == 'google' ? _facebookLinked : _googleLinked;
-    if (linked && !_hasPassword && !otherLinked) {
-      _showMessage('Garde au moins un moyen de te connecter.');
-      return;
-    }
-    if (linked && !await _confirmSecurityAction('Délier $provider')) return;
-    if (!mounted) return;
-    setState(() {
-      if (provider == 'google') {
-        _googleLinked = !_googleLinked;
-      } else {
-        _facebookLinked = !_facebookLinked;
-      }
-    });
-    _showMessage(linked ? '$provider délié.' : '$provider lié.');
-  }
+  void _toggleProvider(String provider) =>
+      _showUnavailable('Liaison du compte $provider');
 
-  Future<bool> _confirmSecurityAction(String action) async {
-    var credential = '';
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text('$action ?'),
-            content: TextFormField(
-              obscureText: true,
-              onChanged: (value) => credential = value,
-              decoration: const InputDecoration(
-                labelText: 'Mot de passe ou code de confirmation',
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Annuler'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, credential.isNotEmpty),
-                child: const Text('Confirmer'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
+  void _disconnectDevice(_ConnectedDevice device) =>
+      _showUnavailable('Déconnexion de ${device.name}');
 
-  Future<void> _disconnectDevice(_ConnectedDevice device) async {
-    final confirmed = await _confirm(
-      'Déconnecter cet appareil ?',
-      '${device.name} devra se reconnecter.',
-    );
-    if (confirmed && mounted) {
-      setState(() => _devices.remove(device));
-    }
-  }
+  void _disconnectOtherDevices() =>
+      _showUnavailable('Déconnexion des autres appareils');
 
-  Future<void> _disconnectOtherDevices() async {
-    final confirmed = await _confirm(
-      'Déconnecter les autres appareils ?',
-      'Leurs sessions seront révoquées.',
-    );
-    if (confirmed && mounted) {
-      setState(() => _devices.removeWhere((device) => !device.current));
-    }
-  }
+  void _reportUnknownDevice() =>
+      _showUnavailable('Traitement de l’alerte de sécurité');
 
-  Future<void> _reportUnknownDevice() async {
-    final confirmed = await _confirm(
-      'Déconnecter cet appareil ?',
-      'Nous le déconnecterons et t’inviterons à changer ton mot de passe.',
-    );
-    if (confirmed && mounted) {
-      setState(() {
-        _alertHandled = true;
-        _devices.removeWhere((device) => device.name == 'Samsung Galaxy A14');
-      });
-    }
-  }
+  void _confirmDeletion() => _showUnavailable('Suppression du compte');
 
-  Future<void> _confirmDeletion() async {
-    var pseudo = '';
-    var confirmation = '';
-    var codeRequested = false;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Supprimer mon compte ?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Retape ton pseudo pour confirmer.'),
-              TextFormField(
-                onChanged: (value) => pseudo = value,
-                decoration: const InputDecoration(labelText: 'Pseudo'),
-              ),
-              TextFormField(
-                obscureText: !codeRequested,
-                onChanged: (value) => confirmation = value,
-                decoration: InputDecoration(
-                  labelText: codeRequested
-                      ? 'Code reçu par e-mail'
-                      : 'Mot de passe ou code reçu',
-                ),
-              ),
-              TextButton(
-                onPressed: () => setDialogState(() => codeRequested = true),
-                child: Text(
-                  codeRequested
-                      ? 'Code envoyé à ton e-mail'
-                      : 'Recevoir un code',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(
-                context,
-                pseudo == 'MayaStyle' && confirmation.isNotEmpty,
-              ),
-              child: const Text('Confirmer la suppression'),
-            ),
-          ],
+  void _showUnavailable(String action) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$action indisponible : aucune modification n’a été effectuée.',
         ),
       ),
     );
-    if (confirmed == true && mounted) {
-      setState(() => _deletionRequested = true);
-      _showMessage('Compte désactivé. Tu peux revenir dans les 30 jours.');
-    }
-  }
-
-  Future<void> _restoreDeletion() async {
-    final confirmed = await _confirm(
-      'Restaurer ton compte ?',
-      'Tu peux annuler la suppression pendant 30 jours.',
-    );
-    if (confirmed && mounted) {
-      setState(() => _deletionRequested = false);
-      _showMessage('Ton compte est restauré.');
-    }
-  }
-
-  Future<String?> _askForValue({
-    required String title,
-    required String label,
-    required String initialValue,
-    required TextInputType keyboardType,
-    required String action,
-  }) {
-    var value = initialValue;
-    return showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextFormField(
-          initialValue: initialValue,
-          keyboardType: keyboardType,
-          onChanged: (input) => value = input,
-          decoration: InputDecoration(labelText: label),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, value),
-            child: Text(action),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<bool> _confirm(String title, String message) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annuler'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Confirmer'),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -571,7 +266,7 @@ class _CreatorVerificationPageState extends State<CreatorVerificationPage> {
   final _socialLinks = TextEditingController();
   final _followerCount = TextEditingController();
   final _presentation = TextEditingController();
-  late var _status = widget.initialStatus;
+  late final _status = widget.initialStatus;
 
   bool get _submitted => _status != CreatorVerificationStatus.notRequested;
 
@@ -594,6 +289,12 @@ class _CreatorVerificationPageState extends State<CreatorVerificationPage> {
       body: ListView(
         padding: const EdgeInsets.all(AreneTokens.space16),
         children: [
+          const AreneCard(
+            child: Text(
+              'Démo : ce formulaire et les statuts affichés ne sont pas reliés au serveur. Aucune demande ne sera envoyée.',
+            ),
+          ),
+          if (!_submitted) const SizedBox(height: AreneTokens.space16),
           AreneCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,7 +378,13 @@ class _CreatorVerificationPageState extends State<CreatorVerificationPage> {
           : 'Ta demande a été refusée. Contacte l’équipe Arène pour connaître la raison.',
   };
 
-  void _submit() => setState(() => _status = CreatorVerificationStatus.pending);
+  void _submit() => ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text(
+        'Demande non envoyée : cette fonction n’est pas encore disponible.',
+      ),
+    ),
+  );
 }
 
 enum CreatorVerificationStatus { notRequested, pending, verified, rejected }

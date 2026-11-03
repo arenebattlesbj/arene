@@ -31,6 +31,17 @@ export const enums = {
   RoundKind: ["NORMAL", "TIEBREAK"],
   Moment: ["CREATORS_ENTRANCE", "FINAL_COUNTDOWN", "TRUTH"],
   GiftTier: ["STANDARD", "RARE", "LEGENDARY"],
+  BattleReaction: ["FIRE", "HEART_EYES", "CLAP", "DRUM", "WOW"],
+  CampColor: [
+    "lagoon",
+    "electric_blue",
+    "jade",
+    "violet",
+    "rose",
+    "coral",
+    "turquoise",
+    "citron",
+  ],
   VerdictSource: ["duel", "battle"],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -65,12 +76,18 @@ const side = { enum: "Side" } as const;
 
 export const events = {
   BATTLE_CONFIGURED: {
-    description: "Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial.",
+    description: "Poids immuable annoncé avant les manches et identité figée des deux camps.",
     official: true,
     fields: {
       specialEvent: "bool",
       publicWeightPercent: "int",
       juryWeightPercent: "int",
+      creatorAName: "string",
+      creatorACampName: "string",
+      creatorACampColorId: { enum: "CampColor" },
+      creatorBName: "string",
+      creatorBCampName: "string",
+      creatorBCampColorId: { enum: "CampColor" },
     },
   },
   BATTLE_STATUS_CHANGED: {
@@ -207,6 +224,11 @@ export const events = {
     description: "Énergie des deux camps, sur 10 000. Éphémère : envoyé plusieurs fois par seconde, jamais enregistré.",
     official: false,
     fields: { energyA: "int", energyB: "int" },
+  },
+  REACTION: {
+    description: "Réaction prédéfinie d'un spectateur. Éphémère, sans identité ni effet sur le résultat ou l'énergie.",
+    official: false,
+    fields: { reaction: { enum: "BattleReaction" } },
   },
   AUDIENCE_COUNT: {
     description: "Nombre de spectateurs connectés et de supporters de chaque camp. Éphémère.",

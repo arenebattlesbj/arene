@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
+import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
+import '../data/profile_repository.dart';
 import '../domain/profile.dart';
 import 'profile_providers.dart';
 
@@ -25,7 +27,7 @@ class CreatorProfilePage extends ConsumerStatefulWidget {
 
 class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
   _CreatorTab _selectedTab = _CreatorTab.publications;
-  var _following = false;
+  var _followBusy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -44,8 +46,19 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
         top: false,
         child: creator.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) =>
-              const Center(child: Text('Impossible de charger ce profil.')),
+          error: (error, stackTrace) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Impossible de charger ce profil.'),
+                TextButton(
+                  onPressed: () =>
+                      ref.invalidate(creatorProfileProvider(widget.creatorId)),
+                  child: const Text('Réessayer'),
+                ),
+              ],
+            ),
+          ),
           data: (profile) => profile == null
               ? const Center(child: Text('Ce profil est introuvable.'))
               : _buildCreator(context, profile),
@@ -75,9 +88,10 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
                       children: [
                         Expanded(
                           child: NeonButton(
-                            label: _following ? 'Abonné' : 'S’abonner',
-                            onPressed: () =>
-                                setState(() => _following = !_following),
+                            label: profile.isFollowing ? 'Abonné' : 'S’abonner',
+                            onPressed: _followBusy
+                                ? null
+                                : () => _toggleFollowing(profile),
                           ),
                         ),
                         const SizedBox(width: AreneTokens.space8),
@@ -144,6 +158,17 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
     switch (_selectedTab) {
       case _CreatorTab.publications:
       case _CreatorTab.duels:
+        if (profile.isServerData) {
+          return const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(AreneTokens.space24),
+              child: Text(
+                'Les publications de ce profil ne sont pas disponibles ici.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
         return SliverGrid(
           delegate: SliverChildBuilderDelegate(
             (context, index) => Stack(
@@ -187,6 +212,17 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
           ),
         );
       case _CreatorTab.badges:
+        if (profile.isServerData) {
+          return const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(AreneTokens.space24),
+              child: Text(
+                'Les badges ne sont pas disponibles sur le serveur.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
         final badges = profile.badges
             .where((badge) => badge.earned)
             .toList(growable: false);
@@ -227,6 +263,17 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
           ),
         );
       case _CreatorTab.showcase:
+        if (profile.isServerData) {
+          return const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(AreneTokens.space24),
+              child: Text(
+                'La vitrine des coupes n’est pas disponible sur le serveur.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
         return SliverToBoxAdapter(child: _CreatorGlory(profile: profile));
       case _CreatorTab.about:
         return SliverToBoxAdapter(
@@ -243,6 +290,29 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
             ),
           ),
         );
+    }
+  }
+
+  Future<void> _toggleFollowing(CreatorProfile profile) async {
+    setState(() => _followBusy = true);
+    try {
+      await ref
+          .read(profileRepositoryProvider)
+          .setFollowing(profile.id, !profile.isFollowing);
+      ref.invalidate(creatorProfileProvider(widget.creatorId));
+      ref.invalidate(myProfileProvider);
+    } on ProfileRepositoryException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Impossible de modifier l’abonnement : ${error.message}',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
     }
   }
 }
@@ -326,7 +396,9 @@ class _CreatorHeader extends StatelessWidget {
                       ],
                     ),
                     Text(
-                      'Créatrice de contenu · ${profile.category}',
+                      profile.isServerData
+                          ? profile.category
+                          : 'Créatrice de contenu · ${profile.category}',
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: AreneColors.muted),
                     ),
@@ -336,17 +408,58 @@ class _CreatorHeader extends StatelessWidget {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '${profile.tribeName} · ${_grouped(profile.tribeSupporters)} supporters',
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: AreneColors.muted),
+        if (profile.tribeName != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AreneTokens.space16,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                profile.isServerData || profile.tribeSupporters == null
+                    ? profile.tribeName!
+                    : '${profile.tribeName} · ${_grouped(profile.tribeSupporters!)} supporters',
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: AreneColors.muted),
+              ),
             ),
           ),
-        ),
+        if (profile.verified)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AreneTokens.space16,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.flag,
+                    size: AreneTokens.emblemSize,
+                    color: CampPalette.colorFor(
+                      profile.campColorId,
+                      fallback: AreneColors.campA,
+                    ),
+                  ),
+                  const SizedBox(width: AreneTokens.space4),
+                  Flexible(
+                    child: Text(
+                      profile.campName ?? 'Camp ${profile.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: CampPalette.colorFor(
+                          profile.campColorId,
+                          fallback: AreneColors.campA,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         const SizedBox(height: AreneTokens.space12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space8),
@@ -354,8 +467,18 @@ class _CreatorHeader extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _CreatorStat(value: profile.followers, label: 'Abonnés'),
-              _CreatorStat(value: _compact(profile.duelCount), label: 'Duels'),
-              _CreatorStat(value: profile.seasons.toString(), label: 'Saisons'),
+              _CreatorStat(
+                value: profile.isServerData
+                    ? 'Indisponible'
+                    : _compact(profile.duelCount),
+                label: 'Duels',
+              ),
+              _CreatorStat(
+                value: profile.isServerData
+                    ? 'Indisponible'
+                    : profile.seasons.toString(),
+                label: 'Saisons',
+              ),
             ],
           ),
         ),
@@ -380,6 +503,11 @@ class _CreatorGlory extends StatelessWidget {
         alignment: WrapAlignment.center,
         spacing: AreneTokens.space12,
         children: [
+          if (profile.isServerData)
+            const Text(
+              'Les distinctions ne sont pas disponibles sur le serveur.',
+              textAlign: TextAlign.center,
+            ),
           for (final trophy
               in profile.trophies.where((item) => item.earned).take(3))
             SizedBox(
@@ -404,7 +532,8 @@ class _CreatorGlory extends StatelessWidget {
                 ],
               ),
             ),
-          if (profile.trophies.every((item) => !item.earned))
+          if (!profile.isServerData &&
+              profile.trophies.every((item) => !item.earned))
             Text(
               'Les coupes se gagnent au fil des saisons.',
               style: Theme.of(context).textTheme.labelSmall

@@ -10,6 +10,9 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **id** | **String** |  | 
 **ownerId** | **String** |  | 
+**ownerName** | **String** |  | 
+**ownerAvatarUrl** | **String** |  | 
+**isMine** | **bool** |  | 
 **visibility** | **String** |  | 
 **status** | **String** |  | 
 **createdAt** | [**DateTime**](DateTime.md) |  | 

@@ -4980,6 +4980,14 @@
             "schema": {
               "type": "number"
             }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5004,24 +5012,7 @@
             }
           },
           "401": {
-            "description": "Authentification requise ou jeton invalide.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Accès interdit.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
+            "description": "Le jeton fourni est invalide."
           },
           "500": {
             "description": "Erreur serveur inattendue.",
@@ -5034,11 +5025,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "tags": [
           "Duels quotidiens"
         ]
@@ -5146,24 +5132,7 @@
             }
           },
           "401": {
-            "description": "Authentification requise ou jeton invalide.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Accès interdit.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
+            "description": "Le jeton fourni est invalide."
           },
           "404": {
             "description": "Ressource introuvable.",
@@ -5186,11 +5155,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "tags": [
           "Duels quotidiens"
         ]
@@ -5627,6 +5591,14 @@
             "schema": {
               "type": "number"
             }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5651,24 +5623,7 @@
             }
           },
           "401": {
-            "description": "Authentification requise ou jeton invalide.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Accès interdit.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
+            "description": "Le jeton fourni est invalide."
           },
           "500": {
             "description": "Erreur serveur inattendue.",
@@ -5681,11 +5636,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "tags": [
           "Fil Pour toi"
         ]
@@ -10814,6 +10764,24 @@
             "type": "string",
             "nullable": true
           },
+          "campName": {
+            "type": "string",
+            "nullable": true
+          },
+          "campColorId": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "lagoon",
+              "electric_blue",
+              "jade",
+              "violet",
+              "rose",
+              "coral",
+              "turquoise",
+              "citron"
+            ]
+          },
           "verified": {
             "type": "boolean"
           },
@@ -10844,6 +10812,8 @@
           "createdAt",
           "category",
           "presentation",
+          "campName",
+          "campColorId",
           "verified",
           "followers",
           "following",
@@ -10907,6 +10877,25 @@
             "type": "object",
             "nullable": true,
             "maxLength": 500
+          },
+          "campName": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 30
+          },
+          "campColorId": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "lagoon",
+              "electric_blue",
+              "jade",
+              "violet",
+              "rose",
+              "coral",
+              "turquoise",
+              "citron"
+            ]
           }
         }
       },
@@ -11157,6 +11146,16 @@
             "type": "string",
             "format": "uuid"
           },
+          "ownerName": {
+            "type": "string"
+          },
+          "ownerAvatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isMine": {
+            "type": "boolean"
+          },
           "body": {
             "type": "string",
             "nullable": true,
@@ -11206,6 +11205,9 @@
         "required": [
           "id",
           "ownerId",
+          "ownerName",
+          "ownerAvatarUrl",
+          "isMine",
           "body",
           "visibility",
           "status",
@@ -11387,6 +11389,16 @@
             "type": "string",
             "format": "uuid"
           },
+          "ownerName": {
+            "type": "string"
+          },
+          "ownerAvatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isMine": {
+            "type": "boolean"
+          },
           "visibility": {
             "type": "string",
             "enum": [
@@ -11424,6 +11436,9 @@
         "required": [
           "id",
           "ownerId",
+          "ownerName",
+          "ownerAvatarUrl",
+          "isMine",
           "visibility",
           "status",
           "createdAt",
@@ -13041,7 +13056,7 @@
       },
       "BATTLE_CONFIGURED": {
         "type": "object",
-        "description": "Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial.",
+        "description": "Poids immuable annoncé avant les manches et identité figée des deux camps.",
         "properties": {
           "type": {
             "type": "string",
@@ -13069,6 +13084,24 @@
           },
           "juryWeightPercent": {
             "type": "integer"
+          },
+          "creatorAName": {
+            "type": "string"
+          },
+          "creatorACampName": {
+            "type": "string"
+          },
+          "creatorACampColorId": {
+            "type": "string"
+          },
+          "creatorBName": {
+            "type": "string"
+          },
+          "creatorBCampName": {
+            "type": "string"
+          },
+          "creatorBCampColorId": {
+            "type": "string"
           }
         },
         "required": [
@@ -13078,7 +13111,13 @@
           "at",
           "specialEvent",
           "publicWeightPercent",
-          "juryWeightPercent"
+          "juryWeightPercent",
+          "creatorAName",
+          "creatorACampName",
+          "creatorACampColorId",
+          "creatorBName",
+          "creatorBCampName",
+          "creatorBCampColorId"
         ]
       },
       "BATTLE_STATUS_CHANGED": {

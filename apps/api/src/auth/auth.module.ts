@@ -10,7 +10,7 @@ import { AuthGuard, AuthRateLimitGuard, RegieAuthGuard, RolesGuard } from "./aut
 import { AuthRepository } from "./auth.repository.ts";
 import { AuthService } from "./auth.service.ts";
 import { IDENTITY_VERIFIER, SocialIdentityVerifier } from "./identity-verifier.ts";
-import { ConsoleMailer, MAILER, UnavailableMailer } from "./mailer.ts";
+import { MAILER, createMailer } from "./mailer.ts";
 
 @Module({
   controllers: [AuthController, MeController, AccountSecurityController, CreatorVerificationAdminController],
@@ -23,8 +23,7 @@ import { ConsoleMailer, MAILER, UnavailableMailer } from "./mailer.ts";
     AuthRateLimitGuard,
     {
       provide: MAILER,
-      useFactory: (config: AppConfig) =>
-        config.nodeEnv === "development" || config.nodeEnv === "test" ? new ConsoleMailer() : new UnavailableMailer(),
+      useFactory: (config: AppConfig) => createMailer(config),
       inject: [CONFIG],
     },
     { provide: IDENTITY_VERIFIER, useClass: SocialIdentityVerifier },

@@ -9,7 +9,9 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_card.dart';
+import '../../auth/auth_session_provider.dart';
 import '../notifications_provider.dart';
+import '../push_notifications.dart';
 import 'notification_destination.dart';
 
 enum _NotificationFilter { all, duels, communities, system }
@@ -338,6 +340,8 @@ class _NotificationPreferencesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preferences = ref.watch(notificationPreferencesProvider);
+    final registration = ref.watch(pushRegistrationProvider);
+    final userId = ref.watch(authSessionProvider).user?.id;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space12),
       child: AreneCard(
@@ -349,6 +353,40 @@ class _NotificationPreferencesSection extends ConsumerWidget {
             leading: const Icon(Icons.tune),
             title: const Text('Préférences de notifications'),
             children: [
+              SwitchListTile(
+                title: const Text('Notifications sur ce téléphone'),
+                subtitle: Text(
+                  userId == null
+                      ? 'Connecte-toi pour activer les notifications.'
+                      : 'Reçois les alertes choisies même quand l’application est fermée.',
+                ),
+                value: registration.isEnabled,
+                onChanged: userId == null || registration.isBusy
+                    ? null
+                    : (enabled) => unawaited(
+                        enabled
+                            ? ref
+                                  .read(pushRegistrationProvider.notifier)
+                                  .enableForUser(userId)
+                            : ref
+                                  .read(pushRegistrationProvider.notifier)
+                                  .disableForUser(userId),
+                      ),
+                secondary: registration.isBusy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
+              ),
+              if (registration.errorMessage case final error?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AreneTokens.space16,
+                  ),
+                  child: _InlineError(message: error),
+                ),
               preferences.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(AreneTokens.space16),

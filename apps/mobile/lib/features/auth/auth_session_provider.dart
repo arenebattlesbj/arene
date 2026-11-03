@@ -1,3 +1,5 @@
+import 'package:arene_api_client/arene_api_client.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../core/network/device_key_store.dart';
 import '../../core/network/token_store.dart';
 import 'data/auth_gateway.dart';
 import 'data/identity_sign_in_gateway.dart';
+import 'data/password_recovery_gateway.dart';
 import 'domain/auth_session.dart';
 
 final apiRuntimeConfigProvider = Provider<ApiRuntimeConfig>(
@@ -38,6 +41,24 @@ final authGatewayProvider = FutureProvider<AuthGateway>((ref) async {
     tokenStore: tokenStore,
     deviceKey: deviceKey,
     identitySignInGateway: ref.read(identitySignInGatewayProvider),
+  );
+});
+
+final passwordRecoveryGatewayProvider = Provider<PasswordRecoveryGateway>((
+  ref,
+) {
+  final baseUrl = ref.read(apiRuntimeConfigProvider).validatedBaseUrl();
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: baseUrl,
+      contentType: Headers.jsonContentType,
+      responseType: ResponseType.json,
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
+  return ApiPasswordRecoveryGateway(
+    api: AreneApiClient(dio: dio).getAuthentificationApi(),
   );
 });
 

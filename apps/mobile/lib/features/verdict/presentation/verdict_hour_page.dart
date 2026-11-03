@@ -44,8 +44,10 @@ class VerdictHourPage extends ConsumerWidget {
       body: SafeArea(
         child: verdicts.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) =>
-              _LoadError(onRetry: () => ref.invalidate(dayVerdictsProvider)),
+          error: (error, stackTrace) => _LoadError(
+            message: error.toString(),
+            onRetry: () => ref.invalidate(dayVerdictsProvider),
+          ),
           data: (items) => _VerdictList(verdicts: items),
         ),
       ),
@@ -142,24 +144,10 @@ class _VerdictList extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
               horizontal: AreneTokens.space16,
             ),
-            itemCount: verdicts.length + 1,
+            itemCount: verdicts.length,
             separatorBuilder: (context, index) =>
                 const SizedBox(height: AreneTokens.space8),
             itemBuilder: (context, index) {
-              if (index == verdicts.length) {
-                if (verdicts.isEmpty) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AreneTokens.space8,
-                  ),
-                  child: Text(
-                    'Tu avais vu juste 2 fois sur 3 · +40 flair',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: AreneColors.gold),
-                  ),
-                );
-              }
               return _VerdictRow(verdict: verdicts[index]);
             },
           ),
@@ -260,8 +248,9 @@ class _VerdictRow extends StatelessWidget {
 }
 
 class _LoadError extends StatelessWidget {
-  const _LoadError({required this.onRetry});
+  const _LoadError({required this.message, required this.onRetry});
 
+  final String message;
   final VoidCallback onRetry;
 
   @override
@@ -271,7 +260,7 @@ class _LoadError extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Impossible de charger les verdicts.',
+            message,
             style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: AreneColors.error),
           ),

@@ -9,6 +9,7 @@ import '../features/live/presentation/live_page.dart';
 import '../features/seasons/presentation/seasons_page.dart';
 import '../features/auth/presentation/launch_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/password_recovery_screen.dart';
 import '../features/auth/presentation/email_verification_screen.dart';
 import '../features/auth/presentation/login_challenge_screen.dart';
 import '../features/auth/presentation/signup_screen.dart';
@@ -40,6 +41,10 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
       GoRoute(
         path: '/connexion',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/mot-de-passe-oublie',
+        builder: (context, state) => const PasswordRecoveryScreen(),
       ),
       GoRoute(
         path: '/inscription',

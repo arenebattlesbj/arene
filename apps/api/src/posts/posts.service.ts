@@ -68,14 +68,13 @@ export class PostsService {
     return (await this.withPostMedia([post]))[0];
   }
 
-  async feed(viewerId: string, cursorInput: string | undefined, limitInput: number, ownerId: string | undefined) {
+  async feed(viewerId: string | null, cursorInput: string | undefined, limitInput: number, ownerId: string | undefined) {
     const cursor = decodeContentCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
     const limit = pageSize(limitInput);
-    const [following, excludedOwnerIds] = await Promise.all([
-      this.profiles.followingIds(viewerId),
-      this.blocks.blockedIds(viewerId),
-    ]);
+    const [following, excludedOwnerIds] = viewerId
+      ? await Promise.all([this.profiles.followingIds(viewerId), this.blocks.blockedIds(viewerId)])
+      : [[], []];
     const rows = await this.repository.feed(viewerId, following, ownerId ?? null, excludedOwnerIds, cursor, limit);
     const hasMore = rows.length > limit;
     const items = await this.withPostMedia(rows.slice(0, limit));

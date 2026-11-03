@@ -79,7 +79,7 @@ class NativeIdentitySignInGateway implements IdentitySignInGateway {
       if (result.status != LoginStatus.success) {
         throw const ApiFailure('La connexion Facebook a échoué. Réessaie.');
       }
-      final token = result.accessToken?.token;
+      final token = result.accessToken?.tokenString;
       if (token == null || token.isEmpty) {
         throw const ApiFailure('Facebook n’a pas fourni de jeton d’accès.');
       }

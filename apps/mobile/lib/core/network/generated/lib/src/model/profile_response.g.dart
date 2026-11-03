@@ -17,6 +17,10 @@ abstract class _$ProfileResponseCWProxy {
 
   ProfileResponse presentation(String? presentation);
 
+  ProfileResponse campName(String? campName);
+
+  ProfileResponse campColorId(ProfileResponseCampColorIdEnum? campColorId);
+
   ProfileResponse verified(bool verified);
 
   ProfileResponse followers(int followers);
@@ -39,6 +43,8 @@ abstract class _$ProfileResponseCWProxy {
     DateTime createdAt,
     String? category,
     String? presentation,
+    String? campName,
+    ProfileResponseCampColorIdEnum? campColorId,
     bool verified,
     int followers,
     int following,
@@ -70,6 +76,13 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
       this(presentation: presentation);
 
   @override
+  ProfileResponse campName(String? campName) => this(campName: campName);
+
+  @override
+  ProfileResponse campColorId(ProfileResponseCampColorIdEnum? campColorId) =>
+      this(campColorId: campColorId);
+
+  @override
   ProfileResponse verified(bool verified) => this(verified: verified);
 
   @override
@@ -98,6 +111,8 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
     Object? createdAt = const $CopyWithPlaceholder(),
     Object? category = const $CopyWithPlaceholder(),
     Object? presentation = const $CopyWithPlaceholder(),
+    Object? campName = const $CopyWithPlaceholder(),
+    Object? campColorId = const $CopyWithPlaceholder(),
     Object? verified = const $CopyWithPlaceholder(),
     Object? followers = const $CopyWithPlaceholder(),
     Object? following = const $CopyWithPlaceholder(),
@@ -125,6 +140,14 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
           ? _value.presentation
           // ignore: cast_nullable_to_non_nullable
           : presentation as String?,
+      campName: campName == const $CopyWithPlaceholder()
+          ? _value.campName
+          // ignore: cast_nullable_to_non_nullable
+          : campName as String?,
+      campColorId: campColorId == const $CopyWithPlaceholder()
+          ? _value.campColorId
+          // ignore: cast_nullable_to_non_nullable
+          : campColorId as ProfileResponseCampColorIdEnum?,
       verified: verified == const $CopyWithPlaceholder()
           ? _value.verified
           // ignore: cast_nullable_to_non_nullable
@@ -169,6 +192,8 @@ ProfileResponse _$ProfileResponseFromJson(Map<String, dynamic> json) =>
           'createdAt',
           'category',
           'presentation',
+          'campName',
+          'campColorId',
           'verified',
           'followers',
           'following',
@@ -185,6 +210,12 @@ ProfileResponse _$ProfileResponseFromJson(Map<String, dynamic> json) =>
         ),
         category: $checkedConvert('category', (v) => v as String?),
         presentation: $checkedConvert('presentation', (v) => v as String?),
+        campName: $checkedConvert('campName', (v) => v as String?),
+        campColorId: $checkedConvert(
+          'campColorId',
+          (v) =>
+              $enumDecodeNullable(_$ProfileResponseCampColorIdEnumEnumMap, v),
+        ),
         verified: $checkedConvert('verified', (v) => v as bool),
         followers: $checkedConvert('followers', (v) => (v as num).toInt()),
         following: $checkedConvert('following', (v) => (v as num).toInt()),
@@ -199,16 +230,30 @@ ProfileResponse _$ProfileResponseFromJson(Map<String, dynamic> json) =>
       return val;
     });
 
-Map<String, dynamic> _$ProfileResponseToJson(ProfileResponse instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'name': instance.name,
-      'createdAt': instance.createdAt.toIso8601String(),
-      'category': instance.category,
-      'presentation': instance.presentation,
-      'verified': instance.verified,
-      'followers': instance.followers,
-      'following': instance.following,
-      'isFollowing': instance.isFollowing,
-      'tribe': instance.tribe?.toJson(),
-    };
+Map<String, dynamic> _$ProfileResponseToJson(
+  ProfileResponse instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'name': instance.name,
+  'createdAt': instance.createdAt.toIso8601String(),
+  'category': instance.category,
+  'presentation': instance.presentation,
+  'campName': instance.campName,
+  'campColorId': _$ProfileResponseCampColorIdEnumEnumMap[instance.campColorId],
+  'verified': instance.verified,
+  'followers': instance.followers,
+  'following': instance.following,
+  'isFollowing': instance.isFollowing,
+  'tribe': instance.tribe?.toJson(),
+};
+
+const _$ProfileResponseCampColorIdEnumEnumMap = {
+  ProfileResponseCampColorIdEnum.lagoon: 'lagoon',
+  ProfileResponseCampColorIdEnum.electricBlue: 'electric_blue',
+  ProfileResponseCampColorIdEnum.jade: 'jade',
+  ProfileResponseCampColorIdEnum.violet: 'violet',
+  ProfileResponseCampColorIdEnum.rose: 'rose',
+  ProfileResponseCampColorIdEnum.coral: 'coral',
+  ProfileResponseCampColorIdEnum.turquoise: 'turquoise',
+  ProfileResponseCampColorIdEnum.citron: 'citron',
+};

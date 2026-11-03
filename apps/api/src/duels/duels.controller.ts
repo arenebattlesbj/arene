@@ -19,10 +19,12 @@ import {
   ApiOkResponse,
   ApiProperty,
   ApiPropertyOptional,
+  ApiQuery,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { IsDateString, IsIn, IsString, IsUUID, Length, ValidateIf } from "class-validator";
-import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
+import { AuthGuard, CurrentIdentity, OptionalAuth, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { DuelsService } from "./duels.service.ts";
 
@@ -163,7 +165,6 @@ class VoteResponse {
 
 @Controller("duels")
 @ApiTags("Duels quotidiens")
-@ApiBearerAuth()
 @UseGuards(AuthGuard)
 export class DuelsController {
   private readonly duels: DuelsService;
@@ -173,22 +174,28 @@ export class DuelsController {
   }
 
   @Get()
+  @OptionalAuth()
+  @ApiQuery({ name: "cursor", required: false, type: String })
   @ApiOkResponse({ type: DuelPageResponse })
+  @ApiUnauthorizedResponse({ description: "Le jeton fourni est invalide." })
   page(
-    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @CurrentIdentity() identity: AuthenticatedIdentity | undefined,
     @Query("cursor") cursor: string | undefined,
     @Query("limit", new DefaultValuePipe(10), ParseIntPipe) limit: number,
   ) {
-    return this.duels.page(identity.userId, cursor, limit);
+    return this.duels.page(identity?.userId ?? null, cursor, limit);
   }
 
   @Get(":id")
+  @OptionalAuth()
   @ApiOkResponse({ type: Object })
-  get(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
-    return this.duels.get(id, identity.userId);
+  @ApiUnauthorizedResponse({ description: "Le jeton fourni est invalide." })
+  get(@CurrentIdentity() identity: AuthenticatedIdentity | undefined, @Param("id", ParseUUIDPipe) id: string) {
+    return this.duels.get(id, identity?.userId ?? null);
   }
 
   @Post(":id/votes")
+  @ApiBearerAuth()
   @ApiHeader({ name: "idempotency-key", required: true })
   @ApiCreatedResponse({ type: VoteResponse })
   vote(
@@ -201,6 +208,7 @@ export class DuelsController {
   }
 
   @Post(":id/pronostics")
+  @ApiBearerAuth()
   @ApiCreatedResponse({
     schema: {
       type: "object",

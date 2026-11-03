@@ -58,6 +58,29 @@ namespace Arene.Contracts
         public const string Legendary = "LEGENDARY";
     }
 
+    /// <summary>Valeurs possibles de BattleReaction (chaînes, comme en JSON).</summary>
+    public static class BattleReaction
+    {
+        public const string Fire = "FIRE";
+        public const string HeartEyes = "HEART_EYES";
+        public const string Clap = "CLAP";
+        public const string Drum = "DRUM";
+        public const string Wow = "WOW";
+    }
+
+    /// <summary>Valeurs possibles de CampColor (chaînes, comme en JSON).</summary>
+    public static class CampColor
+    {
+        public const string Lagoon = "lagoon";
+        public const string ElectricBlue = "electric_blue";
+        public const string Jade = "jade";
+        public const string Violet = "violet";
+        public const string Rose = "rose";
+        public const string Coral = "coral";
+        public const string Turquoise = "turquoise";
+        public const string Citron = "citron";
+    }
+
     /// <summary>Valeurs possibles de VerdictSource (chaînes, comme en JSON).</summary>
     public static class VerdictSource
     {
@@ -77,7 +100,7 @@ namespace Arene.Contracts
         public string at;
     }
 
-    /// <summary>Poids immuable annoncé avant les manches : 100/0 pour le vote public seul, 50/50 pour un événement spécial.</summary>
+    /// <summary>Poids immuable annoncé avant les manches et identité figée des deux camps.</summary>
     [Serializable]
     public class BattleConfigured : ArenaEvent
     {
@@ -85,6 +108,12 @@ namespace Arene.Contracts
         public bool specialEvent;
         public int publicWeightPercent;
         public int juryWeightPercent;
+        public string creatorAName;
+        public string creatorACampName;
+        public string creatorACampColorId;
+        public string creatorBName;
+        public string creatorBCampName;
+        public string creatorBCampColorId;
     }
 
     /// <summary>La bataille change de statut. Seul le serveur valide un changement de statut.</summary>
@@ -293,6 +322,14 @@ namespace Arene.Contracts
         public int energyB;
     }
 
+    /// <summary>Réaction prédéfinie d'un spectateur. Éphémère, sans identité ni effet sur le résultat ou l'énergie.</summary>
+    [Serializable]
+    public class Reaction : ArenaEvent
+    {
+        public const string Type = "REACTION";
+        public string reaction;
+    }
+
     /// <summary>Nombre de spectateurs connectés et de supporters de chaque camp. Éphémère.</summary>
     [Serializable]
     public class AudienceCount : ArenaEvent
@@ -333,6 +370,7 @@ namespace Arene.Contracts
                 case VerdictSealed.Type: return JsonUtility.FromJson<VerdictSealed>(json);
                 case VerdictRevealed.Type: return JsonUtility.FromJson<VerdictRevealed>(json);
                 case EnergyTick.Type: return JsonUtility.FromJson<EnergyTick>(json);
+                case Reaction.Type: return JsonUtility.FromJson<Reaction>(json);
                 case AudienceCount.Type: return JsonUtility.FromJson<AudienceCount>(json);
                 default: return header;
             }

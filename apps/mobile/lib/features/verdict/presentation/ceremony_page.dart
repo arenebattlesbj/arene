@@ -10,10 +10,10 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/arene_text.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
 import '../domain/ceremony_timeline.dart';
+import '../domain/official_verdict.dart';
 import '../domain/verdict.dart';
 import '../tokens.dart';
 import 'verdict_providers.dart';
@@ -30,8 +30,8 @@ class CeremonyPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final verdicts = ref.watch(dayVerdictsProvider);
-    return verdicts.when(
+    final officialVerdict = ref.watch(officialDuelVerdictProvider(duelId));
+    return officialVerdict.when(
       loading: () => const Scaffold(
         backgroundColor: AreneColors.abyss,
         body: Center(child: CircularProgressIndicator()),
@@ -39,29 +39,163 @@ class CeremonyPage extends ConsumerWidget {
       error: (error, stackTrace) => Scaffold(
         backgroundColor: AreneColors.abyss,
         body: Center(
-          child: Text(
-            'Impossible de charger cette cérémonie.',
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: AreneColors.error),
+          child: _VerdictStatusMessage(
+            message: error.toString(),
+            onRetry: () => ref.invalidate(officialDuelVerdictProvider(duelId)),
           ),
         ),
       ),
-      data: (items) {
-        final matches = items.where((item) => item.duel.id == duelId);
-        if (matches.isEmpty) {
-          return const Scaffold(
+      data: (verdict) {
+        if (verdict.status == OfficialVerdictStatus.sealed) {
+          return _SealedVerdictPage(
+            verdict: verdict,
+            onRefresh: () =>
+                ref.invalidate(officialDuelVerdictProvider(duelId)),
+          );
+        }
+        if (verdict.winnerId == null) {
+          return _TiedVerdictPage(
+            verdict: verdict,
+            onRefresh: () =>
+                ref.invalidate(officialDuelVerdictProvider(duelId)),
+          );
+        }
+        final displayVerdict = displayVerdictFromOfficial(verdict);
+        if (displayVerdict == null) {
+          return Scaffold(
             backgroundColor: AreneColors.abyss,
-            body: Center(child: Text('Ce verdict est introuvable.')),
+            body: _VerdictStatusMessage(
+              message: 'La réponse officielle du serveur est incomplète.',
+              onRetry: () =>
+                  ref.invalidate(officialDuelVerdictProvider(duelId)),
+            ),
           );
         }
         return _CeremonyExperience(
-          verdict: matches.first,
+          verdict: displayVerdict,
           startDelay: startDelay,
         );
       },
     );
   }
 }
+
+class _SealedVerdictPage extends StatelessWidget {
+  const _SealedVerdictPage({required this.verdict, required this.onRefresh});
+
+  final OfficialVerdict verdict;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: AreneColors.abyss,
+    appBar: AppBar(
+      backgroundColor: AreneColors.abyss,
+      title: const Text('Cérémonie du verdict'),
+      actions: [
+        IconButton(
+          tooltip: 'Actualiser',
+          onPressed: onRefresh,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AreneTokens.space24),
+        child: Text(
+          'Le serveur a scellé le verdict. Le résultat reste caché jusqu’à '
+          '${_formatTime(verdict.revealAt)}.',
+          textAlign: TextAlign.center,
+          style: AreneText.titleMedium.copyWith(color: AreneColors.ivory),
+        ),
+      ),
+    ),
+  );
+}
+
+class _TiedVerdictPage extends StatelessWidget {
+  const _TiedVerdictPage({required this.verdict, required this.onRefresh});
+
+  final OfficialVerdict verdict;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final votesA = verdict.votesA;
+    final votesB = verdict.votesB;
+    if (votesA == null || votesB == null) {
+      return Scaffold(
+        backgroundColor: AreneColors.abyss,
+        body: _VerdictStatusMessage(
+          message: 'La réponse officielle du serveur est incomplète.',
+          onRetry: onRefresh,
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: AreneColors.abyss,
+      appBar: AppBar(
+        backgroundColor: AreneColors.abyss,
+        title: const Text('Cérémonie du verdict'),
+        actions: [
+          IconButton(
+            tooltip: 'Actualiser',
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AreneTokens.space24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Le serveur confirme une égalité officielle.',
+                textAlign: TextAlign.center,
+                style: AreneText.titleMedium.copyWith(color: AreneColors.ivory),
+              ),
+              const SizedBox(height: AreneTokens.space12),
+              Text(
+                'Camp A : $votesA voix · Camp B : $votesB voix',
+                textAlign: TextAlign.center,
+                style: AreneText.bodyMedium.copyWith(color: AreneColors.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VerdictStatusMessage extends StatelessWidget {
+  const _VerdictStatusMessage({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        message,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: AreneColors.error),
+      ),
+      const SizedBox(height: AreneTokens.space12),
+      TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+    ],
+  );
+}
+
+String _formatTime(DateTime value) =>
+    '${value.hour.toString().padLeft(2, '0')} h '
+    '${value.minute.toString().padLeft(2, '0')}';
 
 class _CeremonyExperience extends StatefulWidget {
   const _CeremonyExperience({required this.verdict, required this.startDelay});
@@ -86,7 +220,6 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   var _reducedMotionOpacity = 0.0;
   var _holding = false;
   var _heldCamp = DuelCamp.a;
-  var _heldForWinner = false;
   Offset? _fingerPosition;
   int? _lastLightSide;
 
@@ -125,12 +258,6 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
       _lastLightSide = side;
     } else {
       _lastLightSide = null;
-    }
-    if ((frame.phase == CeremonyPhase.boom ||
-            frame.phase == CeremonyPhase.finish) &&
-        _holding &&
-        _heldCamp == widget.verdict.winnerCamp) {
-      _heldForWinner = true;
     }
   }
 
@@ -226,29 +353,8 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                 ),
                 const SizedBox(height: AreneTokens.space8),
                 Text(
-                  'Le verdict, présenté par',
+                  'Résultat officiel révélé par le serveur',
                   style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AreneTokens.space8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AreneTokens.space24,
-                    vertical: AreneTokens.space12,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AreneColors.campB),
-                    borderRadius: BorderRadius.circular(
-                      AreneTokens.radiusSmall,
-                    ),
-                  ),
-                  child: Text(
-                    'VOTRE MARQUE',
-                    style: AreneText.titleLarge.copyWith(
-                      color: AreneColors.ivory,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
                 ),
                 const SizedBox(height: AreneTokens.space20),
                 SizedBox(
@@ -263,11 +369,13 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                 ),
                 const SizedBox(height: AreneTokens.space12),
                 Text(
-                  'Le Jury du Peuple a choisi',
-                  style: AreneText.titleMedium,
+                  'Les noms et les médias des candidats ne sont pas fournis '
+                  'par la route actuelle.',
+                  textAlign: TextAlign.center,
+                  style: AreneText.bodyMedium.copyWith(
+                    color: AreneColors.muted,
+                  ),
                 ),
-                const SizedBox(height: AreneTokens.space8),
-                const _PeopleJury(),
               ],
             ),
           ),
@@ -477,13 +585,6 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                           ),
                         ),
                       ),
-                      const SizedBox(width: AreneTokens.space4),
-                      CreatorEmblem(
-                        rank: candidate.emblem == DuelEmblem.champion
-                            ? CreatorRank.champion
-                            : CreatorRank.creator,
-                        size: AreneTokens.space12,
-                      ),
                     ],
                   ),
                   Text(
@@ -501,8 +602,6 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
 
   Widget _buildResult(BuildContext context, CeremonyFrame frame) {
     final winner = widget.verdict.winner;
-    final heldForWinner =
-        _heldForWinner || (_holding && _heldCamp == winner.camp);
     final flash =
         frame.phase == CeremonyPhase.boom &&
         _elapsedMilliseconds -
@@ -565,7 +664,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                     borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
                   ),
                   child: Text(
-                    'Réaction en direct',
+                    'Verdict officiel',
                     style: AreneText.labelLarge.copyWith(
                       color: AreneColors.ivory,
                     ),
@@ -583,15 +682,8 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                     style: AreneText.resultMargin,
                   ),
                 ),
-                if (heldForWinner) ...[
-                  const SizedBox(height: AreneTokens.space8),
-                  Text(
-                    'Tu y as cru jusqu’au bout · +40 flair',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(color: AreneColors.gold),
-                  ),
-                ],
+                const SizedBox(height: AreneTokens.space8),
+                const _CurrentFlair(),
               ],
             ),
           ),
@@ -612,11 +704,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                 top: false,
                 child: NeonButton(
                   label: 'Continuer',
-                  onPressed: () => context.go(
-                    widget.verdict.viewerVotedForWinner
-                        ? '/voix-decisive/${widget.verdict.duel.id}'
-                        : '/verdict',
-                  ),
+                  onPressed: () => context.go('/verdict'),
                 ),
               ),
             ),
@@ -632,31 +720,26 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   }
 }
 
-class _PeopleJury extends StatelessWidget {
-  const _PeopleJury();
-
-  static const _initials = ['A', 'K', 'M', 'S', 'T', 'Y', 'Z'];
+class _CurrentFlair extends ConsumerWidget {
+  const _CurrentFlair();
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (final (index, initial) in _initials.indexed)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: CircleAvatar(
-              radius: 18,
-              backgroundColor: index.isEven
-                  ? AreneColors.raised
-                  : AreneColors.line,
-              child: Text(
-                initial,
-                style: AreneText.labelMedium.copyWith(color: AreneColors.ivory),
-              ),
-            ),
-          ),
-      ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flair = ref.watch(currentFlairProvider);
+    return flair.when(
+      loading: () => const CircularProgressIndicator(),
+      error: (error, stackTrace) => Text(
+        'Flair indisponible : $error',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: AreneColors.error),
+      ),
+      data: (value) => Text(
+        'Ton flair actuel · $value',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(color: AreneColors.gold),
+      ),
     );
   }
 }

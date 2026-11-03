@@ -3,13 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
-import '../../../core/design/arene_images.dart';
 import '../../../core/design/arene_text.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_logo.dart';
-import '../../../core/widgets/glow_image.dart';
 import '../../duels/domain/duel.dart';
 import '../../duels/presentation/duel_media.dart';
+import '../domain/official_verdict.dart';
 import '../domain/verdict.dart';
 import 'verdict_providers.dart';
 
@@ -20,7 +19,7 @@ class DecisiveVoicePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final verdicts = ref.watch(dayVerdictsProvider);
+    final officialVerdict = ref.watch(officialDuelVerdictProvider(duelId));
     return Scaffold(
       backgroundColor: AreneColors.night,
       appBar: AppBar(
@@ -33,6 +32,12 @@ class DecisiveVoicePage extends ConsumerWidget {
         title: const AreneLogo(),
         centerTitle: true,
         actions: [
+          IconButton(
+            tooltip: 'Actualiser',
+            onPressed: () =>
+                ref.invalidate(officialDuelVerdictProvider(duelId)),
+            icon: const Icon(Icons.refresh),
+          ),
           PopupMenuButton<void>(
             tooltip: 'Options',
             icon: const Icon(Icons.more_vert),
@@ -43,21 +48,41 @@ class DecisiveVoicePage extends ConsumerWidget {
         ],
       ),
       body: SafeArea(
-        child: verdicts.when(
+        child: officialVerdict.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => Center(
             child: Text(
-              'Impossible de charger ta voix décisive.',
+              error.toString(),
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge
                   ?.copyWith(color: AreneColors.error),
             ),
           ),
-          data: (items) {
-            final matches = items.where((item) => item.duel.id == duelId);
-            if (matches.isEmpty) {
-              return const Center(child: Text('Ce verdict est introuvable.'));
+          data: (verdict) {
+            if (verdict.status == OfficialVerdictStatus.sealed) {
+              return Center(
+                child: Text(
+                  'Le verdict reste scellé jusqu’à '
+                  '${verdict.revealAt.toLocal().hour.toString().padLeft(2, '0')} h.',
+                  textAlign: TextAlign.center,
+                  style: AreneText.bodyMedium.copyWith(
+                    color: AreneColors.ivory,
+                  ),
+                ),
+              );
             }
-            return _DecisiveVoiceContent(verdict: matches.first);
+            if (verdict.winnerId == null) {
+              return const Center(
+                child: Text('Le verdict officiel confirme une égalité.'),
+              );
+            }
+            final displayVerdict = displayVerdictFromOfficial(verdict);
+            if (displayVerdict == null) {
+              return const Center(
+                child: Text('La réponse officielle du serveur est incomplète.'),
+              );
+            }
+            return _DecisiveVoiceContent(verdict: displayVerdict);
           },
         ),
       ),
@@ -89,16 +114,6 @@ class _DecisiveVoiceContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
-              child: GlowImage(
-                image: AreneImages.cadeaux.couronne,
-                size: 72,
-                glowColor: AreneColors.gold,
-                intensite: .9,
-                semanticLabel: 'Couronne dorée',
-              ),
-            ),
-            const SizedBox(height: AreneTokens.space8),
-            Center(
               child: Text.rich(
                 TextSpan(
                   children: [
@@ -124,9 +139,10 @@ class _DecisiveVoiceContent extends StatelessWidget {
               ),
             ),
             Text(
-              'Ta voix a tenu.',
+              'Le serveur ne fournit pas de confirmation personnelle '
+              'de ta voix décisive.',
               textAlign: TextAlign.center,
-              style: AreneText.titleMedium.copyWith(color: AreneColors.gold),
+              style: AreneText.bodyMedium.copyWith(color: AreneColors.muted),
             ),
             const SizedBox(height: AreneTokens.space16),
             SizedBox(
@@ -176,37 +192,11 @@ class _DecisiveVoiceContent extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AreneTokens.space12),
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AreneTokens.space12,
-                  vertical: AreneTokens.space4,
-                ),
-                decoration: BoxDecoration(
-                  color: AreneColors.gold,
-                  borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    GlowImage(
-                      image: AreneImages.badges.votantVoixDecisive,
-                      size: 28,
-                      glowColor: AreneColors.gold,
-                      intensite: .55,
-                      semanticLabel: 'Badge Voix décisive',
-                    ),
-                    const SizedBox(width: AreneTokens.space4),
-                    Text(
-                      'Voix décisive',
-                      style: AreneText.labelLarge.copyWith(
-                        color: AreneColors.abyss,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            const SizedBox(height: AreneTokens.space8),
+            Text(
+              'Le nom et le média du candidat ne sont pas fournis par cette route.',
+              textAlign: TextAlign.center,
+              style: AreneText.labelMedium.copyWith(color: AreneColors.muted),
             ),
             const SizedBox(height: AreneTokens.space16),
             _ShareButton(

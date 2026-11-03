@@ -130,8 +130,12 @@ export class DuelsService {
       verdictAt: schedule.verdictAt,
       createdBy,
       creatorAId: input.creatorAId,
+      creatorACampName: creatorA.campName ?? `Camp ${creatorA.name}`,
+      creatorACampColorId: creatorA.campColorId ?? "lagoon",
       mediaAId: input.mediaAId,
       creatorBId: input.creatorBId,
+      creatorBCampName: creatorB.campName ?? `Camp ${creatorB.name}`,
+      creatorBCampColorId: creatorB.campColorId ?? "electric_blue",
       mediaBId: input.mediaBId,
     });
     const created = await this.repository.find(id, null);
@@ -139,7 +143,7 @@ export class DuelsService {
     return this.toResponse(created, null);
   }
 
-  async page(viewerId: string, cursorInput?: string, limitInput = DEFAULT_DUEL_PAGE_SIZE) {
+  async page(viewerId: string | null, cursorInput?: string, limitInput = DEFAULT_DUEL_PAGE_SIZE) {
     const cursor = decodeDuelCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur du fil est invalide.");
     if (!Number.isSafeInteger(limitInput) || limitInput < 1) {
@@ -152,7 +156,7 @@ export class DuelsService {
       limit + 1,
       now,
       viewerId,
-      await this.blocks.blockedIds(viewerId),
+      viewerId ? await this.blocks.blockedIds(viewerId) : [],
     );
     const hasMore = records.length > limit;
     const items = await Promise.all(records.slice(0, limit).map((duel) => this.toResponse(duel, viewerId)));
@@ -168,7 +172,7 @@ export class DuelsService {
     };
   }
 
-  async organicFeedPage(viewerId: string, cursorInput: string | undefined, limit: number) {
+  async organicFeedPage(viewerId: string | null, cursorInput: string | undefined, limit: number) {
     const cursor = decodeDuelCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur des duels du fil est invalide.");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_DUEL_PAGE_SIZE) {
@@ -179,7 +183,7 @@ export class DuelsService {
       limit + 1,
       this.clock.now(),
       viewerId,
-      await this.blocks.blockedIds(viewerId),
+      viewerId ? await this.blocks.blockedIds(viewerId) : [],
     );
     return {
         items: await Promise.all(records.slice(0, limit).map((duel) => this.toResponse(duel, viewerId))),
@@ -187,7 +191,7 @@ export class DuelsService {
     };
   }
 
-  async sponsoredFeedPage(viewerId: string, cursorInput: string | undefined, limit: number) {
+  async sponsoredFeedPage(viewerId: string | null, cursorInput: string | undefined, limit: number) {
     const cursor = decodeDuelCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur sponsorisé du fil est invalide.");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_DUEL_PAGE_SIZE) {
@@ -198,7 +202,7 @@ export class DuelsService {
       limit + 1,
       this.clock.now(),
       viewerId,
-      await this.blocks.blockedIds(viewerId),
+      viewerId ? await this.blocks.blockedIds(viewerId) : [],
     );
     return {
         items: await Promise.all(records.slice(0, limit).map((duel) => this.toResponse(duel, viewerId))),
@@ -206,8 +210,12 @@ export class DuelsService {
     };
   }
 
-  async get(duelId: string, viewerId: string) {
-    const duel = await this.repository.find(duelId, viewerId, await this.blocks.blockedIds(viewerId));
+  async get(duelId: string, viewerId: string | null) {
+    const duel = await this.repository.find(
+      duelId,
+      viewerId,
+      viewerId ? await this.blocks.blockedIds(viewerId) : [],
+    );
     if (!duel || duel.verdictAt <= this.clock.now()) throw new NotFoundException("Ce duel est introuvable.");
     return this.toResponse(duel, viewerId);
   }
@@ -414,6 +422,8 @@ export class DuelsService {
         id: candidate.id,
         name: candidate.name,
         camp: candidate.side,
+        campName: candidate.campName,
+        campColorId: candidate.campColorId,
         media: mediaById.get(candidate.mediaId),
       })),
     };

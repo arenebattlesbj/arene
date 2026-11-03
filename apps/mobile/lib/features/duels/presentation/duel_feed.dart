@@ -22,17 +22,12 @@ class DuelFeedScreen extends ConsumerStatefulWidget {
 
 class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
   late final PageController _pageController = PageController();
-  Timer? _newContentTimer;
   var _activePage = 0;
   var _positionedAtInitialDuel = false;
 
   @override
   void initState() {
     super.initState();
-    _newContentTimer = Timer.periodic(
-      const Duration(seconds: 45),
-      (_) => ref.read(feedControllerProvider).notifyNewContent(),
-    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(feedControllerProvider).initialize());
     });
@@ -40,7 +35,6 @@ class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
 
   @override
   void dispose() {
-    _newContentTimer?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -121,28 +115,6 @@ class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
                       },
                     ),
                   ),
-                  if (state.hasNewContent)
-                    Positioned(
-                      top: AreneTokens.space12,
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: TextButton.icon(
-                          key: const ValueKey('new-duels-pill'),
-                          onPressed: _showNewContent,
-                          icon: const Icon(
-                            Icons.arrow_upward,
-                            size: AreneTokens.iconSize,
-                          ),
-                          label: const Text('Nouveaux duels'),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AreneColors.ivory,
-                            backgroundColor: AreneColors.action,
-                            shape: const StadiumBorder(),
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
       ),
@@ -164,11 +136,6 @@ class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
       _pageController.jumpToPage(0);
       setState(() => _activePage = 0);
     }
-  }
-
-  Future<void> _showNewContent() async {
-    await _refresh();
-    _positionedAtInitialDuel = true;
   }
 
   Widget _fullScreenEntry(FeedEntry entry, {required bool isActive}) {

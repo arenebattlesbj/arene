@@ -115,23 +115,27 @@ class FakeLiveRepository implements LiveRepository {
   }
 
   @override
-  Future<bool> sendDrum(String battleId, DuelCamp camp) async {
+  Future<void> sendDrum(String battleId, DuelCamp camp) async {
     final now = DateTime.now();
     final hits = _drumHits.putIfAbsent(battleId, () => []);
     hits.removeWhere(
       (hit) => now.difference(hit) >= const Duration(seconds: 1),
     );
-    if (hits.length >= 10) return false;
+    if (hits.length >= 10) return;
     hits.add(now);
     final previous = _energyFor(battleId, camp);
     final next = (previous + 1).clamp(0, 100);
     _setEnergy(battleId, camp, next);
     _controllerFor(battleId).add(LiveEnergyTick(camp: camp, percentage: next));
-    return true;
   }
 
   @override
-  Future<void> sendGift(String battleId, LiveGift gift, DuelCamp camp) async {
+  Future<void> sendGift(
+    String battleId,
+    LiveGift gift,
+    DuelCamp camp, {
+    required String idempotencyKey,
+  }) async {
     final controller = _controllerFor(battleId);
     final confirmation = (_giftConfirmation[battleId] ?? 0) + 1;
     _giftConfirmation[battleId] = confirmation;
@@ -173,7 +177,6 @@ class FakeLiveRepository implements LiveRepository {
         .add(LiveReactionSent(reaction: reaction, confirmation: confirmation));
   }
 
-  @override
   void openVote(String battleId) {
     final round = _openRounds[battleId] ?? 2;
     _openRounds[battleId] = round;
@@ -184,7 +187,6 @@ class FakeLiveRepository implements LiveRepository {
     _startCountdown(battleId, 60);
   }
 
-  @override
   void closeVote(String battleId) {
     _openRounds.remove(battleId);
     _countdownTimers.remove(battleId)?.cancel();
@@ -272,5 +274,14 @@ class FakeLiveRepository implements LiveRepository {
     for (final controller in _controllers.values) {
       unawaited(controller.close());
     }
+  }
+
+  @override
+  Future<void> leaveBattle(String battleId) async {
+    _tickTimers.remove(battleId)?.cancel();
+    _countdownTimers.remove(battleId)?.cancel();
+    _passageTimers.remove(battleId)?.cancel();
+    final controller = _controllers.remove(battleId);
+    if (controller != null) await controller.close();
   }
 }

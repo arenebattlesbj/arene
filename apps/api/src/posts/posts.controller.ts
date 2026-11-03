@@ -100,6 +100,9 @@ class MediaVariantResponse {
 class PostResponse {
   @ApiProperty({ format: "uuid" }) id!: string;
   @ApiProperty({ format: "uuid" }) ownerId!: string;
+  @ApiProperty() ownerName!: string;
+  @ApiProperty({ type: "string", nullable: true }) ownerAvatarUrl!: string | null;
+  @ApiProperty() isMine!: boolean;
   @ApiProperty({ type: "string", nullable: true, maxLength: 500 }) body!: string | null;
   @ApiProperty({ enum: ["public", "followers"] }) visibility!: string;
   @ApiProperty({ enum: ["pending_moderation", "published", "rejected", "withdrawn"] }) status!: string;
@@ -123,6 +126,9 @@ class CommentResponse {
 class StoryResponse {
   @ApiProperty({ format: "uuid" }) id!: string;
   @ApiProperty({ format: "uuid" }) ownerId!: string;
+  @ApiProperty() ownerName!: string;
+  @ApiProperty({ type: "string", nullable: true }) ownerAvatarUrl!: string | null;
+  @ApiProperty() isMine!: boolean;
   @ApiProperty({ enum: ["public", "followers"] }) visibility!: string;
   @ApiProperty({ enum: ["pending_moderation", "published", "rejected", "withdrawn"] }) status!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: Date;

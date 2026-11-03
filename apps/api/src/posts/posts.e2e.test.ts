@@ -125,9 +125,11 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     const body = { body: "  Un texte libre  ", mediaIds: [], visibility: "public" };
     const created = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
     assert.equal(created.status, 201);
-    const post = await created.json() as { id: string; body: string; status: string };
+    const post = await created.json() as { id: string; body: string; status: string; ownerName: string; isMine: boolean };
     assert.equal(post.body, "Un texte libre");
     assert.equal(post.status, "pending_moderation");
+    assert.equal(post.ownerName, "PostOwner");
+    assert.equal(post.isMine, true);
     const repeated = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
     assert.equal((await repeated.json() as { id: string }).id, post.id);
 
@@ -146,6 +148,8 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.equal(queue.status, 200);
     assert.ok((await queue.json() as { items: Array<{ id: string }> }).items.some((item) => item.id === post.id));
     assert.equal((await moderate("posts", post.id, true)).status, 200);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken).then((response) => response.json()) as { ownerName: string; isMine: boolean }).ownerName, "PostOwner");
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken).then((response) => response.json()) as { isMine: boolean }).isMine, false);
 
     const like = await request(`/posts/${post.id}/like`, "POST", strangerToken);
     assert.equal(like.status, 200);
@@ -239,12 +243,17 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       "story-idempotency-key",
     );
     assert.equal(created.status, 201);
-    const story = await created.json() as { id: string; status: string; expiresAt: string };
+    const story = await created.json() as { id: string; status: string; expiresAt: string; ownerName: string; isMine: boolean };
     assert.equal(story.status, "pending_moderation");
     assert.equal(new Date(story.expiresAt).getTime() - Date.now() <= 24 * 60 * 60 * 1000, true);
+    assert.equal(story.ownerName, "PostOwner");
+    assert.equal(story.isMine, true);
     assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 404);
     assert.equal((await moderate("stories", story.id, true)).status, 200);
+    const publishedStory = await request(`/stories/${story.id}`, "GET", followerToken).then((response) => response.json()) as { ownerName: string; isMine: boolean };
     assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 200);
+    assert.equal(publishedStory.ownerName, "PostOwner");
+    assert.equal(publishedStory.isMine, false);
     assert.equal((await request(`/stories/${story.id}`, "GET", strangerToken)).status, 404);
     assert.equal((await request(`/stories/${story.id}/view`, "POST", followerToken)).status, 200);
     const storyResponse = await request(`/stories/${story.id}`, "GET", followerToken);

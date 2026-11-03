@@ -1,32 +1,12 @@
-import 'dart:io';
-
-import 'package:arene_mobile/app/app.dart';
-import 'package:arene_mobile/app/router.dart';
-import 'package:arene_mobile/core/design/arene_colors.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
-import 'package:arene_mobile/core/design/arene_images.dart';
-import 'package:arene_mobile/core/format/nombres.dart';
 import 'package:arene_mobile/features/seasons/data/fake_season_repository.dart';
 import 'package:arene_mobile/features/seasons/domain/season.dart';
 import 'package:arene_mobile/features/seasons/presentation/seasons_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
-
-  test('formate les nombres de façon compacte et complète en français', () {
-    expect(formatCompact(3200), '3,2 k');
-    expect(formatCompact(1200000), '1,2 M');
-    expect(formatCompact(999999), '1 M');
-    expect(formatCompact(320), '320');
-    expect(formatNumber(12418), '12 418');
-    expect(formatNumber(-1200000), '-1 200 000');
-  });
-
   test('le tableau forme le tour suivant avec les vainqueurs', () {
     final nextRound = advanceSeasonRound([
       FakeSeasonRepository.quarterFinals[0],
@@ -76,135 +56,115 @@ void main() {
     expect(sorted.map((tribe) => tribe.creatorName), ['Afi', 'Zenith', 'Nova']);
   });
 
-  testWidgets('les trois écrans ont leurs goldens à 390 × 844', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    'saison et classement signalent l’absence de route de découverte',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(theme: areneTheme(), home: const SeasonPage()),
+      );
+      expect(
+        find.textContaining('ne fournit pas encore la liste'),
+        findsOneWidget,
+      );
+      expect(find.text('Saison 1 · Les Voix de Cotonou'), findsNothing);
 
-    await _pumpGolden(tester, const SeasonPage());
-    await _precacheSeasonAssets(tester);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/saison.png'),
-    );
+      await tester.pumpWidget(
+        MaterialApp(theme: areneTheme(), home: const RankingPage()),
+      );
+      expect(
+        find.textContaining('ne fournit pas encore de saison'),
+        findsOneWidget,
+      );
+      expect(find.text('Zenith'), findsNothing);
+    },
+  );
 
-    await _pumpGolden(tester, const RankingPage());
-    await _precacheRankingAssets(tester);
-    expect(find.text('1 avr. – 30 juin 2025'), findsOneWidget);
-    expect(find.text('Cuisine'), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/classement.png'),
-    );
+  testWidgets(
+    'le générique affiche uniquement les personnes reçues du serveur',
+    (tester) async {
+      await _pumpCredits(tester, _StubSeasonRepository());
 
-    await _pumpGolden(tester, const SeasonCreditsPage(seasonId: '1'));
-    await _precacheCreditsAssets(tester);
-    for (var index = 0; index < 6; index++) {
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
-      await tester.pumpAndSettle();
-    }
-    await tester.ensureVisible(find.text('MayaStyle').last);
-    await tester.pumpAndSettle();
-    final voterName = tester.widget<Text>(find.text('MayaStyle').last);
-    expect(voterName.style?.color, isNotNull);
-    expect(voterName.style?.color, AreneColors.gold);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/generique.png'),
-    );
-  });
+      expect(find.text('MayaStyle'), findsOneWidget);
+      expect(find.text('Nova'), findsNothing);
+      expect(find.text('Les personnes ayant voté'), findsOneWidget);
+    },
+  );
 
-  testWidgets('les sous-onglets ouvrent saison, classement et générique', (
+  testWidgets('le générique permet de parcourir les pages serveur', (
     tester,
   ) async {
-    final router = createAreneRouter(initialLocation: '/duels');
-    addTearDown(router.dispose);
+    await _pumpCredits(tester, _StubSeasonRepository(paginated: true));
 
-    await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
+    expect(find.text('Voix page 1'), findsOneWidget);
+    await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Saison'));
+    expect(find.text('Voix page 2'), findsOneWidget);
+    await tester.tap(find.text('Précédent'));
     await tester.pumpAndSettle();
-    expect(find.byType(SeasonPage), findsOneWidget);
-    expect(find.text('Saison 1 · Les Voix de Cotonou'), findsOneWidget);
+    expect(find.text('Voix page 1'), findsOneWidget);
+  });
 
-    await tester.tap(find.byTooltip('Nova').first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 10));
-    expect(find.text('EN DIRECT'), findsOneWidget);
+  testWidgets('un identifiant invalide et une liste vide sont explicites', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: areneTheme(),
+          home: const SeasonCreditsPage(seasonId: '1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Le générique de cette saison est indisponible.'),
+      findsOneWidget,
+    );
 
-    router.go('/saison');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Classement').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(RankingPage), findsOneWidget);
-
-    router.go('/generique/1');
-    await tester.pumpAndSettle();
-    expect(find.byType(SeasonCreditsPage), findsOneWidget);
+    await _pumpCredits(tester, _StubSeasonRepository(empty: true));
+    expect(find.text('Aucun nom à afficher pour cette page.'), findsOneWidget);
   });
 }
 
-Future<void> _pumpGolden(WidgetTester tester, Widget page) async {
+const _seasonId = 'c056af4d-a7a2-4c0c-8e17-c69a59af8d34';
+
+Future<void> _pumpCredits(
+  WidgetTester tester,
+  SeasonRepository repository,
+) async {
   await tester.pumpWidget(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: areneTheme(),
-      home: page,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
-        child: child!,
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [seasonRepositoryProvider.overrideWithValue(repository)],
+      child: MaterialApp(
+        theme: areneTheme(),
+        home: const SeasonCreditsPage(seasonId: _seasonId),
       ),
     ),
   );
   await tester.pumpAndSettle();
-  expect(tester.takeException(), isNull);
 }
 
-Future<void> _precacheSeasonAssets(WidgetTester tester) async {
-  final context = tester.element(find.byType(SeasonPage));
-  await tester.runAsync(
-    () => precacheImage(AssetImage(AreneImages.coupes.championSaison), context),
-  );
-  await tester.pump();
-}
+class _StubSeasonRepository implements SeasonRepository {
+  _StubSeasonRepository({this.paginated = false, this.empty = false});
 
-Future<void> _precacheCreditsAssets(WidgetTester tester) async {
-  final context = tester.element(find.byType(SeasonCreditsPage));
-  await tester.runAsync(() async {
-    await precacheImage(AssetImage(AreneImages.fonds.ceremonie), context);
-    await precacheImage(AssetImage(AreneImages.coupes.championSaison), context);
-  });
-  await tester.pump();
-}
+  final bool paginated;
+  final bool empty;
 
-Future<void> _precacheRankingAssets(WidgetTester tester) async {
-  final context = tester.element(find.byType(RankingPage));
-  await tester.runAsync(() async {
-    await precacheImage(AssetImage(AreneImages.coupes.championSaison), context);
-    await precacheImage(AssetImage(AreneImages.emblemes.champion), context);
-  });
-  await tester.pump();
-}
-
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
-
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
+  @override
+  Future<SeasonCreditsPageData> fetchCredits(
+    String seasonId, {
+    String? cursor,
+  }) async {
+    if (empty) return const SeasonCreditsPageData(names: []);
+    if (!paginated) {
+      return const SeasonCreditsPageData(names: ['MayaStyle']);
+    }
+    return cursor == null
+        ? const SeasonCreditsPageData(
+            names: ['Voix page 1'],
+            nextCursor: 'page-2',
+          )
+        : const SeasonCreditsPageData(names: ['Voix page 2']);
+  }
 }

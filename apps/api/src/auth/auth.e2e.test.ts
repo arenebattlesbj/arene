@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { ServiceUnavailableException } from "@nestjs/common";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import assert from "node:assert/strict";
@@ -22,8 +23,13 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 class TestMailer implements Mailer {
   private readonly codes = new Map<string, Partial<Record<EmailCodePurpose, string>>>();
+  failNextPasswordReset = false;
 
   async sendCode(email: string, code: string, purpose: EmailCodePurpose): Promise<void> {
+    if (purpose === "password_reset" && this.failNextPasswordReset) {
+      this.failNextPasswordReset = false;
+      throw new ServiceUnavailableException("panne simulée");
+    }
     const sent = this.codes.get(email) ?? {};
     sent[purpose] = code;
     this.codes.set(email, sent);
@@ -542,6 +548,23 @@ describe(
         request("/auth/verification", { email, code: mailer.latest(email, "verification") }),
         401,
       );
+    });
+
+    it("garde la réponse de récupération neutre si l’envoi échoue", async () => {
+      const email = "reset-mail-failure@example.com";
+      await register(email, "ResetMailFailure");
+      await verify(email);
+      mailer.failNextPasswordReset = true;
+
+      const failedDelivery = await expectStatus(
+        request("/auth/mot-de-passe-oublie", { email }),
+        202,
+      );
+      const unknownAddress = await expectStatus(
+        request("/auth/mot-de-passe-oublie", { email: "unknown-reset@example.com" }),
+        202,
+      );
+      assert.equal(await failedDelivery.text(), await unknownAddress.text());
     });
 
     it("impose quinze minutes d'attente après cinq mots de passe incorrects", async () => {

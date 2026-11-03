@@ -138,6 +138,8 @@ class FakeProfileRepository implements ProfileRepository {
     verified: true,
     tribeName: 'Tribu Zenith',
     tribeSupporters: 12418,
+    campName: 'Les Éclairs',
+    campColorId: 'violet',
   );
 
   static final _creators = <String, CreatorProfile>{
@@ -169,6 +171,8 @@ class FakeProfileRepository implements ProfileRepository {
       verified: true,
       tribeName: 'Tribu Zenith',
       tribeSupporters: 12418,
+      campName: 'Les Éclairs',
+      campColorId: 'violet',
       duelCount: 142,
       seasons: 8,
     ),
@@ -185,6 +189,8 @@ class FakeProfileRepository implements ProfileRepository {
       verified: false,
       tribeName: 'Tribu Nova',
       tribeSupporters: 8200,
+      campName: 'Les Étoiles',
+      campColorId: 'lagoon',
       duelCount: 96,
       seasons: 2,
     ),
@@ -195,6 +201,37 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<CreatorProfile?> fetchCreator(String id) async => _creators[id];
+
+  @override
+  Future<CreatorProfile> setFollowing(String id, bool isFollowing) async {
+    final profile = _creators[id];
+    if (profile == null) {
+      throw ArgumentError.value(id, 'id', 'Ce profil est introuvable.');
+    }
+    final updated = CreatorProfile(
+      id: profile.id,
+      name: profile.name,
+      initial: profile.initial,
+      category: profile.category,
+      followers: profile.followers,
+      publicationCount: profile.publicationCount,
+      likes: profile.likes,
+      presentation: profile.presentation,
+      publications: profile.publications,
+      badges: profile.badges,
+      trophies: profile.trophies,
+      verified: profile.verified,
+      tribeName: profile.tribeName,
+      tribeSupporters: profile.tribeSupporters,
+      campName: profile.campName,
+      campColorId: profile.campColorId,
+      duelCount: profile.duelCount,
+      seasons: profile.seasons,
+      isFollowing: isFollowing,
+    );
+    _creators[id] = updated;
+    return updated;
+  }
 
   @override
   Future<void> chooseTitle(EarnedTitle title) async {
@@ -217,6 +254,39 @@ class FakeProfileRepository implements ProfileRepository {
       verified: _profile.verified,
       tribeName: _profile.tribeName,
       tribeSupporters: _profile.tribeSupporters,
+      campName: _profile.campName,
+      campColorId: _profile.campColorId,
     );
+  }
+
+  @override
+  Future<UserProfile> updateCampIdentity({
+    required String campName,
+    required String campColorId,
+  }) async {
+    if (!_profile.verified) {
+      throw StateError('Seuls les créateurs vérifiés peuvent personnaliser leur camp.');
+    }
+    _profile = UserProfile(
+      id: _profile.id,
+      name: _profile.name,
+      initial: _profile.initial,
+      title: _profile.title,
+      earnedTitles: _profile.earnedTitles,
+      followers: _profile.followers,
+      following: _profile.following,
+      flair: _profile.flair,
+      decidingVotes: _profile.decidingVotes,
+      streakDays: _profile.streakDays,
+      trophies: _profile.trophies,
+      badges: _profile.badges,
+      votes: _profile.votes,
+      verified: _profile.verified,
+      tribeName: _profile.tribeName,
+      tribeSupporters: _profile.tribeSupporters,
+      campName: campName,
+      campColorId: campColorId,
+    );
+    return _profile;
   }
 }

@@ -16,8 +16,10 @@ import { AuthService, type AuthenticatedIdentity } from "./auth.service.ts";
 import { RATE_LIMIT_STORE, rateLimitExceeded, type RateLimitStore } from "../rate-limit.ts";
 
 const REQUIRED_ROLES = Symbol("REQUIRED_ROLES");
+const ALLOW_ANONYMOUS = Symbol("ALLOW_ANONYMOUS");
 
 export const Roles = (...roles: AuthenticatedIdentity["roles"]) => SetMetadata(REQUIRED_ROLES, roles);
+export const OptionalAuth = () => SetMetadata(ALLOW_ANONYMOUS, true);
 export const RegieAccess = () => applyDecorators(UseGuards(RegieAuthGuard, RolesGuard), Roles("regie", "admin"));
 
 export const CurrentIdentity = createParamDecorator((_data: unknown, context: ExecutionContext) => {
@@ -27,10 +29,12 @@ export const CurrentIdentity = createParamDecorator((_data: unknown, context: Ex
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  private readonly auth: AuthService;
+  private readonly auth: Pick<AuthService, "verifyAccessToken">;
+  private readonly reflector: Reflector;
 
-  constructor(auth: AuthService) {
+  constructor(@Inject(AuthService) auth: Pick<AuthService, "verifyAccessToken">, reflector: Reflector) {
     this.auth = auth;
+    this.reflector = reflector;
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -39,7 +43,13 @@ export class AuthGuard implements CanActivate {
       user?: AuthenticatedIdentity;
     }>();
     const token = bearerToken(request.headers.authorization);
-    if (!token) throw new UnauthorizedException("Connexion requise.");
+    if (!token) {
+      if (request.headers.authorization !== undefined) {
+        throw new UnauthorizedException("Jeton d’accès invalide.");
+      }
+      if (this.reflector.get<boolean>(ALLOW_ANONYMOUS, context.getHandler())) return true;
+      throw new UnauthorizedException("Connexion requise.");
+    }
     request.user = await this.auth.verifyAccessToken(token);
     return true;
   }

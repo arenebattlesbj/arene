@@ -33,6 +33,18 @@ class BATTLECONFIGURED {
     required  this.publicWeightPercent,
 
     required  this.juryWeightPercent,
+
+    required  this.creatorAName,
+
+    required  this.creatorACampName,
+
+    required  this.creatorACampColorId,
+
+    required  this.creatorBName,
+
+    required  this.creatorBCampName,
+
+    required  this.creatorBCampColorId,
   });
 
   @JsonKey(
@@ -120,6 +132,78 @@ class BATTLECONFIGURED {
 
 
 
+  @JsonKey(
+    
+    name: r'creatorAName',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String creatorAName;
+
+
+
+  @JsonKey(
+    
+    name: r'creatorACampName',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String creatorACampName;
+
+
+
+  @JsonKey(
+    
+    name: r'creatorACampColorId',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String creatorACampColorId;
+
+
+
+  @JsonKey(
+    
+    name: r'creatorBName',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String creatorBName;
+
+
+
+  @JsonKey(
+    
+    name: r'creatorBCampName',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String creatorBCampName;
+
+
+
+  @JsonKey(
+    
+    name: r'creatorBCampColorId',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String creatorBCampColorId;
+
+
+
 
 
     @override
@@ -130,7 +214,13 @@ class BATTLECONFIGURED {
       other.at == at &&
       other.specialEvent == specialEvent &&
       other.publicWeightPercent == publicWeightPercent &&
-      other.juryWeightPercent == juryWeightPercent;
+      other.juryWeightPercent == juryWeightPercent &&
+      other.creatorAName == creatorAName &&
+      other.creatorACampName == creatorACampName &&
+      other.creatorACampColorId == creatorACampColorId &&
+      other.creatorBName == creatorBName &&
+      other.creatorBCampName == creatorBCampName &&
+      other.creatorBCampColorId == creatorBCampColorId;
 
     @override
     int get hashCode =>
@@ -140,7 +230,13 @@ class BATTLECONFIGURED {
         at.hashCode +
         specialEvent.hashCode +
         publicWeightPercent.hashCode +
-        juryWeightPercent.hashCode;
+        juryWeightPercent.hashCode +
+        creatorAName.hashCode +
+        creatorACampName.hashCode +
+        creatorACampColorId.hashCode +
+        creatorBName.hashCode +
+        creatorBCampName.hashCode +
+        creatorBCampColorId.hashCode;
 
   factory BATTLECONFIGURED.fromJson(Map<String, dynamic> json) => _$BATTLECONFIGUREDFromJson(json);
 

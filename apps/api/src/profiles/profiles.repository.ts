@@ -9,6 +9,8 @@ export interface ProfileSummary {
   createdAt: Date;
   category: string | null;
   presentation: string | null;
+  campName: string | null;
+  campColorId: string | null;
   verified: boolean;
   followers: number;
   following: number;
@@ -19,6 +21,13 @@ export interface ProfileSummary {
 export interface CreatorTribe {
   creatorId: string;
   name: string;
+}
+
+export interface CampIdentityRecord {
+  creatorId: string;
+  creatorName: string;
+  campName: string | null;
+  campColorId: string | null;
 }
 
 export interface ProfileConnection {
@@ -48,13 +57,16 @@ export class ProfilesRepository {
       created_at: Date;
       category: string | null;
       presentation: string | null;
+      camp_name: string | null;
+      camp_color_id: string | null;
       verified: boolean;
       followers: number;
       following: number;
       is_following: boolean;
       tribe_name: string | null;
     }>(
-      `select u.id, u.pseudo, u.created_at, p.category, p.presentation, t.name as tribe_name,
+      `select u.id, u.pseudo, u.created_at, p.category, p.presentation,
+              p.camp_name, p.camp_color_id, t.name as tribe_name,
               exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified,
               (select count(*)::int from follows f where f.followed_id = u.id) as followers,
               (select count(*)::int from follows f where f.follower_id = u.id) as following,
@@ -73,6 +85,8 @@ export class ProfilesRepository {
       createdAt: row.created_at,
       category: row.category,
       presentation: row.presentation,
+      campName: row.camp_name,
+      campColorId: row.camp_color_id,
       verified: row.verified,
       followers: row.followers,
       following: row.following,
@@ -112,6 +126,30 @@ export class ProfilesRepository {
     return result.rows.map((row) => ({ creatorId: row.creator_id, name: row.name }));
   }
 
+  async campIdentities(userIds: readonly string[]): Promise<CampIdentityRecord[]> {
+    if (userIds.length === 0) return [];
+    const result = await this.pool.query<{
+      id: string;
+      pseudo: string;
+      camp_name: string | null;
+      camp_color_id: string | null;
+    }>(
+      `select u.id, u.pseudo, p.camp_name, p.camp_color_id
+       from users u
+       left join profiles p on p.user_id = u.id
+       where u.id = any($1::uuid[]) and u.status = 'active' and u.email_verified_at is not null
+         and exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie')
+       order by u.id`,
+      [userIds],
+    );
+    return result.rows.map((row) => ({
+      creatorId: row.id,
+      creatorName: row.pseudo,
+      campName: row.camp_name,
+      campColorId: row.camp_color_id,
+    }));
+  }
+
   async displayNamesInTransaction(
     tx: DatabaseTransaction,
     userIds: readonly string[],
@@ -127,11 +165,13 @@ export class ProfilesRepository {
 
   async updateProfile(userId: string, update: ProfileFieldsUpdate): Promise<void> {
     await this.pool.query(
-      `insert into profiles (user_id, category, presentation)
-       values ($1, $2, $3)
+      `insert into profiles (user_id, category, presentation, camp_name, camp_color_id)
+       values ($1, $2, $3, $6, $7)
        on conflict (user_id) do update set
          category = case when $4 then $2 else profiles.category end,
          presentation = case when $5 then $3 else profiles.presentation end,
+         camp_name = case when $8 then $6 else profiles.camp_name end,
+         camp_color_id = case when $9 then $7 else profiles.camp_color_id end,
          updated_at = now()`,
       [
         userId,
@@ -139,6 +179,10 @@ export class ProfilesRepository {
         update.presentation ?? null,
         update.category !== undefined,
         update.presentation !== undefined,
+        update.campName ?? null,
+        update.campColorId ?? null,
+        update.campName !== undefined,
+        update.campColorId !== undefined,
       ],
     );
   }

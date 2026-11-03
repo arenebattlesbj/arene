@@ -1,10 +1,35 @@
-import 'package:arene_mobile/features/verdict/data/fake_verdict_repository.dart';
+import 'package:arene_mobile/features/duels/duels.dart';
 import 'package:arene_mobile/features/verdict/domain/ceremony_timeline.dart';
+import 'package:arene_mobile/features/verdict/domain/verdict.dart';
 import 'package:arene_mobile/features/verdict/tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final verdict = FakeVerdictRepository.sampleVerdicts.first;
+  const campA = DuelCandidate(
+    id: 'candidate-a',
+    name: 'Camp A',
+    camp: DuelCamp.a,
+    initial: 'A',
+  );
+  const campB = DuelCandidate(
+    id: 'candidate-b',
+    name: 'Camp B',
+    camp: DuelCamp.b,
+    initial: 'B',
+  );
+  const verdict = Verdict(
+    duel: Duel(
+      id: 'duel-1',
+      question: 'Quel talent préfères-tu ?',
+      category: 'Créativité',
+      campA: campA,
+      campB: campB,
+      voterCount: 100,
+    ),
+    winner: campA,
+    loser: campB,
+    voteMargin: 12,
+  );
 
   test('les phases de la cérémonie se succèdent dans l’ordre', () {
     expect(ceremonyTimeline(0, verdict).phase, CeremonyPhase.nominees);

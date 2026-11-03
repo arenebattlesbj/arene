@@ -1,6 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import type { ProfileFieldsUpdate } from "./profiles.ts";
-import { decodeProfileCursor, encodeProfileCursor, isValidProfileCategory, isValidProfilePresentation } from "./profiles.ts";
+import {
+  decodeProfileCursor,
+  encodeProfileCursor,
+  isValidCampColorId,
+  isValidCampName,
+  isValidProfileCategory,
+  isValidProfilePresentation,
+} from "./profiles.ts";
 import { ProfilesRepository } from "./profiles.repository.ts";
 import type { DatabaseTransaction } from "../db/database.ts";
 import { BlocksService } from "../moderation/blocks.service.ts";
@@ -40,6 +47,7 @@ export class ProfilesService {
     if (tribes.some((tribe) => tribe === null)) {
       throw new ConflictException("Une saison exige des créateurs actifs dont l’identité est vérifiée.");
     }
+
     return tribes;
   }
 
@@ -49,6 +57,10 @@ export class ProfilesService {
       throw new NotFoundException("Une tribu de créateur est introuvable.");
     }
     return tribes;
+  }
+
+  campIdentities(userIds: readonly string[]) {
+    return this.repository.campIdentities(userIds);
   }
 
   displayNamesInTransaction(tx: DatabaseTransaction, userIds: readonly string[]) {
@@ -73,7 +85,12 @@ export class ProfilesService {
   }
 
   async updateProfile(userId: string, update: ProfileFieldsUpdate) {
-    if (update.category === undefined && update.presentation === undefined) {
+    if (
+      update.category === undefined &&
+      update.presentation === undefined &&
+      update.campName === undefined &&
+      update.campColorId === undefined
+    ) {
       throw new BadRequestException("Modifie au moins un champ du profil.");
     }
     if (update.category !== undefined && update.category !== null && !isValidProfileCategory(update.category)) {
@@ -85,6 +102,22 @@ export class ProfilesService {
       !isValidProfilePresentation(update.presentation)
     ) {
       throw new BadRequestException("La présentation doit contenir de 1 à 500 caractères.");
+    }
+    if (update.campName !== undefined && update.campName !== null && !isValidCampName(update.campName)) {
+      throw new BadRequestException("Le nom du camp doit contenir de 1 à 30 caractères.");
+    }
+    if (
+      update.campColorId !== undefined &&
+      update.campColorId !== null &&
+      !isValidCampColorId(update.campColorId)
+    ) {
+      throw new BadRequestException("La couleur du camp ne fait pas partie de la palette Arène.");
+    }
+    if (update.campName !== undefined || update.campColorId !== undefined) {
+      const profile = await this.repository.profile(userId, userId);
+      if (!profile?.verified) {
+        throw new ConflictException("Seuls les créateurs vérifiés peuvent personnaliser leur camp.");
+      }
     }
     await this.repository.updateProfile(userId, update);
     return this.getProfile(userId, userId);

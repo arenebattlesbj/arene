@@ -132,10 +132,136 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.ok(condition(), "délai dépassé");
   }
 
+  it("diffuse les réactions prédéfinies et l'audience sans séquence ni donnée de vote", async () => {
+    const id = await newBattle();
+    const p1 = await phone("reaction-user-1", "reaction-device-1");
+    const p2 = await phone("reaction-user-2", "reaction-device-2");
+    const p3 = await phone("reaction-user-3", "reaction-device-3");
+    const guest = io(url, { transports: ["websocket"] });
+    sockets.push(guest);
+    await new Promise<void>((resolve, reject) => guest.once("connect", resolve).once("connect_error", reject));
+    for (const socket of [p1.socket, p3.socket, guest]) {
+      assert.deepEqual(await send(socket, "battle:join", { battleId: id, lastSeq: 0 }), { ok: true, events: [] });
+    }
+
+    assert.deepEqual(await send(guest, "battle:reaction", { battleId: id, reaction: "FIRE" }), {
+      ok: false,
+      reason: "NOT_AUTHENTICATED",
+    });
+    assert.deepEqual(await send(p2.socket, "battle:reaction", { battleId: id, reaction: "FIRE" }), {
+      ok: false,
+      reason: "NOT_JOINED",
+    });
+    assert.deepEqual(await send(p2.socket, "battle:join", { battleId: id, lastSeq: 0 }), { ok: true, events: [] });
+    assert.deepEqual(await send(p1.socket, "battle:reaction", { battleId: id, reaction: "FREE_TEXT" }), {
+      ok: false,
+      reason: "BAD_REQUEST",
+    });
+    assert.equal(p2.received.some((event) => event.type === "REACTION"), false);
+
+    await ok(regie(`/battles/${id}/preparation`));
+    await ok(regie(`/battles/${id}/start`));
+    await waitFor(() => p1.received.some(
+      (event) => event.type === "AUDIENCE_COUNT" && event.viewers === 4 && event.supportersA === 0 && event.supportersB === 0,
+    ));
+    const audience = p1.received.find((event) => event.type === "AUDIENCE_COUNT");
+    assert.ok(audience?.type === "AUDIENCE_COUNT");
+    assert.deepEqual(Object.keys(audience).sort(), ["at", "battleId", "supportersA", "supportersB", "type", "viewers"]);
+
+    assert.deepEqual(await send(p1.socket, "battle:reaction", { battleId: id, reaction: "HEART_EYES" }), { ok: true });
+    await waitFor(() => p2.received.some((event) => event.type === "REACTION" && event.reaction === "HEART_EYES"));
+    const reaction = p2.received.find((event) => event.type === "REACTION");
+    assert.ok(reaction?.type === "REACTION");
+    assert.deepEqual(Object.keys(reaction).sort(), ["at", "battleId", "reaction", "type"]);
+    assert.deepEqual(service.audienceSupporterCounts(id), { A: 0, B: 0 });
+
+    const rateLimited = await Promise.all(
+      Array.from({ length: 11 }, () => send(p3.socket, "battle:reaction", { battleId: id, reaction: "CLAP" })),
+    );
+    assert.deepEqual(rateLimited, [
+      ...Array.from({ length: 10 }, () => ({ ok: true })),
+      { ok: false, reason: "RATE_LIMITED" },
+    ]);
+
+    p1.socket.emit("battle:drum", { battleId: id, side: "A" });
+    await waitFor(() => p1.received.some(
+      (event) => event.type === "AUDIENCE_COUNT" && event.supportersA === 1,
+    ));
+    p1.socket.emit("battle:drum", { battleId: id, side: "A" });
+    await waitFor(() => p1.received.filter(
+      (event) => event.type === "AUDIENCE_COUNT" && event.supportersA === 1,
+    ).length >= 2);
+
+    p2.socket.disconnect();
+    await waitFor(() => p1.received.some(
+      (event) => event.type === "AUDIENCE_COUNT" && event.viewers === 3 && event.supportersA === 1,
+    ));
+    assert.deepEqual(await send(p1.socket, "battle:leave", { battleId: id }), { ok: true });
+    await waitFor(() => p3.received.some(
+      (event) => event.type === "AUDIENCE_COUNT" && event.viewers === 2 && event.supportersA === 1,
+    ));
+  });
+
   async function newBattle(): Promise<string> {
     const res = await ok(regie("/battles", { creatorA: "crea-a", creatorB: "crea-b", specialEvent: true, jurors: ["j1", "j2"], finalTierMinSupporters: 3 }));
     return ((await res.json()) as { id: string }).id;
   }
+
+  it("fige les identités de profil dans la configuration officielle du direct", async () => {
+    async function createCreator(label: string, campName: string, colorId: string) {
+      const created = await db.query<{ id: string }>(
+        "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+        [`${label.toLowerCase()}@example.test`, label],
+      );
+      const id = created.rows[0]!.id;
+      await db.query("insert into user_roles (user_id, role) values ($1, 'createur_verifie')", [id]);
+      await db.query(
+        "insert into profiles (user_id, camp_name, camp_color_id) values ($1, $2, $3)",
+        [id, campName, colorId],
+      );
+      return id;
+    }
+
+    const creatorAId = await createCreator("Eclair", "Les Éclairs", "violet");
+    const creatorBId = await createCreator("Requin", "Les Requins", "lagoon");
+    const id = await service.create({
+      creators: { A: creatorAId, B: creatorBId },
+      jurors: [],
+      specialEvent: false,
+      finalTierMinSupporters: 1,
+    });
+    await db.query(
+      "update profiles set camp_name = 'Nouveau camp', camp_color_id = 'jade' where user_id = $1",
+      [creatorAId],
+    );
+    await service.openPreparation(id);
+    const result = await db.query<{ event: OfficialEvent }>(
+      "select event from battle_events where battle_id = $1 and type = 'BATTLE_CONFIGURED'",
+      [id],
+    );
+    const event = result.rows[0]?.event;
+    assert.ok(event?.type === "BATTLE_CONFIGURED");
+    if (event?.type === "BATTLE_CONFIGURED") {
+      assert.deepEqual(
+        {
+          creatorAName: event.creatorAName,
+          creatorACampName: event.creatorACampName,
+          creatorACampColorId: event.creatorACampColorId,
+          creatorBName: event.creatorBName,
+          creatorBCampName: event.creatorBCampName,
+          creatorBCampColorId: event.creatorBCampColorId,
+        },
+        {
+          creatorAName: "Eclair",
+          creatorACampName: "Les Éclairs",
+          creatorACampColorId: "violet",
+          creatorBName: "Requin",
+          creatorBCampName: "Les Requins",
+          creatorBCampColorId: "lagoon",
+        },
+      );
+    }
+  });
 
   /** Manche jusqu'à l'ouverture du vote ; les téléphones donnés regardent les deux passages. */
   async function toVote(id: string, watchers: Socket[]): Promise<void> {
@@ -722,8 +848,12 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
         verdictAt,
         createdBy: creatorAId,
         creatorAId,
+        creatorACampName: "Les Créateurs A",
+        creatorACampColorId: "lagoon",
         mediaAId,
         creatorBId,
+        creatorBCampName: "Les Créateurs B",
+        creatorBCampColorId: "electric_blue",
         mediaBId,
       });
       await db.query(

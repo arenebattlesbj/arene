@@ -11,6 +11,12 @@ abstract class _$PostResponseCWProxy {
 
   PostResponse ownerId(String ownerId);
 
+  PostResponse ownerName(String ownerName);
+
+  PostResponse ownerAvatarUrl(String? ownerAvatarUrl);
+
+  PostResponse isMine(bool isMine);
+
   PostResponse body(String? body);
 
   PostResponse visibility(PostResponseVisibilityEnum visibility);
@@ -38,6 +44,9 @@ abstract class _$PostResponseCWProxy {
   PostResponse call({
     String id,
     String ownerId,
+    String ownerName,
+    String? ownerAvatarUrl,
+    bool isMine,
     String? body,
     PostResponseVisibilityEnum visibility,
     PostResponseStatusEnum status,
@@ -61,6 +70,16 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
 
   @override
   PostResponse ownerId(String ownerId) => this(ownerId: ownerId);
+
+  @override
+  PostResponse ownerName(String ownerName) => this(ownerName: ownerName);
+
+  @override
+  PostResponse ownerAvatarUrl(String? ownerAvatarUrl) =>
+      this(ownerAvatarUrl: ownerAvatarUrl);
+
+  @override
+  PostResponse isMine(bool isMine) => this(isMine: isMine);
 
   @override
   PostResponse body(String? body) => this(body: body);
@@ -101,6 +120,9 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
   PostResponse call({
     Object? id = const $CopyWithPlaceholder(),
     Object? ownerId = const $CopyWithPlaceholder(),
+    Object? ownerName = const $CopyWithPlaceholder(),
+    Object? ownerAvatarUrl = const $CopyWithPlaceholder(),
+    Object? isMine = const $CopyWithPlaceholder(),
     Object? body = const $CopyWithPlaceholder(),
     Object? visibility = const $CopyWithPlaceholder(),
     Object? status = const $CopyWithPlaceholder(),
@@ -120,6 +142,18 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
           ? _value.ownerId
           // ignore: cast_nullable_to_non_nullable
           : ownerId as String,
+      ownerName: ownerName == const $CopyWithPlaceholder()
+          ? _value.ownerName
+          // ignore: cast_nullable_to_non_nullable
+          : ownerName as String,
+      ownerAvatarUrl: ownerAvatarUrl == const $CopyWithPlaceholder()
+          ? _value.ownerAvatarUrl
+          // ignore: cast_nullable_to_non_nullable
+          : ownerAvatarUrl as String?,
+      isMine: isMine == const $CopyWithPlaceholder()
+          ? _value.isMine
+          // ignore: cast_nullable_to_non_nullable
+          : isMine as bool,
       body: body == const $CopyWithPlaceholder()
           ? _value.body
           // ignore: cast_nullable_to_non_nullable
@@ -178,6 +212,9 @@ PostResponse _$PostResponseFromJson(
     requiredKeys: const [
       'id',
       'ownerId',
+      'ownerName',
+      'ownerAvatarUrl',
+      'isMine',
       'body',
       'visibility',
       'status',
@@ -192,6 +229,9 @@ PostResponse _$PostResponseFromJson(
   final val = PostResponse(
     id: $checkedConvert('id', (v) => v as String),
     ownerId: $checkedConvert('ownerId', (v) => v as String),
+    ownerName: $checkedConvert('ownerName', (v) => v as String),
+    ownerAvatarUrl: $checkedConvert('ownerAvatarUrl', (v) => v as String?),
+    isMine: $checkedConvert('isMine', (v) => v as bool),
     body: $checkedConvert('body', (v) => v as String?),
     visibility: $checkedConvert(
       'visibility',
@@ -220,6 +260,9 @@ Map<String, dynamic> _$PostResponseToJson(PostResponse instance) =>
     <String, dynamic>{
       'id': instance.id,
       'ownerId': instance.ownerId,
+      'ownerName': instance.ownerName,
+      'ownerAvatarUrl': instance.ownerAvatarUrl,
+      'isMine': instance.isMine,
       'body': instance.body,
       'visibility': _$PostResponseVisibilityEnumEnumMap[instance.visibility]!,
       'status': _$PostResponseStatusEnumEnumMap[instance.status]!,

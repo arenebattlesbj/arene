@@ -28,6 +28,73 @@
 | 14 | [F-014](F-014-communautes-et-reglages.md) | Communautés, abonnés, notifications, recherche, paramètres, centre d'aide, signalement | Copilot |
 | 15 | [F-015](F-015-boutons-google-facebook.md) | Vrais logos Google et Facebook, boutons identiques et alignés | Copilot |
 
+## Depuis le 30 octobre : travail de Copilot, relecture de Claude en cours
+
+Le statut à jour reste en tête de chaque fiche. Une fiche n'est validée que si son statut le dit.
+
+### Audits
+
+| Fiche | Contenu |
+|---|---|
+| [A-001](A-001-audit-api-frontend.md) | Audit des branchements API et des actions frontend |
+| [A-002](A-002-audit-branchement-mobile.md) | Audit du branchement mobile et préparation d’une démo |
+| [A-003](A-003-audit-complet-projet.md) | Audit complet de l’état du projet |
+
+### Backend
+
+| Fiche | Contenu |
+|---|---|
+| [B-002](B-002-contrat-api.md) | Contrat d’API : OpenAPI et client Dart |
+| [B-003](B-003-profils-tribus-abonnements.md) | Profils, tribus, abonnements et limite de fréquence |
+| [B-004](B-004-medias.md) | Médias, envoi direct et traitement |
+| [B-005](B-005-publications-stories.md) | Publications, interactions et stories |
+| [B-006](B-006-duels-et-fil.md) | Duels du quotidien, votes, pronostics et fil « Pour toi » |
+| [B-007](B-007-verdict.md) | Verdict officiel, sceau et Heure du Verdict |
+| [B-008](B-008-gloire-flair.md) | Flair, badges, coupes, titres, séries et Jury du Peuple |
+| [B-009](B-009-defis-saisons.md) | Défis, quêtes, camps et saisons |
+| [B-010](B-010-portefeuille.md) | Portefeuille, paiements et cadeaux |
+| [B-011](B-011-grands-directs.md) | Grands directs branchés |
+| [B-012](B-012-notifications-moderation.md) | Notifications, modération et protection des membres |
+| [B-013](B-013-lecture-invitee-duels-fil.md) | Lecture invitée du fil et des duels |
+| [B-014](B-014-envoi-emails-brevo.md) | Envoi des e-mails d’authentification avec Brevo |
+| [B-015](B-015-reactions-et-audience-live.md) | Réactions et audience du grand direct |
+
+### Branchement mobile
+
+| Fiche | Contenu |
+|---|---|
+| [F-016](F-016-notifications-connectees.md) | Brancher les notifications Flutter sur l’API |
+| [F-017](F-017-connexion-api-mobile.md) | Connexion mobile à l’API et gestion de session |
+| [F-018](F-018-cris-des-cadeaux.md) | Les cris des cadeaux pendant le direct |
+| [F-019](F-019-duels-fil-api-mobile.md) | Brancher le fil et le vote des duels à l’API |
+| [F-020](F-020-deconnexion-mobile.md) | Déconnexion réelle dans l’application mobile |
+| [F-021](F-021-recuperation-mot-de-passe-mobile.md) | Récupération du mot de passe sur mobile |
+| [F-022](F-022-retours-honnetes-mobile.md) | Retours honnêtes des actions mobiles non branchées |
+| [F-023](F-023-fiabiliser-fil-duels-mobile.md) | Fiabiliser le fil et la liste des Duels sur mobile |
+| [F-024](F-024-assainir-interactions-accueil.md) | Assainir les interactions du fil d’accueil |
+| [F-025](F-025-medias-publications-fil-mobile.md) | Afficher les médias des publications du fil |
+| [F-026](F-026-lecture-video-duels-mobile.md) | Lire les vidéos des candidats dans les Duels |
+| [F-027](F-027-lecture-video-publications-fil-mobile.md) | Lire les vidéos des publications dans le fil |
+| [F-028](F-028-finir-fil-mobile.md) | Terminer les parcours du fil mobile |
+| [F-029](F-029-publications-stories-mobile.md) | Brancher publications, stories et interactions mobiles |
+| [F-030](F-030-domaines-sociaux-mobile.md) | Brancher les domaines sociaux mobiles |
+| [F-031](F-031-pronostics-verdict-flair-mobile.md) | Brancher pronostics, verdict et flair mobiles |
+| [F-032](F-032-direct-mobile-serveur.md) | Connecter le grand direct mobile au serveur |
+| [F-033](F-033-portefeuille-paiements-mobile.md) | Relier portefeuille et paiements mobiles |
+| [F-034](F-034-notifications-push-mobile.md) | Brancher les notifications push sur l’appareil |
+| [F-035](F-035-profil-public-des-publications-stories.md) | Afficher le profil public des publications et stories |
+| [F-036](F-036-mise-a-jour-facebook-auth.md) | Mettre à jour le plugin Facebook Flutter |
+| [F-037](F-037-compatibilite-stockage-securise-facebook.md) | Vérifier la compatibilité du stockage sécurisé avec Facebook Auth |
+| [F-038](F-038-identite-camp-personnalisee.md) | Identité de camp personnalisée |
+
+### Vérification
+
+| Fiche | Contenu |
+|---|---|
+| [V-001](V-001-verification-technique.md) | Vérification technique de l’état actuel |
+| [V-002](V-002-diagnostic-echecs-flutter.md) | Diagnostic détaillé des échecs Flutter |
+| [V-003](V-003-parcours-direct-accueil.md) | Parcours du direct depuis l’accueil |
+
 ## Ancienne maquette HTML
 
 > **Arrêté le 29 octobre 2026.** Les maquettes sont désormais faites par le fondateur avec GPT ([docs/maquette/prompt-gpt.md](../docs/maquette/prompt-gpt.md)). Les fiches ci-dessous (maquette HTML) ne sont plus à faire. Les prochaines fiches porteront sur le code Flutter, d'après les maquettes validées.

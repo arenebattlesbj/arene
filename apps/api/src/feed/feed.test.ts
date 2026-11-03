@@ -6,6 +6,28 @@ import { composeFeed, type FeedCandidate, type FeedComposerState } from "./feed.
 import { FeedService } from "./feed.service.ts";
 
 describe("composition du fil", () => {
+  it("compose un fil invité sans identité personnalisée", async () => {
+    const duelsSource = {
+      organicFeedPage: async (viewerId: string | null) => {
+        assert.equal(viewerId, null);
+        return { items: [], hasMore: false };
+      },
+      sponsoredFeedPage: async (viewerId: string | null) => {
+        assert.equal(viewerId, null);
+        return { items: [], hasMore: false };
+      },
+    };
+    const postsSource = {
+      feed: async (viewerId: string | null) => {
+        assert.equal(viewerId, null);
+        return { items: [], nextCursor: null };
+      },
+    };
+    const feed = new FeedService(duelsSource, postsSource, { jwtSecret: "test-feed-cursor-secret" });
+
+    assert.deepEqual(await feed.page(null), { items: [], nextCursor: null });
+  });
+
   it("respecte la fréquence des sponsors sur 200 contenus et conserve l’ordre sans doublons", () => {
     let organic = Array.from({ length: 200 }, (_, index) =>
       candidate(`duel-${index}`, "duels", "duel", index),

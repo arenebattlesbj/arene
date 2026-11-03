@@ -25,6 +25,12 @@ class PostResponse {
 
     required  this.ownerId,
 
+    required  this.ownerName,
+
+    required  this.ownerAvatarUrl,
+
+    required  this.isMine,
+
     required  this.body,
 
     required  this.visibility,
@@ -65,6 +71,42 @@ class PostResponse {
 
 
   final String ownerId;
+
+
+
+  @JsonKey(
+    
+    name: r'ownerName',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String ownerName;
+
+
+
+  @JsonKey(
+    
+    name: r'ownerAvatarUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? ownerAvatarUrl;
+
+
+
+  @JsonKey(
+    
+    name: r'isMine',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool isMine;
 
 
 
@@ -184,6 +226,9 @@ class PostResponse {
     bool operator ==(Object other) => identical(this, other) || other is PostResponse &&
       other.id == id &&
       other.ownerId == ownerId &&
+      other.ownerName == ownerName &&
+      other.ownerAvatarUrl == ownerAvatarUrl &&
+      other.isMine == isMine &&
       other.body == body &&
       other.visibility == visibility &&
       other.status == status &&
@@ -198,6 +243,9 @@ class PostResponse {
     int get hashCode =>
         id.hashCode +
         ownerId.hashCode +
+        ownerName.hashCode +
+        (ownerAvatarUrl == null ? 0 : ownerAvatarUrl.hashCode) +
+        isMine.hashCode +
         (body == null ? 0 : body.hashCode) +
         visibility.hashCode +
         status.hashCode +

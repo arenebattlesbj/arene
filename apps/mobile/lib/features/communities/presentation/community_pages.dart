@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
@@ -6,23 +8,21 @@ import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../data/community_repository.dart';
 
-class CommunitiesPage extends StatefulWidget {
+class CommunitiesPage extends ConsumerStatefulWidget {
   const CommunitiesPage({super.key});
 
   @override
-  State<CommunitiesPage> createState() => _CommunitiesPageState();
+  ConsumerState<CommunitiesPage> createState() => _CommunitiesPageState();
 }
 
-class _CommunitiesPageState extends State<CommunitiesPage> {
-  final _repository = CommunityRepository();
+class _CommunitiesPageState extends ConsumerState<CommunitiesPage> {
   var _selectedTab = 0;
+  String? _joiningSide;
+  String? _errorMessage;
 
   @override
   Widget build(BuildContext context) {
-    final communities = _selectedTab == 0
-        ? CommunityRepository.communities.where(_repository.isJoined).toList()
-        : CommunityRepository.communities;
-
+    final camp = ref.watch(weeklyCampProvider);
     return Scaffold(
       backgroundColor: AreneColors.night,
       appBar: AppBar(
@@ -39,47 +39,165 @@ class _CommunitiesPageState extends State<CommunitiesPage> {
           const SizedBox(height: AreneTokens.space16),
           Text('Les camps de la semaine', style: _sectionStyle(context)),
           const SizedBox(height: AreneTokens.space8),
-          for (
-            var index = 0;
-            index < CommunityRepository.weeklyCamps.length;
-            index++
-          )
-            Padding(
-              padding: const EdgeInsets.only(bottom: AreneTokens.space8),
-              child: _CommunityRow(
-                community: CommunityRepository.weeklyCamps[index],
-                joined: _repository.isJoined(
-                  CommunityRepository.weeklyCamps[index],
+          camp.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stackTrace) => Column(
+              children: [
+                const Text('Impossible de charger le camp de la semaine.'),
+                TextButton(
+                  onPressed: () => ref.invalidate(weeklyCampProvider),
+                  child: const Text('Réessayer'),
                 ),
-                campColor: index == 0 ? AreneColors.campA : AreneColors.campB,
-                actionLabel: 'Rejoindre ce camp',
-                onTap: () => setState(
-                  () => _repository.toggleMembership(
-                    CommunityRepository.weeklyCamps[index],
-                  ),
-                ),
-              ),
+              ],
             ),
+            data: (value) => value == null
+                ? const Text('Aucun camp n’est disponible cette semaine.')
+                : _WeeklyCampCard(
+                    camp: value,
+                    joiningSide: _joiningSide,
+                    errorMessage: _errorMessage,
+                    onJoin: _joinCamp,
+                  ),
+          ),
           const SizedBox(height: AreneTokens.space12),
           Text(
             _selectedTab == 0 ? 'Mes communautés' : 'Découvrir',
             style: _sectionStyle(context),
           ),
           const SizedBox(height: AreneTokens.space8),
-          for (final community in communities)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AreneTokens.space8),
-              child: _CommunityRow(
-                community: community,
-                joined: _repository.isJoined(community),
-                onTap: () =>
-                    setState(() => _repository.toggleMembership(community)),
-              ),
-            ),
+          const Text(
+            'Les communautés ne sont pas encore disponibles sur le serveur.',
+          ),
         ],
       ),
     );
   }
+
+  Future<void> _joinCamp(String side) async {
+    setState(() {
+      _joiningSide = side;
+      _errorMessage = null;
+    });
+    try {
+      await ref.read(communityRepositoryProvider).joinCamp(side);
+      ref.invalidate(weeklyCampProvider);
+    } on CommunityRepositoryException catch (error) {
+      if (mounted) setState(() => _errorMessage = error.message);
+    } finally {
+      if (mounted) setState(() => _joiningSide = null);
+    }
+  }
+}
+
+class _WeeklyCampCard extends StatelessWidget {
+  const _WeeklyCampCard({
+    required this.camp,
+    required this.joiningSide,
+    required this.errorMessage,
+    required this.onJoin,
+  });
+
+  final WeeklyCamp camp;
+  final String? joiningSide;
+  final String? errorMessage;
+  final ValueChanged<String> onJoin;
+
+  @override
+  Widget build(BuildContext context) => AreneCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CampSide(
+          name: camp.nameA,
+          members: camp.membersA,
+          selected: camp.selectedSide == 'A',
+          color: AreneColors.campA,
+          enabled: camp.selectedSide == null && joiningSide == null,
+          loading: joiningSide == 'A',
+          onJoin: () => onJoin('A'),
+        ),
+        const SizedBox(height: AreneTokens.space8),
+        _CampSide(
+          name: camp.nameB,
+          members: camp.membersB,
+          selected: camp.selectedSide == 'B',
+          color: AreneColors.campB,
+          enabled: camp.selectedSide == null && joiningSide == null,
+          loading: joiningSide == 'B',
+          onJoin: () => onJoin('B'),
+        ),
+        if (camp.selectedSide != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AreneTokens.space8),
+            child: Text(
+              'Ton choix est enregistré par le serveur.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AreneColors.success),
+            ),
+          ),
+        if (errorMessage != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AreneTokens.space8),
+            child: Text(
+              errorMessage!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AreneColors.error),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _CampSide extends StatelessWidget {
+  const _CampSide({
+    required this.name,
+    required this.members,
+    required this.selected,
+    required this.color,
+    required this.enabled,
+    required this.loading,
+    required this.onJoin,
+  });
+
+  final String name;
+  final int members;
+  final bool selected;
+  final Color color;
+  final bool enabled;
+  final bool loading;
+  final VoidCallback onJoin;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(name, style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              '$members membres',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AreneColors.muted),
+            ),
+          ],
+        ),
+      ),
+      if (selected)
+        const Text('Ton camp', style: TextStyle(color: AreneColors.success))
+      else
+        OutlinedButton(
+          onPressed: enabled ? onJoin : null,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: color,
+            side: BorderSide(color: color),
+          ),
+          child: Text(loading ? 'Enregistrement…' : 'Choisir'),
+        ),
+    ],
+  );
 }
 
 class _CommunityTabs extends StatelessWidget {
@@ -144,94 +262,25 @@ class _CommunityTabs extends StatelessWidget {
   }
 }
 
-class _CommunityRow extends StatelessWidget {
-  const _CommunityRow({
-    required this.community,
-    required this.joined,
-    required this.onTap,
-    this.campColor,
-    this.actionLabel = 'Rejoindre',
-  });
-
-  final Community community;
-  final bool joined;
-  final VoidCallback onTap;
-  final Color? campColor;
-  final String actionLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final iconColor = campColor ?? _communityColor(community.colorIndex);
-    return AreneCard(
-      key: ValueKey('community-row-${community.id}'),
-      padding: const EdgeInsets.all(AreneTokens.space12),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: iconColor.withValues(alpha: .18),
-            child: Icon(_communityIcon(community.id), color: iconColor),
-          ),
-          const SizedBox(width: AreneTokens.space12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  community.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: AreneTokens.space4),
-                Text(
-                  community.members,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AreneColors.muted),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AreneTokens.space8),
-          SizedBox(
-            width: community.isWeeklyCamp ? 104 : null,
-            child: OutlinedButton(
-              onPressed: onTap,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: joined ? AreneColors.muted : AreneColors.ivory,
-                side: BorderSide(color: campColor ?? AreneColors.line),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: Text(
-                joined ? 'Membre' : actionLabel,
-                textAlign: TextAlign.center,
-                maxLines: community.isWeeklyCamp ? 2 : 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class FollowersPage extends StatefulWidget {
+class FollowersPage extends ConsumerStatefulWidget {
   const FollowersPage({super.key});
 
   @override
-  State<FollowersPage> createState() => _FollowersPageState();
+  ConsumerState<FollowersPage> createState() => _FollowersPageState();
 }
 
-class _FollowersPageState extends State<FollowersPage> {
-  final _repository = FakeFollowRepository();
+class _FollowersPageState extends ConsumerState<FollowersPage> {
   var _selectedTab = 0;
+  final List<String?> _cursors = [null];
+  var _pageIndex = 0;
+  final Set<String> _busyIds = {};
 
   @override
   Widget build(BuildContext context) {
-    final members = _selectedTab == 0
-        ? _repository.followers
-        : _repository.following;
+    final following = _selectedTab == 1;
+    final connections = ref.watch(
+      connectionsProvider((following, _cursors[_pageIndex])),
+    );
 
     return Scaffold(
       backgroundColor: AreneColors.night,
@@ -245,22 +294,79 @@ class _FollowersPageState extends State<FollowersPage> {
             padding: const EdgeInsets.all(AreneTokens.space16),
             child: _CommunityTabs(
               selectedIndex: _selectedTab,
-              onSelected: (index) => setState(() => _selectedTab = index),
+              onSelected: _selectTab,
               isFollowersTabs: true,
             ),
           ),
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AreneTokens.space16,
+            child: connections.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Impossible de charger la liste.'),
+                    TextButton(
+                      onPressed: () => ref.invalidate(
+                        connectionsProvider((
+                          _selectedTab == 1,
+                          _cursors[_pageIndex],
+                        )),
+                      ),
+                      child: const Text('Réessayer'),
+                    ),
+                  ],
+                ),
               ),
-              itemCount: members.length,
-              separatorBuilder: (context, index) =>
-                  const Divider(height: 1, color: AreneColors.line),
-              itemBuilder: (context, index) => _FollowRow(
-                member: members[index],
-                onTap: () =>
-                    setState(() => _repository.toggleFollowing(members[index])),
+              data: (page) => Column(
+                children: [
+                  Expanded(
+                    child: page.items.isEmpty
+                        ? const Center(
+                            child: Text('Aucun membre dans cette liste.'),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AreneTokens.space16,
+                            ),
+                            itemCount: page.items.length,
+                            separatorBuilder: (context, index) => const Divider(
+                              height: 1,
+                              color: AreneColors.line,
+                            ),
+                            itemBuilder: (context, index) {
+                              final member = page.items[index];
+                              return _FollowRow(
+                                member: member,
+                                isBusy: _busyIds.contains(member.id),
+                                onOpen: () =>
+                                    context.push('/createur/${member.id}'),
+                                onUnfollow: member.isFollowing == true
+                                    ? () => _unfollow(member)
+                                    : null,
+                              );
+                            },
+                          ),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: _pageIndex == 0
+                            ? null
+                            : () => setState(() => _pageIndex--),
+                        child: const Text('Précédent'),
+                      ),
+                      Text('Page ${_pageIndex + 1}'),
+                      TextButton(
+                        onPressed: _canGoNext(page.nextCursor)
+                            ? () => _goNext(page.nextCursor!)
+                            : null,
+                        child: const Text('Suivant'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -268,13 +374,67 @@ class _FollowersPageState extends State<FollowersPage> {
       ),
     );
   }
+
+  void _selectTab(int index) {
+    setState(() {
+      _selectedTab = index;
+      _cursors
+        ..clear()
+        ..add(null);
+      _pageIndex = 0;
+    });
+  }
+
+  bool _canGoNext(String? cursor) {
+    if (cursor == null) return false;
+    final knownPage = _cursors.indexOf(cursor);
+    return knownPage == -1 || knownPage > _pageIndex;
+  }
+
+  void _goNext(String cursor) {
+    final knownPage = _cursors.indexOf(cursor);
+    setState(() {
+      if (knownPage > _pageIndex) {
+        _pageIndex = knownPage;
+        return;
+      }
+      _cursors.removeRange(_pageIndex + 1, _cursors.length);
+      _cursors.add(cursor);
+      _pageIndex++;
+    });
+  }
+
+  Future<void> _unfollow(FollowMember member) async {
+    setState(() => _busyIds.add(member.id));
+    try {
+      await ref.read(followRepositoryProvider).setFollowing(member, false);
+      ref.invalidate(connectionsProvider);
+    } on CommunityRepositoryException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Impossible de se désabonner : ${error.message}'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(member.id));
+    }
+  }
 }
 
 class _FollowRow extends StatelessWidget {
-  const _FollowRow({required this.member, required this.onTap});
+  const _FollowRow({
+    required this.member,
+    required this.isBusy,
+    required this.onOpen,
+    required this.onUnfollow,
+  });
 
   final FollowMember member;
-  final VoidCallback onTap;
+  final bool isBusy;
+  final VoidCallback onOpen;
+  final VoidCallback? onUnfollow;
 
   @override
   Widget build(BuildContext context) {
@@ -284,52 +444,53 @@ class _FollowRow extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundColor: _communityColor(member.id.length % 6),
+            backgroundColor: AreneColors.raised,
             child: Text(
-              member.name.substring(0, 1),
+              member.name.isEmpty ? '?' : member.name.substring(0, 1),
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
           const SizedBox(width: AreneTokens.space12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        member.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
+            child: InkWell(
+              onTap: onOpen,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          member.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                       ),
-                    ),
-                    if (member.isCreator) ...[
-                      const SizedBox(width: AreneTokens.space4),
-                      const CreatorEmblem(rank: CreatorRank.creator, size: 14),
+                      if (member.verified) ...[
+                        const SizedBox(width: AreneTokens.space4),
+                        const CreatorEmblem(
+                          rank: CreatorRank.creator,
+                          size: 14,
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: AreneTokens.space4),
-                Text(
-                  member.commonFollowers,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AreneColors.muted),
-                ),
-              ],
+                  ),
+                  const SizedBox(height: AreneTokens.space4),
+                  Text(
+                    member.verified ? 'Créateur vérifié' : 'Profil public',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AreneColors.muted),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: AreneTokens.space8),
-          FilledButton(
-            onPressed: onTap,
-            style: FilledButton.styleFrom(
-              backgroundColor: member.isFollowing
-                  ? AreneColors.raised
-                  : AreneColors.action,
-              foregroundColor: AreneColors.ivory,
+          if (onUnfollow != null)
+            OutlinedButton(
+              onPressed: isBusy ? null : onUnfollow,
+              child: Text(isBusy ? '…' : 'Se désabonner'),
             ),
-            child: Text(member.isFollowing ? 'Suivi' : 'Suivre'),
-          ),
         ],
       ),
     );
@@ -338,27 +499,3 @@ class _FollowRow extends StatelessWidget {
 
 TextStyle? _sectionStyle(BuildContext context) =>
     Theme.of(context).textTheme.titleMedium;
-
-Color _communityColor(int index) {
-  const colors = [
-    AreneColors.action,
-    AreneColors.campB,
-    AreneColors.gold,
-    AreneColors.success,
-    AreneColors.muted,
-    AreneColors.campB,
-  ];
-  return colors[index % colors.length];
-}
-
-IconData _communityIcon(String id) => switch (id) {
-  'creators' => Icons.video_library_outlined,
-  'music' || 'afrobeats' => Icons.music_note,
-  'humour' => Icons.theater_comedy_outlined,
-  'gaming' => Icons.sports_esports_outlined,
-  'dance' => Icons.directions_run,
-  'tribu-zenith' => Icons.groups_outlined,
-  'cuisine' => Icons.restaurant_outlined,
-  'zinli' => Icons.graphic_eq,
-  _ => Icons.groups_outlined,
-};

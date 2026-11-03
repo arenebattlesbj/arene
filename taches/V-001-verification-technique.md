@@ -1,0 +1,21 @@
+# V-001 — Vérification technique de l’état actuel
+
+- **Statut :** À relire
+- **Objectif :** vérifier les scripts, dépendances, contrôles statiques, tests, compilations possibles et cohérence des migrations sans corriger le code ni toucher à des données.
+- **Fichiers autorisés :**
+  - En lecture seule : manifestes et fichiers de verrouillage, scripts, configurations TypeScript/Flutter/Next.js, sources de contrats, migrations SQL et tests nécessaires aux vérifications.
+  - En écriture : cette fiche uniquement pour son statut et son compte rendu. Les commandes de build/test peuvent générer leurs sorties locales habituelles ; aucun fichier source, manifeste, migration ou donnée applicative ne doit être modifié intentionnellement.
+  - Ne pas lire ni reproduire les valeurs de secrets, fichiers `.env`, identifiants privés ou jetons.
+  - Ne pas appeler de services ou bases distants et ne lancer aucune migration.
+  - Ne pas lancer Android/Gradle : interdit par les règles du dépôt.
+- **Vérifications prévues :** scripts et dépendances ; API et contrats (typecheck/build/tests ciblés) ; Flutter (dépendances disponibles, analyze, tests avec `--concurrency=1`) ; régie (typecheck/lint/build selon scripts) ; ordre et cohérence statique des migrations.
+- **Compte rendu :** vérifications statiques et tests terminés ; aucune correction applicative effectuée.
+  - Environnement : Node.js 24.21.0, pnpm 12.16.1, Flutter 3.47.9 et Dart 3.13.7 ; les outils et dossiers de dépendances nécessaires sont présents.
+  - API : `pnpm --filter @arene/api typecheck` et `pnpm --filter @arene/api build` réussis. Les tests unitaires hors E2E ont réussi (101 tests, 0 échec). Les E2E PostgreSQL n’ont pas été lancés : ils créent/appliquent les migrations dans des schémas puis les suppriment ; cela requiert une base explicitement autorisée.
+  - Contrats : `pnpm --filter @arene/contracts check` et `pnpm --filter @arene/contracts test` réussis ; 14 tests passent, les fichiers TypeScript/Dart/C# générés sont à jour.
+  - Flutter : `cd apps/mobile && flutter analyze` réussi, aucune anomalie. `cd apps/mobile && flutter test --concurrency=1` : 228 tests réussis, 18 échoués. Échecs observés dans des tests de routes/widgets (éléments attendus absents), des golden tests (différences d’images) et un test d’authentification faute de plateforme `SharedPreferencesAsync` initialisée. Le lancement initial depuis la racine (`flutter test --concurrency=1`) a échoué car il n’y a pas de dossier `test` à la racine.
+  - Effet du test Flutter : 132 images de diagnostic ont été générées dans `apps/mobile/test/failures/`. Le fondateur a demandé de les conserver ; elles n’ont pas été supprimées.
+  - Android : aucune compilation APK/Gradle lancée, interdite par les règles du dépôt. La compilation Android reste donc non vérifiée.
+  - Régie : `pnpm --filter @arene/regie typecheck` et `pnpm --filter @arene/regie build` réussis. Aucun script ni dépendance ESLint n’a été trouvé dans le manifeste inspecté.
+  - Migrations : 17 fichiers numérotés de 001 à 017, sans trou, triés lexicographiquement par le runner et exécutés individuellement dans une transaction. Aucune migration n’a été lancée ; la cohérence SQL vis-à-vis d’une vraie base n’est pas vérifiée.
+  - Aucun appel à base ou service distant, aucune lecture de secret et aucune migration n’ont été effectués. Aucune correction applicative n’a été faite. La fiche de vérification est le seul fichier créé/modifié volontairement.

@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { loadConfig } from "../src/config.ts";
 
 const args = process.argv.slice(2).filter((arg, index) => arg !== "--" || index !== 0);
 const [emailInput, role] = args;
@@ -10,7 +11,7 @@ if (role !== "regie" && role !== "admin") {
   console.error("Rôle refusé. Seuls regie et admin sont autorisés.");
   process.exit(1);
 }
-const databaseUrl = process.env.DATABASE_URL ?? "******localhost:5435/arene";
+const databaseUrl = loadConfig().databaseUrl;
 const email = emailInput.trim().toLowerCase();
 const pool = new Pool({ connectionString: databaseUrl });
 try {

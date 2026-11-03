@@ -314,3 +314,18 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - **La régie garde la main :** elle vérifie la question (D-013 : jamais le physique d'une personne, jamais de politique, jamais pays, ethnie ni religion), approuve les deux vidéos, puis choisit le jour et l'heure d'ouverture. Les deux créateurs sont prévenus de la date.
 - **Un refus reste discret :** personne d'autre que celui qui a défié ne le sait.
 - La régie peut toujours composer un duel elle-même, par exemple pour un sponsor.
+
+## D-040 — Sur un duel, toucher montre, « Choisir » choisit, « Voter pour… » vote
+**Statut :** Prise — 2026-11-03 (demandée par le fondateur après ses essais : « toucher un candidat vote ou sélectionne au lieu de montrer le média ») ; précise la ligne « on touche ou on glisse vers son préféré » de D-023
+
+- **Toucher la photo ou la vidéo d'un candidat l'ouvre en grand** (photo agrandissable, vidéo lue). Ce n'est jamais un choix ni un vote.
+- **Le bouton « Choisir » sous chaque candidat sélectionne son camp.** Sur l'écran plein écran, glisser vers un candidat le sélectionne aussi ; rien de plus.
+- **Le vote ne part qu'avec « Voter pour [nom] »**, aux couleurs du camp choisi (D-027). Après le vote, l'autre candidat n'a plus de bouton.
+- Le compteur dit « 1 votant » au singulier et compte sa propre voix dès que le serveur l'a confirmée par un reçu.
+
+## D-041 — Pas de message d'erreur permanent pour une fonction pas encore branchée
+**Statut :** Prise — 2026-11-03 (Claude, après les essais du fondateur : « des messages d'erreur bizarres »)
+
+- L'accueil n'affiche le bandeau du grand direct que lorsque le serveur annonce un direct (F-045). En attendant, rien ne s'affiche, au lieu de « Grand direct indisponible » en rouge.
+- Les textes destinés aux développeurs (« fournis par le serveur », « le fournisseur vidéo reste à choisir ») ne sont pas montrés aux utilisateurs ; ils sont remplacés par le texte décidé ou retirés au fil des corrections.
+- Une fonction inachevée reste visible dans les tests : son test est marqué « défaut connu » avec sa raison, jamais supprimé ni maquillé.

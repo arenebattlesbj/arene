@@ -1,6 +1,6 @@
 # V-002 — Diagnostic détaillé des échecs Flutter
 
-- **Statut :** À relire
+- **Statut :** Fait — exécuté par Claude le 3 novembre 2026 : 249 tests au vert, 5 défauts connus marqués avec leur raison (voir D-041)
 - **Objectif :** classer et expliquer les 18 tests Flutter en échec lors de V-001, sans relancer les tests ni modifier le code, les tests ou les références Golden.
 - **Fichiers autorisés :**
   - En lecture seule : [V-001-verification-technique.md](V-001-verification-technique.md), [AGENTS.md](../AGENTS.md), [ce-qui-est-decide.md](../docs/ce-qui-est-decide.md), les fichiers de tests mobiles cités dans le journal V-001, les sources et widgets strictement nécessaires pour expliquer les comportements attendus, les références sous `apps/mobile/test/goldens/` et les diagnostics existants sous `apps/mobile/test/failures/`.

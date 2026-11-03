@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/format/nombres.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
@@ -576,7 +577,7 @@ class _ChooseYourCampCardState extends ConsumerState<_ChooseYourCampCard> {
           const SizedBox(height: AreneTokens.space8),
           if (camp != null && !campState.hasError)
             Text(
-              'Les compteurs des camps sont fournis par le serveur.',
+              'Tes votes de la semaine comptent pour ton camp',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: AreneColors.muted),
@@ -687,7 +688,7 @@ class _TeamChoice extends StatelessWidget {
                 ),
               ),
               Text(
-                '$members membres',
+                '${formatNumber(members)} ${members > 1 ? 'membres' : 'membre'}',
                 style: Theme.of(context).textTheme.labelSmall
                     ?.copyWith(color: AreneColors.muted),
               ),

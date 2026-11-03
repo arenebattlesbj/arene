@@ -88,8 +88,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                           ),
                           const SizedBox(height: AreneTokens.space8),
                           const StoriesStrip(),
-                          const SizedBox(height: AreneTokens.space12),
-                          const _LiveBanner(),
+                          // Le bandeau du grand direct reviendra quand le serveur
+                          // annoncera ses directs (F-045) ; pas d'erreur affichée en attendant.
                         ],
                       );
                     }

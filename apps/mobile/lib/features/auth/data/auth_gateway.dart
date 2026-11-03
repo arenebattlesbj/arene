@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:arene_api_client/arene_api_client.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -41,15 +43,13 @@ class ApiAuthGateway implements AuthGateway {
   @override
   Future<AuthFlowResult> login(String identifier, String password) =>
       _request(() async {
-        final response = await _authApi.authControllerLogin(
-          loginDto: LoginDto(
-            identifier: identifier,
-            password: password,
-            deviceKey: deviceKey,
-            platform: _platform,
-          ),
-        );
-        return _completeLogin(_requireResponse(response.data));
+        final body = LoginDto(
+          identifier: identifier,
+          password: password,
+          deviceKey: deviceKey,
+          platform: _platform,
+        ).toJson();
+        return _completeLogin(await _postSignIn('/auth/connexion', body));
       });
 
   @override
@@ -107,15 +107,13 @@ class ApiAuthGateway implements AuthGateway {
         deviceKey: deviceKey,
         platform: _socialPlatform,
       );
-      final response = switch (provider) {
-        SocialProvider.google => await _authApi.authControllerGoogle(
-          socialLoginDto: socialLoginDto,
-        ),
-        SocialProvider.facebook => await _authApi.authControllerFacebook(
-          socialLoginDto: socialLoginDto,
-        ),
+      final path = switch (provider) {
+        SocialProvider.google => '/auth/google',
+        SocialProvider.facebook => '/auth/facebook',
       };
-      return _completeLogin(_requireResponse(response.data));
+      return _completeLogin(
+        await _postSignIn(path, socialLoginDto.toJson()),
+      );
     });
   }
 
@@ -134,28 +132,59 @@ class ApiAuthGateway implements AuthGateway {
   @override
   Future<void> logout() => client.logout();
 
-  Future<AuthFlowResult> _completeLogin(
-    AuthControllerLogin201Response response,
+  /// Connexion, Google et Facebook répondent soit des jetons, soit un défi de
+  /// double vérification. Le client généré fusionne ces deux formes en un seul
+  /// modèle aux champs tous obligatoires et rejette donc chaque réponse valide :
+  /// on lit la réponse nous-mêmes.
+  Future<Map<String, Object?>> _postSignIn(
+    String path,
+    Map<String, dynamic> body,
   ) async {
-    if (response.requiresTwoFactor) {
-      if (response.challengeId.isEmpty || response.emailMasked.isEmpty) {
+    final response = await client.dio.post<Object?>(
+      path,
+      data: jsonEncode(body),
+      options: Options(contentType: Headers.jsonContentType),
+    );
+    final data = response.data;
+    if (data is! Map) {
+      throw const ApiFailure('Le serveur a renvoyé une réponse vide.');
+    }
+    return Map<String, Object?>.from(data);
+  }
+
+  Future<AuthFlowResult> _completeLogin(Map<String, Object?> response) async {
+    if (response['requiresTwoFactor'] == true) {
+      final challengeId = response['challengeId'];
+      final emailMasked = response['emailMasked'];
+      if (challengeId is! String ||
+          challengeId.isEmpty ||
+          emailMasked is! String ||
+          emailMasked.isEmpty) {
         throw const ApiFailure(
           'Le serveur a renvoyé un défi de connexion incomplet.',
         );
       }
       return AuthFlowResult.challenge(
         PendingLoginChallenge(
-          challengeId: response.challengeId,
-          emailMasked: response.emailMasked,
+          challengeId: challengeId,
+          emailMasked: emailMasked,
         ),
+      );
+    }
+    final accessToken = response['accessToken'];
+    final refreshToken = response['refreshToken'];
+    final expiresIn = response['expiresIn'];
+    if (accessToken is! String || refreshToken is! String || expiresIn is! int) {
+      throw const ApiFailure(
+        'Le serveur a renvoyé des jetons de session invalides.',
       );
     }
     return AuthFlowResult.authenticated(
       await _persistAndLoadUser(
         AuthTokensResponse(
-          accessToken: response.accessToken,
-          refreshToken: response.refreshToken,
-          expiresIn: response.expiresIn,
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+          expiresIn: expiresIn,
         ),
       ),
     );

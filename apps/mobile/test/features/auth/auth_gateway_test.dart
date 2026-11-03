@@ -78,20 +78,27 @@ Map<String, dynamic> _meResponse() => {
   'roles': ['membre'],
 };
 
+/// Réponses réelles du serveur : des jetons, ou bien un défi de double
+/// vérification, jamais les deux à la fois (oneOf dans OpenAPI).
+/// Formes exactes renvoyées par le serveur (OpenAPI : oneOf) : des jetons seuls,
+/// ou un défi seul. Jamais un objet qui contient les deux.
 Map<String, dynamic> _loginResponse({
   bool requiresTwoFactor = false,
   String accessToken = 'access-test',
   String refreshToken = 'refresh-test',
   String challengeId = '',
   String emailMasked = '',
-}) => {
-  'accessToken': accessToken,
-  'refreshToken': refreshToken,
-  'expiresIn': 900,
-  'requiresTwoFactor': requiresTwoFactor,
-  'challengeId': challengeId,
-  'emailMasked': emailMasked,
-};
+}) => requiresTwoFactor
+    ? {
+        'requiresTwoFactor': true,
+        'challengeId': challengeId,
+        'emailMasked': emailMasked,
+      }
+    : {
+        'accessToken': accessToken,
+        'refreshToken': refreshToken,
+        'expiresIn': 900,
+      };
 
 void main() {
   group('ApiAuthGateway', () {

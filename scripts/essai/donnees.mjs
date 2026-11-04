@@ -14,8 +14,11 @@ const args = process.argv.slice(2);
 const nombrePublications = Number(args[args.indexOf("--publications") + 1] ?? 25) || 25;
 const avecDuels = !args.includes("--sans-duels");
 
-const motsDePasse = Object.fromEntries(
-  [...readFileSync(`${racine}.local/comptes-essai.txt`, "utf8").matchAll(/e-mail\s+: (\S+)\n\s+mot de passe : (\S+)/g)].map((m) => [m[1], m[2]]),
+// pseudo → { email, motDePasse }, lu dans la fiche écrite par comptes.mjs.
+const comptes = Object.fromEntries(
+  [...readFileSync(`${racine}.local/comptes-essai.txt`, "utf8").matchAll(/pseudo\s+: (\S+)\n\s+e-mail\s+: (\S+)\n\s+mot de passe : (\S+)/g)].map(
+    (m) => [m[1], { email: m[2], motDePasse: m[3] }],
+  ),
 );
 
 async function appel(chemin, { jeton, methode = "GET", corps } = {}) {
@@ -34,14 +37,14 @@ async function appel(chemin, { jeton, methode = "GET", corps } = {}) {
   return donnees;
 }
 
-async function connexion(email) {
-  const motDePasse = motsDePasse[email];
-  if (!motDePasse) throw new Error(`Mot de passe absent pour ${email} : lance scripts/essai/comptes.mjs`);
+async function connexion(pseudo) {
+  const compte = comptes[pseudo];
+  if (!compte) throw new Error(`Compte ${pseudo} absent de .local/comptes-essai.txt : lance scripts/essai/comptes.mjs`);
   const r = await appel("/auth/connexion", {
     methode: "POST",
-    corps: { identifier: email, password: motDePasse, deviceKey: `essai-script-${email.split("@")[0]}`, platform: "web", deviceName: "Script d'essai" },
+    corps: { identifier: compte.email, password: compte.motDePasse, deviceKey: `essai-script-${pseudo.toLowerCase()}`, platform: "web", deviceName: "Script d'essai" },
   });
-  if (!r.accessToken) throw new Error(`Connexion de ${email} : défi de connexion inattendu`);
+  if (!r.accessToken) throw new Error(`Connexion de ${pseudo} : défi de connexion inattendu (relance scripts/essai/comptes.mjs)`);
   return r.accessToken;
 }
 
@@ -71,10 +74,10 @@ async function envoyerMedia(jeton, regie, fichier) {
 
 const benin = (ms) => new Date(ms + 3600_000).toISOString().slice(0, 19) + "+01:00";
 
-const regie = await connexion("claude.regie@arene.test");
-const orion = await connexion("orion.essai@arene.test");
-const nova = await connexion("nova.essai@arene.test");
-const votant = await connexion("votant.essai@arene.test");
+const regie = await connexion("Essai_Claude");
+const orion = await connexion("Orion");
+const nova = await connexion("Nova");
+const votant = await connexion("Votant_Essai");
 const moi = async (jeton) => (await appel("/moi", { jeton })).id;
 const idOrion = await moi(orion);
 const idNova = await moi(nova);

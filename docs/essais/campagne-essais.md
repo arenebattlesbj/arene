@@ -5,10 +5,10 @@ But : vérifier, fonction par fonction, sur l'émulateur et contre le vrai serve
 ## Comment on travaille
 
 1. **Le fondateur fait les essais**, dans l'ordre des parcours (A, B, C…), une ligne à la fois.
-2. Si ce que tu vois n'est pas ce qui est écrit dans « Ce que tu dois voir », tu m'envoies : **le numéro de la ligne, une capture, et ce que tu attendais**. Exemple : « C4 : la vidéo ne se lance pas ».
-3. Claude vérifie côté serveur (base de données, journaux, régie), trouve la cause et écrit une fiche dans `taches/` pour Copilot.
-4. Copilot corrige, Claude relit et reconstruit l'application, et tu refais la ligne.
-5. Claude met à jour la colonne « État » de ce document.
+2. **Copilot le guide** avec la fiche [E-001](../../taches/E-001-campagne-essais-guidee.md) : il annonce chaque ligne, et quand ce que tu vois n'est pas ce qui est écrit dans « Ce que tu dois voir », tu lui donnes **le numéro de la ligne, une capture, et ce que tu attendais** (exemple : « C4 : la vidéo ne se lance pas »).
+3. Copilot cherche la cause (application, serveur, base de données), corrige ce qui est dans son périmètre, te donne les commandes pour reconstruire l'application, et tu refais la ligne. Ce qui sort de son périmètre est noté « Pour Claude ».
+4. Copilot met à jour la colonne « État » et tient le [compte rendu](compte-rendu.md).
+5. À la fin, Claude relit le compte rendu et toutes les modifications, puis les enregistre.
 
 **États :** ⬜ à tester · ✅ fonctionne · ❌ défaut (fiche indiquée) · ⏸ pas encore branché au serveur : à tester quand sa fiche sera faite
 
@@ -16,7 +16,7 @@ But : vérifier, fonction par fonction, sur l'émulateur et contre le vrai serve
 
 - Le serveur du PC tourne : `scripts/arene-pc.sh etat` (sinon `scripts/arene-pc.sh demarrer`).
 - L'émulateur est déverrouillé.
-- Les données du jour sont prêtes : un duel photo et un duel vidéo (Orion contre Nova, vote jusqu'à 20 h 55), et 25 publications. Pour les recréer un autre jour : `node scripts/essai/comptes.mjs`, puis `scripts/essai/medias.sh --emulateur`, puis `node scripts/essai/donnees.mjs`.
+- Les données du jour sont prêtes : un duel photo et un duel vidéo (Orion contre Nova, vote jusqu'à 20 h 55), et au moins 25 publications. Pour les recréer un autre jour : `node scripts/essai/comptes.mjs`, puis `scripts/essai/medias.sh --emulateur`, puis `node scripts/essai/donnees.mjs`.
 - Les photos et vidéos d'essai sont dans la galerie de l'émulateur, album « Arene-essai ».
 - Les mots de passe des comptes d'essai sont dans `.local/comptes-essai.txt`, sur le PC uniquement.
 
@@ -59,7 +59,7 @@ But : vérifier, fonction par fonction, sur l'émulateur et contre le vrai serve
 | # | Ce que tu fais | Ce que tu dois voir | Compte | État |
 |---|---|---|---|---|
 | B1 | Ouvrir l'accueil | Bandeau Heure du Verdict, stories, duels et publications | Tous | ✅ 4 nov. |
-| B2 | Faire défiler jusqu'en bas | Les publications suivantes arrivent seules, sans doublon ni saut (25 au total) | Tous | ⬜ |
+| B2 | Faire défiler jusqu'en bas | Les publications suivantes arrivent seules, sans doublon ni saut (au moins 25) | Tous | ⬜ |
 | B3 | Arriver au vrai bout du fil | Un message de fin (« Tu as tout vu ») | Tous | ❌ aucun message |
 | B4 | Fil sans aucun contenu | Un message qui explique, pas un écran vide | Tous | ❌ écran vide |
 | B5 | Tirer le fil vers le bas | Le fil recommence depuis le plus récent | Tous | ⬜ |

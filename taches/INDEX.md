@@ -1,5 +1,7 @@
 # Qui fait quoi
 
+**En cours (4 novembre 2026) :** [E-001](E-001-campagne-essais-guidee.md), campagne d'essais réels : le fondateur teste chaque fonction sur l'émulateur, Copilot le guide et corrige, Claude relit à la fin.
+
 ## Ordre de travail jusqu'au pilote (validé par le fondateur le 3 novembre 2026)
 
 **Règle :** jusqu'au pilote, la liste est figée. Toute nouvelle idée remplace une étape ou va dans la vague 4. Une fiche à la fois pour Copilot ; Claude écrit la suivante pendant la relecture et teste lui-même chaque écran (régie dans un nouvel onglet de Chrome, application sur l'émulateur) avant de dire « à essayer ». Chaque fiche avec un écran a sa partie « Essai du fondateur ». Un essai de 15 minutes sur le téléphone du fondateur chaque vendredi, dès la version en ligne. Détail des constats : [R-001](R-001-relecture-complete.md).

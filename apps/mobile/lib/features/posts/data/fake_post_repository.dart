@@ -3,7 +3,7 @@ import 'post_repository.dart';
 
 import 'package:image_picker/image_picker.dart';
 
-class FakePostRepository implements PostRepository {
+class FakePostRepository extends PostRepository {
   final Map<String, Post> _posts = {
     'maya-1': Post(
       id: 'maya-1',
@@ -14,10 +14,9 @@ class FakePostRepository implements PostRepository {
       media: const ['M', 'A', 'S'],
       likeCount: 2418,
       commentCount: 312,
-      createdAt: DateTime(2026, 10, 30, 8),
+      createdAt: DateTime.now().subtract(const Duration(hours: 2)),
       creatorVerified: true,
-      tribeName: 'Tribu Zenith',
-      tribeSupporters: 12418,
+      isFollowing: false,
     ),
     'nova-1': Post(
       id: 'nova-1',
@@ -28,10 +27,9 @@ class FakePostRepository implements PostRepository {
       media: const ['N'],
       likeCount: 128,
       commentCount: 24,
-      createdAt: DateTime(2026, 10, 30, 8),
+      createdAt: DateTime.now().subtract(const Duration(hours: 2)),
       creatorVerified: false,
-      tribeName: 'Tribu Nova',
-      tribeSupporters: 8200,
+      isFollowing: true,
     ),
     'user-1': Post(
       id: 'user-1',
@@ -42,8 +40,8 @@ class FakePostRepository implements PostRepository {
       media: const ['T'],
       likeCount: 16,
       commentCount: 3,
-      createdAt: DateTime(2026, 10, 30, 8),
-      isCreator: false,
+      createdAt: DateTime.now().subtract(const Duration(hours: 2)),
+      isMine: true,
     ),
   };
 
@@ -55,7 +53,6 @@ class FakePostRepository implements PostRepository {
         initial: 'Y',
         text: 'J’adore ! Tu es magnifique 😍',
         createdAt: '1 h',
-        likes: 24,
       ),
       const PostComment(
         id: 'comment-2',
@@ -63,7 +60,6 @@ class FakePostRepository implements PostRepository {
         initial: 'K',
         text: 'J’adore ce look ! Le style africain est unique.',
         createdAt: '50 min',
-        likes: 17,
       ),
       const PostComment(
         id: 'comment-3',
@@ -71,7 +67,6 @@ class FakePostRepository implements PostRepository {
         initial: 'A',
         text: 'Tu es incroyable ! Continue comme ça 💙',
         createdAt: '32 min',
-        likes: 12,
       ),
     ],
   };
@@ -137,6 +132,61 @@ class FakePostRepository implements PostRepository {
   Post? findPost(String id) => _posts[id];
 
   @override
+  Post cacheFeedPost(Map<String, Object?> data) {
+    final id = data['id'];
+    final existing = id is String ? _posts[id] : null;
+    if (existing != null) return existing;
+    final creatorId = data['ownerId'];
+    final creatorName = data['ownerName'];
+    final description = data['body'];
+    final createdAt = data['createdAt'];
+    final media = data['media'];
+    final visibility = data['visibility'];
+    if (id is! String ||
+        creatorId is! String ||
+        creatorName is! String ||
+        creatorName.trim().isEmpty ||
+        (description != null && description is! String) ||
+        createdAt is! String ||
+        DateTime.tryParse(createdAt) == null ||
+        media is! List<Object?> ||
+        data['ownerFollowed'] is! bool ||
+        data['ownerVerified'] is! bool ||
+        data['isMine'] is! bool ||
+        data['liked'] is! bool ||
+        data['saved'] is! bool ||
+        data['likeCount'] is! int ||
+        data['commentCount'] is! int ||
+        !const {'public', 'followers'}.contains(visibility)) {
+      throw const PostRepositoryException(
+        'Cette publication ne peut pas être chargée.',
+      );
+    }
+    final name = creatorName.trim();
+    final post = Post(
+      id: id,
+      creatorId: creatorId,
+      creatorName: name,
+      initial: String.fromCharCode(name.runes.first).toUpperCase(),
+      description: description as String? ?? '',
+      media: List.filled(media.length, ''),
+      likeCount: data['likeCount'] as int,
+      commentCount: data['commentCount'] as int,
+      createdAt: DateTime.parse(createdAt),
+      creatorVerified: data['ownerVerified'] as bool,
+      isMine: data['isMine'] as bool,
+      isFollowing: data['ownerFollowed'] as bool,
+      isLiked: data['liked'] as bool,
+      isSaved: data['saved'] as bool,
+      visibility: visibility == 'public'
+          ? PostVisibility.everyone
+          : PostVisibility.followers,
+    );
+    _posts[id] = post;
+    return post;
+  }
+
+  @override
   Future<void> loadPosts() async {}
 
   @override
@@ -179,14 +229,26 @@ class FakePostRepository implements PostRepository {
       isLiked: liked,
       likeCount: post.likeCount + (liked ? 1 : -1),
     );
+    notifyListeners();
     return liked;
   }
 
   @override
   Future<bool> toggleFollow(String id) async {
     final post = _requirePost(id);
+    if (post.isMine) {
+      throw const PostRepositoryException(
+        'Tu ne peux pas suivre ton propre profil.',
+      );
+    }
     final following = !post.isFollowing;
-    _posts[id] = post.copyWith(isFollowing: following);
+    for (final item
+        in _posts.values
+            .where((item) => item.creatorId == post.creatorId)
+            .toList(growable: false)) {
+      _posts[item.id] = item.copyWith(isFollowing: following);
+    }
+    notifyListeners();
     return following;
   }
 
@@ -195,7 +257,24 @@ class FakePostRepository implements PostRepository {
     final post = _requirePost(id);
     final saved = !post.isSaved;
     _posts[id] = post.copyWith(isSaved: saved);
+    notifyListeners();
     return saved;
+  }
+
+  @override
+  Future<void> deletePost(String id) async {
+    _posts.remove(id);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> deleteComment(String postId, String commentId) async {
+    final comments = _comments[postId];
+    if (comments == null) return;
+    comments.removeWhere((comment) => comment.id == commentId);
+    final post = _requirePost(postId);
+    _posts[postId] = post.copyWith(commentCount: post.commentCount - 1);
+    notifyListeners();
   }
 
   @override
@@ -217,6 +296,7 @@ class FakePostRepository implements PostRepository {
       ),
     );
     _posts[postId] = post.copyWith(commentCount: post.commentCount + 1);
+    notifyListeners();
   }
 
   @override
@@ -226,6 +306,7 @@ class FakePostRepository implements PostRepository {
       throw ArgumentError.value(storyId, 'storyId', 'Story introuvable.');
     }
     _stories[storyId] = story.copyWith(isViewed: true);
+    notifyListeners();
   }
 
   @override
@@ -254,10 +335,11 @@ class FakePostRepository implements PostRepository {
       likeCount: 0,
       commentCount: 0,
       createdAt: DateTime.now(),
-      isCreator: false,
+      isMine: true,
       visibility: visibility,
     );
     _posts[post.id] = post;
+    notifyListeners();
     return post;
   }
 

@@ -8,12 +8,14 @@ class PostMedia {
     required this.kind,
     this.imageUrl,
     this.videoUrl,
+    this.thumbnailUrl,
   });
 
   final String id;
   final PostMediaKind kind;
   final String? imageUrl;
   final String? videoUrl;
+  final String? thumbnailUrl;
 }
 
 class Post {
@@ -28,13 +30,10 @@ class Post {
     required this.commentCount,
     required this.createdAt,
     this.creatorVerified = false,
-    this.isCreator = true,
+    this.isMine = false,
     this.isLiked = false,
     this.isFollowing = false,
     this.isSaved = false,
-    this.tribeName = 'Tribu Zenith',
-    this.tribeSupporters = 12418,
-    this.tags = const ['mode', 'style', 'afrique'],
     this.mediaKind = PostMediaKind.photo,
     this.visibility = PostVisibility.everyone,
     this.mediaAssets = const [],
@@ -51,13 +50,10 @@ class Post {
   final int commentCount;
   final DateTime createdAt;
   final bool creatorVerified;
-  final bool isCreator;
+  final bool isMine;
   final bool isLiked;
   final bool isFollowing;
   final bool isSaved;
-  final String tribeName;
-  final int tribeSupporters;
-  final List<String> tags;
   final PostMediaKind mediaKind;
   final PostVisibility visibility;
   final List<PostMedia> mediaAssets;
@@ -69,6 +65,8 @@ class Post {
     int? likeCount,
     int? commentCount,
     bool? isLiked,
+    bool? creatorVerified,
+    bool? isMine,
     bool? isFollowing,
     bool? isSaved,
     PostMediaKind? mediaKind,
@@ -85,14 +83,11 @@ class Post {
     likeCount: likeCount ?? this.likeCount,
     commentCount: commentCount ?? this.commentCount,
     createdAt: createdAt,
-    creatorVerified: creatorVerified,
-    isCreator: isCreator,
+    creatorVerified: creatorVerified ?? this.creatorVerified,
+    isMine: isMine ?? this.isMine,
     isLiked: isLiked ?? this.isLiked,
     isFollowing: isFollowing ?? this.isFollowing,
     isSaved: isSaved ?? this.isSaved,
-    tribeName: tribeName,
-    tribeSupporters: tribeSupporters,
-    tags: tags,
     mediaKind: mediaKind ?? this.mediaKind,
     visibility: visibility ?? this.visibility,
     mediaAssets: mediaAssets ?? this.mediaAssets,
@@ -107,7 +102,8 @@ class PostComment {
     required this.initial,
     required this.text,
     required this.createdAt,
-    this.likes = 0,
+    this.isMine = false,
+    this.status = 'published',
   });
 
   final String id;
@@ -115,7 +111,8 @@ class PostComment {
   final String initial;
   final String text;
   final String createdAt;
-  final int likes;
+  final bool isMine;
+  final String status;
 }
 
 class CreatorStory {

@@ -52,14 +52,15 @@ void main() {
       tester: tester,
       child: PostDetailPage(postId: post.id, initialPost: post),
       repository: repository,
+      scopeKey: const ValueKey('shared-post-repository'),
     );
 
     await tester.tap(find.byTooltip('Enregistrer'));
     await tester.pump();
     await tester.pumpWidget(
       ProviderScope(
-        key: UniqueKey(),
-        overrides: [postRepositoryProvider.overrideWithValue(repository)],
+        key: const ValueKey('shared-post-repository'),
+        overrides: [postRepositoryProvider.overrideWith((ref) => repository)],
         child: MaterialApp(theme: areneTheme(), home: const SavedPostsPage()),
       ),
     );
@@ -69,26 +70,14 @@ void main() {
     expect(find.text(post.creatorName), findsOneWidget);
   });
 
-  testWidgets('copier le lien indique qu’aucun lien n’a été copié', (
-    tester,
-  ) async {
-    final repository = FakePostRepository();
-    final post = repository.posts.first;
-    await _pump(
-      tester: tester,
-      child: PostDetailPage(postId: post.id, initialPost: post),
-      repository: repository,
-    );
-
-    await tester.tap(find.text('Partager'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Copier le lien'));
-    await tester.pumpAndSettle();
+  test('prépare le texte à transmettre à la feuille de partage Android', () {
+    final post = FakePostRepository().posts.first;
 
     expect(
-      find.text('Partage indisponible : aucun lien n’a été copié.'),
-      findsOneWidget,
+      buildPostShareText(post),
+      'MayaStyle sur Arène : « J’adore ce look ! Qu’en pensez-vous ? 😍 »',
     );
+    expect(buildPostShareText(post), isNot(contains('https://')));
   });
 
   testWidgets('le signalement demande un motif puis confirme la réponse', (
@@ -112,7 +101,26 @@ void main() {
     await tester.tap(find.text('Autre'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Signalement envoyé à la modération.'), findsOneWidget);
+    expect(find.text('Merci, la modération va regarder.'), findsOneWidget);
+  });
+
+  testWidgets('la carte n’invente ni tribu ni hashtags', (tester) async {
+    final repository = FakePostRepository();
+    final post = repository.posts.first;
+    await _pump(
+      tester: tester,
+      child: Scaffold(
+        body: SingleChildScrollView(child: PublicationCard(post: post)),
+      ),
+      repository: repository,
+    );
+
+    expect(find.text('Tribu Zenith'), findsNothing);
+    expect(find.text('12 418'), findsNothing);
+    expect(find.text('#mode #style #afrique'), findsNothing);
+    expect(find.text('Suivi indisponible'), findsNothing);
+    expect(find.text('Suivre'), findsOneWidget);
+    expect(find.text('MayaStyle'), findsOneWidget);
   });
 
   testWidgets('une story vue est marquée et avance au toucher', (tester) async {
@@ -258,9 +266,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        key: UniqueKey(),
         overrides: [
           feedRepositoryProvider.overrideWithValue(_StoriesFeedRepository()),
-          postRepositoryProvider.overrideWithValue(postRepository),
+          postRepositoryProvider.overrideWith((ref) => postRepository),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -285,7 +294,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [postRepositoryProvider.overrideWithValue(postRepository)],
+        overrides: [
+          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+        ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: areneTheme(),
@@ -308,7 +319,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [postRepositoryProvider.overrideWithValue(postRepository)],
+        overrides: [
+          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+        ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: areneTheme(),
@@ -327,7 +340,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [postRepositoryProvider.overrideWithValue(postRepository)],
+        overrides: [
+          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+        ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: areneTheme(),
@@ -335,6 +350,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    _postDetailScrollable(tester).position.jumpTo(0);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -344,7 +361,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [postRepositoryProvider.overrideWithValue(postRepository)],
+        overrides: [
+          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+        ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: areneTheme(),
@@ -384,7 +403,9 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [postRepositoryProvider.overrideWithValue(postRepository)],
+        overrides: [
+          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+        ],
         child: MaterialApp.router(
           debugShowCheckedModeBanner: false,
           theme: areneThemeClair(),
@@ -403,6 +424,125 @@ void main() {
       matchesGoldenFile('goldens/story-visionneuse-clair.png'),
     );
   });
+
+  testWidgets('le fil terminé et le fil vide ont leurs deux thèmes', (
+    tester,
+  ) async {
+    await _setViewport(tester);
+    final repository = FakePostRepository();
+
+    await _pumpHome(
+      tester,
+      repository: repository,
+      feedRepository: _StoriesFeedRepository(),
+    );
+    expect(find.text('Tu as tout vu. Reviens plus tard !'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/fil-fin.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpHome(
+      tester,
+      repository: FakePostRepository(),
+      feedRepository: _StoriesFeedRepository(),
+      theme: areneThemeClair(),
+    );
+    expect(find.text('Tu as tout vu. Reviens plus tard !'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/fil-fin-clair.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpHome(
+      tester,
+      repository: FakePostRepository(),
+      feedRepository: _EmptyFeedRepository(),
+    );
+    expect(
+      find.text(
+        'Rien à voir pour l’instant. Suis des créateurs ou publie ta première photo.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Publier'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/fil-vide.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpHome(
+      tester,
+      repository: FakePostRepository(),
+      feedRepository: _EmptyFeedRepository(),
+      theme: areneThemeClair(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/fil-vide-clair.png'),
+    );
+  });
+
+  testWidgets('goldens du détail et des commentaires dans les deux thèmes', (
+    tester,
+  ) async {
+    await _setViewport(tester);
+    var repository = FakePostRepository();
+    var post = repository.posts.first;
+
+    await _pump(
+      tester: tester,
+      child: PostDetailPage(postId: post.id, initialPost: post),
+      repository: repository,
+      theme: areneTheme(),
+    );
+    _postDetailScrollable(tester).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/commentaires.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository = FakePostRepository();
+    post = repository.posts.first;
+    await _pump(
+      tester: tester,
+      child: PostDetailPage(postId: post.id, initialPost: post),
+      repository: repository,
+      theme: areneThemeClair(),
+    );
+    _postDetailScrollable(tester).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/commentaires-clair.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository = FakePostRepository();
+    post = repository.posts.first;
+    await _pump(
+      tester: tester,
+      child: PostDetailPage(postId: post.id, initialPost: post),
+      repository: repository,
+      theme: areneThemeClair(),
+    );
+    await tester.pumpAndSettle();
+    _postDetailScrollable(tester).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/publication-detail-clair.png'),
+    );
+  });
 }
 
 Future<void> _pump({
@@ -411,11 +551,13 @@ Future<void> _pump({
   required FakePostRepository repository,
   bool settle = true,
   ThemeData? theme,
+  Key? scopeKey,
 }) async {
   await _setViewport(tester);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [postRepositoryProvider.overrideWithValue(repository)],
+      key: scopeKey ?? UniqueKey(),
+      overrides: [postRepositoryProvider.overrideWith((ref) => repository)],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: theme ?? areneTheme(),
@@ -437,6 +579,15 @@ Future<void> _setViewport(WidgetTester tester) async {
   addTearDown(tester.view.resetPhysicalSize);
 }
 
+ScrollableState _postDetailScrollable(WidgetTester tester) => find
+    .descendant(
+      of: find.byType(ListView).first,
+      matching: find.byType(Scrollable),
+    )
+    .evaluate()
+    .map((element) => (element as StatefulElement).state as ScrollableState)
+    .firstWhere((state) => state.position.axisDirection == AxisDirection.down);
+
 class _StoriesFeedRepository implements FeedRepository {
   @override
   Future<FeedPage> page(String? cursor) async => FeedPage(
@@ -448,15 +599,55 @@ class _StoriesFeedRepository implements FeedRepository {
               title: 'MayaStyle',
               description: 'J’adore ce look ! Qu’en pensez-vous ?',
               serverContent: {
+                'id': 'maya-1',
+                'ownerId': 'maya',
+                'ownerName': 'MayaStyle',
+                'ownerFollowed': false,
+                'ownerVerified': false,
+                'isMine': false,
                 'body': 'J’adore ce look ! Qu’en pensez-vous ?',
                 'media': [],
                 'visibility': 'public',
+                'createdAt': '2026-10-30T20:00:00.000Z',
+                'likeCount': 0,
+                'commentCount': 0,
+                'liked': false,
+                'saved': false,
               },
             ),
           ]
         : const [],
     nextCursor: null,
   );
+}
+
+class _EmptyFeedRepository implements FeedRepository {
+  @override
+  Future<FeedPage> page(String? cursor) async =>
+      const FeedPage(items: [], nextCursor: null);
+}
+
+Future<void> _pumpHome(
+  WidgetTester tester, {
+  required FakePostRepository repository,
+  required FeedRepository feedRepository,
+  ThemeData? theme,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        postRepositoryProvider.overrideWith((ref) => repository),
+        feedRepositoryProvider.overrideWithValue(feedRepository),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme ?? areneTheme(),
+        home: const HomePage(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 Future<void> _loadFonts() async {

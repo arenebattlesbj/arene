@@ -9,6 +9,8 @@ export interface PostRecord {
   ownerId: string;
   ownerName: string;
   ownerAvatarUrl: string | null;
+  ownerFollowed: boolean;
+  ownerVerified: boolean;
   isMine: boolean;
   body: string | null;
   visibility: PostVisibility;
@@ -25,6 +27,8 @@ export interface CommentRecord {
   id: string;
   postId: string;
   userId: string;
+  authorName: string;
+  isMine: boolean;
   body: string;
   status: string;
   createdAt: Date;
@@ -220,49 +224,59 @@ export class PostsRepository {
   }
 
   async createComment(input: { postId: string; userId: string; key: string; body: string }): Promise<CommentRecord> {
-    const result = await this.pool.query<CommentRow>(
+    const result = await this.pool.query<{ id: string }>(
       `insert into post_comments (post_id, user_id, idempotency_key, body)
        select p.id, $2, $3, $4 from posts p
        where p.id = $1 and p.status = 'published' and not p.moderation_hidden
        on conflict (user_id, idempotency_key) do nothing
-       returning id, post_id, user_id, body, status, created_at`,
+       returning id`,
       [input.postId, input.userId, input.key, input.body],
     );
-    if (result.rows[0]) return toComment(result.rows[0]);
-    const existing = await this.pool.query<CommentRow>(
-      "select id, post_id, user_id, body, status, created_at from post_comments where user_id = $1 and idempotency_key = $2",
-      [input.userId, input.key],
-    );
-    const row = existing.rows[0];
-    if (!row || row.post_id !== input.postId || row.body !== input.body) {
-      throw new ConflictException("Cette clé a déjà servi avec un commentaire différent.");
+    let id = result.rows[0]?.id;
+    if (!id) {
+      const existing = await this.pool.query<{ id: string; post_id: string; body: string }>(
+        "select id, post_id, body from post_comments where user_id = $1 and idempotency_key = $2",
+        [input.userId, input.key],
+      );
+      const row = existing.rows[0];
+      if (!row || row.post_id !== input.postId || row.body !== input.body) {
+        throw new ConflictException("Cette clé a déjà servi avec un commentaire différent.");
+      }
+      id = row.id;
     }
-    return toComment(row);
+    const comment = await this.commentForViewer(id, input.userId);
+    if (!comment) throw new NotFoundException("Ce commentaire est introuvable.");
+    return comment;
   }
 
   async comments(
     postId: string,
+    viewerId: string,
     excludedUserIds: string[],
     cursor: ContentCursor | null,
     limit: number,
   ): Promise<CommentRecord[]> {
     const result = await this.pool.query<CommentRow>(
-      `select id, post_id, user_id, body, status, created_at from post_comments
-       where post_id = $1 and status = 'published' and not moderation_hidden
-         and not (user_id = any($2::uuid[]))
-         and ($3::timestamptz is null or (created_at, id) > ($3::timestamptz, $4::uuid))
-       order by created_at, id limit $5`,
-      [postId, excludedUserIds, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+      `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
+              c.body, c.status, c.created_at
+       from post_comments c join users u on u.id = c.user_id
+       where c.post_id = $1 and c.status = 'published' and not c.moderation_hidden
+         and not (c.user_id = any($3::uuid[]))
+         and ($4::timestamptz is null or (c.created_at, c.id) > ($4::timestamptz, $5::uuid))
+       order by c.created_at, c.id limit $6`,
+      [postId, viewerId, excludedUserIds, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
     );
     return result.rows.map(toComment);
   }
 
   async moderationComments(cursor: ContentCursor | null, limit: number): Promise<CommentRecord[]> {
     const result = await this.pool.query<CommentRow>(
-      `select id, post_id, user_id, body, status, created_at from post_comments
-       where status = 'pending_moderation'
-         and ($1::timestamptz is null or (created_at, id) > ($1::timestamptz, $2::uuid))
-       order by created_at, id limit $3`,
+      `select c.id, c.post_id, c.user_id, u.pseudo as author_name, false as is_mine,
+              c.body, c.status, c.created_at
+       from post_comments c join users u on u.id = c.user_id
+       where c.status = 'pending_moderation'
+         and ($1::timestamptz is null or (c.created_at, c.id) > ($1::timestamptz, $2::uuid))
+       order by c.created_at, c.id limit $3`,
       [cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
     );
     return result.rows.map(toComment);
@@ -466,10 +480,16 @@ export class PostsRepository {
     return result.rows[0] ? toStory(result.rows[0]) : null;
   }
 
-  async comment(id: string): Promise<CommentRecord | null> {
+  async comment(id: string, viewerId: string): Promise<CommentRecord | null> {
+    return this.commentForViewer(id, viewerId);
+  }
+
+  private async commentForViewer(id: string, viewerId: string): Promise<CommentRecord | null> {
     const result = await this.pool.query<CommentRow>(
-      "select id, post_id, user_id, body, status, created_at from post_comments where id = $1",
-      [id],
+      `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
+              c.body, c.status, c.created_at
+       from post_comments c join users u on u.id = c.user_id where c.id = $1`,
+      [id, viewerId],
     );
     return result.rows[0] ? toComment(result.rows[0]) : null;
   }
@@ -516,6 +536,8 @@ interface PostRow {
   owner_id: string;
   owner_name: string;
   owner_avatar_url: string | null;
+  owner_followed: boolean;
+  owner_verified: boolean;
   is_mine: boolean;
   body: string | null;
   visibility: PostVisibility;
@@ -532,6 +554,8 @@ interface CommentRow {
   id: string;
   post_id: string;
   user_id: string;
+  author_name: string;
+  is_mine: boolean;
   body: string;
   status: string;
   created_at: Date;
@@ -552,6 +576,8 @@ interface StoryRow {
 }
 
 const POST_SELECT = `select p.id, p.owner_id, max(u.pseudo) as owner_name, null::text as owner_avatar_url,
+  exists(select 1 from follows f where f.follower_id = $1 and f.followed_id = p.owner_id) as owner_followed,
+  exists(select 1 from user_roles r where r.user_id = p.owner_id and r.role = 'createur_verifie') as owner_verified,
   p.owner_id = $1 as is_mine, p.body, p.visibility, p.status, p.created_at,
   coalesce(array_agg(pm.media_id order by pm.position) filter (where pm.media_id is not null), '{}') as media_ids,
   (select count(*)::int from post_likes l where l.post_id = p.id) as like_count,
@@ -577,6 +603,8 @@ function toPost(row: PostRow): PostRecord {
     ownerId: row.owner_id,
     ownerName: row.owner_name,
     ownerAvatarUrl: row.owner_avatar_url ?? null,
+    ownerFollowed: row.owner_followed,
+    ownerVerified: row.owner_verified,
     isMine: row.is_mine,
     body: row.body,
     visibility: row.visibility,
@@ -591,7 +619,16 @@ function toPost(row: PostRow): PostRecord {
 }
 
 function toComment(row: CommentRow): CommentRecord {
-  return { id: row.id, postId: row.post_id, userId: row.user_id, body: row.body, status: row.status, createdAt: row.created_at };
+  return {
+    id: row.id,
+    postId: row.post_id,
+    userId: row.user_id,
+    authorName: row.author_name,
+    isMine: row.is_mine,
+    body: row.body,
+    status: row.status,
+    createdAt: row.created_at,
+  };
 }
 
 function toStory(row: StoryRow): StoryRecord {

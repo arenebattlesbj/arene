@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:arene_api_client/arene_api_client.dart';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
+import 'package:arene_mobile/core/design/arene_palette.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
@@ -347,6 +348,18 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/recherche-clair.png'),
     );
+
+    // Après « Suivre » et « Rejoindre », le texte reste lisible en clair.
+    await tester.tap(find.text('Suivre').first);
+    await tester.tap(find.text('Rejoindre').first);
+    await tester.pumpAndSettle();
+    for (final label in ['Suivi', 'Membre']) {
+      final text = tester.widget<Text>(find.text(label).first);
+      final style = DefaultTextStyle.of(tester.element(find.text(label).first))
+          .style
+          .merge(text.style);
+      expect(style.color, ArenePalette.clair.text, reason: label);
+    }
   });
 }
 

@@ -67,7 +67,7 @@ List<Override> mondeEssai({
     feed ?? FakeFeedRepository(delay: Duration.zero),
   ),
   liveRepositoryProvider.overrideWithValue(live ?? FakeLiveRepository()),
-  postRepositoryProvider.overrideWithValue(posts ?? FakePostRepository()),
+  postRepositoryProvider.overrideWith((ref) => posts ?? FakePostRepository()),
   profileRepositoryProvider.overrideWithValue(
     profile ?? FakeProfileRepository(),
   ),

@@ -116,7 +116,7 @@ class CreatorProfile {
     this.trophies = const [],
     this.verified = false,
     this.tribeName,
-    this.tribeSupporters = 12418,
+    this.tribeSupporters,
     this.campName,
     this.campColorId,
     this.duelCount = 0,

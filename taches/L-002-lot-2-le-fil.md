@@ -1,6 +1,6 @@
 # L-002 — Lot 2 : le fil
 
-- **Statut :** À faire
+- **Statut :** Prêt pour l'essai du fondateur (relu par Claude, 4 novembre 2026)
 - **Outil :** Copilot
 - **Plan :** lot 2 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Remarque 3 du fondateur : « une publication se présente comme sur la maquette ».
 - **Maquettes à reproduire à la lettre :** `__Maquette__/ecrans/o2-01-accueil.png` (carte de publication), `o2-09-details-publication.png` (détail), `o3-04-commentaires.png` (commentaires). Couleurs : les deux thèmes du lot 0 (`docs/maquette/themes-choisis.html`, D-042).
@@ -116,4 +116,38 @@ Quand le fondateur dit « lot 2 validé », suis la partie « Fin du lot » de l
 
 ## Compte rendu
 
-_À remplir par Copilot : étapes réalisées, fichiers, migration éventuelle, vérifications, écarts restants avec les maquettes, questions._
+### Réalisé
+
+- L'API des publications fournit `ownerFollowed` et `ownerVerified` ; les commentaires fournissent `authorName` et `isMine`. Les tests d'intégration couvrent ces champs, notamment une publication non suivie et un commentaire d'un autre compte. Client Dart régénéré par la commande OpenAPI ; aucune migration nécessaire.
+- Le fil Flutter affiche les publications réelles, les états de suivi/J'aime, les commentaires, le partage Android et les menus d'actions. Les valeurs inventées et le faux message « Suivi indisponible » ont été retirés. Les états de chargement, de fin et de fil vide sont couverts.
+- Le compteur de tribu fictif par défaut du modèle de profil a été supprimé ; les dépôts de démonstration conservent leurs données explicites.
+- Tests et goldens du fil, du détail et des commentaires ajoutés ou actualisés pour Nuit et Clair. Aucun écran de vote ou règle métier modifié.
+
+### Vérifications
+
+- Tests API : 184 tests réussis.
+- `flutter test --concurrency=1 --update-goldens test/posts_test.dart` : réussi.
+- `flutter test --concurrency=1` : 285 tests réussis, 5 ignorés.
+- `flutter analyze` : aucun nouveau diagnostic ; une information préexistante demeure dans `lib/features/notifications/push_notifications.dart:90` (`getToken` déprécié). La commande retourne un code non nul à cause de cette information.
+- Recherche des valeurs inventées : les correspondances restantes sont uniquement dans les dépôts `fake_*` de démonstration ; aucune dans le code de production du fil.
+- Pas de construction Android.
+
+### Écarts visuels restants
+
+- **o2-01 :** la hiérarchie de la carte et ses actions sont présentes. Les goldens de widget ne montrent que la carte, pas l'en-tête complet du fil. Les photos réelles ne sont pas disponibles dans les données de test : l'avatar est une initiale et le média utilise un fond de remplacement.
+- **o2-09 :** les photos d'auteur et le média de la maquette manquent également dans les données ; le golden montre les remplacements. Le libellé de camp de la maquette n'est pas affiché, car il n'est pas fourni par l'API pour ces publications.
+- **o3-04 :** les commentaires, le champ de saisie et l'envoi sont présents. Les photos sont remplacées par des initiales. Le cœur et « Répondre » ne sont pas affichés, conformément à cette fiche, car le serveur ne les prend pas en charge. Quelques emojis des fixtures sont rendus comme glyphes manquants dans les goldens.
+
+### Question
+
+- Aucune.
+
+## Relecture de Claude (4 novembre 2026)
+
+Le lot est bon : auteur, badge, « Suivre », hashtags, commentaires avec pseudo, fil vide et « Tu as tout vu » sont conformes à la fiche. Claude a corrigé lui-même trois points :
+
+- **Compteur « 1/3 » sur les photos :** invisible en clair (texte foncé sur une pastille foncée). Il est maintenant en texte blanc dans les deux thèmes, car il est toujours posé sur une photo.
+- **« Suivre » et « Publier » :** texte foncé sur l'orange. Ils passent en texte blanc (`followButtonForeground`), comme dans `themes-choisis.html` et la charte (boutons d'action : texte blanc en gras). L'initiale orange de l'avatar garde son texte foncé.
+- **Recherche, hors lot :** « Suivi » et « Membre » étaient blancs sur gris clair en thème clair. Ils passent en `palette.text`, avec un test.
+
+**PDF des fonctionnalités :** le script affiche maintenant deux captures côte à côte quand `captureClair` est renseigné (lot 0 en sombre et en clair), et un lot de 5 tient sur une page.

@@ -88,7 +88,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     await app.listen(0);
     url = `http://localhost:${(app.getHttpServer().address() as AddressInfo).port}`;
     storage = app.get(MEDIA_STORAGE);
-    const owner = await createAccount("PostOwner");
+    const owner = await createAccount("PostOwner", "createur_verifie");
     const follower = await createAccount("PostFollower");
     const stranger = await createAccount("PostStranger");
     const moderator = await createAccount("PostModerator", "regie");
@@ -125,10 +125,20 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     const body = { body: "  Un texte libre  ", mediaIds: [], visibility: "public" };
     const created = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
     assert.equal(created.status, 201);
-    const post = await created.json() as { id: string; body: string; status: string; ownerName: string; isMine: boolean };
+    const post = await created.json() as {
+      id: string;
+      body: string;
+      status: string;
+      ownerName: string;
+      ownerFollowed: boolean;
+      ownerVerified: boolean;
+      isMine: boolean;
+    };
     assert.equal(post.body, "Un texte libre");
     assert.equal(post.status, "pending_moderation");
     assert.equal(post.ownerName, "PostOwner");
+    assert.equal(post.ownerFollowed, false);
+    assert.equal(post.ownerVerified, true);
     assert.equal(post.isMine, true);
     const repeated = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
     assert.equal((await repeated.json() as { id: string }).id, post.id);
@@ -148,8 +158,18 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.equal(queue.status, 200);
     assert.ok((await queue.json() as { items: Array<{ id: string }> }).items.some((item) => item.id === post.id));
     assert.equal((await moderate("posts", post.id, true)).status, 200);
-    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken).then((response) => response.json()) as { ownerName: string; isMine: boolean }).ownerName, "PostOwner");
-    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken).then((response) => response.json()) as { isMine: boolean }).isMine, false);
+    const strangerPost = await request(`/posts/${post.id}`, "GET", strangerToken).then((response) => response.json()) as {
+      ownerName: string;
+      ownerFollowed: boolean;
+      ownerVerified: boolean;
+      isMine: boolean;
+    };
+    assert.equal(strangerPost.ownerName, "PostOwner");
+    assert.equal(strangerPost.ownerFollowed, false);
+    assert.equal(strangerPost.ownerVerified, true);
+    assert.equal(strangerPost.isMine, false);
+    const followerPost = await request(`/posts/${post.id}`, "GET", followerToken).then((response) => response.json()) as { ownerFollowed: boolean };
+    assert.equal(followerPost.ownerFollowed, true);
 
     const like = await request(`/posts/${post.id}/like`, "POST", strangerToken);
     assert.equal(like.status, 200);
@@ -170,12 +190,29 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       "comment-idempotency-key",
     );
     assert.equal(comment.status, 201);
-    const createdComment = await comment.json() as { id: string; status: string };
+    const createdComment = await comment.json() as {
+      id: string;
+      status: string;
+      authorName: string;
+      isMine: boolean;
+    };
     assert.equal(createdComment.status, "pending_moderation");
+    assert.equal(createdComment.authorName, "PostStranger");
+    assert.equal(createdComment.isMine, true);
     assert.equal((await request(`/posts/${post.id}/comments`, "GET", strangerToken).then((response) => response.json()) as { items: unknown[] }).items.length, 0);
     assert.equal((await moderate("comments", createdComment.id, true)).status, 200);
     const comments = await request(`/posts/${post.id}/comments`, "GET", strangerToken);
-    assert.equal((await comments.json() as { items: Array<{ body: string }> }).items[0]?.body, "Commentaire à vérifier");
+    const strangerComments = await comments.json() as {
+      items: Array<{ body: string; authorName: string; isMine: boolean }>;
+    };
+    assert.equal(strangerComments.items[0]?.body, "Commentaire à vérifier");
+    assert.equal(strangerComments.items[0]?.authorName, "PostStranger");
+    assert.equal(strangerComments.items[0]?.isMine, true);
+    const ownerComments = await request(`/posts/${post.id}/comments`, "GET", ownerToken).then((response) => response.json()) as {
+      items: Array<{ authorName: string; isMine: boolean }>;
+    };
+    assert.equal(ownerComments.items[0]?.authorName, "PostStranger");
+    assert.equal(ownerComments.items[0]?.isMine, false);
     assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 200);
 
     assert.equal((await request(`/posts/${post.id}`, "DELETE", ownerToken)).status, 200);

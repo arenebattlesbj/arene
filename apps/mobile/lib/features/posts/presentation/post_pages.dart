@@ -7,12 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../data/post_repository.dart';
 import '../domain/post.dart';
@@ -235,28 +235,28 @@ class _StoryTile extends StatelessWidget {
 }
 
 class PublicationCard extends ConsumerStatefulWidget {
-  const PublicationCard({super.key, required this.post});
+  const PublicationCard({
+    super.key,
+    required this.post,
+    this.mediaBuilder,
+    this.onPostDeleted,
+  });
 
   final Post post;
+  final Widget Function(Post post)? mediaBuilder;
+  final VoidCallback? onPostDeleted;
 
   @override
   ConsumerState<PublicationCard> createState() => _PublicationCardState();
 }
 
 class _PublicationCardState extends ConsumerState<PublicationCard> {
-  late Post _post;
   var _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _post = widget.post;
-    ref.read(postRepositoryProvider).ensurePost(_post);
-  }
-
-  void _refresh() {
-    final post = ref.read(postRepositoryProvider).findPost(_post.id);
-    if (post != null && mounted) setState(() => _post = post);
+    ref.read(postRepositoryProvider).ensurePost(widget.post);
   }
 
   Future<void> _perform(Future<void> Function() action) async {
@@ -264,7 +264,6 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
     setState(() => _busy = true);
     try {
       await action();
-      _refresh();
     } on PostRepositoryException catch (error) {
       if (mounted) _showMessage(context, areneErrorMessage(error.message));
     } finally {
@@ -272,17 +271,18 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
     }
   }
 
-  void _openCreator() {
-    if (_post.creatorId == 'you') {
+  void _openCreator(Post post) {
+    if (post.isMine) {
       context.push('/profil');
     } else {
-      context.push('/createur/${_post.creatorId}');
+      context.push('/createur/${post.creatorId}');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final repository = ref.read(postRepositoryProvider);
+    final repository = ref.watch(postRepositoryProvider);
+    final post = repository.findPost(widget.post.id) ?? widget.post;
     return Container(
       decoration: BoxDecoration(
         color: context.palette.card,
@@ -298,14 +298,19 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
             child: Row(
               children: [
                 InkWell(
-                  onTap: _openCreator,
+                  onTap: () => _openCreator(post),
                   borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
-                  child: _PostAvatar(initial: _post.initial, size: 42),
+                  child: _PostAvatar(
+                    initial: post.initial,
+                    size: 42,
+                    backgroundColor: AreneColors.action,
+                    foregroundColor: context.palette.campForeground,
+                  ),
                 ),
                 const SizedBox(width: AreneTokens.space8),
                 Expanded(
                   child: InkWell(
-                    onTap: _openCreator,
+                    onTap: () => _openCreator(post),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -313,20 +318,24 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                           children: [
                             Flexible(
                               child: Text(
-                                _post.creatorName,
+                                post.creatorName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.labelLarge,
                               ),
                             ),
-                            if (_post.creatorVerified) ...[
+                            if (post.creatorVerified) ...[
                               const SizedBox(width: AreneTokens.space4),
-                              const CreatorEmblem(rank: CreatorRank.creator),
+                              const Icon(
+                                Icons.verified,
+                                size: AreneTokens.iconSize,
+                                color: AreneColors.campB,
+                              ),
                             ],
                           ],
                         ),
                         Text(
-                          _timeAgo(_post.createdAt),
+                          _timeAgo(post.createdAt),
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(color: context.palette.secondaryText),
                         ),
@@ -334,110 +343,176 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                     ),
                   ),
                 ),
-                if (!_post.isFollowing)
-                  Text(
-                    'Suivi indisponible',
-                    style: TextStyle(color: context.palette.secondaryText),
-                  ),
+                if (!post.isMine)
+                  post.isFollowing
+                      ? OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _toggleFollow(repository, post),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: context.palette.text,
+                            side: BorderSide(color: context.palette.line),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AreneTokens.space12,
+                            ),
+                          ),
+                          child: const Text('Suivi'),
+                        )
+                      : FilledButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _toggleFollow(repository, post),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: context.palette.followButtonBackground,
+                            foregroundColor: context.palette.followButtonForeground,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AreneTokens.space12,
+                            ),
+                          ),
+                          child: const Text('Suivre'),
+                        ),
                 PopupMenuButton<String>(
                   tooltip: 'Plus d’actions',
-                  onSelected: (action) => _postAction(
-                    context,
-                    action,
-                    targetId: _post.id,
-                    ref: ref,
-                  ),
+                  onSelected: (action) =>
+                      _handlePostAction(context, repository, post, action),
                   itemBuilder: (context) => [
-                    if (_post.isCreator)
+                    if (post.isMine)
                       const PopupMenuItem(
-                        value: 'challenge',
-                        child: Text('Défier'),
+                        value: 'delete',
+                        child: Text('Supprimer'),
+                      )
+                    else ...[
+                      PopupMenuItem(
+                        value: 'save',
+                        child: Text(
+                          post.isSaved
+                              ? 'Retirer des enregistrements'
+                              : 'Enregistrer',
+                        ),
                       ),
-                    const PopupMenuItem(
-                      value: 'report',
-                      child: Text('Signaler'),
-                    ),
+                      const PopupMenuItem(
+                        value: 'report',
+                        child: Text('Signaler'),
+                      ),
+                    ],
                   ],
                 ),
               ],
             ),
           ),
-          if (_post.description.isNotEmpty)
+          if (post.description.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AreneTokens.space12,
               ),
-              child: Text(
-                _post.description,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
+              child: _PostBodyText(text: post.description),
             ),
-          const SizedBox(height: AreneTokens.space8),
-          InkWell(
-            onTap: () => context.push('/publication/${_post.id}', extra: _post),
-            child: _PostMedia(
-              initial: _post.initial,
-              height: 236,
-              asset: _post.mediaAssets.isEmpty ? null : _post.mediaAssets.first,
+          if (post.mediaCount > 0) ...[
+            const SizedBox(height: AreneTokens.space8),
+            InkWell(
+              onTap: () => context.push('/publication/${post.id}', extra: post),
+              child:
+                  widget.mediaBuilder?.call(post) ??
+                  _PostGallery(post: post, height: 236),
             ),
-          ),
+          ],
           Padding(
             padding: const EdgeInsets.all(AreneTokens.space8),
             child: Row(
               children: [
                 Expanded(
                   child: _PostAction(
-                    icon: _post.isLiked
-                        ? Icons.favorite
-                        : Icons.favorite_border,
-                    label: _compact(_post.likeCount),
-                    color: _post.isLiked
+                    icon: post.isLiked ? Icons.favorite : Icons.favorite_border,
+                    label: _compact(post.likeCount),
+                    color: post.isLiked
                         ? AreneColors.error
                         : context.palette.secondaryText,
                     onPressed: _busy
                         ? null
                         : () => _perform(() async {
-                            await repository.toggleLike(_post.id);
+                            await repository.toggleLike(post.id);
                           }),
                   ),
                 ),
                 Expanded(
                   child: _PostAction(
                     icon: Icons.mode_comment_outlined,
-                    label: _compact(_post.commentCount),
+                    label: _compact(post.commentCount),
                     onPressed: () =>
-                        context.push('/publication/${_post.id}', extra: _post),
+                        context.push('/publication/${post.id}', extra: post),
                   ),
                 ),
                 Expanded(
                   child: _PostAction(
                     icon: Icons.share_outlined,
                     label: 'Partager',
-                    onPressed: () => _showShare(context),
+                    onPressed: () => _showShare(context, post),
                   ),
                 ),
               ],
             ),
           ),
-          if (_post.isCreator)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AreneTokens.space12,
-                0,
-                AreneTokens.space12,
-                AreneTokens.space12,
-              ),
-              child: OutlineNeonButton(
-                label: 'Rejoindre sa tribu',
-                onPressed: () => _showMessage(
-                  context,
-                  'Rejoindre une tribu n’est pas encore disponible.',
-                ),
-              ),
-            ),
         ],
       ),
     );
+  }
+
+  Future<void> _handlePostAction(
+    BuildContext context,
+    PostRepository repository,
+    Post post,
+    String action,
+  ) async {
+    if (action == 'report') {
+      await _reportContent(context, ref, targetType: 'post', targetId: post.id);
+    } else if (action == 'save') {
+      await _perform(() async {
+        await repository.toggleSaved(post.id);
+      });
+    } else if (action == 'delete') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Supprimer cette publication ?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Supprimer'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      try {
+        await repository.deletePost(post.id);
+        widget.onPostDeleted?.call();
+        if (context.mounted) {
+          _showMessage(context, 'Publication supprimée.');
+        }
+      } on PostRepositoryException catch (error) {
+        if (context.mounted) {
+          _showMessage(context, areneErrorMessage(error.message));
+        }
+      }
+    }
+  }
+
+  Future<void> _toggleFollow(PostRepository repository, Post post) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await repository.toggleFollow(post.id);
+    } on PostRepositoryException {
+      if (mounted) {
+        _showMessage(context, 'Impossible de suivre pour l’instant. Réessaie.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }
 
@@ -533,6 +608,43 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     }
   }
 
+  Future<void> _handlePostAction(Post post, String action) async {
+    final repository = ref.read(postRepositoryProvider);
+    if (action == 'save') {
+      await _perform(() async {
+        await repository.toggleSaved(post.id);
+      });
+    } else if (action == 'report') {
+      await _reportContent(context, ref, targetType: 'post', targetId: post.id);
+    } else if (action == 'delete') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Supprimer cette publication ?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Supprimer'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      try {
+        await repository.deletePost(post.id);
+        if (mounted) context.pop();
+      } on PostRepositoryException catch (error) {
+        if (mounted) {
+          _showMessage(context, areneErrorMessage(error.message));
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final post =
@@ -551,17 +663,37 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
         ),
       );
     }
-    final repository = ref.read(postRepositoryProvider);
+    final repository = ref.watch(postRepositoryProvider);
     final comments = repository.commentsFor(post.id);
     return Scaffold(
       backgroundColor: context.palette.background,
       appBar: AppBar(
-        title: const Text('Publication'),
         leading: IconButton(
           tooltip: 'Retour',
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Plus d’actions',
+            onSelected: (action) => unawaited(_handlePostAction(post, action)),
+            itemBuilder: (context) => [
+              if (post.isMine)
+                const PopupMenuItem(value: 'delete', child: Text('Supprimer'))
+              else ...[
+                PopupMenuItem(
+                  value: 'save',
+                  child: Text(
+                    post.isSaved
+                        ? 'Retirer des enregistrements'
+                        : 'Enregistrer',
+                  ),
+                ),
+                const PopupMenuItem(value: 'report', child: Text('Signaler')),
+              ],
+            ],
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -590,13 +722,14 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           ),
                         ),
                       ),
-                      Positioned(
-                        right: AreneTokens.space12,
-                        top: AreneTokens.space12,
-                        child: _Pill(
-                          label: '${_mediaIndex + 1}/${post.mediaCount}',
+                      if (post.mediaCount > 1)
+                        Positioned(
+                          right: AreneTokens.space12,
+                          top: AreneTokens.space12,
+                          child: _Pill(
+                            label: '${_mediaIndex + 1}/${post.mediaCount}',
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 Padding(
@@ -633,7 +766,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         child: _PostAction(
                           icon: Icons.share_outlined,
                           label: 'Partager',
-                          onPressed: () => _showShare(context),
+                          onPressed: () => _showShare(context, post),
                         ),
                       ),
                       IconButton(
@@ -664,7 +797,12 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                     children: [
                       Row(
                         children: [
-                          _PostAvatar(initial: post.initial, size: 36),
+                          _PostAvatar(
+                            initial: post.initial,
+                            size: 36,
+                            backgroundColor: context.palette.followButtonBackground,
+                            foregroundColor: context.palette.followButtonForeground,
+                          ),
                           const SizedBox(width: AreneTokens.space8),
                           Text(
                             post.creatorName,
@@ -672,7 +810,11 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           ),
                           if (post.creatorVerified) ...[
                             const SizedBox(width: AreneTokens.space4),
-                            const CreatorEmblem(rank: CreatorRank.creator),
+                            const Icon(
+                              Icons.verified,
+                              size: AreneTokens.iconSize,
+                              color: AreneColors.campB,
+                            ),
                           ],
                           const SizedBox(width: AreneTokens.space6),
                           Text(
@@ -685,13 +827,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         ],
                       ),
                       const SizedBox(height: AreneTokens.space8),
-                      Text(post.description),
-                      const SizedBox(height: AreneTokens.space4),
-                      Text(
-                        post.tags.map((tag) => '#$tag').join(' '),
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: AreneColors.action),
-                      ),
+                      _PostBodyText(text: post.description),
                       const Divider(height: AreneTokens.space24),
                       Text(
                         'Commentaires (${post.commentCount})',
@@ -712,6 +848,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         for (final comment in comments)
                           _CommentTile(
                             key: ValueKey(comment.id),
+                            postId: post.id,
                             comment: comment,
                           ),
                     ],
@@ -1450,72 +1587,81 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
 }
 
 class _CommentTile extends ConsumerWidget {
-  const _CommentTile({super.key, required this.comment});
+  const _CommentTile({super.key, required this.postId, required this.comment});
 
+  final String postId;
   final PostComment comment;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Padding(
     padding: const EdgeInsets.only(bottom: AreneTokens.space12),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _PostAvatar(initial: comment.initial, size: 36),
-        const SizedBox(width: AreneTokens.space8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
+    child: Container(
+      padding: const EdgeInsets.all(AreneTokens.space12),
+      decoration: BoxDecoration(
+        color: context.palette.card,
+        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+        border: Border.all(color: context.palette.line),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _PostAvatar(initial: comment.initial, size: 36),
+          const SizedBox(width: AreneTokens.space8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      comment.author,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(width: AreneTokens.space8),
+                    Text(
+                      comment.createdAt,
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: context.palette.secondaryText),
+                    ),
+                    if (comment.isMine)
+                      PopupMenuButton<String>(
+                        tooltip: 'Actions sur le commentaire',
+                        onSelected: (value) async {
+                          if (value != 'delete') return;
+                          try {
+                            await ref
+                                .read(postRepositoryProvider)
+                                .deleteComment(postId, comment.id);
+                          } on PostRepositoryException catch (error) {
+                            if (context.mounted) {
+                              _showMessage(
+                                context,
+                                areneErrorMessage(error.message),
+                              );
+                            }
+                          }
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Supprimer'),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+                Text(comment.text),
+                if (comment.status == 'pending_moderation')
                   Text(
-                    comment.author,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(width: AreneTokens.space8),
-                  Text(
-                    comment.createdAt,
+                    'En attente de validation',
                     style: Theme.of(context).textTheme.labelSmall
                         ?.copyWith(color: context.palette.secondaryText),
                   ),
-                  const Spacer(),
-                  PopupMenuButton<String>(
-                    tooltip: 'Actions sur le commentaire',
-                    onSelected: (value) => _reportContent(
-                      context,
-                      ref,
-                      targetType: 'comment',
-                      targetId: comment.id,
-                    ),
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'report', child: Text('Signaler')),
-                    ],
-                  ),
-                ],
-              ),
-              Text(comment.text),
-              Row(
-                children: [
-                  Icon(
-                    Icons.favorite_border,
-                    size: 16,
-                    color: context.palette.secondaryText,
-                  ),
-                  const SizedBox(width: AreneTokens.space4),
-                  Text('${comment.likes}'),
-                  TextButton(
-                    onPressed: () => _showMessage(
-                      context,
-                      'La réponse libre sera bientôt disponible.',
-                    ),
-                    child: const Text('Répondre'),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -1558,6 +1704,7 @@ class _PostMedia extends StatelessWidget {
         url: asset!.videoUrl!,
         height: height,
         borderRadius: borderRadius,
+        previewUrl: asset!.thumbnailUrl,
       );
     }
     return Container(
@@ -1585,16 +1732,92 @@ class _PostMedia extends StatelessWidget {
   }
 }
 
+class _PostGallery extends StatefulWidget {
+  const _PostGallery({required this.post, required this.height});
+
+  final Post post;
+  final double height;
+
+  @override
+  State<_PostGallery> createState() => _PostGalleryState();
+}
+
+class _PostGalleryState extends State<_PostGallery> {
+  var _index = 0;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      SizedBox(
+        height: widget.height,
+        child: PageView.builder(
+          itemCount: widget.post.mediaCount,
+          onPageChanged: (index) => setState(() => _index = index),
+          itemBuilder: (context, index) => _PostMedia(
+            initial: widget.post.media.isEmpty
+                ? widget.post.initial
+                : widget.post.media[index],
+            height: widget.height,
+            asset: widget.post.mediaAssets.isEmpty
+                ? null
+                : widget.post.mediaAssets[index],
+          ),
+        ),
+      ),
+      if (widget.post.mediaCount > 1)
+        Positioned(
+          top: AreneTokens.space8,
+          right: AreneTokens.space8,
+          child: _Pill(label: '${_index + 1}/${widget.post.mediaCount}'),
+        ),
+    ],
+  );
+}
+
+class _PostBodyText extends StatelessWidget {
+  const _PostBodyText({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final pattern = RegExp(r'#[\p{L}\p{N}_]+', unicode: true);
+    final spans = <TextSpan>[];
+    var offset = 0;
+    for (final match in pattern.allMatches(text)) {
+      if (match.start > offset) {
+        spans.add(TextSpan(text: text.substring(offset, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(0),
+          style: const TextStyle(color: AreneColors.action),
+        ),
+      );
+      offset = match.end;
+    }
+    if (offset < text.length) {
+      spans.add(TextSpan(text: text.substring(offset)));
+    }
+    return RichText(
+      text: TextSpan(style: style, children: spans),
+    );
+  }
+}
+
 class _PostNetworkVideo extends StatefulWidget {
   const _PostNetworkVideo({
     required this.url,
     required this.height,
     required this.borderRadius,
+    required this.previewUrl,
   });
 
   final String url;
   final double height;
   final BorderRadius borderRadius;
+  final String? previewUrl;
 
   @override
   State<_PostNetworkVideo> createState() => _PostNetworkVideoState();
@@ -1666,6 +1889,7 @@ class _PostNetworkVideoState extends State<_PostNetworkVideo> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
+    final previewUri = Uri.tryParse(widget.previewUrl ?? '');
     return ClipRRect(
       borderRadius: widget.borderRadius,
       child: SizedBox(
@@ -1684,6 +1908,17 @@ class _PostNetworkVideoState extends State<_PostNetworkVideo> {
                     child: VideoPlayer(controller),
                   ),
                 ),
+              )
+            else if (previewUri != null &&
+                previewUri.scheme == 'https' &&
+                previewUri.hasAuthority)
+              Image.network(
+                previewUri.toString(),
+                height: widget.height,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    ColoredBox(color: context.palette.cardRelief),
               )
             else
               ColoredBox(color: context.palette.cardRelief),
@@ -1714,16 +1949,26 @@ class _PostNetworkVideoState extends State<_PostNetworkVideo> {
 }
 
 class _PostAvatar extends StatelessWidget {
-  const _PostAvatar({required this.initial, required this.size});
+  const _PostAvatar({
+    required this.initial,
+    required this.size,
+    this.backgroundColor,
+    this.foregroundColor,
+  });
 
   final String initial;
   final double size;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) => CircleAvatar(
     radius: size / 2,
-    backgroundColor: context.palette.cardRelief,
-    child: Text(initial),
+    backgroundColor: backgroundColor ?? context.palette.cardRelief,
+    child: Text(
+      initial,
+      style: TextStyle(color: foregroundColor ?? context.palette.text),
+    ),
   );
 }
 
@@ -1796,21 +2041,14 @@ class _Pill extends StatelessWidget {
         horizontal: AreneTokens.space8,
         vertical: AreneTokens.space4,
       ),
-      child: Text(label),
+      // Toujours posée sur une photo : texte blanc dans les deux thèmes.
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: Colors.white),
+      ),
     ),
   );
-}
-
-Future<void> _postAction(
-  BuildContext context,
-  String action, {
-  required String targetId,
-  required WidgetRef ref,
-}) async {
-  if (action == 'challenge') context.go('/duels');
-  if (action == 'report') {
-    await _reportContent(context, ref, targetType: 'post', targetId: targetId);
-  }
 }
 
 Future<void> _reportContent(
@@ -1851,7 +2089,7 @@ Future<void> _reportContent(
           category: category,
         );
     if (context.mounted) {
-      _showMessage(context, 'Signalement envoyé à la modération.');
+      _showMessage(context, 'Merci, la modération va regarder.');
     }
   } on PostRepositoryException catch (error) {
     if (context.mounted) {
@@ -1860,38 +2098,15 @@ Future<void> _reportContent(
   }
 }
 
-Future<void> _showShare(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  backgroundColor: context.palette.card,
-  builder: (context) => SafeArea(
-    child: Wrap(
-      children: [
-        ListTile(
-          leading: const Icon(Icons.chat_outlined),
-          title: const Text('Partager sur WhatsApp'),
-          onTap: () {
-            Navigator.pop(context);
-            _showMessage(
-              context,
-              'Le partage WhatsApp sera bientôt disponible.',
-            );
-          },
-        ),
-        ListTile(
-          leading: const Icon(Icons.link),
-          title: const Text('Copier le lien'),
-          onTap: () {
-            Navigator.pop(context);
-            _showMessage(
-              context,
-              'Partage indisponible : aucun lien n’a été copié.',
-            );
-          },
-        ),
-      ],
-    ),
-  ),
-);
+Future<void> _showShare(BuildContext context, Post post) async {
+  try {
+    await SharePlus.instance.share(ShareParams(text: buildPostShareText(post)));
+  } on PlatformException {
+    if (context.mounted) {
+      _showMessage(context, 'Impossible d’ouvrir le partage. Réessaie.');
+    }
+  }
+}
 
 void _showMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -1901,8 +2116,45 @@ void _showMessage(BuildContext context, String message) {
 String _mediaKindLabel(PostMediaKind kind) =>
     kind == PostMediaKind.photo ? 'Photo' : 'Vidéo';
 
-String _timeAgo(DateTime value) => '2 h';
+String _timeAgo(DateTime value) {
+  final difference = DateTime.now().difference(value);
+  if (difference.isNegative || difference.inMinutes == 0) {
+    return 'à l’instant';
+  }
+  if (difference.inMinutes < 60) {
+    return 'il y a ${difference.inMinutes} min';
+  }
+  if (difference.inHours < 24) {
+    return 'il y a ${difference.inHours} h';
+  }
+  if (difference.inDays == 1) return 'hier';
+  const months = [
+    'janv',
+    'févr',
+    'mars',
+    'avr',
+    'mai',
+    'juin',
+    'juil',
+    'août',
+    'sept',
+    'oct',
+    'nov',
+    'déc',
+  ];
+  return '${value.day} ${months[value.month - 1]}.';
+}
 
-String _compact(int value) => value >= 1000
-    ? '${(value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1)} K'
-    : value.toString();
+String _compact(int value) {
+  if (value < 1000) return value.toString();
+  final compact = (value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1);
+  return '${compact.replaceFirst('.', ',')} k';
+}
+
+String buildPostShareText(Post post) {
+  final body = post.description.trim();
+  if (body.isEmpty) return '${post.creatorName} sur Arène';
+  final excerpt = body.characters.take(100).toString();
+  final suffix = body.characters.length > 100 ? '…' : '';
+  return '${post.creatorName} sur Arène : « $excerpt$suffix »';
+}

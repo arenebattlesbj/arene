@@ -44,12 +44,19 @@ const total = lots.length + prochains.length;
 const nbFonctions = lots.reduce((n, lot) => n + lot.fonctionnalites.length, 0);
 const aujourdhui = new Date().toISOString().slice(0, 10);
 
-const carte = (f) => {
-  const capture = f.capture && existsSync(`${dossier}/${f.capture}`)
-    ? `<img class="capture" src="file://${dossier}/${f.capture}" alt="">`
+// Une capture, ou deux côte à côte (« capture » en sombre, « captureClair » en clair).
+const image = (chemin, legende) => {
+  const img = chemin && existsSync(`${dossier}/${chemin}`)
+    ? `<img class="capture" src="file://${dossier}/${chemin}" alt="">`
     : `<div class="capture vide">Capture à venir</div>`;
-  return `<article class="fonction">
-    ${capture}
+  return legende ? `<figure>${img}<figcaption>${legende}</figcaption></figure>` : img;
+};
+
+const carte = (f) => {
+  const double = Boolean(f.captureClair);
+  const captures = double ? image(f.capture, "Sombre") + image(f.captureClair, "Clair") : image(f.capture);
+  return `<article class="fonction${double ? " double" : ""}">
+    <div class="captures">${captures}</div>
     <div class="texte">
       <div class="numero">${echapper(f.numero)}</div>
       <h3>${echapper(f.titre)}</h3>
@@ -93,18 +100,23 @@ const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
   .progression div { height: 100%; background: linear-gradient(90deg, var(--orange), var(--or)); }
   .couverture .bas { margin-top: auto; color: var(--gris); font-size: 10pt; }
   .lot { padding: 16mm 16mm 10mm; page-break-before: always; }
-  .bandeau { border-left: 2mm solid var(--orange); padding: 2mm 0 2mm 6mm; margin-bottom: 8mm; }
+  .bandeau { border-left: 2mm solid var(--orange); padding: 2mm 0 2mm 6mm; margin-bottom: 6mm; }
   .lot-numero { color: var(--orange); font-weight: 600; font-size: 10pt; text-transform: uppercase; letter-spacing: .08em; }
   .bandeau h2 { margin: 1mm 0; font-size: 22pt; font-weight: 800; color: var(--nuit); }
   .valide { color: var(--succes); font-weight: 600; font-size: 10pt; }
-  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
-  .fonction { display: flex; gap: 5mm; padding: 5mm; border: 1px solid #DCE3EC; border-radius: 5mm; background: #F7F9FC; break-inside: avoid; }
-  .capture { width: 34mm; height: 72mm; object-fit: cover; border-radius: 3mm; border: 1px solid var(--ligne); background: var(--nuit); flex: none; }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .fonction.double { grid-column: 1 / -1; }
+  .captures { display: flex; gap: 3mm; flex: none; }
+  figure { margin: 0; text-align: center; }
+  figcaption { font-size: 7.5pt; color: var(--gris); margin-top: 1mm; }
+  .fonction { display: flex; gap: 5mm; padding: 4mm; border: 1px solid #DCE3EC; border-radius: 5mm; background: #F7F9FC; break-inside: avoid; }
+  .capture { width: 28mm; height: 60mm; object-fit: cover; border-radius: 3mm; border: 1px solid var(--ligne); background: var(--nuit); flex: none; }
+  .double .capture { width: 27mm; height: 58mm; }
   .capture.vide { display: flex; align-items: center; justify-content: center; text-align: center; color: var(--gris); font-size: 8pt; padding: 2mm; }
   .texte { display: flex; flex-direction: column; }
   .numero { color: var(--orange); font-weight: 600; font-size: 9pt; }
   .fonction h3 { margin: 1mm 0 2mm; font-size: 12pt; font-weight: 600; color: var(--nuit); }
-  .fonction p { margin: 0; font-size: 9.5pt; line-height: 1.45; color: var(--doux); }
+  .fonction p { margin: 0; font-size: 9pt; line-height: 1.42; color: var(--doux); }
   .ok { margin-top: auto; padding-top: 3mm; font-size: 8pt; color: var(--succes); font-weight: 500; }
   .suite { padding: 16mm; page-break-before: always; }
   .suite h2 { font-size: 20pt; font-weight: 800; color: var(--nuit); margin: 0 0 6mm; }

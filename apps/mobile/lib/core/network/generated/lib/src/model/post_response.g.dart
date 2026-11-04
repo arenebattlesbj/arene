@@ -15,6 +15,10 @@ abstract class _$PostResponseCWProxy {
 
   PostResponse ownerAvatarUrl(String? ownerAvatarUrl);
 
+  PostResponse ownerFollowed(bool ownerFollowed);
+
+  PostResponse ownerVerified(bool ownerVerified);
+
   PostResponse isMine(bool isMine);
 
   PostResponse body(String? body);
@@ -46,6 +50,8 @@ abstract class _$PostResponseCWProxy {
     String ownerId,
     String ownerName,
     String? ownerAvatarUrl,
+    bool ownerFollowed,
+    bool ownerVerified,
     bool isMine,
     String? body,
     PostResponseVisibilityEnum visibility,
@@ -77,6 +83,14 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
   @override
   PostResponse ownerAvatarUrl(String? ownerAvatarUrl) =>
       this(ownerAvatarUrl: ownerAvatarUrl);
+
+  @override
+  PostResponse ownerFollowed(bool ownerFollowed) =>
+      this(ownerFollowed: ownerFollowed);
+
+  @override
+  PostResponse ownerVerified(bool ownerVerified) =>
+      this(ownerVerified: ownerVerified);
 
   @override
   PostResponse isMine(bool isMine) => this(isMine: isMine);
@@ -122,6 +136,8 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
     Object? ownerId = const $CopyWithPlaceholder(),
     Object? ownerName = const $CopyWithPlaceholder(),
     Object? ownerAvatarUrl = const $CopyWithPlaceholder(),
+    Object? ownerFollowed = const $CopyWithPlaceholder(),
+    Object? ownerVerified = const $CopyWithPlaceholder(),
     Object? isMine = const $CopyWithPlaceholder(),
     Object? body = const $CopyWithPlaceholder(),
     Object? visibility = const $CopyWithPlaceholder(),
@@ -150,6 +166,14 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
           ? _value.ownerAvatarUrl
           // ignore: cast_nullable_to_non_nullable
           : ownerAvatarUrl as String?,
+      ownerFollowed: ownerFollowed == const $CopyWithPlaceholder()
+          ? _value.ownerFollowed
+          // ignore: cast_nullable_to_non_nullable
+          : ownerFollowed as bool,
+      ownerVerified: ownerVerified == const $CopyWithPlaceholder()
+          ? _value.ownerVerified
+          // ignore: cast_nullable_to_non_nullable
+          : ownerVerified as bool,
       isMine: isMine == const $CopyWithPlaceholder()
           ? _value.isMine
           // ignore: cast_nullable_to_non_nullable
@@ -214,6 +238,8 @@ PostResponse _$PostResponseFromJson(
       'ownerId',
       'ownerName',
       'ownerAvatarUrl',
+      'ownerFollowed',
+      'ownerVerified',
       'isMine',
       'body',
       'visibility',
@@ -231,6 +257,8 @@ PostResponse _$PostResponseFromJson(
     ownerId: $checkedConvert('ownerId', (v) => v as String),
     ownerName: $checkedConvert('ownerName', (v) => v as String),
     ownerAvatarUrl: $checkedConvert('ownerAvatarUrl', (v) => v as String?),
+    ownerFollowed: $checkedConvert('ownerFollowed', (v) => v as bool),
+    ownerVerified: $checkedConvert('ownerVerified', (v) => v as bool),
     isMine: $checkedConvert('isMine', (v) => v as bool),
     body: $checkedConvert('body', (v) => v as String?),
     visibility: $checkedConvert(
@@ -262,6 +290,8 @@ Map<String, dynamic> _$PostResponseToJson(PostResponse instance) =>
       'ownerId': instance.ownerId,
       'ownerName': instance.ownerName,
       'ownerAvatarUrl': instance.ownerAvatarUrl,
+      'ownerFollowed': instance.ownerFollowed,
+      'ownerVerified': instance.ownerVerified,
       'isMine': instance.isMine,
       'body': instance.body,
       'visibility': _$PostResponseVisibilityEnumEnumMap[instance.visibility]!,

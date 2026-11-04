@@ -436,6 +436,14 @@ class ApiDuelRepository
       );
     }
     _requiredString(data['ownerId'], 'Le propriétaire de la publication');
+    _requiredString(data['ownerName'], 'Le nom de l’auteur de la publication');
+    if (data['ownerFollowed'] is! bool ||
+        data['ownerVerified'] is! bool ||
+        data['isMine'] is! bool) {
+      throw const FormatException(
+        'Les informations sur l’auteur de la publication sont invalides.',
+      );
+    }
     _dateTime(data['createdAt'], 'La date de publication');
     if (data['status'] != 'published' ||
         !const {'public', 'followers'}.contains(data['visibility'])) {

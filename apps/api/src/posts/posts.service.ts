@@ -162,7 +162,13 @@ export class PostsService {
     const cursor = decodeContentCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
     const limit = pageSize(limitInput);
-    const rows = await this.repository.comments(postId, await this.blocks.blockedIds(viewerId), cursor, limit);
+    const rows = await this.repository.comments(
+      postId,
+      viewerId,
+      await this.blocks.blockedIds(viewerId),
+      cursor,
+      limit,
+    );
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit);
     const last = items.at(-1);

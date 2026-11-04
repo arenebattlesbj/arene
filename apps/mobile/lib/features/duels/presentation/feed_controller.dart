@@ -130,6 +130,12 @@ class FeedController extends ChangeNotifier {
     }
   }
 
+  void removeItem(String id) {
+    final items = _state.items.where((item) => item.id != id).toList();
+    if (items.length == _state.items.length) return;
+    _setState(_state.copyWith(items: List.unmodifiable(items)));
+  }
+
   void _setState(FeedState value) {
     _state = value;
     notifyListeners();

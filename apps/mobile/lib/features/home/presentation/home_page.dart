@@ -11,6 +11,7 @@ import 'package:video_player/video_player.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../duels/data/feed_repository.dart';
@@ -71,10 +72,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     AreneTokens.space12,
                     AreneTokens.space24,
                   ),
-                  itemCount:
-                      1 +
-                      visibleItems.length +
-                      (state.error != null || state.hasMore ? 1 : 0),
+                  itemCount: 2 + visibleItems.length,
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       return Column(
@@ -118,7 +116,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                     }
                     if (state.error != null) {
                       return _FeedRetryCard(
-                        message: 'Impossible de charger la suite',
+                        message: visibleItems.isEmpty
+                            ? 'Impossible de charger le fil.'
+                            : 'Impossible de charger la suite.',
                         onRetry: state.items.isEmpty
                             ? controller.initialize
                             : controller.loadNext,
@@ -140,7 +140,16 @@ class _HomePageState extends ConsumerState<HomePage> {
                             padding: EdgeInsets.all(AreneTokens.space16),
                             child: Center(child: CircularProgressIndicator()),
                           )
-                        : const SizedBox.shrink();
+                        : visibleItems.isEmpty
+                        ? _EmptyFeed(onPublish: () => context.push('/publier'))
+                        : const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: AreneTokens.space24,
+                            ),
+                            child: Center(
+                              child: Text('Tu as tout vu. Reviens plus tard !'),
+                            ),
+                          );
                   },
                 ),
               ),
@@ -166,7 +175,7 @@ class _HomeFeedCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => switch (entry.type) {
     FeedItemType.duel => _duelCard(sponsored: false),
     FeedItemType.sponsorise => _duelCard(sponsored: true),
-    FeedItemType.publication => _publicationCard(context),
+    FeedItemType.publication => _publicationCard(context, ref),
     FeedItemType.pronostic => _pronosticCard(),
     FeedItemType.defiFlash => _SimpleFeedCard(
       icon: Icons.bolt,
@@ -186,54 +195,41 @@ class _HomeFeedCard extends ConsumerWidget {
     FeedItemType.ceremony || FeedItemType.live => const SizedBox.shrink(),
   };
 
-  Widget _publicationCard(BuildContext context) {
+  Widget _publicationCard(BuildContext context, WidgetRef ref) {
     final serverContent = entry.serverContent;
     if (serverContent == null) {
       return const SizedBox.shrink();
     }
-
-    final body = serverContent['body'];
-    final mediaValue = serverContent['media'];
-    final visibility = serverContent['visibility'];
-    if ((body != null && body is! String) ||
-        mediaValue is! List<Object?> ||
-        !const {'public', 'followers'}.contains(visibility)) {
-      return const SizedBox.shrink();
+    final media = serverContent['media'];
+    if (media is! List<Object?>) {
+      return _FeedRetryCard(
+        message: 'Cette publication ne peut pas être affichée.',
+        onRetry: ref.read(feedControllerProvider).refresh,
+      );
     }
-
-    return Container(
-      padding: const EdgeInsets.all(AreneTokens.space12),
-      decoration: BoxDecoration(
-        color: context.palette.card,
-        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Publication', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: AreneTokens.space4),
-          Text(
-            visibility == 'public' ? 'Publique' : 'Abonnés',
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: context.palette.secondaryText),
-          ),
-          if (body is String && body.trim().isNotEmpty) ...[
-            const SizedBox(height: AreneTokens.space8),
-            Text(body, style: Theme.of(context).textTheme.bodyMedium),
-          ],
-          for (final media in mediaValue) ...[
-            const SizedBox(height: AreneTokens.space8),
-            _FeedPostMedia(
-              key: ValueKey(
-                'feed-post-media-${entry.id}-${_postMediaId(media)}',
+    try {
+      final repository = ref.read(postRepositoryProvider);
+      final post =
+          repository.findPost(entry.id) ??
+          repository.cacheFeedPost(serverContent);
+      return PublicationCard(
+        post: post,
+        onPostDeleted: () =>
+            ref.read(feedControllerProvider).removeItem(entry.id),
+        mediaBuilder: media.isEmpty
+            ? null
+            : (_) => _FeedPublicationGallery(
+                entryId: entry.id,
+                media: media,
+                playbackGroup: videoPlaybackGroup,
               ),
-              media: media,
-              playbackGroup: videoPlaybackGroup,
-            ),
-          ],
-        ],
-      ),
-    );
+      );
+    } on PostRepositoryException catch (error) {
+      return _FeedRetryCard(
+        message: areneErrorMessage(error.message),
+        onRetry: ref.read(feedControllerProvider).refresh,
+      );
+    }
   }
 
   Widget _duelCard({required bool sponsored}) {
@@ -257,6 +253,52 @@ class _HomeFeedCard extends ConsumerWidget {
     }
     return PronosticCard(duel: duel);
   }
+}
+
+class _FeedPublicationGallery extends StatefulWidget {
+  const _FeedPublicationGallery({
+    required this.entryId,
+    required this.media,
+    required this.playbackGroup,
+  });
+
+  final String entryId;
+  final List<Object?> media;
+  final _FeedVideoPlaybackGroup playbackGroup;
+
+  @override
+  State<_FeedPublicationGallery> createState() =>
+      _FeedPublicationGalleryState();
+}
+
+class _FeedPublicationGalleryState extends State<_FeedPublicationGallery> {
+  var _index = 0;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      SizedBox(
+        height: 236,
+        child: PageView.builder(
+          itemCount: widget.media.length,
+          onPageChanged: (index) => setState(() => _index = index),
+          itemBuilder: (context, index) => _FeedPostMedia(
+            key: ValueKey(
+              'feed-post-media-${widget.entryId}-${_postMediaId(widget.media[index])}',
+            ),
+            media: widget.media[index],
+            playbackGroup: widget.playbackGroup,
+          ),
+        ),
+      ),
+      if (widget.media.length > 1)
+        Positioned(
+          top: AreneTokens.space8,
+          right: AreneTokens.space8,
+          child: _MediaCounter(label: '${_index + 1}/${widget.media.length}'),
+        ),
+    ],
+  );
 }
 
 class _SponsorLabel extends StatelessWidget {
@@ -438,6 +480,56 @@ class _FeedRetryCard extends StatelessWidget {
   );
 }
 
+class _EmptyFeed extends StatelessWidget {
+  const _EmptyFeed({required this.onPublish});
+
+  final VoidCallback onPublish;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AreneTokens.space24),
+    child: Column(
+      children: [
+        Text(
+          'Rien à voir pour l’instant. Suis des créateurs ou publie ta première photo.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: AreneTokens.space12),
+        FilledButton(
+          onPressed: onPublish,
+          style: FilledButton.styleFrom(
+            backgroundColor: context.palette.followButtonBackground,
+            foregroundColor: context.palette.followButtonForeground,
+          ),
+          child: const Text('Publier'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _MediaCounter extends StatelessWidget {
+  const _MediaCounter({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AreneColors.abyss.withValues(alpha: .8),
+      borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AreneTokens.space8,
+        vertical: AreneTokens.space4,
+      ),
+      child: Text(label),
+    ),
+  );
+}
+
 class _FeedPostMedia extends StatelessWidget {
   const _FeedPostMedia({
     super.key,
@@ -463,6 +555,11 @@ class _FeedPostMedia extends StatelessWidget {
       return _FeedPostVideo(
         playbackGroup: playbackGroup,
         videoUrl: _preferredFeedVideoUrl(variants),
+        previewUrl: variants['thumbnail'] is String
+            ? variants['thumbnail'] as String
+            : variants['preview'] is String
+            ? variants['preview'] as String
+            : null,
       );
     }
     if (mediaType != 'image') {
@@ -480,6 +577,7 @@ class _FeedPostMedia extends StatelessWidget {
         uri.toString(),
         key: ValueKey('feed-post-image-${value['mediaId'] ?? ''}'),
         width: double.infinity,
+        height: 236,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) =>
             const _UnavailablePostMedia(),
@@ -522,10 +620,15 @@ class _FeedVideoPlaybackGroup {
 }
 
 class _FeedPostVideo extends StatefulWidget {
-  const _FeedPostVideo({required this.playbackGroup, required this.videoUrl});
+  const _FeedPostVideo({
+    required this.playbackGroup,
+    required this.videoUrl,
+    required this.previewUrl,
+  });
 
   final _FeedVideoPlaybackGroup playbackGroup;
   final String? videoUrl;
+  final String? previewUrl;
 
   @override
   State<_FeedPostVideo> createState() => _FeedPostVideoState();
@@ -681,19 +784,39 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
   @override
   Widget build(BuildContext context) {
     final uri = _feedVideoUri(widget.videoUrl);
+    final previewUri = _feedVideoUri(widget.previewUrl);
     final controller = _controller;
     return ClipRRect(
       borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-      child: Container(
+      child: SizedBox(
         width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 112),
-        color: context.palette.cardRelief,
-        child: _errorMessage != null
-            ? const _UnavailablePostMedia()
-            : uri == null
-            ? const _UnavailablePostMedia()
-            : controller == null || !controller.value.isInitialized
-            ? Center(
+        height: 236,
+        child: Stack(
+          fit: StackFit.expand,
+          alignment: Alignment.center,
+          children: [
+            if (controller?.value.isInitialized == true)
+              FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: controller!.value.size.width,
+                  height: controller.value.size.height,
+                  child: VideoPlayer(controller),
+                ),
+              )
+            else if (previewUri != null)
+              Image.network(
+                previewUri.toString(),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    ColoredBox(color: context.palette.cardRelief),
+              )
+            else
+              ColoredBox(color: context.palette.cardRelief),
+            if (_errorMessage != null || uri == null)
+              const _UnavailablePostMedia()
+            else if (controller?.value.isInitialized != true)
+              Center(
                 child: FilledButton.icon(
                   key: const ValueKey('feed-post-video-play'),
                   onPressed: _isInitializing ? null : _togglePlayback,
@@ -713,30 +836,25 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
                   ),
                 ),
               )
-            : Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  AspectRatio(
-                    aspectRatio: controller.value.aspectRatio,
-                    child: VideoPlayer(controller),
+            else
+              Positioned(
+                right: AreneTokens.space8,
+                bottom: AreneTokens.space8,
+                child: IconButton.filled(
+                  key: const ValueKey('feed-post-video-toggle'),
+                  tooltip: _isPlaying
+                      ? 'Mettre en pause'
+                      : 'Reprendre la vidéo',
+                  onPressed: _togglePlayback,
+                  style: IconButton.styleFrom(
+                    backgroundColor: context.palette.cardRelief,
+                    foregroundColor: context.palette.text,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(AreneTokens.space8),
-                    child: IconButton.filled(
-                      key: const ValueKey('feed-post-video-toggle'),
-                      tooltip: _isPlaying
-                          ? 'Mettre en pause'
-                          : 'Reprendre la vidéo',
-                      onPressed: _togglePlayback,
-                      style: IconButton.styleFrom(
-                        backgroundColor: context.palette.cardRelief,
-                        foregroundColor: context.palette.text,
-                      ),
-                      icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
-                    ),
-                  ),
-                ],
+                  icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                ),
               ),
+          ],
+        ),
       ),
     );
   }

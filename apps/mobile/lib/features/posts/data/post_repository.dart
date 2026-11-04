@@ -1,12 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../domain/post.dart';
 
-abstract interface class PostRepository {
+abstract class PostRepository extends ChangeNotifier {
+  PostRepository();
+
   List<Post> get posts;
   List<CreatorStory> get stories;
   List<PostComment> commentsFor(String postId);
   Post? findPost(String id);
+  Post cacheFeedPost(Map<String, Object?> data);
   Future<void> loadPosts();
   Future<Post> loadPost(String id);
   Future<void> loadSavedPosts();
@@ -17,6 +21,8 @@ abstract interface class PostRepository {
   Future<bool> toggleLike(String id);
   Future<bool> toggleFollow(String id);
   Future<bool> toggleSaved(String id);
+  Future<void> deletePost(String id);
+  Future<void> deleteComment(String postId, String commentId);
   Future<void> addComment(String postId, String text);
   Future<void> markStoryViewed(String storyId);
   Future<void> reactToStory(String storyId, String reaction);

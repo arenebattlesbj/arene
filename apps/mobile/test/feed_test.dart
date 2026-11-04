@@ -149,7 +149,10 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(find.text('Une publication réelle'), findsOneWidget);
+    expect(
+      find.text('Une publication réelle', findRichText: true),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('feed-post-image-image-1')),
       findsOneWidget,
@@ -177,7 +180,7 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(find.text('Publication vidéo'), findsOneWidget);
+    expect(find.text('Publication vidéo', findRichText: true), findsOneWidget);
     expect(find.text('Lire la vidéo'), findsOneWidget);
     expect(videoPlatform.createCount, 0);
     expect(videoPlatform.playingPlayers, isEmpty);
@@ -395,7 +398,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.calls, 2);
-    expect(find.text('Nouveau 1'), findsOneWidget);
+    expect(find.text('Nouveau 1', findRichText: true), findsOneWidget);
   });
 
   testWidgets('Tendances et Suivis affichent un message ponctuel', (
@@ -482,7 +485,7 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(find.text('Impossible de charger la suite'), findsOneWidget);
+    expect(find.text('Impossible de charger le fil.'), findsOneWidget);
     expect(find.text('Réessayer'), findsOneWidget);
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
@@ -504,7 +507,7 @@ Future<void> _pumpHome(
     ProviderScope(
       overrides: [
         feedRepositoryProvider.overrideWithValue(repository),
-        postRepositoryProvider.overrideWithValue(FakePostRepository()),
+        postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
       ],
       child: MaterialApp(theme: areneTheme(), home: const HomePage()),
     ),
@@ -524,7 +527,22 @@ FeedEntry _publication({
 }) => FeedEntry(
   id: id,
   type: FeedItemType.publication,
-  serverContent: {'body': body, 'media': media, 'visibility': 'public'},
+  serverContent: {
+    'id': id,
+    'ownerId': 'creator-fixture',
+    'ownerName': 'MayaStyle',
+    'ownerFollowed': false,
+    'ownerVerified': false,
+    'isMine': false,
+    'body': body,
+    'media': media,
+    'visibility': 'public',
+    'createdAt': '2026-10-30T20:00:00.000Z',
+    'likeCount': 0,
+    'commentCount': 0,
+    'liked': false,
+    'saved': false,
+  },
 );
 
 class _MemoryFeedRepository implements FeedRepository {

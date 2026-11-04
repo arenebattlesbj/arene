@@ -13,6 +13,10 @@ abstract class _$CommentResponseCWProxy {
 
   CommentResponse userId(String userId);
 
+  CommentResponse authorName(String authorName);
+
+  CommentResponse isMine(bool isMine);
+
   CommentResponse body(String body);
 
   CommentResponse status(CommentResponseStatusEnum status);
@@ -29,6 +33,8 @@ abstract class _$CommentResponseCWProxy {
     String id,
     String postId,
     String userId,
+    String authorName,
+    bool isMine,
     String body,
     CommentResponseStatusEnum status,
     DateTime createdAt,
@@ -51,6 +57,12 @@ class _$CommentResponseCWProxyImpl implements _$CommentResponseCWProxy {
   CommentResponse userId(String userId) => this(userId: userId);
 
   @override
+  CommentResponse authorName(String authorName) => this(authorName: authorName);
+
+  @override
+  CommentResponse isMine(bool isMine) => this(isMine: isMine);
+
+  @override
   CommentResponse body(String body) => this(body: body);
 
   @override
@@ -71,6 +83,8 @@ class _$CommentResponseCWProxyImpl implements _$CommentResponseCWProxy {
     Object? id = const $CopyWithPlaceholder(),
     Object? postId = const $CopyWithPlaceholder(),
     Object? userId = const $CopyWithPlaceholder(),
+    Object? authorName = const $CopyWithPlaceholder(),
+    Object? isMine = const $CopyWithPlaceholder(),
     Object? body = const $CopyWithPlaceholder(),
     Object? status = const $CopyWithPlaceholder(),
     Object? createdAt = const $CopyWithPlaceholder(),
@@ -88,6 +102,14 @@ class _$CommentResponseCWProxyImpl implements _$CommentResponseCWProxy {
           ? _value.userId
           // ignore: cast_nullable_to_non_nullable
           : userId as String,
+      authorName: authorName == const $CopyWithPlaceholder()
+          ? _value.authorName
+          // ignore: cast_nullable_to_non_nullable
+          : authorName as String,
+      isMine: isMine == const $CopyWithPlaceholder()
+          ? _value.isMine
+          // ignore: cast_nullable_to_non_nullable
+          : isMine as bool,
       body: body == const $CopyWithPlaceholder()
           ? _value.body
           // ignore: cast_nullable_to_non_nullable
@@ -122,6 +144,8 @@ CommentResponse _$CommentResponseFromJson(Map<String, dynamic> json) =>
           'id',
           'postId',
           'userId',
+          'authorName',
+          'isMine',
           'body',
           'status',
           'createdAt',
@@ -131,6 +155,8 @@ CommentResponse _$CommentResponseFromJson(Map<String, dynamic> json) =>
         id: $checkedConvert('id', (v) => v as String),
         postId: $checkedConvert('postId', (v) => v as String),
         userId: $checkedConvert('userId', (v) => v as String),
+        authorName: $checkedConvert('authorName', (v) => v as String),
+        isMine: $checkedConvert('isMine', (v) => v as bool),
         body: $checkedConvert('body', (v) => v as String),
         status: $checkedConvert(
           'status',
@@ -149,6 +175,8 @@ Map<String, dynamic> _$CommentResponseToJson(CommentResponse instance) =>
       'id': instance.id,
       'postId': instance.postId,
       'userId': instance.userId,
+      'authorName': instance.authorName,
+      'isMine': instance.isMine,
       'body': instance.body,
       'status': _$CommentResponseStatusEnumEnumMap[instance.status]!,
       'createdAt': instance.createdAt.toIso8601String(),

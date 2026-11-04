@@ -363,4 +363,3 @@ lib/src/model/wallet_history_response.dart
 lib/src/model/wallet_inventory_item_response.dart
 lib/src/model/wallet_ledger_entry_response.dart
 pubspec.yaml
-test/resend_verification_dto_test.dart

@@ -3,7 +3,8 @@
 // et des publications approuvées pour éprouver le fil sans fin.
 // Prérequis : serveur lancé (scripts/arene-pc.sh demarrer), worker vidéo lancé,
 // node scripts/essai/comptes.mjs puis scripts/essai/medias.sh.
-// Usage : node scripts/essai/donnees.mjs [--publications 25] [--sans-duels]
+// Usage : node scripts/essai/donnees.mjs [--publications 25] [--sans-duels] [--sans-publications] [--videos]
+//   --videos : trois publications vidéo (vidéos modernes de scripts/essai/medias.sh).
 import { readFileSync, statSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
@@ -13,6 +14,8 @@ const medias = `${racine}.local/medias-essai`;
 const args = process.argv.slice(2);
 const nombrePublications = Number(args[args.indexOf("--publications") + 1] ?? 25) || 25;
 const avecDuels = !args.includes("--sans-duels");
+const avecPublications = !args.includes("--sans-publications");
+const avecVideos = args.includes("--videos");
 
 // pseudo → { email, motDePasse }, lu dans la fiche écrite par comptes.mjs.
 const comptes = Object.fromEntries(
@@ -108,24 +111,46 @@ if (avecDuels) {
   }
 }
 
+if (avecPublications) {
 console.log(`Création de ${nombrePublications} publications…`);
 const auteurs = [["Orion", orion], ["Nova", nova], ["Votant_Essai", votant]];
 const textes = [
-  "Répétition ce soir, qui vient voir ?",
-  "Nouveau pas de danse, dites-moi ce que vous en pensez.",
-  "Le défi du dimanche approche, préparez vos photos !",
+  "Répétition ce soir, qui vient voir ? #musique #cotonou",
+  "Nouveau pas de danse, dites-moi ce que vous en pensez. #danse",
+  "Le défi du dimanche approche, préparez vos photos ! #defi #photo",
   "Merci pour vos votes d'hier soir.",
-  "Qui sera en finale cette saison ?",
+  "Qui sera en finale cette saison ? #arene",
 ];
+const photoDuFil = (n) => `fil-${String(((n - 1) % 12) + 1).padStart(2, "0")}.jpg`;
 for (let i = 1; i <= nombrePublications; i++) {
   const [nom, jeton] = auteurs[i % auteurs.length];
-  const photo = i % 2 === 0 ? `fil-${String(((i / 2 - 1) % 12) + 1).padStart(2, "0")}.jpg` : null;
-  const mediaIds = photo ? [await envoyerMedia(jeton, regie, photo)] : [];
+  // Une publication sur cinq porte 3 photos (pour le « 1/3 »), une sur deux une seule photo.
+  const photos = i % 5 === 0 ? [photoDuFil(i), photoDuFil(i + 1), photoDuFil(i + 2)]
+    : i % 2 === 0 ? [photoDuFil(i / 2)] : [];
+  const photo = photos.length > 0;
+  const mediaIds = [];
+  for (const fichier of photos) mediaIds.push(await envoyerMedia(jeton, regie, fichier));
   const post = await appel("/posts", {
     jeton, methode: "POST",
     corps: { body: `${textes[i % textes.length]} (essai ${i}/${nombrePublications})`, mediaIds, visibility: "public" },
   });
   await appel(`/posts/moderation/posts/${post.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
-  process.stdout.write(`  ${i} (${nom}${photo ? ", photo" : ""})\n`);
+  process.stdout.write(`  ${i} (${nom}${photo ? `, ${photos.length} photo${photos.length > 1 ? "s" : ""}` : ""})\n`);
+}
+}
+
+if (avecVideos) {
+  console.log("Création de 3 publications vidéo…");
+  const clips = [
+    ["Orion", orion, "orion-clip.mp4", "Nouveau pas de danse, dites-moi tout ! #danse #cotonou"],
+    ["Nova", nova, "nova-clip.mp4", "Freestyle du soir, on monte le son. #chant #arene"],
+    ["Votant_Essai", votant, "afro-clip.mp4", "Le défi du dimanche est lancé. #defi #afrobeat"],
+  ];
+  for (const [nom, jeton, fichier, texte] of clips) {
+    const mediaIds = [await envoyerMedia(jeton, regie, fichier)];
+    const post = await appel("/posts", { jeton, methode: "POST", corps: { body: texte, mediaIds, visibility: "public" } });
+    await appel(`/posts/moderation/posts/${post.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
+    console.log(`  vidéo de ${nom} publiée`);
+  }
 }
 console.log("Données d'essai prêtes.");

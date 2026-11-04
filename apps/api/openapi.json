@@ -11741,6 +11741,12 @@
             "type": "string",
             "nullable": true
           },
+          "ownerFollowed": {
+            "type": "boolean"
+          },
+          "ownerVerified": {
+            "type": "boolean"
+          },
           "isMine": {
             "type": "boolean"
           },
@@ -11795,6 +11801,8 @@
           "ownerId",
           "ownerName",
           "ownerAvatarUrl",
+          "ownerFollowed",
+          "ownerVerified",
           "isMine",
           "body",
           "visibility",
@@ -11841,6 +11849,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "authorName": {
+            "type": "string"
+          },
+          "isMine": {
+            "type": "boolean"
+          },
           "body": {
             "type": "string",
             "maxLength": 500
@@ -11863,6 +11877,8 @@
           "id",
           "postId",
           "userId",
+          "authorName",
+          "isMine",
           "body",
           "status",
           "createdAt"

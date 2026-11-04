@@ -29,6 +29,10 @@ class PostResponse {
 
     required  this.ownerAvatarUrl,
 
+    required  this.ownerFollowed,
+
+    required  this.ownerVerified,
+
     required  this.isMine,
 
     required  this.body,
@@ -95,6 +99,30 @@ class PostResponse {
 
 
   final String? ownerAvatarUrl;
+
+
+
+  @JsonKey(
+    
+    name: r'ownerFollowed',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool ownerFollowed;
+
+
+
+  @JsonKey(
+    
+    name: r'ownerVerified',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool ownerVerified;
 
 
 
@@ -228,6 +256,8 @@ class PostResponse {
       other.ownerId == ownerId &&
       other.ownerName == ownerName &&
       other.ownerAvatarUrl == ownerAvatarUrl &&
+      other.ownerFollowed == ownerFollowed &&
+      other.ownerVerified == ownerVerified &&
       other.isMine == isMine &&
       other.body == body &&
       other.visibility == visibility &&
@@ -245,6 +275,8 @@ class PostResponse {
         ownerId.hashCode +
         ownerName.hashCode +
         (ownerAvatarUrl == null ? 0 : ownerAvatarUrl.hashCode) +
+        ownerFollowed.hashCode +
+        ownerVerified.hashCode +
         isMine.hashCode +
         (body == null ? 0 : body.hashCode) +
         visibility.hashCode +

@@ -12,6 +12,8 @@ Name | Type | Description | Notes
 **ownerId** | **String** |  | 
 **ownerName** | **String** |  | 
 **ownerAvatarUrl** | **String** |  | 
+**ownerFollowed** | **bool** |  | 
+**ownerVerified** | **bool** |  | 
 **isMine** | **bool** |  | 
 **body** | **String** |  | 
 **visibility** | **String** |  | 

@@ -360,6 +360,10 @@ class _SearchResultRow extends StatelessWidget {
                     actionLabel == 'Suivre' || actionLabel == 'Rejoindre'
                     ? AreneColors.action
                     : context.palette.cardRelief,
+                foregroundColor:
+                    actionLabel == 'Suivre' || actionLabel == 'Rejoindre'
+                    ? Colors.white
+                    : context.palette.text,
               ),
               child: Text(actionLabel!),
             ),

@@ -8,7 +8,7 @@ import '../../../core/network/arene_network_client.dart';
 import '../domain/post.dart';
 import 'post_repository.dart';
 
-class ApiPostRepository implements PostRepository {
+class ApiPostRepository extends PostRepository {
   ApiPostRepository(this._clientFuture, {Dio? storageDio})
     : _storageDio = storageDio ?? Dio();
 
@@ -36,6 +36,12 @@ class ApiPostRepository implements PostRepository {
   Post? findPost(String id) => _posts[id];
 
   @override
+  Post cacheFeedPost(Map<String, Object?> data) {
+    final post = _post(data);
+    return _posts.putIfAbsent(post.id, () => post);
+  }
+
+  @override
   Future<void> loadPosts() async {
     final response = await _request(
       () => _clientFuture.then(
@@ -55,6 +61,7 @@ class ApiPostRepository implements PostRepository {
           return MapEntry(post.id, post);
         }),
       );
+    notifyListeners();
   }
 
   @override
@@ -66,6 +73,7 @@ class ApiPostRepository implements PostRepository {
     );
     final post = _post(_requiredMap(response, 'La publication'));
     _posts[post.id] = post;
+    notifyListeners();
     return post;
   }
 
@@ -86,6 +94,7 @@ class ApiPostRepository implements PostRepository {
         'La liste des enregistrements',
       ).map((item) => _post(_requiredMap(item, 'Une publication enregistrée'))),
     );
+    notifyListeners();
   }
 
   @override
@@ -107,6 +116,7 @@ class ApiPostRepository implements PostRepository {
           return MapEntry(story.id, story);
         }),
       );
+    notifyListeners();
   }
 
   @override
@@ -118,6 +128,7 @@ class ApiPostRepository implements PostRepository {
     );
     final story = _story(_requiredMap(response, 'La story'));
     _stories[story.id] = story;
+    notifyListeners();
     return story;
   }
 
@@ -135,24 +146,26 @@ class ApiPostRepository implements PostRepository {
     _comments[postId] = List.unmodifiable(
       _requiredList(page['items'], 'La liste des commentaires').map((item) {
         final data = _requiredMap(item, 'Un commentaire');
-        final userId = _string(data['userId'], 'L’auteur du commentaire');
+        final author = _string(data['authorName'], 'L’auteur du commentaire');
         final body = _string(data['body'], 'Le texte du commentaire');
         final id = _string(data['id'], 'L’identifiant du commentaire');
         final createdAt = _date(data['createdAt'], 'La date du commentaire');
-        if (data['status'] != 'published') {
+        if (data['status'] != 'published' || data['isMine'] is! bool) {
           throw const PostRepositoryException(
             'Le statut du commentaire est invalide.',
           );
         }
         return PostComment(
           id: id,
-          author: 'Membre',
-          initial: userId.substring(0, 1).toUpperCase(),
+          author: author,
+          initial: String.fromCharCode(author.runes.first).toUpperCase(),
           text: body,
           createdAt: _timeAgo(createdAt),
+          isMine: data['isMine'] as bool,
         );
       }),
     );
+    notifyListeners();
   }
 
   @override
@@ -167,33 +180,99 @@ class ApiPostRepository implements PostRepository {
       throw const PostRepositoryException('Cette publication est introuvable.');
     }
     final liked = !current.isLiked;
-    final response = await _request(
-      () => _clientFuture.then(
-        (client) => liked
-            ? client.dio.post<Map<String, dynamic>>('/posts/$id/like')
-            : client.dio.delete<Map<String, dynamic>>('/posts/$id/like'),
-      ),
+    final optimistic = current.copyWith(
+      isLiked: liked,
+      likeCount: current.likeCount + (liked ? 1 : -1),
     );
-    final data = _requiredMap(response, 'La confirmation du J’aime');
-    if (data['postId'] != id ||
-        data['liked'] is! bool ||
-        data['likeCount'] is! int) {
-      throw const PostRepositoryException(
-        'La confirmation du J’aime est invalide.',
+    _posts[id] = optimistic;
+    notifyListeners();
+    try {
+      final response = await _request(
+        () => _clientFuture.then(
+          (client) => liked
+              ? client.dio.post<Map<String, dynamic>>('/posts/$id/like')
+              : client.dio.delete<Map<String, dynamic>>('/posts/$id/like'),
+        ),
       );
+      final data = _requiredMap(response, 'La confirmation du J’aime');
+      if (data['postId'] != id ||
+          data['liked'] is! bool ||
+          data['likeCount'] is! int) {
+        throw const PostRepositoryException(
+          'La confirmation du J’aime est invalide.',
+        );
+      }
+      _posts[id] = optimistic.copyWith(
+        isLiked: data['liked'] as bool,
+        likeCount: data['likeCount'] as int,
+      );
+      notifyListeners();
+      return data['liked'] as bool;
+    } on PostRepositoryException {
+      _posts[id] = current;
+      notifyListeners();
+      rethrow;
     }
-    _posts[id] = current.copyWith(
-      isLiked: data['liked'] as bool,
-      likeCount: data['likeCount'] as int,
-    );
-    return data['liked'] as bool;
   }
 
   @override
   Future<bool> toggleFollow(String id) async {
-    throw const PostRepositoryException(
-      'Suivre un créateur n’est pas encore disponible dans ce parcours.',
-    );
+    final current = _posts[id];
+    if (current == null) {
+      throw const PostRepositoryException('Cette publication est introuvable.');
+    }
+    if (current.isMine) {
+      throw const PostRepositoryException(
+        'Tu ne peux pas suivre ton propre profil.',
+      );
+    }
+    final following = !current.isFollowing;
+    final updatedPosts = _posts.values
+        .where((post) => post.creatorId == current.creatorId)
+        .map((post) => MapEntry(post.id, post.copyWith(isFollowing: following)))
+        .toList(growable: false);
+    for (final entry in updatedPosts) {
+      _posts[entry.key] = entry.value;
+    }
+    notifyListeners();
+    try {
+      final response = await _request(
+        () => _clientFuture.then(
+          (client) => following
+              ? client.dio.post<Map<String, dynamic>>(
+                  '/profiles/${current.creatorId}/follow',
+                )
+              : client.dio.delete<Map<String, dynamic>>(
+                  '/profiles/${current.creatorId}/follow',
+                ),
+        ),
+      );
+      final data = _requiredMap(response, 'La confirmation du suivi');
+      if (data['id'] != current.creatorId || data['isFollowing'] is! bool) {
+        throw const PostRepositoryException(
+          'La confirmation du suivi est invalide.',
+        );
+      }
+      for (final post
+          in _posts.values
+              .where((post) => post.creatorId == current.creatorId)
+              .toList(growable: false)) {
+        _posts[post.id] = post.copyWith(
+          isFollowing: data['isFollowing'] as bool,
+        );
+      }
+      notifyListeners();
+      return data['isFollowing'] as bool;
+    } on PostRepositoryException {
+      for (final post
+          in _posts.values
+              .where((post) => post.creatorId == current.creatorId)
+              .toList(growable: false)) {
+        _posts[post.id] = post.copyWith(isFollowing: current.isFollowing);
+      }
+      notifyListeners();
+      rethrow;
+    }
   }
 
   @override
@@ -217,7 +296,61 @@ class ApiPostRepository implements PostRepository {
       );
     }
     _posts[id] = current.copyWith(isSaved: data['saved'] as bool);
+    final savedById = {for (final post in _savedPosts) post.id: post};
+    if (data['saved'] == true) {
+      savedById[id] = _posts[id]!;
+    } else {
+      savedById.remove(id);
+    }
+    _savedPosts = List.unmodifiable(savedById.values);
+    notifyListeners();
     return data['saved'] as bool;
+  }
+
+  @override
+  Future<void> deletePost(String id) async {
+    final response = await _request(
+      () => _clientFuture.then(
+        (client) => client.dio.delete<Map<String, dynamic>>('/posts/$id'),
+      ),
+    );
+    final data = _requiredMap(response, 'La confirmation de suppression');
+    if (data['postId'] != id || data['status'] != 'withdrawn') {
+      throw const PostRepositoryException(
+        'La confirmation de suppression est invalide.',
+      );
+    }
+    _posts.remove(id);
+    _savedPosts = List.unmodifiable(_savedPosts.where((post) => post.id != id));
+    notifyListeners();
+  }
+
+  @override
+  Future<void> deleteComment(String postId, String commentId) async {
+    final response = await _request(
+      () => _clientFuture.then(
+        (client) => client.dio.delete<Map<String, dynamic>>(
+          '/posts/comments/$commentId',
+        ),
+      ),
+    );
+    final data = _requiredMap(response, 'La confirmation de suppression');
+    if (data['commentId'] != commentId || data['status'] != 'withdrawn') {
+      throw const PostRepositoryException(
+        'La confirmation de suppression est invalide.',
+      );
+    }
+    final comments = _comments[postId];
+    if (comments != null) {
+      _comments[postId] = List.unmodifiable(
+        comments.where((comment) => comment.id != commentId),
+      );
+    }
+    final post = _posts[postId];
+    if (post != null && post.commentCount > 0) {
+      _posts[postId] = post.copyWith(commentCount: post.commentCount - 1);
+    }
+    notifyListeners();
   }
 
   @override
@@ -240,24 +373,29 @@ class ApiPostRepository implements PostRepository {
     final data = _requiredMap(response, 'La confirmation du commentaire');
     if (data['postId'] != postId ||
         data['body'] != body ||
-        data['status'] != 'published') {
+        !const {'published', 'pending_moderation'}.contains(data['status']) ||
+        data['isMine'] != true) {
       throw const PostRepositoryException(
-        'Le commentaire a été reçu, mais n’est pas encore publié.',
+        'La confirmation du commentaire est invalide.',
       );
     }
-    final userId = _string(data['userId'], 'L’auteur du commentaire');
+    final author = _string(data['authorName'], 'L’auteur du commentaire');
+    final createdAt = _date(data['createdAt'], 'La date du commentaire');
     final comment = PostComment(
       id: _string(data['id'], 'L’identifiant du commentaire'),
-      author: 'Toi',
-      initial: userId.substring(0, 1).toUpperCase(),
+      author: author,
+      initial: String.fromCharCode(author.runes.first).toUpperCase(),
       text: body,
-      createdAt: 'À l’instant',
+      createdAt: _timeAgo(createdAt),
+      isMine: true,
+      status: data['status'] as String,
     );
     _comments[postId] = List.unmodifiable([comment, ...commentsFor(postId)]);
     final post = _posts[postId];
-    if (post != null) {
+    if (post != null && comment.status == 'published') {
       _posts[postId] = post.copyWith(commentCount: post.commentCount + 1);
     }
+    notifyListeners();
   }
 
   @override
@@ -484,9 +622,7 @@ class ApiPostRepository implements PostRepository {
   Post _post(Map<String, Object?> data) {
     final id = _string(data['id'], 'L’identifiant de la publication');
     final ownerId = _string(data['ownerId'], 'L’auteur de la publication');
-    final ownerName = data['ownerName'] is String && (data['ownerName'] as String).trim().isNotEmpty
-        ? (data['ownerName'] as String).trim()
-        : ownerId;
+    final ownerName = _string(data['ownerName'], 'Le nom de l’auteur');
     final ownerAvatarUrl = data['ownerAvatarUrl'];
     if (ownerAvatarUrl != null && ownerAvatarUrl is! String) {
       throw const PostRepositoryException(
@@ -519,26 +655,31 @@ class ApiPostRepository implements PostRepository {
       data['commentCount'],
       'Le nombre de commentaires',
     );
-    if (data['liked'] is! bool || data['saved'] is! bool || data['isMine'] is! bool) {
+    if (data['liked'] is! bool ||
+        data['saved'] is! bool ||
+        data['isMine'] is! bool ||
+        data['ownerFollowed'] is! bool ||
+        data['ownerVerified'] is! bool) {
       throw const PostRepositoryException(
         'Les interactions de la publication sont invalides.',
       );
     }
-    final isMine = data['isMine'] as bool;
     return Post(
       id: id,
       creatorId: ownerId,
       creatorName: ownerName,
-      initial: ownerName.substring(0, 1).toUpperCase(),
+      initial: String.fromCharCode(ownerName.runes.first).toUpperCase(),
       description: body as String? ?? '',
       media: const [],
       mediaAssets: assets,
       likeCount: likeCount,
       commentCount: commentCount,
       createdAt: _date(data['createdAt'], 'La date de publication'),
-      isCreator: isMine,
+      creatorVerified: data['ownerVerified'] as bool,
+      isMine: data['isMine'] as bool,
       isLiked: data['liked'] as bool,
       isSaved: data['saved'] as bool,
+      isFollowing: data['ownerFollowed'] as bool,
       visibility: visibility,
       status: status,
     );
@@ -547,7 +688,9 @@ class ApiPostRepository implements PostRepository {
   CreatorStory _story(Map<String, Object?> data) {
     final id = _string(data['id'], 'L’identifiant de la story');
     final ownerId = _string(data['ownerId'], 'L’auteur de la story');
-    final ownerName = data['ownerName'] is String && (data['ownerName'] as String).trim().isNotEmpty
+    final ownerName =
+        data['ownerName'] is String &&
+            (data['ownerName'] as String).trim().isNotEmpty
         ? (data['ownerName'] as String).trim()
         : ownerId;
     final status = _string(data['status'], 'Le statut de la story');
@@ -609,7 +752,16 @@ class ApiPostRepository implements PostRepository {
         'La vidéo approuvée ne possède pas d’adresse.',
       );
     }
-    return PostMedia(id: id, kind: kind, videoUrl: videoUrl);
+    final thumbnailUrl = variants['thumbnail'] ?? variants['preview'];
+    if (thumbnailUrl != null) {
+      _secureUrl(thumbnailUrl, 'L’aperçu de la vidéo');
+    }
+    return PostMedia(
+      id: id,
+      kind: kind,
+      videoUrl: videoUrl,
+      thumbnailUrl: thumbnailUrl,
+    );
   }
 
   Future<Object?> _request<T>(Future<Response<T>> Function() request) async {

@@ -26,6 +26,10 @@ class CommentResponse {
 
     required  this.userId,
 
+    required  this.authorName,
+
+    required  this.isMine,
+
     required  this.body,
 
     required  this.status,
@@ -66,6 +70,30 @@ class CommentResponse {
 
 
   final String userId;
+
+
+
+  @JsonKey(
+    
+    name: r'authorName',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String authorName;
+
+
+
+  @JsonKey(
+    
+    name: r'isMine',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool isMine;
 
 
 
@@ -112,6 +140,8 @@ class CommentResponse {
       other.id == id &&
       other.postId == postId &&
       other.userId == userId &&
+      other.authorName == authorName &&
+      other.isMine == isMine &&
       other.body == body &&
       other.status == status &&
       other.createdAt == createdAt;
@@ -121,6 +151,8 @@ class CommentResponse {
         id.hashCode +
         postId.hashCode +
         userId.hashCode +
+        authorName.hashCode +
+        isMine.hashCode +
         body.hashCode +
         status.hashCode +
         createdAt.hashCode;

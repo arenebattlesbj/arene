@@ -17,7 +17,6 @@ import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../duels/duels.dart';
-import '../../posts/presentation/post_providers.dart';
 import '../../posts/posts.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile.dart';

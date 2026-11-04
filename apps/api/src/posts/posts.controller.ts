@@ -102,6 +102,8 @@ class PostResponse {
   @ApiProperty({ format: "uuid" }) ownerId!: string;
   @ApiProperty() ownerName!: string;
   @ApiProperty({ type: "string", nullable: true }) ownerAvatarUrl!: string | null;
+  @ApiProperty() ownerFollowed!: boolean;
+  @ApiProperty() ownerVerified!: boolean;
   @ApiProperty() isMine!: boolean;
   @ApiProperty({ type: "string", nullable: true, maxLength: 500 }) body!: string | null;
   @ApiProperty({ enum: ["public", "followers"] }) visibility!: string;
@@ -118,6 +120,8 @@ class CommentResponse {
   @ApiProperty({ format: "uuid" }) id!: string;
   @ApiProperty({ format: "uuid" }) postId!: string;
   @ApiProperty({ format: "uuid" }) userId!: string;
+  @ApiProperty() authorName!: string;
+  @ApiProperty() isMine!: boolean;
   @ApiProperty({ maxLength: 500 }) body!: string;
   @ApiProperty({ enum: ["pending_moderation", "published", "rejected", "withdrawn"] }) status!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: Date;

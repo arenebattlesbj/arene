@@ -487,6 +487,10 @@ Map<String, Object?> _duelJson({
 Map<String, Object?> _postJson() => {
   'id': 'post-1',
   'ownerId': 'owner-1',
+  'ownerName': 'MayaStyle',
+  'ownerFollowed': false,
+  'ownerVerified': true,
+  'isMine': false,
   'body': 'Texte réel',
   'visibility': 'public',
   'status': 'published',

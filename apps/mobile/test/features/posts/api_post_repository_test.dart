@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -63,12 +64,20 @@ AreneNetworkClient _client(HttpClientAdapter adapter) {
   );
 }
 
-Map<String, Object?> _postJson({bool liked = false, bool saved = false, bool isMine = false}) => {
+Map<String, Object?> _postJson({
+  bool liked = false,
+  bool saved = false,
+  bool isMine = false,
+  bool ownerFollowed = false,
+  bool ownerVerified = true,
+}) => {
   'id': 'post-1',
   'ownerId': 'creator-1',
   'ownerName': 'Nova',
   'ownerAvatarUrl': null,
   'isMine': isMine,
+  'ownerFollowed': ownerFollowed,
+  'ownerVerified': ownerVerified,
   'body': 'Une publication',
   'status': 'published',
   'visibility': 'public',
@@ -163,39 +172,205 @@ void main() {
     expect(repository.findPost('post-1')?.isLiked, isTrue);
   });
 
-  test('affiche le profil public et l’état isMine sur les publications', () async {
+  test(
+    'affiche le profil public et l’état isMine sur les publications',
+    () async {
+      final repository = ApiPostRepository(
+        Future.value(
+          _client(
+            _TestAdapter(
+              (_) async => _jsonResponse(200, {
+                'items': [_postJson(isMine: true)],
+              }),
+            ),
+          ),
+        ),
+      );
+
+      await repository.loadPosts();
+
+      expect(repository.posts.single.creatorName, 'Nova');
+      expect(repository.posts.single.isMine, isTrue);
+      expect(repository.posts.single.creatorVerified, isTrue);
+      expect(repository.posts.single.isFollowing, isFalse);
+    },
+  );
+
+  test(
+    'suit immédiatement tous les posts du créateur puis confirme le serveur',
+    () async {
+      final response = Completer<ResponseBody>();
+      final secondPost = _postJson()..['id'] = 'post-2';
+      final repository = ApiPostRepository(
+        Future.value(
+          _client(
+            _TestAdapter((request) async {
+              if (request.path == '/posts') {
+                return _jsonResponse(200, {
+                  'items': [_postJson(), secondPost],
+                  'nextCursor': null,
+                });
+              }
+              return response.future;
+            }),
+          ),
+        ),
+      );
+      await repository.loadPosts();
+
+      final following = repository.toggleFollow('post-1');
+      expect(repository.findPost('post-1')?.isFollowing, isTrue);
+      expect(repository.findPost('post-2')?.isFollowing, isTrue);
+      response.complete(
+        _jsonResponse(200, {'id': 'creator-1', 'isFollowing': true}),
+      );
+
+      expect(await following, isTrue);
+      expect(repository.findPost('post-2')?.isFollowing, isTrue);
+    },
+  );
+
+  test('annule le suivi optimiste quand le serveur refuse', () async {
     final repository = ApiPostRepository(
       Future.value(
         _client(
-          _TestAdapter(
-            (_) async => _jsonResponse(200, {'items': [_postJson(isMine: true)]}),
-          ),
+          _TestAdapter((request) async {
+            if (request.path == '/posts') {
+              return _jsonResponse(200, {
+                'items': [_postJson()],
+              });
+            }
+            return _jsonResponse(503, {'message': 'En panne'});
+          }),
         ),
       ),
     );
-
     await repository.loadPosts();
 
-    expect(repository.posts.single.creatorName, 'Nova');
-    expect(repository.posts.single.isCreator, isTrue);
+    final following = repository.toggleFollow('post-1');
+    expect(repository.findPost('post-1')?.isFollowing, isTrue);
+    await expectLater(following, throwsA(isA<PostRepositoryException>()));
+    expect(repository.findPost('post-1')?.isFollowing, isFalse);
   });
 
-  test('charge les stories avec le nom public et le bon drapeau propriétaire', () async {
+  test('annule le J’aime optimiste quand le serveur refuse', () async {
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter((request) async {
+            if (request.path == '/posts') {
+              return _jsonResponse(200, {
+                'items': [_postJson()],
+              });
+            }
+            return _jsonResponse(503, {'message': 'En panne'});
+          }),
+        ),
+      ),
+    );
+    await repository.loadPosts();
+
+    final liking = repository.toggleLike('post-1');
+    expect(repository.findPost('post-1')?.isLiked, isTrue);
+    expect(repository.findPost('post-1')?.likeCount, 4);
+    await expectLater(liking, throwsA(isA<PostRepositoryException>()));
+    expect(repository.findPost('post-1')?.isLiked, isFalse);
+    expect(repository.findPost('post-1')?.likeCount, 3);
+  });
+
+  test('affiche le vrai auteur du commentaire depuis le serveur', () async {
     final repository = ApiPostRepository(
       Future.value(
         _client(
           _TestAdapter(
-            (_) async => _jsonResponse(200, {'items': [_storyJson(isMine: true)]}),
+            (_) async => _jsonResponse(200, {
+              'items': [
+                {
+                  'id': 'comment-1',
+                  'postId': 'post-1',
+                  'userId': 'creator-2',
+                  'authorName': 'Aïcha',
+                  'isMine': false,
+                  'body': 'Très belle photo.',
+                  'status': 'published',
+                  'createdAt': '2026-10-30T10:00:00.000Z',
+                },
+              ],
+              'nextCursor': null,
+            }),
           ),
         ),
       ),
     );
 
-    await repository.loadStories();
+    await repository.loadComments('post-1');
 
-    expect(repository.stories.single.creatorName, 'Nova');
-    expect(repository.stories.single.isMine, isTrue);
+    expect(repository.commentsFor('post-1').single.author, 'Aïcha');
+    expect(repository.commentsFor('post-1').single.initial, 'A');
+    expect(repository.commentsFor('post-1').single.isMine, isFalse);
   });
+
+  test(
+    'ajoute en tête un commentaire en attente sans changer le compteur public',
+    () async {
+      final repository = ApiPostRepository(
+        Future.value(
+          _client(
+            _TestAdapter((request) async {
+              if (request.path == '/posts') {
+                return _jsonResponse(200, {
+                  'items': [_postJson()],
+                  'nextCursor': null,
+                });
+              }
+              return _jsonResponse(201, {
+                'id': 'comment-new',
+                'postId': 'post-1',
+                'userId': 'viewer-1',
+                'authorName': 'Aïcha',
+                'isMine': true,
+                'body': 'Très belle photo.',
+                'status': 'pending_moderation',
+                'createdAt': '2026-10-30T12:00:00.000Z',
+              });
+            }),
+          ),
+        ),
+      );
+      await repository.loadPosts();
+
+      await repository.addComment('post-1', 'Très belle photo.');
+
+      expect(repository.commentsFor('post-1').first.author, 'Aïcha');
+      expect(
+        repository.commentsFor('post-1').first.status,
+        'pending_moderation',
+      );
+      expect(repository.findPost('post-1')?.commentCount, 1);
+    },
+  );
+
+  test(
+    'charge les stories avec le nom public et le bon drapeau propriétaire',
+    () async {
+      final repository = ApiPostRepository(
+        Future.value(
+          _client(
+            _TestAdapter(
+              (_) async => _jsonResponse(200, {
+                'items': [_storyJson(isMine: true)],
+              }),
+            ),
+          ),
+        ),
+      );
+
+      await repository.loadStories();
+
+      expect(repository.stories.single.creatorName, 'Nova');
+      expect(repository.stories.single.isMine, isTrue);
+    },
+  );
 
   test('préserve une liste vide renvoyée par le serveur', () async {
     final repository = ApiPostRepository(

@@ -11,6 +11,8 @@ Name | Type | Description | Notes
 **id** | **String** |  | 
 **postId** | **String** |  | 
 **userId** | **String** |  | 
+**authorName** | **String** |  | 
+**isMine** | **bool** |  | 
 **body** | **String** |  | 
 **status** | **String** |  | 
 **createdAt** | [**DateTime**](DateTime.md) |  | 

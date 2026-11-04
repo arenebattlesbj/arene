@@ -1,0 +1,203 @@
+# Plan par lots — toutes les fonctionnalités d'Arène
+
+Décidé avec le fondateur le 4 novembre 2026 (fichier `remarque.txt`). On avance **molo-molo, par lots de 5 fonctionnalités**, dans l'ordre des priorités et des dépendances. On ne passe au lot suivant que lorsque les 5 fonctionnalités du lot marchent sur l'émulateur, avec de vrais comptes.
+
+> Pour voir les vignettes des maquettes : ouvre ce fichier dans VS Code, puis « Ouvrir l'aperçu » (Ctrl+Maj+V).
+
+## Comment on fait un lot
+
+1. **Claude écrit la fiche du lot** dans `taches/` : les écrans de maquette à reproduire **à la lettre**, ce que le serveur doit fournir, et les règles décidées qui passent avant la maquette.
+2. **Copilot code** le lot, avec ses tests.
+3. **Claude compare** chaque écran de l'application avec sa maquette, côte à côte, et vérifie le serveur, avant de dire « à essayer ».
+4. **Le fondateur teste** les 5 fonctionnalités avec ses vraies adresses e-mail. Il note ce qui ne va pas.
+5. Corrections, puis lot suivant seulement quand les 5 sont vertes.
+
+**Les maquettes de référence** sont dans `__Maquette__/ecrans/`. La série **p** (p1, p2, p3) est la référence principale, déjà corrigée selon les règles d'Arène. La série **o** sert pour les écrans que la série p n'a pas.
+
+**Les règles qui passent avant une maquette** (chaque fiche les rappelle) :
+- la tendance (les pourcentages) reste cachée tant qu'on n'a pas voté, et dans un grand direct jusqu'au moment de vérité (o1-05 et o2-02 montrent des % : on ne les reprend pas) ;
+- le flair n'est jamais promis à l'avance (p2-04 montre « +20 flair » : on écrit « le flair sera confirmé après le verdict ») ;
+- jamais d'argent en jeu dans un pronostic ; les cadeaux ne changent jamais le résultat ;
+- les deux candidats d'un duel ont toujours le même poids à l'écran ;
+- jamais de duel sur le physique d'une personne, jamais pays, ethnie ni religion ;
+- aucun message de développeur ni d'erreur permanente à l'écran (D-041).
+
+**État aujourd'hui :** ✅ marche · 🟠 existe mais incomplet, pas testé, ou loin de la maquette · ⬜ absent ou pas branché au serveur
+
+---
+
+## Lot 0 — Le socle visuel (avant tout le reste)
+
+Tes remarques 1 et 2 : l'interface doit ressembler aux maquettes, plus aérée, avec plus de blanc, l'orange réservé à l'action principale.
+
+<img src="../__Maquette__/ecrans/p1-03-accueil.png" width="110"> <img src="../__Maquette__/ecrans/o2-01-accueil.png" width="110"> <img src="../__Maquette__/ecrans/p2-01-avant-vote.png" width="110"> <img src="../__Maquette__/ecrans/p3-06-profil-vitrine.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 0.1 | Palette : garder bleu nuit et orange, ajouter du blanc et des tons neutres ; orange seulement pour l'action principale. Décision prise sur une page de comparaison (2 ou 3 variantes) | toutes | 🟠 orange trop présent |
+| 0.2 | Cartes et cadres plus légers : moins de contours, plus d'espace, vraies photos en grand | p1-03, o2-01 | 🟠 cadres lourds |
+| 0.3 | En-têtes et barre du bas identiques aux maquettes p (logo, loupe, cloche, onglets) | p1-03, p2-01 | 🟠 |
+| 0.4 | Écrans vides, chargement et erreurs : une phrase simple et un bouton, jamais de jargon | — | 🟠 textes techniques |
+| 0.5 | Bouton Paramètres visible depuis le profil (roue en haut à droite) | p3-06, o2-11 | 🟠 ajouté par Copilot, à vérifier |
+
+## Lot 1 — Entrer dans Arène
+
+<img src="../__Maquette__/ecrans/p1-01-lancement.png" width="110"> <img src="../__Maquette__/ecrans/p1-02-connexion.png" width="110"> <img src="../__Maquette__/ecrans/o1-02-connexion.png" width="110"> <img src="../__Maquette__/ecrans/o2-11-parametres.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 1.1 | Écran de lancement : Commencer, Se connecter | p1-01 | ✅ |
+| 1.2 | Inscription avec une vraie adresse e-mail et son code ; reprendre une inscription non terminée (fiche B-028) | o1-02 | 🟠 pas testée avec une vraie adresse |
+| 1.3 | Connexion par e-mail ou téléphone, mot de passe oublié | p1-02 | 🟠 e-mail ✅, téléphone et mot de passe oublié pas testés |
+| 1.4 | Continuer avec Google, continuer avec Facebook | p1-02 | 🟠 Google ✅, Facebook sans identifiant d'application |
+| 1.5 | Rester connecté ; Paramètres et Se déconnecter | o2-11 | 🟠 session ✅, déconnexion à vérifier |
+
+## Lot 2 — Le fil
+
+Ta remarque 3 : une publication se présente comme sur la maquette.
+
+<img src="../__Maquette__/ecrans/o2-01-accueil.png" width="110"> <img src="../__Maquette__/ecrans/o2-09-details-publication.png" width="110"> <img src="../__Maquette__/ecrans/o3-04-commentaires.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 2.1 | Carte de publication : photo et nom de l'auteur, badge, heure, « Suivre », menu ⋮, texte, photo ou vidéo en pleine largeur, compteurs | o2-01 | 🟠 pas d'auteur (le serveur l'envoie déjà) |
+| 2.2 | « Suivre » directement depuis le fil (le serveur doit dire si on suit déjà la personne) | o2-01 | ⬜ |
+| 2.3 | J'aime, commenter, partager | o2-01, o3-04 | 🟠 pas testé |
+| 2.4 | Détail d'une publication, plusieurs photos (1/3), enregistrer | o2-09 | 🟠 pas testé |
+| 2.5 | Fil sans fin : chargement continu, tirer pour actualiser, « Tu as tout vu », fil vide expliqué | p1-03 | 🟠 pas de fin ni de fil vide |
+
+## Lot 3 — Les duels
+
+Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel.
+
+<img src="../__Maquette__/ecrans/p1-03-accueil.png" width="110"> <img src="../__Maquette__/ecrans/p2-01-avant-vote.png" width="110"> <img src="../__Maquette__/ecrans/p2-02-candidat-choisi.png" width="110"> <img src="../__Maquette__/ecrans/p2-03-voix-enregistree.png" width="110"> <img src="../__Maquette__/ecrans/p1-06-detail-duel.png" width="110"> <img src="../__Maquette__/ecrans/p2-04-pronostic.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 3.1 | Carte de duel dans le fil : deux photos bord à bord, VS, noms posés sur les photos, « 8 204 votants · Verdict à 21 h », **un seul bouton** ; image d'aperçu pour les vidéos | p1-03 | 🟠 trop de boutons, pas d'aperçu vidéo |
+| 3.2 | Écran du duel : voir les médias en grand, choisir, « Voter pour… », reçu, tendance après le vote | p2-01, p2-02, p2-03 | ✅ photo ; 🟠 vidéo pas testée |
+| 3.3 | Onglet Duels : liste, passer d'un duel à l'autre en glissant | p1-04, p1-07 | 🟠 pas testé |
+| 3.4 | Pronostic « Qui va gagner ? » | p2-04 | 🟠 pas testé |
+| 3.5 | Qui a lancé le duel ; partager un duel (WhatsApp, et dans le fil de sa tribu) | p1-03 | ⬜ |
+
+## Lot 4 — Publier et mon profil
+
+<img src="../__Maquette__/ecrans/o2-03-creer-publication.png" width="110"> <img src="../__Maquette__/ecrans/p3-06-profil-vitrine.png" width="110"> <img src="../__Maquette__/ecrans/p2-09-mes-votes.png" width="110"> <img src="../__Maquette__/ecrans/p1-08-profil-createur.png" width="110"> <img src="../__Maquette__/ecrans/o3-06-abonnes.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 4.1 | Créer une publication : photo, vidéo, plusieurs photos, qui peut la voir | o2-03 | 🟠 pas testé |
+| 4.2 | Stories : publier, regarder, passer à la suivante | o2-01 | 🟠 pas testé |
+| 4.3 | Validation par la régie, et notification « publiée » ou « refusée, voici pourquoi » | — | 🟠 page de la régie prête, notification pas testée |
+| 4.4 | Mon profil : vitrine, mes publications, mes duels, mes votes ; photo de profil et de couverture (fiche B-020) | p3-06, p2-09 | 🟠 photo et couverture absentes |
+| 4.5 | Profil d'un créateur, s'abonner, abonnés et abonnements | p1-08, o3-06 | 🟠 pas testé |
+
+## Lot 5 — Le soir du verdict
+
+<img src="../__Maquette__/ecrans/p2-07-heure-du-verdict.png" width="110"> <img src="../__Maquette__/ecrans/p3-03-ceremonie-nomines.png" width="110"> <img src="../__Maquette__/ecrans/p3-04-ceremonie-ombre.png" width="110"> <img src="../__Maquette__/ecrans/p3-05-ceremonie-verdict.png" width="110"> <img src="../__Maquette__/ecrans/p2-08-voix-decisive.png" width="110"> <img src="../__Maquette__/ecrans/p3-08-badge-gagne.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 5.1 | L'Heure du Verdict à 21 h : tous les duels du jour | p2-07 | 🟠 pas testée en vrai |
+| 5.2 | La cérémonie : nominés, ombre et doigt sur son favori, puis le boum, avec les vrais noms et photos | p3-03, p3-04, p3-05 | 🟠 « Camp A / Camp B » sans noms ni photos |
+| 5.3 | La voix décisive et son partage sur WhatsApp | p2-08 | 🟠 jamais atteinte |
+| 5.4 | Flair réel, badges gagnés | p3-08, p3-07 | 🟠 pas testé |
+| 5.5 | Notification du verdict qui ouvre la cérémonie | p1-11 | ⬜ notifications sur téléphone pas vérifiées |
+
+---
+
+## Après le pilote : les lots suivants
+
+### Lot 6 — Découvrir
+
+<img src="../__Maquette__/ecrans/p1-11-notifications.png" width="110"> <img src="../__Maquette__/ecrans/p1-12-recherche.png" width="110"> <img src="../__Maquette__/ecrans/o3-01-decouverte.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 6.1 | Boîte des notifications, filtres, tout marquer comme lu | p1-11, o2-10 | 🟠 pas testée |
+| 6.2 | Notifications sur le téléphone | — | ⬜ pas vérifiées |
+| 6.3 | Recherche : créateurs, publications, communautés | p1-12, o3-03 | ⬜ résultats écrits en dur |
+| 6.4 | Onglet Tendances (« Ça buzz », créateurs populaires) | o3-01 | ⬜ |
+| 6.5 | Onglet Suivis (seulement les personnes suivies) | p1-03 | ⬜ |
+
+### Lot 7 — Les défis
+
+<img src="../__Maquette__/ecrans/p3-01-defis.png" width="110"> <img src="../__Maquette__/ecrans/p3-02-defis-suite.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 7.1 | Défi flash de 10 minutes, « Relever le défi » avec sa vidéo | p3-01 | 🟠 pas testé |
+| 7.2 | Quêtes du jour (voter, pronostiquer, partager) | p3-01 | 🟠 pas testé |
+| 7.3 | Série de jours et gel de série | p3-01 | 🟠 pas testé |
+| 7.4 | Rendez-vous photo du dimanche | p3-02 | 🟠 pas testé |
+| 7.5 | Choisis ton camp de la semaine | p3-02 | 🟠 pas testé |
+
+### Lot 8 — Créateurs et communautés
+
+<img src="../__Maquette__/ecrans/p1-08-profil-createur.png" width="110"> <img src="../__Maquette__/ecrans/o2-04-communautes.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 8.1 | Devenir créateur vérifié (demande, et validation dans la régie : fiche R-004) | — | 🟠 |
+| 8.2 | « Défier » un créateur (fiches B-029 et F-046) | p1-08, p1-03 | ⬜ |
+| 8.3 | Personnaliser son camp : nom et couleur | — | 🟠 pas testé |
+| 8.4 | Communautés et tribus : rejoindre, quitter | o2-04 | 🟠 pas testé |
+| 8.5 | Signaler, bloquer | o3-07 | ⬜ |
+
+### Lot 9 — Saisons et gloire
+
+<img src="../__Maquette__/ecrans/p3-09-saisons.png" width="110"> <img src="../__Maquette__/ecrans/p1-09-classement.png" width="110"> <img src="../__Maquette__/ecrans/p3-07-profil-badges.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 9.1 | Saison : tableau à élimination directe | p3-09 | 🟠 pas testé |
+| 9.2 | Classements des créateurs et des tribus | p1-09, p3-09 | 🟠 pas testé |
+| 9.3 | Jury du Peuple du samedi | p3-03 | ⬜ |
+| 9.4 | Générique de fin de saison, avec le nom de chaque votant | — | 🟠 pas testé |
+| 9.5 | Vitrine des coupes et des badges | p3-06, p3-07 | 🟠 pas testé |
+
+### Lot 10 — Le grand direct
+
+<img src="../__Maquette__/ecrans/p2-05-grand-direct.png" width="110"> <img src="../__Maquette__/ecrans/p2-06-vote-direct.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 10.1 | Savoir qu'un direct a lieu et le rejoindre depuis l'accueil (fiche F-045) | p1-03 | ⬜ |
+| 10.2 | Le créateur en plein écran (choix du fournisseur vidéo à faire) | p2-05 | ⬜ |
+| 10.3 | Vote de manche, avec présence pendant les deux passages | p2-06 | ⬜ |
+| 10.4 | Tambour, réactions, énergie des équipes | p2-05 | ⬜ |
+| 10.5 | Cadeaux et leur cri | p2-05, p3-10 | ⬜ dépend du lot 11 |
+
+### Lot 11 — L'argent
+
+<img src="../__Maquette__/ecrans/p1-10-portefeuille.png" width="110"> <img src="../__Maquette__/ecrans/p3-10-boutique.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 11.1 | Portefeuille et plafond du jour | p1-10 | ⬜ simulation |
+| 11.2 | Recharger (Google Play, Mobile Money) | p1-10 | ⬜ |
+| 11.3 | Boutique des cadeaux | p3-10 | ⬜ simulation |
+| 11.4 | Historique et reçus | p1-10 | ⬜ |
+| 11.5 | Revenus des créateurs | o1-07 | ⬜ |
+
+### Lot 12 — Mon compte et l'aide
+
+<img src="../__Maquette__/ecrans/o2-11-parametres.png" width="110"> <img src="../__Maquette__/ecrans/o3-07-centre-aide.png" width="110">
+
+| # | Fonctionnalité | Maquettes | Aujourd'hui |
+|---|---|---|---|
+| 12.1 | Changer e-mail, téléphone, mot de passe | o2-11 | ⬜ écrans pas branchés |
+| 12.2 | Double vérification, appareils connectés | o2-11 | ⬜ |
+| 12.3 | Confidentialité, mode économie de données | o2-11 | ⬜ |
+| 12.4 | Centre d'aide : questions, contacter, signaler | o3-07 | ⬜ rien n'est envoyé |
+| 12.5 | Supprimer son compte | o2-11 | ⬜ |
+
+---
+
+## Et maintenant
+
+1. **Le fondateur valide ce plan** (ordre des lots, contenu de chaque lot).
+2. Claude prépare la **page de comparaison des palettes** (lot 0.1) : tu choisis en la regardant.
+3. Claude écrit la **fiche du lot 0**, puis celle du **lot 1**. Copilot code, Claude compare aux maquettes, tu testes avec tes vraies adresses.
+
+La campagne d'essais E-001 est en pause : elle passait l'application en revue telle qu'elle est, alors qu'on la remet d'abord sur les maquettes. Ce qu'elle a trouvé reste valable et sera repris dans les lots.

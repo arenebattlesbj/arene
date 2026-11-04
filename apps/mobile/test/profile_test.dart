@@ -15,10 +15,48 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
+
+  testWidgets('ouvre les paramètres depuis le profil', (tester) async {
+    _setViewport(tester);
+    final router = GoRouter(
+      initialLocation: '/profil',
+      routes: [
+        GoRoute(
+          path: '/profil',
+          builder: (context, state) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: const ProfilePage(),
+          ),
+        ),
+        GoRoute(
+          path: '/parametres',
+          builder: (context, state) =>
+              const Scaffold(body: Center(child: Text('Paramètres'))),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+        ],
+        child: MaterialApp.router(theme: areneTheme(), routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Paramètres'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Paramètres'), findsOneWidget);
+  });
 
   testWidgets('un créateur enregistre le nom et la couleur de son camp', (
     tester,

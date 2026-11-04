@@ -1,6 +1,6 @@
 # Qui fait quoi
 
-**En cours (4 novembre 2026) :** [E-001](E-001-campagne-essais-guidee.md), campagne d'essais réels : le fondateur teste chaque fonction sur l'émulateur, Copilot le guide et corrige, Claude relit à la fin.
+**Méthode depuis le 4 novembre 2026 :** on avance par lots de 5 fonctionnalités, maquettes à la lettre : [docs/plan-par-lots.md](../docs/plan-par-lots.md). La campagne d'essais [E-001](E-001-campagne-essais-guidee.md) est en pause.
 
 ## Ordre de travail jusqu'au pilote (validé par le fondateur le 3 novembre 2026)
 

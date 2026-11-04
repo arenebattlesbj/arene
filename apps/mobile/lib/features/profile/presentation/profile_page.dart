@@ -60,6 +60,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   onPressed: () => context.push('/portefeuille'),
                   icon: const Icon(Icons.account_balance_wallet_outlined),
                 ),
+                IconButton(
+                  tooltip: 'Paramètres',
+                  onPressed: () => context.push('/parametres'),
+                  icon: const Icon(Icons.settings_outlined),
+                ),
               ],
       ),
       body: SafeArea(

@@ -50,7 +50,7 @@ But : vérifier, fonction par fonction, sur l'émulateur et contre le vrai serve
 | A7 | « Continuer avec Facebook » | L'accueil | Facebook | ❌ erreur du module Facebook au démarrage |
 | A8 | « Mot de passe oublié » : code par e-mail, nouveau mot de passe | Connexion possible avec le nouveau mot de passe | Nouveau | ⬜ |
 | A9 | Fermer l'application et la rouvrir | L'accueil directement, toujours connecté | Tous | ✅ 4 nov. |
-| A10 | Profil → Paramètres → Se déconnecter, puis rouvrir l'appli | L'écran de lancement ; pas de reconnexion automatique | Tous | ⬜ |
+| A10 | Profil → Paramètres → Se déconnecter, puis rouvrir l'appli | L'écran de lancement ; pas de reconnexion automatique | Tous | ❌ accès ajouté, nouvel essai requis |
 | A11 | Se connecter en créateur sur l'émulateur | Un code demandé, envoyé par e-mail | Créateur | ⬜ |
 | A12 | Compte non vérifié : essayer de voter | Un message qui demande de vérifier son e-mail | Non vérifié | ⬜ |
 
@@ -220,6 +220,7 @@ But : vérifier, fonction par fonction, sur l'émulateur et contre le vrai serve
 | Ligne | Défaut | Fiche |
 |---|---|---|
 | A7 | Erreur du module Facebook au démarrage | à écrire |
+| A10 | Paramètres non accessibles depuis le profil ; raccourci ajouté, à vérifier sur l'émulateur | nouvel essai |
 | B3, B4 | Aucun message en bout de fil ni pour un fil vide | à écrire |
 | E1 | Une publication du fil n'affiche pas son auteur | à écrire |
 | F2 | Cérémonie sans noms ni photos (« Camp A / Camp B ») | à écrire |

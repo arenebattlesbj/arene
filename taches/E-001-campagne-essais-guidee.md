@@ -1,6 +1,6 @@
 # E-001 — Campagne d'essais réels, guidée par Copilot
 
-- **Statut :** Prête — à lancer par le fondateur
+- **Statut :** En pause (4 novembre 2026) — remplacée par le plan par lots (docs/plan-par-lots.md) ; ses constats seront repris dans les lots
 - **Outil :** Copilot (mode agent), avec le fondateur qui fait les essais sur l'émulateur
 - **Dépendances :** [docs/essais/campagne-essais.md](../docs/essais/campagne-essais.md) (la liste des essais), D-040 et D-041 dans [docs/decisions.md](../docs/decisions.md).
 - **Fichiers autorisés :**

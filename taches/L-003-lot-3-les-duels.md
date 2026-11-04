@@ -1,6 +1,6 @@
 # L-003 — Lot 3 : les duels
 
-- **Statut :** Prêt pour l'essai du fondateur ; goldens manquants à créer par Copilot (deuxième relecture de Claude, 4 novembre 2026)
+- **Statut :** En cours (Copilot — goldens de la deuxième relecture)
 - **Outil :** Copilot
 - **Plan :** lot 3 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Remarque 4 du fondateur : « une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel ».
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -148,6 +148,15 @@ Quand le fondateur dit « lot 3 validé », suis la partie « Fin du lot » de l
 
 ## Compte rendu
 
+## Compte rendu — Copilot — reprise finale de la deuxième relecture (4 novembre 2026)
+
+- Goldens créés ou vérifiés : les masters `duels-fin`, `duels-fin-clair`, `barre-accueil-compteur`, `barre-accueil-compteur-clair`, `couronne-actualisation` et `couronne-actualisation-clair` ont été générés sans modifier les écrans.
+- Le helper des goldens ne place plus les widgets `Scaffold` dans une colonne en contraintes infinies.
+- Écarts restant signalés, sans remplacement des masters existants : `pronostic-clair.png` diffère actuellement de son rendu de 0,94 % (3110 pixels), et le test « Tu as voté pour … » reste en échec dans son environnement de route : le bouton montre bien le bon camp, mais la route reste `/card` au lieu de `/duel/dance`.
+- Vérification ciblée des six nouveaux masters : le test passe après génération.
+- `flutter analyze` ne remonte que l'avertissement existant `getToken` déprécié dans `push_notifications.dart`.
+- La fiche reste ouverte à la relecture ; elle ne passe pas à « À relire » tant que le test de route et le golden du pronostic ne sont pas verts.
+
 ## Compte rendu — Copilot
 
 - Étape 0 D-043 poursuivie et corrigée : le commentaire normal est publié immédiatement, le filtre crée un commentaire en attente, les commentaires visibles respectent l’auteur et le propriétaire, et la suppression de commentaire supporte l’auteur ou le propriétaire de la publication.
@@ -259,3 +268,18 @@ Ajoute aussi un test : « Tu as voté pour … » apparaît sur la carte après 
 - « Qui a le meilleur freestyle ? », avec les vidéos modernes.
 
 Commande : `node scripts/essai/donnees.mjs --sans-publications --demain`.
+
+## Troisième relecture de Claude (4 novembre 2026)
+
+- **Test « Tu as voté pour … » :** le bouton fonctionnait. Le test vérifiait la mauvaise chose : avec `context.push`, go_router garde l'adresse de base (`/card`) et empile le duel par-dessus. Le test vérifie maintenant `currentConfiguration.last.matchedLocation` et l'écran affiché.
+- **Goldens instables :** les images de référence de `duel-video` et `barre-accueil-compteur` avaient été prises sans les polices ni les images (carrés à la place du texte). Elles sont régénérées avec le fichier de test complet ; trois passages de suite donnent le même résultat.
+- **Onglet Duels toujours sombre :** il montre maintenant les duels en plein écran. La route `/duels` est donc enveloppée dans `ToujoursNuit` (D-042), comme l'Heure du Verdict.
+- **Goldens retirés :**
+  - `duel-video-clair`, `duels-onglet-clair` et `pronostic-clair` montraient des écrans clairs qui sont toujours sombres dans l'application ;
+  - `duels-fin` et `duels-fin-clair` affichaient un texte écrit à la main dans le test, pas le vrai écran.
+- 294 tests passent ; `flutter analyze` ne signale que `getToken`.
+
+**Reste pour Copilot (petit) :**
+1. Un vrai test de l'onglet Duels : avec deux duels, glisser jusqu'au bout et voir « Tu as vu tous les duels du jour. Verdict à 21 h. » ; avec aucun duel, voir « Pas de duel en cours. Reviens demain matin ! ». Ajoute le golden `duels-fin` du **vrai** écran.
+2. Un test du routeur : en thème clair, `/duels` s'affiche en sombre.
+3. Le compte à rebours lit `DateTime.now()` : le golden `duel-video` peut échouer si le test met plus d'une seconde. Passe par une horloge injectable (un provider, avec une heure fixe dans les tests).

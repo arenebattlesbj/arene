@@ -564,6 +564,30 @@ void main() {
       matchesGoldenFile('goldens/publication-detail-clair.png'),
     );
   });
+
+  testWidgets('golden du commentaire en attente dans les deux thèmes', (
+    tester,
+  ) async {
+    for (final themeCase in <({ThemeData theme, String suffix})>[
+      (theme: areneTheme(), suffix: ''),
+      (theme: areneThemeClair(), suffix: '-clair'),
+    ]) {
+      final repository = _PendingCommentPostRepository();
+      final post = repository.posts.first;
+      await _pump(
+        tester: tester,
+        child: PostDetailPage(postId: post.id, initialPost: post),
+        repository: repository,
+        theme: themeCase.theme,
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/commentaires-attente${themeCase.suffix}.png',
+        ),
+      );
+    }
+  });
 }
 
 Future<void> _pump({
@@ -643,6 +667,22 @@ class _StoriesFeedRepository implements FeedRepository {
         : const [],
     nextCursor: null,
   );
+}
+
+class _PendingCommentPostRepository extends FakePostRepository {
+  @override
+  List<PostComment> commentsFor(String postId) => [
+    const PostComment(
+      id: 'pending-comment',
+      author: 'Toi',
+      initial: 'T',
+      text: 'Ce texte est en attente de validation.',
+      createdAt: 'À l’instant',
+      isMine: true,
+      status: 'pending_moderation',
+    ),
+    ...super.commentsFor(postId),
+  ];
 }
 
 class _EmptyFeedRepository implements FeedRepository {

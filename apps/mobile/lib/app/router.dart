@@ -121,7 +121,9 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
             routes: [
               GoRoute(
                 path: '/duels',
-                builder: (context, state) => const DuelsPage(),
+                // Les duels s'y affichent en plein écran : toujours sombre (D-042).
+                builder: (context, state) =>
+                    const ToujoursNuit(child: DuelsPage()),
               ),
               GoRoute(
                 path: '/saison',

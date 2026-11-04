@@ -10,6 +10,7 @@ import 'package:arene_mobile/features/duels/presentation/duel_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 void main() {
   final duel = FakeDuelRepository.sampleDuels.first;
@@ -31,6 +32,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Voter pour Zenith'), findsOneWidget);
     expect(find.text('Voter pour Nova'), findsNothing);
+  });
+
+  testWidgets('la carte affiche le camp voté puis ouvre le duel', (
+    tester,
+  ) async {
+    final votedDuel = Duel(
+      id: duel.id,
+      question: duel.question,
+      category: duel.category,
+      campA: duel.campA,
+      campB: duel.campB,
+      voterCount: duel.voterCount,
+      selectedCandidateId: duel.campB.id,
+      trend: const DuelTrend(campAPercentage: 52, campBPercentage: 48),
+    );
+    final router = GoRouter(
+      initialLocation: '/card',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Scaffold(body: DuelScreen(duel: duel)),
+        ),
+        GoRoute(
+          path: '/card',
+          builder: (context, state) => Scaffold(
+            body: SingleChildScrollView(
+              child: DuelCard(duel: votedDuel, compact: true),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/duel/:id',
+          builder: (context, state) =>
+              Scaffold(body: Text('Duels ${state.pathParameters['id']}')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          duelRepositoryProvider.overrideWithValue(
+            FakeDuelRepository(delay: Duration.zero),
+          ),
+        ],
+        child: MaterialApp.router(theme: areneTheme(), routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tu as voté pour Nova'), findsOneWidget);
+
+    final votedButton = find.ancestor(
+      of: find.text('Tu as voté pour Nova'),
+      matching: find.byType(FilledButton),
+    );
+    expect(tester.widget<FilledButton>(votedButton).onPressed, isNotNull);
+    await tester.tap(votedButton);
+    await tester.pumpAndSettle();
+
+    // Le duel s'ouvre par-dessus la carte (push) : l'écran du duel est affiché.
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/duel/dance',
+    );
+    expect(find.text('Duels dance'), findsOneWidget);
   });
 
   testWidgets('toucher le média l’ouvre en grand sans choisir de camp', (

@@ -5,8 +5,10 @@ import 'package:arene_mobile/core/design/arene_text.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/design/tokens.dart';
 import 'package:arene_mobile/core/widgets/arene_bottom_bar.dart';
+import 'package:arene_mobile/core/widgets/arene_crown_refresh.dart';
 import 'package:arene_mobile/core/widgets/arene_logo.dart';
 import 'package:arene_mobile/features/duels/data/fake_duel_repository.dart';
+import 'package:arene_mobile/features/duels/domain/duel.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_card.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_feed.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_media.dart';
@@ -146,6 +148,237 @@ void main() {
     );
   });
 
+  testWidgets('goldens des états du duel sans écrans modifiés', (tester) async {
+    await _loadFonts();
+    _setViewport(tester);
+
+    final duel = FakeDuelRepository.sampleDuels.first;
+    await _pumpGolden(tester, DuelCard(duel: duel, compact: true));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/carte-duel.png'),
+    );
+
+    final votedDuel = Duel(
+      id: duel.id,
+      question: duel.question,
+      category: duel.category,
+      campA: duel.campA,
+      campB: duel.campB,
+      voterCount: duel.voterCount,
+      launchedBy: const DuelLaunchedBy(name: 'Arène', isArene: true),
+      selectedCandidateId: duel.campB.id,
+      trend: const DuelTrend(campAPercentage: 52, campBPercentage: 48),
+    );
+    await _pumpGolden(
+      tester,
+      DuelCard(duel: votedDuel, compact: true),
+      theme: areneTheme(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/carte-duel-vote.png'),
+    );
+
+    await _pumpGolden(
+      tester,
+      DuelCard(duel: duel, compact: true),
+      theme: areneThemeClair(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/carte-duel-clair.png'),
+    );
+    await _pumpGolden(
+      tester,
+      DuelCard(duel: votedDuel, compact: true),
+      theme: areneThemeClair(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/carte-duel-vote-clair.png'),
+    );
+
+    final videoDuel = Duel(
+      id: 'video',
+      question: 'Qui a le meilleur freestyle ?',
+      category: 'Musique',
+      campA: DuelCandidate(
+        id: 'nova',
+        name: 'Nova',
+        camp: DuelCamp.a,
+        campName: 'Les Novas',
+        initial: 'N',
+        mediaType: DuelMediaType.video,
+        posterUrl: AreneImages.coupes.heureDuVerdict,
+        videoUrl: 'https://example.invalid/nova.mp4',
+      ),
+      campB: DuelCandidate(
+        id: 'orion',
+        name: 'Orion',
+        camp: DuelCamp.b,
+        campName: 'Les Orions',
+        initial: 'O',
+        mediaType: DuelMediaType.video,
+        posterUrl: AreneImages.coupes.heureDuVerdict,
+        videoUrl: 'https://example.invalid/orion.mp4',
+      ),
+      voterCount: 8204,
+      votingClosesAt: DateTime.now().add(const Duration(hours: 2, minutes: 34)),
+    );
+    await _pumpGolden(tester, DuelScreen(duel: videoDuel));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/duel-video.png'),
+    );
+
+    await _pumpGolden(tester, _buildDuelFeed());
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/duels-onglet.png'),
+    );
+  });
+
+  testWidgets('goldens des règles et de la barre', (tester) async {
+    await _loadFonts();
+    _setViewport(tester);
+
+    final duel = FakeDuelRepository.sampleDuels.first;
+    await _pumpGolden(tester, DuelScreen(duel: duel));
+    await tester.tap(find.byTooltip('Plus d’options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Règles du duel'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/regles-duel.png'),
+    );
+
+    await _pumpGolden(tester, DuelScreen(duel: duel), theme: areneThemeClair());
+    await tester.tap(find.byTooltip('Plus d’options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Règles du duel'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/regles-duel-clair.png'),
+    );
+
+    await _pumpGolden(
+      tester,
+      Scaffold(
+        backgroundColor: areneTheme().scaffoldBackgroundColor,
+        bottomNavigationBar: AreneBottomBar(
+          currentIndex: 0,
+          homeNewCount: 3,
+          onDestinationSelected: (_) {},
+          onPublish: () {},
+        ),
+      ),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/barre-accueil-compteur.png'),
+    );
+    await _pumpGolden(
+      tester,
+      Scaffold(
+        backgroundColor: areneThemeClair().scaffoldBackgroundColor,
+        bottomNavigationBar: AreneBottomBar(
+          currentIndex: 0,
+          homeNewCount: 9,
+          onDestinationSelected: (_) {},
+          onPublish: () {},
+        ),
+      ),
+      theme: areneThemeClair(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/barre-accueil-compteur-clair.png'),
+    );
+
+    await _pumpGolden(
+      tester,
+      const Scaffold(body: Center(child: AreneCrownRefresh())),
+      settle: false,
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/couronne-actualisation.png'),
+    );
+    await _pumpGolden(
+      tester,
+      const Scaffold(body: Center(child: AreneCrownRefresh())),
+      theme: areneThemeClair(),
+      settle: false,
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/couronne-actualisation-clair.png'),
+    );
+  });
+
+  testWidgets('goldens des états d’actualisation de l’accueil', (tester) async {
+    _setViewport(tester);
+    await _pumpGolden(
+      tester,
+      Scaffold(
+        backgroundColor: areneTheme().scaffoldBackgroundColor,
+        bottomNavigationBar: AreneBottomBar(
+          currentIndex: 0,
+          homeNewCount: 3,
+          onDestinationSelected: (_) {},
+          onPublish: () {},
+        ),
+      ),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/barre-accueil-compteur.png'),
+    );
+    await _pumpGolden(
+      tester,
+      Scaffold(
+        backgroundColor: areneThemeClair().scaffoldBackgroundColor,
+        bottomNavigationBar: AreneBottomBar(
+          currentIndex: 0,
+          homeNewCount: 9,
+          onDestinationSelected: (_) {},
+          onPublish: () {},
+        ),
+      ),
+      theme: areneThemeClair(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/barre-accueil-compteur-clair.png'),
+    );
+    await _pumpGolden(
+      tester,
+      const Scaffold(body: Center(child: AreneCrownRefresh())),
+      settle: false,
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/couronne-actualisation.png'),
+    );
+    await _pumpGolden(
+      tester,
+      const Scaffold(body: Center(child: AreneCrownRefresh())),
+      theme: areneThemeClair(),
+      settle: false,
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/couronne-actualisation-clair.png'),
+    );
+  });
+
   test(
     'l’échelle typographique et les marges viennent du système de design',
     () {
@@ -206,6 +439,7 @@ Future<void> _pumpGolden(
   WidgetTester tester,
   Widget content, {
   ThemeData? theme,
+  bool settle = true,
 }) async {
   final effectiveTheme = theme ?? areneTheme();
   await tester.pumpWidget(const SizedBox.shrink());
@@ -219,6 +453,7 @@ Future<void> _pumpGolden(
         home:
             content is DuelScreen ||
                 content is DuelFeedScreen ||
+                content is Scaffold ||
                 (content is PronosticCard && content.fullScreen)
             ? content
             : Scaffold(
@@ -240,7 +475,11 @@ Future<void> _pumpGolden(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   expect(tester.takeException(), isNull);
 }
 

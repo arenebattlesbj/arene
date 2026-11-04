@@ -60,7 +60,7 @@ Arène est le réseau social où le public décide : des défis et des votes qui
 - Une couleur n'est jamais seule : un camp, c'est une couleur plus le nom de camp, le nom et la photo du créateur ; un état, c'est une couleur plus un texte ou une icône.
 - Deux adversaires n'affichent jamais la même couleur dans un duel : le serveur en décide à la création (D-036).
 - L'or est rare, réservé à la gloire : coupes, verdict, titres de champion.
-- Contraste du texte : 4,5:1 au minimum. Un seul thème, sombre.
+- Contraste du texte : 4,5:1 au minimum, dans les deux thèmes. Deux thèmes (D-042) : sombre « Nuit » par défaut et clair ; les moments de spectacle restent sombres.
 
 ## Architecture : propre et prête à grandir
 

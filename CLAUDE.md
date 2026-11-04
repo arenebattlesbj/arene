@@ -88,7 +88,7 @@ L'interface reste sombre et neutre ; la couleur appartient aux camps.
 - L'or est rare, réservé aux moments de gloire.
 - Une couleur n'est jamais seule : un camp = couleur + nom de camp, nom et photo du créateur ; un état = couleur + texte ou icône.
 - Le sponsor garde ses couleurs, seulement dans ses emplacements (panneau, cadeau gratuit, carte de légende).
-- Contraste du texte : 4,5:1 minimum. Un seul thème (sombre) pour le MVP.
+- Contraste du texte : 4,5:1 minimum, dans les deux thèmes. Deux thèmes (D-042) : sombre « Nuit » par défaut et clair, au choix dans Paramètres ; les moments de spectacle restent sombres.
 
 ## Cibles techniques
 

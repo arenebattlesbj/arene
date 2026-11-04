@@ -329,3 +329,12 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - L'accueil n'affiche le bandeau du grand direct que lorsque le serveur annonce un direct (F-045). En attendant, rien ne s'affiche, au lieu de « Grand direct indisponible » en rouge.
 - Les textes destinés aux développeurs (« fournis par le serveur », « le fournisseur vidéo reste à choisir ») ne sont pas montrés aux utilisateurs ; ils sont remplacés par le texte décidé ou retirés au fil des corrections.
 - Une fonction inachevée reste visible dans les tests : son test est marqué « défaut connu » avec sa raison, jamais supprimé ni maquillé.
+
+## D-042 — Deux thèmes : « Nuit » (sombre) et « Clair »
+**Statut :** Prise — 4 novembre 2026 (le fondateur, sur la page `docs/maquette/comparaison-palettes.html` : « je prends A, mais utilise les cartes de B », et garder D) ; remplace « un seul thème, sombre » de D-027
+
+- **Thème sombre « Nuit », par défaut :** l'ambiance actuelle d'Arène (variante A) : onglet actif et « Suivre » en orange, bouton du duel à contour orange, textes ivoire et gris bleuté. **Avec les cartes de la variante B** : plus de contours lourds autour des cartes, une surface un peu plus claire que le fond, des séparateurs fins.
+- **Thème clair (variante D) :** fond blanc cassé, cartes blanches avec une ombre légère, texte bleu nuit, « Suivre » en orange, bouton du duel bleu nuit.
+- **Le choix :** Paramètres → Apparence : Sombre, Clair ou Comme le téléphone. Gardé sur le téléphone. Sombre par défaut.
+- **Les moments de spectacle restent toujours sombres**, quel que soit le thème : lancement et écrans de connexion (fond du stade), cérémonie du verdict, Heure du Verdict, voix décisive, grand direct, écran plein écran d'un duel et du pronostic. C'est l'ambiance « arène la nuit » (recommandation de Claude, à confirmer par le fondateur à l'essai).
+- **Règles qui ne changent pas :** contraste du texte d'au moins 4,5:1 dans les deux thèmes ; une couleur de camp n'est jamais un texte sur fond blanc (trop pâle) : en thème clair, elle sert de pastille ou de liseré, avec le texte nuit dessus ; l'or reste rare ; une couleur n'est jamais seule.

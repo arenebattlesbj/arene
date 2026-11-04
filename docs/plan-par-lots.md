@@ -92,6 +92,7 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 | 4.3 | Validation par la régie, et notification « publiée » ou « refusée, voici pourquoi » | — | 🟠 page de la régie prête, notification pas testée |
 | 4.4 | Mon profil : vitrine, mes publications, mes duels, mes votes ; photo de profil et de couverture (fiche B-020) | p3-06, p2-09 | 🟠 photo et couverture absentes |
 | 4.5 | Profil d'un créateur, s'abonner, abonnés et abonnements | p1-08, o3-06 | 🟠 pas testé |
+| 4.6 | **Ajout du fondateur :** des commentaires vivants. « Répondre » (réponses rangées sous le commentaire, « Voir 3 réponses », une réponse à une réponse commence par « @pseudo », pas d'escalier infini) ; cœur sur les commentaires avec son nombre ; « ❤ par Orion » quand l'auteur de la publication aime un commentaire ; épingler un commentaire ; notifications « a répondu à ton commentaire » et « a aimé ton commentaire ». Les règles de D-043 s'appliquent aux réponses | o3-04 | ⬜ le serveur ne connaît ni les réponses ni les cœurs |
 
 ## Lot 5 — Le soir du verdict
 

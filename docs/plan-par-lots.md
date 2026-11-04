@@ -202,4 +202,6 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 2. Claude prépare la **page de comparaison des palettes** (lot 0.1) : tu choisis en la regardant.
 3. Claude écrit la **fiche du lot 0**, puis celle du **lot 1**. Copilot code, Claude compare aux maquettes, tu testes avec tes vraies adresses.
 
+Les nouvelles idées attendent la fin des lots 0 à 10 dans [idees-en-attente.md](idees-en-attente.md).
+
 La campagne d'essais E-001 est en pause : elle passait l'application en revue telle qu'elle est, alors qu'on la remet d'abord sur les maquettes. Ce qu'elle a trouvé reste valable et sera repris dans les lots.

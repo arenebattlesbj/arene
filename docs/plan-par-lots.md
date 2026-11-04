@@ -27,19 +27,19 @@ Décidé avec le fondateur le 4 novembre 2026 (fichier `remarque.txt`). On avanc
 
 ---
 
-## Lot 0 — Le socle visuel (avant tout le reste)
+## Lot 0 — Le socle visuel (deux thèmes, D-042) · fiche [L-000](../taches/L-000-lot-0-socle-visuel.md)
 
-Tes remarques 1 et 2 : l'interface doit ressembler aux maquettes, plus aérée, avec plus de blanc, l'orange réservé à l'action principale.
+Tes remarques 1 et 2 : l'interface doit ressembler aux maquettes, plus aérée. Tu as choisi le thème sombre « Nuit » (l'ambiance actuelle avec les cartes aérées) et un thème clair, au choix de chacun : voir [docs/maquette/themes-choisis.html](maquette/themes-choisis.html).
 
-<img src="../__Maquette__/ecrans/p1-03-accueil.png" width="110"> <img src="../__Maquette__/ecrans/o2-01-accueil.png" width="110"> <img src="../__Maquette__/ecrans/p2-01-avant-vote.png" width="110"> <img src="../__Maquette__/ecrans/p3-06-profil-vitrine.png" width="110">
+<img src="../__Maquette__/ecrans/p1-03-accueil.png" width="110"> <img src="../__Maquette__/ecrans/o2-01-accueil.png" width="110"> <img src="../__Maquette__/ecrans/o2-11-parametres.png" width="110">
 
 | # | Fonctionnalité | Maquettes | Aujourd'hui |
 |---|---|---|---|
-| 0.1 | Palette : garder bleu nuit et orange, ajouter du blanc et des tons neutres ; orange seulement pour l'action principale. Décision prise sur une page de comparaison (2 ou 3 variantes) | toutes | 🟠 orange trop présent |
-| 0.2 | Cartes et cadres plus légers : moins de contours, plus d'espace, vraies photos en grand | p1-03, o2-01 | 🟠 cadres lourds |
-| 0.3 | En-têtes et barre du bas identiques aux maquettes p (logo, loupe, cloche, onglets) | p1-03, p2-01 | 🟠 |
-| 0.4 | Écrans vides, chargement et erreurs : une phrase simple et un bouton, jamais de jargon | — | 🟠 textes techniques |
-| 0.5 | Bouton Paramètres visible depuis le profil (roue en haut à droite) | p3-06, o2-11 | 🟠 ajouté par Copilot, à vérifier |
+| 0.1 | Deux thèmes : sombre « Nuit » par défaut et clair ; les moments de spectacle restent sombres | themes-choisis | ⬜ |
+| 0.2 | Cartes aérées : plus de gros contours, photo en pleine largeur | p1-03, o2-01 | 🟠 cadres lourds |
+| 0.3 | En-têtes et barre du bas comme les maquettes ; Tendances et Suivis annoncés « Bientôt » au toucher | p1-03, o2-01 | 🟠 |
+| 0.4 | Textes humains : plus jamais « serveur », « Démo » ni message d'erreur technique à l'écran | — | 🟠 textes de développeur |
+| 0.5 | Paramètres → Apparence (Sombre, Clair, Comme le téléphone) ; bouton Paramètres dans le profil | o2-11, p3-06 | 🟠 bouton ✅, Apparence à faire |
 
 ## Lot 1 — Entrer dans Arène · ✅ validé par le fondateur le 4 novembre 2026
 

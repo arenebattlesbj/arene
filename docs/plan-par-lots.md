@@ -81,7 +81,7 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 | 3.4 | Pronostic « Qui va gagner ? » | p2-04 | 🟠 pas testé |
 | 3.5 | Qui a lancé le duel ; partager un duel (WhatsApp, et dans le fil de sa tribu) | p1-03 | ⬜ |
 
-## Lot 4 — Publier et mon profil
+## Lot 4 — Publier et mon profil · fiche [L-004](../taches/L-004-lot-4-publier-et-mon-profil.md)
 
 <img src="../__Maquette__/ecrans/o2-03-creer-publication.png" width="110"> <img src="../__Maquette__/ecrans/p3-06-profil-vitrine.png" width="110"> <img src="../__Maquette__/ecrans/p2-09-mes-votes.png" width="110"> <img src="../__Maquette__/ecrans/p1-08-profil-createur.png" width="110"> <img src="../__Maquette__/ecrans/o3-06-abonnes.png" width="110">
 

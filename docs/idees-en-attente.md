@@ -69,4 +69,8 @@ Au Bénin, tout passe par WhatsApp : les statuts, les groupes, les liens. Arène
 2. **3.1 La salle du verdict** : transforme 21 h en rendez-vous national.
 3. **2.1 Arène en fon et en yoruba** : ce qu'aucun concurrent étranger ne fera.
 
+## À retravailler aussi après les lots
+
+- **Paiements, conquête des pays et trafic** (questions du 4 novembre 2026) : agrégateurs multi-pays, Stripe, la méthode de Facebook, un serveur qui tient le pic de 21 h. Notes confidentielles : `docs/confidentiel/plus-tard-paiements-pays-trafic.md`.
+
 _Ajoute ici tes propres idées au fil de l'eau : on les classera ensemble à la fin des lots._

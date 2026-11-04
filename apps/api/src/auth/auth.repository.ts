@@ -52,6 +52,16 @@ export class DeviceAccountLimitError extends Error {
   override name = "DeviceAccountLimitError";
 }
 
+export class RegistrationConflictError extends Error {
+  override name = "RegistrationConflictError";
+  readonly field: "email" | "pseudo" | "phone";
+
+  constructor(field: "email" | "pseudo" | "phone") {
+    super(`Registration conflict: ${field}`);
+    this.field = field;
+  }
+}
+
 @Injectable()
 export class AuthRepository {
   private readonly pool: Pool;
@@ -70,19 +80,61 @@ export class AuthRepository {
   }): Promise<string> {
     return this.transaction(async (client) => {
       await this.lockDevice(client, input.deviceKey);
-      if (!(await this.hasDeviceCapacity(client, input.deviceKey))) throw new DeviceAccountLimitError();
-      const result = await client.query<{ id: string }>(
-        "insert into users (email, password_hash, pseudo, phone) values ($1, $2, $3, $4) returning id",
-        [input.email, input.passwordHash, input.pseudo, input.phone],
+      const existing = await client.query<{
+        id: string;
+        email_verified_at: Date | null;
+        status: AuthUser["status"];
+      }>(
+        "select id, email_verified_at, status from users where email = $1 for update",
+        [input.email],
       );
-      const userId = result.rows[0]!.id;
-      await client.query("insert into user_roles (user_id, role) values ($1, 'membre')", [userId]);
+      const existingUser = existing.rows[0];
+      if (existingUser && (existingUser.email_verified_at || existingUser.status !== "active")) {
+        throw new RegistrationConflictError("email");
+      }
+
+      const userId = existingUser
+        ? existingUser.id
+        : await this.insertEmailAccount(client, input);
+      if (existingUser) {
+        await this.assertRegistrationFieldsAvailable(client, input, userId);
+        await client.query(
+          "update users set password_hash = $2, pseudo = $3, phone = $4 where id = $1 and email_verified_at is null",
+          [userId, input.passwordHash, input.pseudo, input.phone],
+        );
+        await client.query(
+          "update email_codes set consumed_at = now() where user_id = $1 and purpose = 'verification' and consumed_at is null",
+          [userId],
+        );
+        await client.query(
+          "insert into email_codes (user_id, code_hash, purpose, expires_at) values ($1, $2, 'verification', now() + interval '15 minutes')",
+          [userId, input.codeHash],
+        );
+      }
       await this.upsertDevice(client, userId, input.deviceKey, "unknown");
+      return userId;
+    });
+  }
+
+  async createPendingVerificationCode(email: string, codeHash: string): Promise<boolean> {
+    return this.transaction(async (client) => {
+      const result = await client.query<{ id: string }>(
+        `select id from users
+         where email = $1 and email_verified_at is null and status = 'active'
+         for update`,
+        [email],
+      );
+      const user = result.rows[0];
+      if (!user) return false;
+      await client.query(
+        "update email_codes set consumed_at = now() where user_id = $1 and purpose = 'verification' and consumed_at is null",
+        [user.id],
+      );
       await client.query(
         "insert into email_codes (user_id, code_hash, purpose, expires_at) values ($1, $2, 'verification', now() + interval '15 minutes')",
-        [userId, input.codeHash],
+        [user.id, codeHash],
       );
-      return userId;
+      return true;
     });
   }
 
@@ -762,6 +814,52 @@ export class AuthRepository {
       action,
       deviceKey,
     ]);
+  }
+
+  private async insertEmailAccount(
+    client: PoolClient,
+    input: {
+      email: string;
+      passwordHash: string;
+      pseudo: string;
+      phone: string | null;
+      deviceKey: string;
+      codeHash: string;
+    },
+  ): Promise<string> {
+    if (!(await this.hasDeviceCapacity(client, input.deviceKey))) {
+      throw new DeviceAccountLimitError();
+    }
+    await this.assertRegistrationFieldsAvailable(client, input);
+    const result = await client.query<{ id: string }>(
+      "insert into users (email, password_hash, pseudo, phone) values ($1, $2, $3, $4) returning id",
+      [input.email, input.passwordHash, input.pseudo, input.phone],
+    );
+    const userId = result.rows[0]!.id;
+    await client.query("insert into user_roles (user_id, role) values ($1, 'membre')", [userId]);
+    await client.query(
+      "insert into email_codes (user_id, code_hash, purpose, expires_at) values ($1, $2, 'verification', now() + interval '15 minutes')",
+      [userId, input.codeHash],
+    );
+    return userId;
+  }
+
+  private async assertRegistrationFieldsAvailable(
+    client: PoolClient,
+    input: { pseudo: string; phone: string | null },
+    userId?: string,
+  ): Promise<void> {
+    const pseudo = await client.query<{ id: string }>(
+      "select id from users where pseudo = $1 and ($2::uuid is null or id <> $2::uuid) limit 1",
+      [input.pseudo, userId ?? null],
+    );
+    if (pseudo.rows.length > 0) throw new RegistrationConflictError("pseudo");
+    if (input.phone === null) return;
+    const phone = await client.query<{ id: string }>(
+      "select id from users where phone = $1 and ($2::uuid is null or id <> $2::uuid) limit 1",
+      [input.phone, userId ?? null],
+    );
+    if (phone.rows.length > 0) throw new RegistrationConflictError("phone");
   }
 
   private async upsertDevice(

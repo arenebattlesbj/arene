@@ -10,6 +10,7 @@ import '../../../core/widgets/arene_text_field.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../auth_session_provider.dart';
 import '../domain/auth_session.dart';
+import '../data/identity_sign_in_gateway.dart';
 import 'auth_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -63,6 +64,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else if (session.pendingChallenge case final challenge?) {
       _passwordController.clear();
       context.push('/verification-connexion', extra: challenge);
+    } else if (session.pendingEmail case final email?) {
+      _passwordController.clear();
+      context.push(
+        '/verification-email',
+        extra: SignupDraft(email: email, codeSentMessage: true),
+      );
     }
   }
 
@@ -132,12 +139,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 brand: SignInBrand.google,
                 onPressed: () => unawaited(_signInWith(SocialProvider.google)),
               ),
-              const SizedBox(height: AreneTokens.space8),
-              BrandSignInButton(
-                brand: SignInBrand.facebook,
-                onPressed: () =>
-                    unawaited(_signInWith(SocialProvider.facebook)),
-              ),
+              if (facebookSignInEnabled) ...[
+                const SizedBox(height: AreneTokens.space8),
+                BrandSignInButton(
+                  brand: SignInBrand.facebook,
+                  onPressed: () =>
+                      unawaited(_signInWith(SocialProvider.facebook)),
+                ),
+              ],
               const SizedBox(height: AreneTokens.space16),
               const AuthFooterLink(
                 prefix: 'Pas encore de compte ? ',

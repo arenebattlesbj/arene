@@ -19,6 +19,7 @@ import 'package:arene_api_client/src/model/logout_dto.dart';
 import 'package:arene_api_client/src/model/message_response.dart';
 import 'package:arene_api_client/src/model/refresh_dto.dart';
 import 'package:arene_api_client/src/model/register_dto.dart';
+import 'package:arene_api_client/src/model/resend_verification_dto.dart';
 import 'package:arene_api_client/src/model/reset_password_dto.dart';
 import 'package:arene_api_client/src/model/restore_account_dto.dart';
 import 'package:arene_api_client/src/model/social_login_dto.dart';
@@ -592,6 +593,97 @@ _responseData = rawData == null ? null : deserialize<AuthTokensResponse, AuthTok
 
     try {
       _bodyData = jsonEncode(registerDto);
+
+    } catch(error, stackTrace) {
+      throw DioException(
+         requestOptions: _options.compose(
+          _dio.options,
+          _path,
+        ),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    MessageResponse? _responseData;
+
+    try {
+final rawData = _response.data;
+_responseData = rawData == null ? null : deserialize<MessageResponse, MessageResponse>(rawData, 'MessageResponse', growable: true);
+
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<MessageResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// authControllerResendVerification
+  /// 
+  ///
+  /// Parameters:
+  /// * [resendVerificationDto] 
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [MessageResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<MessageResponse>> authControllerResendVerification({ 
+    required ResendVerificationDto resendVerificationDto,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/auth/verification/renvoyer';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{
+        ...?headers,
+      },
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[],
+        ...?extra,
+      },
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      _bodyData = jsonEncode(resendVerificationDto);
 
     } catch(error, stackTrace) {
       throw DioException(

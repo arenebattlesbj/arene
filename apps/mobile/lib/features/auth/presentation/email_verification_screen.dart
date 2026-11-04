@@ -9,12 +9,14 @@ import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_text_field.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../auth_session_provider.dart';
+import '../domain/auth_session.dart';
 import 'auth_widgets.dart';
 
 class EmailVerificationScreen extends ConsumerStatefulWidget {
-  const EmailVerificationScreen({super.key, this.email});
+  const EmailVerificationScreen({super.key, this.email, this.signupDraft});
 
   final String? email;
+  final SignupDraft? signupDraft;
 
   @override
   ConsumerState<EmailVerificationScreen> createState() =>
@@ -24,14 +26,23 @@ class EmailVerificationScreen extends ConsumerStatefulWidget {
 class _EmailVerificationScreenState
     extends ConsumerState<EmailVerificationScreen> {
   late final TextEditingController _emailController = TextEditingController(
-    text: widget.email ?? '',
+    text: widget.signupDraft?.email ?? widget.email ?? '',
   );
   final _codeController = TextEditingController();
   String? _emailError;
   String? _codeError;
+  Timer? _resendTimer;
+  var _resendSeconds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_emailController.text.isNotEmpty) _startResendCountdown();
+  }
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _emailController.dispose();
     _codeController.dispose();
     super.dispose();
@@ -61,6 +72,51 @@ class _EmailVerificationScreenState
     }
   }
 
+  Future<void> _resend() async {
+    final email = _emailController.text.trim();
+    if (!_isValidEmail(email)) {
+      setState(() => _emailError = 'Saisis une adresse e-mail valide.');
+      return;
+    }
+    final sent = await ref
+        .read(authSessionProvider.notifier)
+        .resendVerificationCode(email);
+    if (sent && mounted) {
+      _codeController.clear();
+      _startResendCountdown();
+    }
+  }
+
+  void _startResendCountdown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds -= 1);
+      }
+    });
+  }
+
+  void _changeAddress() {
+    final draft = widget.signupDraft;
+    context.go(
+      '/inscription',
+      extra: SignupDraft(
+        pseudo: draft?.pseudo ?? '',
+        email: _emailController.text,
+        password: draft?.password ?? '',
+        phone: draft?.phone ?? '',
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(authSessionProvider);
@@ -84,6 +140,13 @@ class _EmailVerificationScreenState
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
+              if (widget.signupDraft?.codeSentMessage == true) ...[
+                const SizedBox(height: AreneTokens.space8),
+                const Text(
+                  'Un nouveau code vient de t’être envoyé.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
               const SizedBox(height: AreneTokens.space16),
               AreneTextField(
                 label: 'E-mail',
@@ -108,6 +171,21 @@ class _EmailVerificationScreenState
                 onPressed: _verify,
               ),
               AuthStatusMessage(message: session.errorMessage),
+              const SizedBox(height: AreneTokens.space8),
+              OutlinedButton(
+                onPressed: session.isLoading || _resendSeconds > 0
+                    ? null
+                    : () => unawaited(_resend()),
+                child: Text(
+                  _resendSeconds > 0
+                      ? 'Renvoyer le code (${_resendSeconds}s)'
+                      : 'Renvoyer le code',
+                ),
+              ),
+              TextButton(
+                onPressed: session.isLoading ? null : _changeAddress,
+                child: const Text('Changer d’adresse'),
+              ),
               const SizedBox(height: AreneTokens.space16),
               const AuthFooterLink(
                 prefix: 'Tu as déjà un compte ? ',

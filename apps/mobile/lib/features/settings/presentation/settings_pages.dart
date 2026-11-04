@@ -16,12 +16,12 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  var _votesVisibleToFollowers = false;
   var _lightDataMode = true;
 
   @override
   Widget build(BuildContext context) {
     final giftSounds = ref.watch(giftSoundsEnabledProvider);
+    final pseudo = ref.watch(authSessionProvider).user?.pseudo;
     return Scaffold(
       backgroundColor: AreneColors.night,
       appBar: AppBar(
@@ -34,10 +34,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           AreneCard(
             child: Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 31,
                   backgroundColor: AreneColors.action,
-                  child: Text('M'),
+                  child: Text(
+                    pseudo == null || pseudo.isEmpty
+                        ? 'M'
+                        : pseudo.substring(0, 1).toUpperCase(),
+                  ),
                 ),
                 const SizedBox(width: AreneTokens.space12),
                 Expanded(
@@ -57,53 +61,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _SettingsLink(
             icon: Icons.lock_outline,
             label: 'Compte et sécurité',
-            onTap: _showAccountInfo,
+            onTap: () => context.push('/securite'),
           ),
           _SettingsLink(
             icon: Icons.notifications_none,
             label: 'Notifications',
             onTap: () => context.push('/notifications'),
           ),
-          AreneCard(
-            padding: EdgeInsets.zero,
-            child: Material(
-              color: AreneColors.surface,
-              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-              child: ExpansionTile(
-                leading: const Icon(Icons.shield_outlined),
-                title: const Text('Confidentialité'),
-                childrenPadding: const EdgeInsets.fromLTRB(
-                  AreneTokens.space16,
-                  0,
-                  AreneTokens.space16,
-                  AreneTokens.space12,
-                ),
-                children: [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Qui peut voir mes votes'),
-                    subtitle: Text(
-                      _votesVisibleToFollowers ? 'Mes abonnés' : 'Personne',
-                    ),
-                    value: _votesVisibleToFollowers,
-                    onChanged: (value) =>
-                        setState(() => _votesVisibleToFollowers = value),
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Comptes bloqués'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _showBlockedAccounts,
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Mes signalements'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _showReports,
-                  ),
-                ],
-              ),
-            ),
+          _SettingsLink(
+            icon: Icons.shield_outlined,
+            label: 'Confidentialité',
+            available: false,
           ),
           _SettingsLink(
             icon: Icons.account_balance_wallet_outlined,
@@ -228,7 +196,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (!mounted) return;
 
     final errorMessage = ref.read(authSessionProvider).errorMessage;
-    context.go('/connexion');
+    context.go('/lancement');
     if (errorMessage != null) {
       messenger.showSnackBar(
         SnackBar(
@@ -240,21 +208,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       );
     }
-  }
-
-  void _showAccountInfo() {
-    context.push('/securite');
-  }
-
-  void _showBlockedAccounts() {
-    _showInfoDialog('Comptes bloqués', 'Aucun compte bloqué pour le moment.');
-  }
-
-  void _showReports() {
-    _showInfoDialog(
-      'Mes signalements',
-      'Retrouve ici le suivi de tes signalements.',
-    );
   }
 
   void _showAbout() {
@@ -282,12 +235,14 @@ class _SettingsLink extends StatelessWidget {
   const _SettingsLink({
     required this.icon,
     required this.label,
-    required this.onTap,
+    this.onTap,
+    this.available = true,
   });
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool available;
 
   @override
   Widget build(BuildContext context) {
@@ -301,7 +256,14 @@ class _SettingsLink extends StatelessWidget {
           child: ListTile(
             leading: Icon(icon),
             title: Text(label),
-            trailing: const Icon(Icons.chevron_right, color: AreneColors.muted),
+            trailing: available
+                ? const Icon(Icons.chevron_right, color: AreneColors.muted)
+                : Text(
+                    'Bientôt',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AreneColors.muted,
+                    ),
+                  ),
             onTap: onTap,
           ),
         ),

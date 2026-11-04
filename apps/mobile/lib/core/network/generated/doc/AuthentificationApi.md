@@ -16,6 +16,7 @@ Method | HTTP request | Description
 [**authControllerLogout**](AuthentificationApi.md#authcontrollerlogout) | **POST** /auth/deconnexion | 
 [**authControllerRefresh**](AuthentificationApi.md#authcontrollerrefresh) | **POST** /auth/renouveler | 
 [**authControllerRegister**](AuthentificationApi.md#authcontrollerregister) | **POST** /auth/inscription | 
+[**authControllerResendVerification**](AuthentificationApi.md#authcontrollerresendverification) | **POST** /auth/verification/renvoyer | 
 [**authControllerResetPassword**](AuthentificationApi.md#authcontrollerresetpassword) | **POST** /auth/nouveau-mot-de-passe | 
 [**authControllerRestoreAccount**](AuthentificationApi.md#authcontrollerrestoreaccount) | **POST** /auth/restaurer | 
 [**authControllerVerify**](AuthentificationApi.md#authcontrollerverify) | **POST** /auth/verification | 
@@ -292,6 +293,47 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **registerDto** | [**RegisterDto**](RegisterDto.md)|  | 
+
+### Return type
+
+[**MessageResponse**](MessageResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+ - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **authControllerResendVerification**
+> MessageResponse authControllerResendVerification(resendVerificationDto)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getAuthentificationApi();
+final ResendVerificationDto resendVerificationDto = ; // ResendVerificationDto | 
+
+try {
+    final response = api.authControllerResendVerification(resendVerificationDto);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling AuthentificationApi->authControllerResendVerification: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **resendVerificationDto** | [**ResendVerificationDto**](ResendVerificationDto.md)|  | 
 
 ### Return type
 

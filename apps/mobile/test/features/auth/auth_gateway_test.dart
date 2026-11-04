@@ -230,6 +230,50 @@ void main() {
       },
     );
 
+    test('renvoie le code de vérification à l’adresse saisie', () async {
+      final store = _MemoryTokenStore();
+      RequestOptions? resendRequest;
+      final adapter = _TestAdapter((options) async {
+        resendRequest = options;
+        return _jsonResponse(202, {
+          'message':
+              'Si cette adresse peut être vérifiée, un code sera envoyé.',
+        });
+      });
+      final gateway = _gateway(store, adapter);
+
+      await gateway.resendVerificationCode('nova@example.com');
+
+      expect(resendRequest?.path, '/auth/verification/renvoyer');
+      final requestBody = resendRequest!.data;
+      final body = requestBody is String
+          ? jsonDecode(requestBody) as Map
+          : requestBody as Map;
+      expect(body, {'email': 'nova@example.com'});
+    });
+
+    test(
+      'demande la vérification à la connexion sans créer de session',
+      () async {
+        final store = _MemoryTokenStore();
+        final adapter = _TestAdapter((options) async {
+          expect(options.path, '/auth/connexion');
+          return _jsonResponse(403, {
+            'code': 'EMAIL_NOT_VERIFIED',
+            'email': 'nova@example.com',
+          });
+        });
+        final gateway = _gateway(store, adapter);
+
+        final result = await gateway.login('nova@example.com', 'password-123');
+
+        expect(result.pendingEmail, 'nova@example.com');
+        expect(result.user, isNull);
+        expect(store.accessToken, isNull);
+        expect(store.refreshToken, isNull);
+      },
+    );
+
     test('termine le défi avant de persister les jetons', () async {
       final store = _MemoryTokenStore();
       RequestOptions? challengeRequest;

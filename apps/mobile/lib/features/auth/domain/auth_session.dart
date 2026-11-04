@@ -28,21 +28,47 @@ class AuthFlowResult {
   const AuthFlowResult.authenticated(AuthenticatedUser authenticatedUser)
     : user = authenticatedUser,
       challenge = null,
+      pendingEmail = null,
       cancelled = false;
 
   const AuthFlowResult.challenge(PendingLoginChallenge loginChallenge)
     : user = null,
       challenge = loginChallenge,
+      pendingEmail = null,
+      cancelled = false;
+
+  const AuthFlowResult.verificationRequired(String email)
+    : user = null,
+      challenge = null,
+      pendingEmail = email,
       cancelled = false;
 
   const AuthFlowResult.cancelled()
     : user = null,
       challenge = null,
+      pendingEmail = null,
       cancelled = true;
 
   final AuthenticatedUser? user;
   final PendingLoginChallenge? challenge;
+  final String? pendingEmail;
   final bool cancelled;
+}
+
+class SignupDraft {
+  const SignupDraft({
+    this.pseudo = '',
+    this.email = '',
+    this.password = '',
+    this.phone = '',
+    this.codeSentMessage = false,
+  });
+
+  final String pseudo;
+  final String email;
+  final String password;
+  final String phone;
+  final bool codeSentMessage;
 }
 
 class AuthSessionState {

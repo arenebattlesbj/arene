@@ -48,13 +48,21 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
       ),
       GoRoute(
         path: '/inscription',
-        builder: (context, state) => const SignupScreen(),
+        builder: (context, state) => SignupScreen(
+          initialDraft: state.extra is SignupDraft
+              ? state.extra! as SignupDraft
+              : null,
+        ),
       ),
       GoRoute(
         path: '/verification-email',
-        builder: (context, state) => EmailVerificationScreen(
-          email: state.extra is String ? state.extra! as String : null,
-        ),
+        builder: (context, state) => state.extra is SignupDraft
+            ? EmailVerificationScreen(
+                signupDraft: state.extra! as SignupDraft,
+              )
+            : EmailVerificationScreen(
+                email: state.extra is String ? state.extra! as String : null,
+              ),
       ),
       GoRoute(
         path: '/verification-connexion',

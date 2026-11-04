@@ -6,6 +6,7 @@ import { Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { CLOCK } from "../clock.ts";
 import { CONFIG, loadConfig } from "../config.ts";
+import { InMemoryRateLimitStore, RATE_LIMIT_STORE } from "../rate-limit.ts";
 import { AuthGuard, OptionalAuth } from "./auth.guards.ts";
 import { AuthRepository, type AuthUser, type EmailCodePurpose } from "./auth.repository.ts";
 import { AuthService, type AuthenticatedIdentity } from "./auth.service.ts";
@@ -21,6 +22,7 @@ import {
   isValidPhone,
   isValidPseudo,
   normalizeEmail,
+  normalizePhone,
 } from "./auth.ts";
 
 test("l'adresse e-mail est normalisée et vérifiée", () => {
@@ -110,6 +112,7 @@ test("une panne e-mail ne fait pas échouer la demande de récupération", async
       { provide: CLOCK, useValue: { now: () => new Date() } },
       { provide: MAILER, useValue: mailer },
       { provide: IDENTITY_VERIFIER, useValue: {} },
+      { provide: RATE_LIMIT_STORE, useValue: new InMemoryRateLimitStore() },
     ],
   }).compile();
   const messages: unknown[][] = [];
@@ -137,7 +140,61 @@ test("les clés d'appareil et les téléphones facultatifs sont validés", () =>
   assert.equal(isValidDeviceKey("device-key-123"), true);
   assert.equal(isValidDeviceKey("short"), false);
   assert.equal(isValidPhone("+22901234567"), true);
+  assert.equal(normalizePhone("01 90 00 00 01"), "+2290190000001");
+  assert.equal(normalizePhone("+229 01 90 00 00 01"), "+2290190000001");
+  assert.equal(isValidPhone("01 90 00 00 01"), true);
   assert.equal(isValidPhone("letters"), false);
+});
+
+test("les renvois de code sont limités à un par minute et cinq par heure", async () => {
+  let now = Date.parse("2026-11-04T08:00:00Z");
+  const rateLimits = new InMemoryRateLimitStore(() => now);
+  let codeCount = 0;
+  const repository = {
+    createPendingVerificationCode: async () => {
+      codeCount += 1;
+      return true;
+    },
+  };
+  const mailer: Mailer = {
+    async sendCode() {},
+  };
+  const moduleRef = await Test.createTestingModule({
+    providers: [
+      AuthService,
+      { provide: AuthRepository, useValue: repository },
+      {
+        provide: CONFIG,
+        useValue: loadConfig({ NODE_ENV: "test", JWT_SECRET: "test-auth-secret-for-unit-tests-012345" }),
+      },
+      { provide: CLOCK, useValue: { now: () => new Date(now) } },
+      { provide: MAILER, useValue: mailer },
+      { provide: IDENTITY_VERIFIER, useValue: {} },
+      { provide: RATE_LIMIT_STORE, useValue: rateLimits },
+    ],
+  }).compile();
+
+  try {
+    const auth = moduleRef.get(AuthService);
+    const email = "resend@example.bj";
+    await auth.resendVerificationCode(email);
+    await auth.resendVerificationCode(email);
+    assert.equal(codeCount, 1);
+
+    for (let count = 1; count < 5; count += 1) {
+      now += 60_001;
+      await auth.resendVerificationCode(email);
+    }
+    now += 60_001;
+    await auth.resendVerificationCode(email);
+    assert.equal(codeCount, 5);
+
+    now += 60 * 60_000;
+    await auth.resendVerificationCode(email);
+    assert.equal(codeCount, 6);
+  } finally {
+    await moduleRef.close();
+  }
 });
 
 test("les routes de lecture marquées acceptent l’absence de jeton uniquement", async () => {

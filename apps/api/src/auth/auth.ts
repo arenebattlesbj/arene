@@ -45,5 +45,12 @@ export function hasAccountCapacity(accountsCreatedInLast30Days: number): boolean
 }
 
 export function isValidPhone(phone: string): boolean {
-  return /^\+?[0-9]{7,15}$/u.test(phone);
+  return /^\+?[0-9]{7,15}$/u.test(normalizePhone(phone));
+}
+
+export function normalizePhone(phone: string): string {
+  const normalized = phone.replace(/[\s.-]/gu, "");
+  return /^\d{10}$/u.test(normalized) && normalized.startsWith("0")
+    ? `+229${normalized}`
+    : normalized;
 }

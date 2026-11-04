@@ -44,6 +44,7 @@ import {
 import { AuthGuard, AuthRateLimitGuard, CurrentIdentity, Roles, RolesGuard } from "./auth.guards.ts";
 import { AuthService, type AuthenticatedIdentity } from "./auth.service.ts";
 import type { AuthDevice, AuthRole, IdentityProvider } from "./auth.repository.ts";
+import { normalizePhone } from "./auth.ts";
 
 class AuthTokensResponse {
   @ApiProperty() accessToken!: string;
@@ -114,6 +115,7 @@ class RegisterDto {
   @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
   @ApiProperty({ minLength: 8, maxLength: 128, writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) password!: string;
   @ApiProperty({ minLength: 3, maxLength: 24 }) @IsString() @Length(3, 24) pseudo!: string;
+  @Transform(({ value }) => (typeof value === "string" ? normalizePhone(value) : value))
   @ApiPropertyOptional({ minLength: 7, maxLength: 16 }) @IsOptional() @IsString() @Length(7, 16) phone?: string;
   @ApiProperty({ minLength: 8, maxLength: 200 }) @IsString() @Length(8, 200) deviceKey!: string;
 }
@@ -122,6 +124,11 @@ class VerificationDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
   @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
   @ApiProperty({ pattern: "^\\d{6}$" }) @IsString() @Matches(/^\d{6}$/u) code!: string;
+}
+
+class ResendVerificationDto {
+  @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
+  @ApiProperty({ format: "email", maxLength: 254 }) @IsEmail() @MaxLength(254) email!: string;
 }
 
 class LoginDto {
@@ -167,6 +174,7 @@ class CodeDto {
 }
 
 class PhoneDto {
+  @Transform(({ value }) => (typeof value === "string" ? normalizePhone(value) : value))
   @ApiPropertyOptional({ nullable: true, pattern: "^\\+[1-9]\\d{6,14}$" }) @IsOptional() @IsString() @Matches(/^\+[1-9]\d{6,14}$/u) phone?: string | null;
 }
 
@@ -239,6 +247,14 @@ export class AuthController {
   @ApiCreatedResponse({ description: "Adresse vérifiée ; jetons de session renvoyés.", type: AuthTokensResponse })
   async verify(@Body() body: VerificationDto) {
     return this.auth.verifyEmail(body.email, body.code);
+  }
+
+  @Post("verification/renvoyer")
+  @HttpCode(202)
+  @ApiResponse({ status: 202, description: "Demande acceptée sans révéler si l'adresse existe ou est vérifiée.", type: MessageResponse })
+  async resendVerification(@Body() body: ResendVerificationDto): Promise<{ message: string }> {
+    await this.auth.resendVerificationCode(body.email);
+    return { message: "Si cette adresse correspond à un compte non vérifié, un code sera envoyé si le renvoi est disponible." };
   }
 
   @Post("connexion")

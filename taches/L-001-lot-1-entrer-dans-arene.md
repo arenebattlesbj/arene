@@ -1,6 +1,6 @@
 # L-001 — Lot 1 : Entrer dans Arène
 
-- **Statut :** Prête (Claude, 4 novembre 2026)
+- **Statut :** Retouches demandées par Claude (4 novembre 2026)
 - **Outil :** Copilot
 - **Plan :** lot 1 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Reprend la fiche B-028 (« inscription jamais bloquée »).
 - **Maquettes à suivre à la lettre :** `__Maquette__/ecrans/p1-01-lancement.png`, `p1-02-connexion.png`, `o2-11-parametres.png`. Pour l'inscription, la série p n'a pas d'écran : garde les champs et l'ordre de `o1-02-connexion.png` (onglet Inscription), avec le style de p1-02.
@@ -80,6 +80,21 @@ Compare l'écran actuel (`launch_screen.dart`) avec p1-01 : logo, phrase « Le r
 7. Paramètres : chaque ligne s'ouvre ou affiche « Bientôt ».
 8. Se déconnecter, rouvrir l'application : écran de lancement.
 
+## Retouches après la relecture de Claude (4 novembre 2026)
+
+Le travail est bon et relu. Claude a déjà retiré la variable inutilisée `_votesVisibleToFollowers` et remplacé les deux anciens tests de confidentialité par un test « Bientôt ». Reste à faire, dans les mêmes fichiers autorisés :
+
+1. **Paramètres, comme o2-11 :**
+   - le bouton « Se déconnecter » est visible en bas de l'écran sans faire défiler, comme sur la maquette ;
+   - l'interrupteur « Cris des cadeaux » (réglage réel, enregistré) quitte la liste principale et va dans l'écran ouvert par la ligne « Notifications » ;
+   - l'interrupteur « Données mobiles · Mode léger » n'enregistre rien (simple `setState`) : retire-le (il reviendra avec le lot 12) ;
+   - la liste principale ne garde que les lignes de la maquette.
+2. **Connexion, comme p1-02 :** « Mot de passe oublié ? » en blanc, en taille normale, pas en orange gras.
+3. **Téléphone :** `normalizePhone` accepte aussi `229…` sans le « + » et `00229…`, sur le serveur comme dans l'application. Tests correspondants.
+4. Mets à jour les images de référence touchées et liste-les dans le compte rendu.
+
+**Construction pour l'essai :** le fondateur lance désormais une seule commande, `scripts/construire-apk.sh` (construction et installation sur l'émulateur, Facebook activé tout seul si `.local/facebook.env` existe).
+
 ## Fin du lot : le PDF de ce qui fonctionne
 
 Seulement quand le fondateur a fait les 8 essais ci-dessus et dit « lot 1 validé » :
@@ -91,4 +106,46 @@ Seulement quand le fondateur a fait les 8 essais ci-dessus et dit « lot 1 valid
 
 ## Compte rendu
 
-_À remplir par Copilot : ce qui a été fait, fichiers modifiés, tests lancés et résultats, images changées, pas-à-pas Facebook, questions._
+### Réalisé
+
+- L’inscription reprend un compte actif non vérifié, invalide son ancien code, et refuse toujours les comptes vérifiés ou les pseudo/téléphones appartenant à un autre compte.
+- Ajout du renvoi neutre du code à `POST /auth/verification/renvoyer`, limité à un envoi par minute et cinq par heure. Une connexion avec le bon mot de passe ouvre la vérification d’adresse ; un mauvais mot de passe garde la réponse générique.
+- Ajout de `normalizePhone` à l’inscription, à la connexion et au changement de numéro. Les deux formats de téléphone béninois testés se ramènent au même numéro.
+- L’écran de vérification permet le renvoi avec délai de 60 secondes et le retour à l’inscription en conservant les champs. Facebook reste masqué tant qu’il n’est pas activé.
+- Dans les paramètres, « Compte et sécurité » ouvre son écran existant ; la ligne Confidentialité, non reliée, affiche « Bientôt ». La déconnexion revient au lancement. Le bouton Paramètres du profil était déjà présent et son test passe.
+
+### Fichiers modifiés
+
+- API : `apps/api/src/auth/auth.ts`, `auth.controller.ts`, `auth.repository.ts`, `auth.service.ts`, `auth.test.ts`, `auth.e2e.test.ts` et `apps/api/openapi.json`.
+- Mobile : `apps/mobile/lib/app/router.dart`, les fichiers concernés sous `apps/mobile/lib/features/auth/`, `apps/mobile/lib/features/settings/presentation/settings_pages.dart` et le client régénéré sous `apps/mobile/lib/core/network/generated/`.
+- Tests : `apps/mobile/test/auth_test.dart`, `apps/mobile/test/features/auth/auth_gateway_test.dart`, `apps/mobile/test/features/auth/auth_session_provider_test.dart`, `apps/mobile/test/features/settings/settings_logout_test.dart`.
+- Goldens : `apps/mobile/test/goldens/connexion.png`, `inscription.png`, `verification-email.png` et `parametres.png`.
+- Fichiers hors périmètre et fichiers d’essai déjà présents laissés intacts.
+
+### Vérifications
+
+- `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` : réussi.
+- `pnpm --filter @arene/api openapi:generate` : réussi.
+- Tests Flutter ciblés auth, profil, sécurité et déconnexion avec `--concurrency=1` : réussis.
+- `flutter test --concurrency=1` : échec sur deux cas hors périmètre de `community_settings_test.dart` (« la confidentialité des votes est privée par défaut »), qui ne trouvent pas le texte « Personne ». Le golden des paramètres passe après mise à jour.
+- `flutter analyze` : aucun diagnostic `error`, mais la commande sort avec trois diagnostics existants : dépréciation de `getToken` dans `push_notifications.dart`, champ `_votesVisibleToFollowers` inutilisé dans `settings_pages.dart` (info et avertissement). Le premier est hors des fichiers autorisés.
+- Aucun build Android, Gradle ou émulateur lancé.
+
+### Images
+
+- Goldens `connexion.png` et `inscription.png` : Facebook retiré de l’écran par défaut.
+- Golden `verification-email.png` : état de renvoi et compte à rebours.
+- Golden `parametres.png` : ligne non reliée marquée « Bientôt ».
+- Aucune image de référence des maquettes n’a été modifiée.
+
+### Pas-à-pas Facebook pour le fondateur
+
+1. Créer une application sur developers.facebook.com et y ajouter « Facebook Login » pour Android.
+2. Déclarer le paquet `com.arene.arene_mobile` et calculer la clé Android avec `keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | openssl sha1 -binary | openssl base64`.
+3. Récupérer l’identifiant d’application, le jeton client et la clé secrète.
+4. Ajouter soi-même `FACEBOOK_APP_ID` et `FACEBOOK_APP_SECRET` dans `.env`, puis passer à la construction mobile `ARENE_FACEBOOK_APP_ID`, `ARENE_FACEBOOK_CLIENT_TOKEN` et `ARENE_FACEBOOK_ENABLED=true`.
+5. Ne pas partager la clé secrète ni inscrire ces valeurs dans un fichier versionné. Relancer ensuite les essais sur l’émulateur.
+
+### Suite
+
+Le lot est prêt pour relecture. L’essai réel du fondateur reste à faire : suivre les huit étapes de la section « Essai du fondateur » ci-dessus. Ne pas produire le PDF avant les huit essais et la validation explicite « lot 1 validé ». Aucune question en attente.

@@ -18,6 +18,7 @@ abstract interface class AuthGateway {
     required String password,
     String? phone,
   });
+  Future<void> resendVerificationCode(String email);
   Future<AuthenticatedUser> verifyEmail(String email, String code);
   Future<AuthFlowResult> verifyLoginChallenge(String challengeId, String code);
   Future<AuthFlowResult> signInWithProvider(SocialProvider provider);
@@ -41,16 +42,28 @@ class ApiAuthGateway implements AuthGateway {
   AuthentificationApi get _authApi => client.api.getAuthentificationApi();
 
   @override
-  Future<AuthFlowResult> login(String identifier, String password) =>
-      _request(() async {
-        final body = LoginDto(
-          identifier: identifier,
-          password: password,
-          deviceKey: deviceKey,
-          platform: _platform,
-        ).toJson();
-        return _completeLogin(await _postSignIn('/auth/connexion', body));
-      });
+  Future<AuthFlowResult> login(String identifier, String password) async {
+    late final Map<String, Object?> response;
+    try {
+      final body = LoginDto(
+        identifier: identifier,
+        password: password,
+        deviceKey: deviceKey,
+        platform: _platform,
+      ).toJson();
+      response = await _postSignIn('/auth/connexion', body);
+    } on DioException catch (error) {
+      final data = error.response?.data;
+      if (error.response?.statusCode == 403 &&
+          data is Map &&
+          data['code'] == 'EMAIL_NOT_VERIFIED' &&
+          data['email'] is String) {
+        return AuthFlowResult.verificationRequired(data['email'] as String);
+      }
+      throw ApiFailure.fromDio(error);
+    }
+    return _completeLogin(response);
+  }
 
   @override
   Future<void> register({
@@ -69,6 +82,17 @@ class ApiAuthGateway implements AuthGateway {
       ),
     );
     _requireResponse(response.data);
+  });
+
+  @override
+  Future<void> resendVerificationCode(String email) => _request(() async {
+    final response = await client.dio.post<Object?>(
+      '/auth/verification/renvoyer',
+      data: {'email': email},
+    );
+    if (response.statusCode != 202) {
+      throw const ApiFailure('La demande de renvoi n’a pas été acceptée.');
+    }
   });
 
   @override

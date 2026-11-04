@@ -5,6 +5,10 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/network/api_failure.dart';
 import '../domain/auth_session.dart';
 
+const bool facebookSignInEnabled = bool.fromEnvironment(
+  'ARENE_FACEBOOK_ENABLED',
+);
+
 abstract interface class IdentitySignInGateway {
   Future<String?> acquireToken(SocialProvider provider);
 }

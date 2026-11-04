@@ -105,6 +105,7 @@ import 'package:arene_api_client/src/model/reauthentication_dto.dart';
 import 'package:arene_api_client/src/model/refresh_dto.dart';
 import 'package:arene_api_client/src/model/register_dto.dart';
 import 'package:arene_api_client/src/model/register_push_token_dto.dart';
+import 'package:arene_api_client/src/model/resend_verification_dto.dart';
 import 'package:arene_api_client/src/model/reset_password_dto.dart';
 import 'package:arene_api_client/src/model/restore_account_dto.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response.dart';
@@ -380,6 +381,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return RegisterDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'RegisterPushTokenDto':
           return RegisterPushTokenDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'ResendVerificationDto':
+          return ResendVerificationDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'ResetPasswordDto':
           return ResetPasswordDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'RestoreAccountDto':

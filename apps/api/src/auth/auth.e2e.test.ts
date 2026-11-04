@@ -12,6 +12,7 @@ import { SignJWT } from "jose";
 import { AppModule, configureApp } from "../app.module.ts";
 import type { AppConfig } from "../config.ts";
 import { createPool, migrate } from "../db/database.ts";
+import { RATE_LIMIT_STORE, type RateLimitStore } from "../rate-limit.ts";
 import { AuthRateLimitGuard } from "./auth.guards.ts";
 import { AuthRepository, type EmailCodePurpose } from "./auth.repository.ts";
 import { IDENTITY_VERIFIER, type IdentityVerifier, type VerifiedIdentity } from "./identity-verifier.ts";
@@ -39,6 +40,10 @@ class TestMailer implements Mailer {
     const code = this.codes.get(email)?.[purpose];
     assert.ok(code, `aucun code de ${purpose} envoyé à ${email}`);
     return code;
+  }
+
+  has(email: string, purpose: EmailCodePurpose): boolean {
+    return this.codes.get(email)?.[purpose] !== undefined;
   }
 }
 
@@ -132,7 +137,10 @@ describe(
         .sign(new TextEncoder().encode(jwtSecret));
     });
 
-    beforeEach(async () => app.get(AuthRateLimitGuard).reset());
+    beforeEach(async () => {
+      await app.get(AuthRateLimitGuard).reset();
+      await app.get<RateLimitStore>(RATE_LIMIT_STORE).reset?.();
+    });
 
     after(async () => {
       for (const socket of sockets) socket.disconnect();
@@ -223,6 +231,7 @@ describe(
 
     it("refuse un e-mail ou un pseudo déjà utilisé sans tenir compte de la casse", async () => {
       await register("double@example.com", "UniquePseudo");
+      await verify("double@example.com");
       await expectStatus(
         request("/auth/inscription", {
           email: "DOUBLE@example.com",
@@ -241,6 +250,107 @@ describe(
         }),
         409,
       );
+    });
+
+    it("reprend une inscription non vérifiée avec le dernier code seulement", async () => {
+      const email = "reprendre@example.com";
+      await register(email, "OldPseudo");
+      const oldCode = mailer.latest(email, "verification");
+      await app.get<RateLimitStore>(RATE_LIMIT_STORE).reset?.();
+
+      await register(email, "NewPseudo", deviceKeyFor(email), "01 90 00 00 02");
+      const newCode = mailer.latest(email, "verification");
+      assert.notEqual(newCode, oldCode);
+      const oldAttempt = await expectStatus(
+        request("/auth/verification", { email, code: oldCode }),
+        401,
+      );
+      assert.match(await oldAttempt.text(), /Code invalide/u);
+
+      const session = await verify(email);
+      const me = await expectStatus(request("/moi", undefined, session.accessToken, "GET"), 200);
+      const user = (await me.json()) as { pseudo: string; phone: string };
+      assert.equal(user.pseudo, "NewPseudo");
+      assert.equal(user.phone, "+2290190000002");
+    });
+
+    it("renvoie le code sans révéler l’existence du compte et limite les demandes", async () => {
+      const email = "resend@example.com";
+      const unknown = await expectStatus(
+        request("/auth/verification/renvoyer", { email: "unknown@example.com" }),
+        202,
+      );
+      assert.equal(mailer.has("unknown@example.com", "verification"), false);
+      assert.match(await unknown.text(), /Si cette adresse/u);
+
+      await register(email, "ResendUser");
+      await app.get<RateLimitStore>(RATE_LIMIT_STORE).reset?.();
+      const originalCode = mailer.latest(email, "verification");
+      await expectStatus(request("/auth/verification/renvoyer", { email }), 202);
+      const resentCode = mailer.latest(email, "verification");
+      assert.notEqual(resentCode, originalCode);
+      await expectStatus(request("/auth/verification/renvoyer", { email }), 202);
+      assert.equal(mailer.latest(email, "verification"), resentCode);
+
+      const verifiedEmail = "already-verified@example.com";
+      await register(verifiedEmail, "VerifiedResend");
+      await verify(verifiedEmail);
+      const verifiedCode = mailer.latest(verifiedEmail, "verification");
+      await app.get<RateLimitStore>(RATE_LIMIT_STORE).reset?.();
+      await expectStatus(
+        request("/auth/verification/renvoyer", { email: verifiedEmail }),
+        202,
+      );
+      assert.equal(mailer.latest(verifiedEmail, "verification"), verifiedCode);
+    });
+
+    it("renvoie EMAIL_NOT_VERIFIED seulement après un mot de passe juste", async () => {
+      const email = "unverified-login@example.com";
+      await register(email, "UnverifiedLogin");
+      await app.get<RateLimitStore>(RATE_LIMIT_STORE).reset?.();
+
+      const wrongPassword = await expectStatus(
+        request("/auth/connexion", {
+          identifier: email,
+          password: "wrong-password",
+          deviceKey: deviceKeyFor(email),
+        }),
+        401,
+      );
+      assert.match(await wrongPassword.text(), /Identifiants ou mot de passe incorrects/u);
+      assert.equal(mailer.has(email, "verification"), true);
+
+      const login = await expectStatus(
+        request("/auth/connexion", {
+          identifier: email,
+          password: "password-123",
+          deviceKey: deviceKeyFor(email),
+        }),
+        403,
+      );
+      assert.deepEqual(await login.json(), {
+        code: "EMAIL_NOT_VERIFIED",
+        email,
+      });
+    });
+
+    it("normalise les numéros locaux et internationaux à la connexion", async () => {
+      const email = "phone-login@example.com";
+      const deviceKey = deviceKeyFor(email);
+      await register(email, "PhoneLogin", deviceKey, "01 90 00 00 03");
+      await verify(email);
+
+      for (const identifier of ["01 90 00 00 03", "+229 01 90 00 00 03"]) {
+        const response = await expectStatus(
+          request("/auth/connexion", {
+            identifier,
+            password: "password-123",
+            deviceKey,
+          }),
+          201,
+        );
+        assert.ok((await response.json() as { accessToken: string }).accessToken);
+      }
     });
 
     it("refuse une adresse e-mail jetable", async () => {

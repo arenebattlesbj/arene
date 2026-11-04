@@ -158,6 +158,9 @@ class _FakeAuthGateway implements AuthGateway {
   }) async {}
 
   @override
+  Future<void> resendVerificationCode(String email) async {}
+
+  @override
   Future<AuthFlowResult> signInWithProvider(SocialProvider provider) async =>
       AuthFlowResult.authenticated(user);
 

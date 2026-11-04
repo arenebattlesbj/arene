@@ -173,13 +173,21 @@ void main() {
     expect(find.text('Se déconnecter ?'), findsNothing);
   });
 
-  testWidgets('la confidentialité des votes est privée par défaut', (
+  testWidgets('la confidentialité, pas encore branchée, est annoncée « Bientôt »', (
     tester,
   ) async {
     await _pump(tester, const SettingsPage());
+    final ligne = find.ancestor(
+      of: find.text('Confidentialité'),
+      matching: find.byType(ListTile),
+    );
+    expect(
+      find.descendant(of: ligne, matching: find.text('Bientôt')),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Confidentialité'));
     await tester.pumpAndSettle();
-    expect(find.text('Personne'), findsOneWidget);
+    expect(find.text('Qui peut voir mes votes'), findsNothing);
   });
 
   testWidgets('le réglage des cris est partagé et enregistré', (tester) async {
@@ -207,14 +215,6 @@ void main() {
     expect(preferenceStore.enabled, isFalse);
   });
 
-  testWidgets('la confidentialité des votes est privée par défaut', (
-    tester,
-  ) async {
-    await _pump(tester, const SettingsPage());
-    await tester.tap(find.text('Confidentialité'));
-    await tester.pumpAndSettle();
-    expect(find.text('Personne'), findsOneWidget);
-  });
 
   testWidgets('la loupe et la cloche ouvrent leurs écrans', (tester) async {
     final router = createAreneRouter(initialLocation: '/accueil');

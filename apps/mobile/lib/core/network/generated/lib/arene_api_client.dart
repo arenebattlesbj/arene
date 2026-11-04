@@ -143,6 +143,7 @@ export 'package:arene_api_client/src/model/reauthentication_dto.dart';
 export 'package:arene_api_client/src/model/refresh_dto.dart';
 export 'package:arene_api_client/src/model/register_dto.dart';
 export 'package:arene_api_client/src/model/register_push_token_dto.dart';
+export 'package:arene_api_client/src/model/resend_verification_dto.dart';
 export 'package:arene_api_client/src/model/reset_password_dto.dart';
 export 'package:arene_api_client/src/model/restore_account_dto.dart';
 export 'package:arene_api_client/src/model/revealed_verdict_response.dart';

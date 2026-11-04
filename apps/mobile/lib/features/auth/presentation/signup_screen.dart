@@ -9,21 +9,32 @@ import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_text_field.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../auth_session_provider.dart';
+import '../data/identity_sign_in_gateway.dart';
 import '../domain/auth_session.dart';
 import 'auth_widgets.dart';
 
 class SignupScreen extends ConsumerStatefulWidget {
-  const SignupScreen({super.key});
+  const SignupScreen({super.key, this.initialDraft});
+
+  final SignupDraft? initialDraft;
 
   @override
   ConsumerState<SignupScreen> createState() => _SignupScreenState();
 }
 
 class _SignupScreenState extends ConsumerState<SignupScreen> {
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _phoneController = TextEditingController();
+  late final _nameController = TextEditingController(
+    text: widget.initialDraft?.pseudo ?? '',
+  );
+  late final _emailController = TextEditingController(
+    text: widget.initialDraft?.email ?? '',
+  );
+  late final _passwordController = TextEditingController(
+    text: widget.initialDraft?.password ?? '',
+  );
+  late final _phoneController = TextEditingController(
+    text: widget.initialDraft?.phone ?? '',
+  );
   String? _nameError;
   String? _emailError;
   String? _passwordError;
@@ -75,8 +86,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
     final session = ref.read(authSessionProvider);
     if (session.pendingEmail != null) {
-      _passwordController.clear();
-      context.push('/verification-email', extra: session.pendingEmail);
+      context.push(
+        '/verification-email',
+        extra: SignupDraft(
+          pseudo: pseudo,
+          email: email,
+          password: password,
+          phone: _phoneController.text.trim(),
+        ),
+      );
     }
   }
 
@@ -153,12 +171,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 brand: SignInBrand.google,
                 onPressed: () => unawaited(_signInWith(SocialProvider.google)),
               ),
-              const SizedBox(height: AreneTokens.space8),
-              BrandSignInButton(
-                brand: SignInBrand.facebook,
-                onPressed: () =>
-                    unawaited(_signInWith(SocialProvider.facebook)),
-              ),
+              if (facebookSignInEnabled) ...[
+                const SizedBox(height: AreneTokens.space8),
+                BrandSignInButton(
+                  brand: SignInBrand.facebook,
+                  onPressed: () =>
+                      unawaited(_signInWith(SocialProvider.facebook)),
+                ),
+              ],
               const SizedBox(height: AreneTokens.space12),
               const AuthFooterLink(
                 prefix: 'Déjà un compte ? ',

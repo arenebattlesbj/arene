@@ -9,6 +9,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
+  testWidgets('les options non branchées sont annoncées comme bientôt', (
+    tester,
+  ) async {
+    final controller = _TestAuthSessionController();
+    final router = _router();
+    addTearDown(router.dispose);
+
+    _setViewport(tester);
+    await tester.pumpWidget(_app(router, controller));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bientôt'), findsOneWidget);
+  });
+
   testWidgets('déconnecte la session après confirmation', (tester) async {
     final controller = _TestAuthSessionController();
     final router = _router();
@@ -20,7 +34,7 @@ void main() {
     await _confirmSignOut(tester);
 
     expect(controller.logoutCalled, isTrue);
-    expect(find.text('Connexion'), findsOneWidget);
+    expect(find.text('Commencer'), findsOneWidget);
   });
 
   testWidgets('signale un échec de révocation après avoir déconnecté', (
@@ -38,7 +52,7 @@ void main() {
     await _confirmSignOut(tester);
 
     expect(controller.logoutCalled, isTrue);
-    expect(find.text('Connexion'), findsOneWidget);
+    expect(find.text('Commencer'), findsOneWidget);
     expect(
       find.text(
         'La session locale est effacée, mais le serveur n’a pas confirmé '
@@ -83,6 +97,11 @@ GoRouter _router() => GoRouter(
       path: '/connexion',
       builder: (context, state) =>
           const Scaffold(body: Center(child: Text('Connexion'))),
+    ),
+    GoRoute(
+      path: '/lancement',
+      builder: (context, state) =>
+          const Scaffold(body: Center(child: Text('Commencer'))),
     ),
   ],
 );

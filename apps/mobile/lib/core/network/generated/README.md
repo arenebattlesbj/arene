@@ -75,6 +75,7 @@ Class | Method | HTTP request | Description
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerLogout**](doc/AuthentificationApi.md#authcontrollerlogout) | **POST** /auth/deconnexion | 
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerRefresh**](doc/AuthentificationApi.md#authcontrollerrefresh) | **POST** /auth/renouveler | 
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerRegister**](doc/AuthentificationApi.md#authcontrollerregister) | **POST** /auth/inscription | 
+[*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerResendVerification**](doc/AuthentificationApi.md#authcontrollerresendverification) | **POST** /auth/verification/renvoyer | 
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerResetPassword**](doc/AuthentificationApi.md#authcontrollerresetpassword) | **POST** /auth/nouveau-mot-de-passe | 
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerRestoreAccount**](doc/AuthentificationApi.md#authcontrollerrestoreaccount) | **POST** /auth/restaurer | 
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerVerify**](doc/AuthentificationApi.md#authcontrollerverify) | **POST** /auth/verification | 
@@ -313,6 +314,7 @@ Class | Method | HTTP request | Description
  - [RefreshDto](doc/RefreshDto.md)
  - [RegisterDto](doc/RegisterDto.md)
  - [RegisterPushTokenDto](doc/RegisterPushTokenDto.md)
+ - [ResendVerificationDto](doc/ResendVerificationDto.md)
  - [ResetPasswordDto](doc/ResetPasswordDto.md)
  - [RestoreAccountDto](doc/RestoreAccountDto.md)
  - [RevealedVerdictResponse](doc/RevealedVerdictResponse.md)

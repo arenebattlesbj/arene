@@ -7,6 +7,7 @@ import 'package:arene_mobile/core/network/api_failure.dart';
 import 'package:arene_mobile/core/network/token_store.dart';
 import 'package:arene_mobile/features/auth/auth_session_provider.dart';
 import 'package:arene_mobile/features/auth/data/auth_gateway.dart';
+import 'package:arene_mobile/features/auth/data/identity_sign_in_gateway.dart';
 import 'package:arene_mobile/features/auth/domain/auth_session.dart';
 import 'package:arene_mobile/features/auth/presentation/login_screen.dart';
 import 'package:arene_mobile/features/auth/presentation/email_verification_screen.dart';
@@ -60,30 +61,21 @@ void main() {
       final googleButton = tester.getRect(
         find.byKey(const ValueKey('brand-sign-in-google')),
       );
-      final facebookButton = tester.getRect(
-        find.byKey(const ValueKey('brand-sign-in-facebook')),
-      );
       final googleLogo = tester.getRect(
         find.byKey(const ValueKey('brand-sign-in-logo-google')),
-      );
-      final facebookLogo = tester.getRect(
-        find.byKey(const ValueKey('brand-sign-in-logo-facebook')),
       );
       final googleText = tester.getRect(
         find.byKey(const ValueKey('brand-sign-in-label-google')),
       );
-      final facebookText = tester.getRect(
-        find.byKey(const ValueKey('brand-sign-in-label-facebook')),
-      );
 
       expect(googleButton.size, const Size(358, 52));
-      expect(facebookButton.size, googleButton.size);
       expect(googleLogo.left, closeTo(googleButton.left + 20, 1));
-      expect(facebookLogo.left, closeTo(googleLogo.left, 0));
       expect(googleLogo.size, const Size(24, 24));
-      expect(facebookLogo.size, googleLogo.size);
       expect(googleText.center.dx, closeTo(googleButton.center.dx, 1));
-      expect(facebookText.center.dx, closeTo(facebookButton.center.dx, 1));
+      expect(
+        find.byKey(const ValueKey('brand-sign-in-facebook')),
+        facebookSignInEnabled ? findsOneWidget : findsNothing,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       router.dispose();
@@ -253,6 +245,54 @@ void main() {
     expect(find.byType(HomePage), findsNothing);
   });
 
+  testWidgets('une connexion non vérifiée ouvre la vérification de l’e-mail', (
+    tester,
+  ) async {
+    await _pumpApp(
+      tester,
+      '/connexion',
+      gateway: const _FakeAuthGateway(
+        loginResult: AuthFlowResult.verificationRequired('nova@example.com'),
+      ),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'E-mail ou numéro de téléphone'),
+      'nova@example.com',
+    );
+    await tester.enterText(find.byType(TextField).last, 'motdepasse1');
+    await tester.tap(find.text('Se connecter').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EmailVerificationScreen), findsOneWidget);
+    expect(
+      find.text('Un nouveau code vient de t’être envoyé.'),
+      findsOneWidget,
+    );
+    expect(find.text('Renvoyer le code (60s)'), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+  });
+
+  testWidgets('le renvoi d’un code démarre un délai de 60 secondes', (
+    tester,
+  ) async {
+    await _pumpApp(
+      tester,
+      '/verification-email',
+      gateway: const _FakeAuthGateway(),
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'E-mail'),
+      'nova@example.com',
+    );
+    await tester.tap(find.text('Renvoyer le code'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Renvoyer le code (60s)'), findsOneWidget);
+  });
+
   testWidgets('l’inscription exige e-mail et mot de passe valides', (
     tester,
   ) async {
@@ -402,6 +442,9 @@ class _FakeAuthGateway implements AuthGateway {
     required String password,
     String? phone,
   }) async {}
+
+  @override
+  Future<void> resendVerificationCode(String email) async {}
 
   @override
   Future<AuthFlowResult> signInWithProvider(SocialProvider provider) async =>

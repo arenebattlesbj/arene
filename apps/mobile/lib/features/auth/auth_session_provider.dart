@@ -144,6 +144,24 @@ class AuthSessionController extends Notifier<AuthSessionState> {
     }
   }
 
+  Future<bool> resendVerificationCode(String email) async {
+    if (state.isLoading) return false;
+    state = AuthSessionState(isLoading: true, pendingEmail: email);
+    try {
+      await (await _gateway()).resendVerificationCode(email);
+      state = AuthSessionState(pendingEmail: email);
+      return true;
+    } on ApiFailure catch (failure) {
+      state = AuthSessionState(
+        errorMessage: failure.message,
+        pendingEmail: email,
+      );
+      return false;
+    } finally {
+      if (state.isLoading) state = state.copyWith(isLoading: false);
+    }
+  }
+
   Future<void> verifyLoginChallenge(
     PendingLoginChallenge challenge,
     String code,
@@ -210,6 +228,9 @@ class AuthSessionController extends Notifier<AuthSessionState> {
     if (result.user != null) return AuthSessionState(user: result.user);
     if (result.challenge != null) {
       return AuthSessionState(pendingChallenge: result.challenge);
+    }
+    if (result.pendingEmail != null) {
+      return AuthSessionState(pendingEmail: result.pendingEmail);
     }
     throw StateError('Le résultat d’authentification est incomplet.');
   }

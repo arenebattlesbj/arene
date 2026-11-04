@@ -2,6 +2,7 @@ import * as argon2 from "argon2";
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   ServiceUnavailableException,
@@ -22,10 +23,12 @@ import {
   isValidPhone,
   isValidPseudo,
   normalizeEmail,
+  normalizePhone,
 } from "./auth.ts";
 import {
   AuthRepository,
   DeviceAccountLimitError,
+  RegistrationConflictError,
   type AuthRole,
   type IdentityProvider,
   type AuthUser,
@@ -33,6 +36,7 @@ import {
 } from "./auth.repository.ts";
 import { IDENTITY_VERIFIER, type IdentityVerifier, type VerifiedIdentity } from "./identity-verifier.ts";
 import { MAILER, type Mailer } from "./mailer.ts";
+import { RATE_LIMIT_STORE, rateLimitExceeded, type RateLimitStore } from "../rate-limit.ts";
 
 const ACCESS_TOKEN_SECONDS = 15 * 60;
 const REFRESH_TOKEN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -66,6 +70,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   private readonly clock: Clock;
   private readonly mailer: Mailer;
   private readonly identityVerifier: IdentityVerifier;
+  private readonly rateLimitStore: RateLimitStore;
   private readonly loginFailures = new Map<string, LoginFailures>();
   private readonly dummyPasswordHash: Promise<string>;
   private deletionTimer: NodeJS.Timeout | undefined;
@@ -76,12 +81,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     @Inject(CLOCK) clock: Clock,
     @Inject(MAILER) mailer: Mailer,
     @Inject(IDENTITY_VERIFIER) identityVerifier: IdentityVerifier,
+    @Inject(RATE_LIMIT_STORE) rateLimitStore: RateLimitStore,
   ) {
     this.repository = repository;
     this.config = config;
     this.clock = clock;
     this.mailer = mailer;
     this.identityVerifier = identityVerifier;
+    this.rateLimitStore = rateLimitStore;
     this.dummyPasswordHash = argon2.hash(randomBytes(32).toString("hex"), { type: argon2.argon2id });
   }
 
@@ -117,17 +124,26 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException("Le pseudo doit contenir 3 à 24 lettres, chiffres, points ou tirets bas.");
     }
     if (!isValidDeviceKey(input.deviceKey)) throw new BadRequestException("La clé de l'appareil n'est pas valide.");
-    if (input.phone !== undefined && !isValidPhone(input.phone)) {
+    const phone = input.phone === undefined ? null : normalizePhone(input.phone);
+    if (phone !== null && !isValidPhone(phone)) {
       throw new BadRequestException("Le numéro de téléphone n'est pas valide.");
     }
 
+    const existingUser = await this.repository.findUserByEmail(email);
+    if (existingUser && (existingUser.emailVerifiedAt || existingUser.status !== "active")) {
+      throw this.registrationConflict("email");
+    }
+
+    if (!(await this.allowVerificationCode(email))) {
+      throw rateLimitExceeded("Trop de codes demandés pour cette adresse. Réessaie dans un instant.");
+    }
     const code = this.newCode();
     try {
       await this.repository.createEmailAccount({
         email,
         passwordHash: await argon2.hash(input.password, { type: argon2.argon2id }),
         pseudo: input.pseudo,
-        phone: input.phone ?? null,
+        phone,
         deviceKey: input.deviceKey,
         codeHash: this.hash(code),
       });
@@ -135,9 +151,20 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       if (error instanceof DeviceAccountLimitError) {
         throw new ConflictException("La limite de trois comptes créés sur cet appareil en 30 jours est atteinte.");
       }
+      if (error instanceof RegistrationConflictError) {
+        throw this.registrationConflict(error.field);
+      }
       if (isUniqueViolation(error)) throw new ConflictException("Cet e-mail, ce pseudo ou ce téléphone est déjà utilisé.");
       throw error;
     }
+    await this.mailer.sendCode(email, code, "verification");
+  }
+
+  async resendVerificationCode(emailInput: string): Promise<void> {
+    const email = normalizeEmail(emailInput);
+    if (!isValidEmail(email) || !(await this.allowVerificationCode(email))) return;
+    const code = this.newCode();
+    if (!(await this.repository.createPendingVerificationCode(email, this.hash(code)))) return;
     await this.mailer.sendCode(email, code, "verification");
   }
 
@@ -162,7 +189,9 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     deviceName = platform,
   ): Promise<AuthTokens | LoginChallenge> {
     this.jwtKey();
-    const identifier = identifierInput.includes("@") ? normalizeEmail(identifierInput) : identifierInput;
+    const identifier = identifierInput.includes("@")
+      ? normalizeEmail(identifierInput)
+      : normalizePhone(identifierInput);
     if (!identifier || password.length > 128 || !isValidDeviceKey(deviceKey)) {
       throw new UnauthorizedException("Identifiants ou mot de passe incorrects.");
     }
@@ -179,7 +208,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const user = await this.repository.findUserByIdentifier(identifier);
     const passwordHash = user?.passwordHash || (await this.dummyPasswordHash);
     const passwordMatches = await argon2.verify(passwordHash, password);
-    if (!user || !passwordMatches || user.status !== "active" || !user.emailVerifiedAt) {
+    if (!user || !passwordMatches || user.status !== "active") {
       const failures =
         attempts && attempts.lockedUntil > 0 && attempts.lockedUntil <= now
           ? { count: 0, lockedUntil: 0, updatedAt: now }
@@ -193,6 +222,18 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
           ? "Trop de tentatives. Réessayez dans 15 minutes."
           : "Identifiants ou mot de passe incorrects.",
       );
+    }
+
+    if (!user.emailVerifiedAt) {
+      this.loginFailures.delete(attemptKey);
+      const email = user.email;
+      if (await this.allowVerificationCode(email)) {
+        const code = this.newCode();
+        if (await this.repository.createPendingVerificationCode(email, this.hash(code))) {
+          await this.mailer.sendCode(email, code, "verification");
+        }
+      }
+      throw new ForbiddenException({ code: "EMAIL_NOT_VERIFIED", email });
     }
 
     this.loginFailures.delete(attemptKey);
@@ -346,9 +387,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   }
 
   async updatePhone(identity: AuthenticatedIdentity, phone: string | null): Promise<void> {
-    if (phone !== null && !isValidPhone(phone)) throw new BadRequestException("Le numéro de téléphone n'est pas valide.");
+    const normalizedPhone = phone === null ? null : normalizePhone(phone);
+    if (normalizedPhone !== null && !isValidPhone(normalizedPhone)) {
+      throw new BadRequestException("Le numéro de téléphone n'est pas valide.");
+    }
     try {
-      await this.repository.setPhone(identity.userId, phone);
+      await this.repository.setPhone(identity.userId, normalizedPhone);
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException("Ce numéro de téléphone est déjà utilisé.");
       throw error;
@@ -726,6 +770,23 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
   private newCode(): string {
     return randomInt(0, 1_000_000).toString().padStart(6, "0");
+  }
+
+  private async allowVerificationCode(email: string): Promise<boolean> {
+    const key = this.hash(normalizeEmail(email));
+    if (!(await this.rateLimitStore.consume(`rate:auth:verification:minute:${key}`, 1, 60_000))) {
+      return false;
+    }
+    return this.rateLimitStore.consume(`rate:auth:verification:hour:${key}`, 5, 60 * 60_000);
+  }
+
+  private registrationConflict(field: RegistrationConflictError["field"]): ConflictException {
+    const message = {
+      email: "Cette adresse e-mail est déjà utilisée.",
+      pseudo: "Ce pseudo est déjà pris.",
+      phone: "Ce numéro est déjà utilisé.",
+    }[field];
+    return new ConflictException(message);
   }
 
   private newRefreshToken(): string {

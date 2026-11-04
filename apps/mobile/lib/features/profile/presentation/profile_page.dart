@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,8 +9,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/badge_earned_overlay.dart';
+import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../duels/duels.dart';
@@ -32,7 +36,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Widget build(BuildContext context) {
     final profile = ref.watch(myProfileProvider);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: Text(
           _selectedTab == ProfileTab.badges ? 'Mes badges' : 'Mon profil',
@@ -51,8 +55,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 if (profile.asData?.value.verified == true)
                   IconButton(
                     tooltip: 'Personnaliser mon camp',
-                    onPressed: () =>
-                        _editCampIdentity(profile.asData!.value),
+                    onPressed: () => _editCampIdentity(profile.asData!.value),
                     icon: const Icon(Icons.flag_outlined),
                   ),
                 IconButton(
@@ -132,20 +135,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _chooseTitle(UserProfile profile) async {
-    if (profile.isServerData) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Le choix du titre n’est pas encore disponible sur le serveur.',
-          ),
-        ),
-      );
-      return;
-    }
-
     final chosen = await showModalBottomSheet<EarnedTitle>(
       context: context,
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AreneTokens.space16),
@@ -175,11 +167,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     try {
       await ref.read(profileRepositoryProvider).chooseTitle(chosen);
       ref.invalidate(myProfileProvider);
-    } on Exception catch (error) {
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Échec du choix de titre : $error\n$stackTrace');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Impossible de choisir ce titre : $error')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(areneErrorMessage(error))));
       }
     }
   }
@@ -190,7 +182,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final draft = await showModalBottomSheet<_CampIdentityDraft>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
           child: SingleChildScrollView(
@@ -211,7 +203,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 Text(
                   'Ton nom public et ta photo restent visibles avec ce nom et cette couleur.',
                   style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AreneColors.muted),
+                      ?.copyWith(color: context.palette.secondaryText),
                 ),
                 const SizedBox(height: AreneTokens.space16),
                 TextFormField(
@@ -244,8 +236,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         selected: selectedColorId == option.id,
                         onSelected: (_) =>
                             setSheetState(() => selectedColorId = option.id),
-                        selectedColor: AreneColors.raised,
-                        backgroundColor: AreneColors.abyss,
+                        selectedColor: context.palette.cardRelief,
+                        backgroundColor: context.palette.cardRelief,
                       ),
                   ],
                 ),
@@ -262,7 +254,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         ),
                   style: FilledButton.styleFrom(
                     backgroundColor: AreneColors.action,
-                    foregroundColor: AreneColors.ivory,
+                    foregroundColor: context.palette.followButtonForeground,
                   ),
                   child: const Text('Enregistrer mon camp'),
                 ),
@@ -274,17 +266,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
     if (draft == null) return;
     try {
-      await ref.read(profileRepositoryProvider).updateCampIdentity(
-        campName: draft.name,
-        campColorId: draft.colorId,
-      );
+      await ref
+          .read(profileRepositoryProvider)
+          .updateCampIdentity(campName: draft.name, campColorId: draft.colorId);
       ref.invalidate(myProfileProvider);
-    } on ProfileRepositoryException catch (error) {
+    } on ProfileRepositoryException catch (error, stackTrace) {
+      debugPrint('Échec de la modification du camp : $error\n$stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Impossible de modifier ton camp : ${error.message}'),
-          ),
+          SnackBar(content: Text(areneErrorMessage(error.message))),
         );
       }
     }
@@ -312,8 +302,8 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final titleColor = profile.title.isSeasonChampion
-        ? AreneColors.gold
-        : AreneColors.muted;
+        ? context.palette.goldText
+        : context.palette.secondaryText;
     return Padding(
       padding: const EdgeInsets.only(bottom: AreneTokens.space8),
       child: Column(
@@ -378,11 +368,11 @@ class _ProfileHeader extends StatelessWidget {
                     ),
                     child: CircleAvatar(
                       radius: 48,
-                      backgroundColor: AreneColors.raised,
+                      backgroundColor: context.palette.cardRelief,
                       child: Text(
                         profile.initial,
                         style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(color: AreneColors.ivory),
+                            ?.copyWith(color: context.palette.text),
                       ),
                     ),
                   ),
@@ -410,16 +400,23 @@ class _ProfileHeader extends StatelessWidget {
                           ],
                         ],
                       ),
-                      TextButton(
-                        onPressed: onChooseTitle,
-                        style: TextButton.styleFrom(
-                          foregroundColor: titleColor,
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      if (profile.isServerData)
+                        Text(
+                          profile.title.name,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(color: titleColor),
+                        )
+                      else
+                        TextButton(
+                          onPressed: onChooseTitle,
+                          style: TextButton.styleFrom(
+                            foregroundColor: titleColor,
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(profile.title.name),
                         ),
-                        child: Text(profile.title.name),
-                      ),
                     ],
                   ),
                 ),
@@ -438,25 +435,28 @@ class _ProfileHeader extends StatelessWidget {
                       ? profile.tribeName!
                       : '${profile.tribeName} · ${_grouped(profile.tribeSupporters!)} supporters',
                   style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(color: AreneColors.muted),
+                      ?.copyWith(color: context.palette.secondaryText),
                 ),
               ),
             ),
-            if (profile.verified)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AreneTokens.space16,
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _CampIdentityLabel(
-                    name: profile.campName ?? 'Camp ${profile.name}',
-                    colorId:
+          if (profile.verified)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AreneTokens.space16,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: CampIdentityPill(
+                  name: profile.campName ?? 'Camp ${profile.name}',
+                  color:
+                      CampPalette.optionFor(
                         profile.campColorId ?? CampPalette.options.first.id,
-                  ),
+                      )?.color ??
+                      CampPalette.options.first.color,
                 ),
               ),
-            const SizedBox(height: AreneTokens.space8),
+            ),
+          const SizedBox(height: AreneTokens.space8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
@@ -480,7 +480,6 @@ class _ProfileHeader extends StatelessWidget {
       ),
     );
   }
-
 }
 
 class _CampIdentityDraft {
@@ -488,34 +487,6 @@ class _CampIdentityDraft {
 
   final String name;
   final String colorId;
-}
-
-class _CampIdentityLabel extends StatelessWidget {
-  const _CampIdentityLabel({required this.name, required this.colorId});
-
-  final String name;
-  final String colorId;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = CampPalette.optionFor(colorId)?.color ?? AreneColors.muted;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.flag, size: AreneTokens.emblemSize, color: color),
-        const SizedBox(width: AreneTokens.space4),
-        Flexible(
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: color),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _ProfileStat extends StatelessWidget {
@@ -532,7 +503,7 @@ class _ProfileStat extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.labelSmall
-              ?.copyWith(color: AreneColors.muted),
+              ?.copyWith(color: context.palette.secondaryText),
         ),
       ],
     );
@@ -567,17 +538,17 @@ class _ProfileTabs extends StatelessWidget {
                 label: Text(_labels[tab]!),
                 selected: tab == selected,
                 onSelected: (_) => onSelected(tab),
-                selectedColor: AreneColors.action,
-                backgroundColor: AreneColors.surface,
+                selectedColor: context.palette.activeTabBackground,
+                backgroundColor: context.palette.card,
                 labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: tab == selected
-                      ? AreneColors.ivory
-                      : AreneColors.muted,
+                      ? context.palette.activeTabForeground
+                      : context.palette.secondaryText,
                 ),
                 side: BorderSide(
                   color: tab == selected
-                      ? AreneColors.action
-                      : AreneColors.line,
+                      ? context.palette.activeTabBackground
+                      : context.palette.line,
                 ),
               ),
             ),
@@ -599,9 +570,7 @@ class _ShowcaseTab extends StatelessWidget {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(AreneTokens.space24),
-          child: Text(
-            'La vitrine des coupes n’est pas disponible sur le serveur.',
-          ),
+          child: Text('Tes coupes apparaîtront ici dès ta première victoire.'),
         ),
       );
     }
@@ -624,13 +593,15 @@ class _ShowcaseTab extends StatelessWidget {
                   vertical: AreneTokens.space24,
                 ),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [AreneColors.raised, AreneColors.abyss],
+                    colors: [
+                      context.palette.cardRelief,
+                      context.palette.background,
+                    ],
                   ),
                   borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-                  border: Border.all(color: AreneColors.line),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -671,7 +642,9 @@ class _TrophyItem extends StatelessWidget {
           trophy.name,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: trophy.earned ? AreneColors.ivory : AreneColors.muted,
+            color: trophy.earned
+                ? context.palette.text
+                : context.palette.secondaryText,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -681,13 +654,13 @@ class _TrophyItem extends StatelessWidget {
             trophy.seasonDate,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           )
         else
           Text(
             'À gagner',
             style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
       ],
     );
@@ -717,7 +690,7 @@ class _BadgesTab extends StatelessWidget {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(AreneTokens.space24),
-          child: Text('Les badges ne sont pas disponibles sur le serveur.'),
+          child: Text('Tes badges apparaîtront ici.'),
         ),
       );
     }
@@ -794,13 +767,13 @@ class _BadgeTile extends StatelessWidget {
                   if (!badge.earned)
                     Container(
                       padding: const EdgeInsets.all(AreneTokens.space4),
-                      decoration: const BoxDecoration(
-                        color: AreneColors.abyss,
+                      decoration: BoxDecoration(
+                        color: context.palette.cardRelief,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.lock_outline,
-                        color: AreneColors.muted,
+                        color: context.palette.secondaryText,
                         size: 16,
                       ),
                     ),
@@ -819,7 +792,7 @@ class _BadgeTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: AreneColors.muted),
+                    ?.copyWith(color: context.palette.secondaryText),
               ),
             ],
           ),
@@ -831,7 +804,7 @@ class _BadgeTile extends StatelessWidget {
   Future<void> _showCondition(BuildContext context) => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       title: Text('Comment gagner « ${badge.name} »'),
       content: Text(badge.condition),
       actions: [
@@ -855,9 +828,7 @@ class _VotesTab extends StatelessWidget {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(AreneTokens.space24),
-          child: Text(
-            'L’historique des votes n’est pas disponible sur le serveur.',
-          ),
+          child: Text('Ton historique de votes apparaîtra ici.'),
         ),
       );
     }
@@ -869,14 +840,14 @@ class _VotesTab extends StatelessWidget {
             Expanded(
               child: _VoteSummary(
                 value: '${profile.decidingVotes} voix décisives',
-                color: AreneColors.gold,
+                color: context.palette.goldText,
               ),
             ),
             const SizedBox(width: AreneTokens.space8),
             Expanded(
               child: _VoteSummary(
                 value: 'Série de ${profile.streakDays} jours',
-                color: AreneColors.action,
+                color: context.palette.actionText,
               ),
             ),
           ],
@@ -924,10 +895,10 @@ class _VoteHistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isWon = vote.result.startsWith('Gagné');
     final color = vote.isPending
-        ? AreneColors.muted
+        ? context.palette.secondaryText
         : isWon
         ? AreneColors.success
-        : AreneColors.muted;
+        : context.palette.secondaryText;
     return AreneCard(
       padding: const EdgeInsets.all(AreneTokens.space12),
       child: Row(
@@ -936,7 +907,7 @@ class _VoteHistoryTile extends StatelessWidget {
             width: AreneTokens.space4,
             height: 48,
             decoration: BoxDecoration(
-              color: vote.isPending ? AreneColors.line : color,
+              color: vote.isPending ? context.palette.line : color,
               borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
             ),
           ),
@@ -979,7 +950,7 @@ class _VoteHistoryTile extends StatelessWidget {
           if (isWon)
             const Icon(Icons.check_circle, color: AreneColors.success)
           else if (vote.isPending)
-            const Icon(Icons.schedule, color: AreneColors.muted),
+            Icon(Icons.schedule, color: context.palette.secondaryText),
         ],
       ),
     );

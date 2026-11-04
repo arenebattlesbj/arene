@@ -1,6 +1,6 @@
 # L-000 — Lot 0 : le socle visuel (deux thèmes)
 
-- **Statut :** Prête (Claude, 4 novembre 2026)
+- **Statut :** Prêt pour l'essai du fondateur (relu par Claude, 4 novembre 2026)
 - **Outil :** Copilot
 - **Plan :** lot 0 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). **Décision :** D-042 dans [docs/decisions.md](../docs/decisions.md). Rappel : D-041 (aucun message de développeur ni d'erreur permanente à l'écran).
 - **Référence visuelle validée par le fondateur :** [docs/maquette/themes-choisis.html](../docs/maquette/themes-choisis.html) (ouvre-la dans le navigateur). Les maquettes `__Maquette__/ecrans/` restent la référence pour la disposition des écrans.
@@ -135,4 +135,74 @@ Quand le fondateur dit « lot 0 validé », suis la partie « Fin du lot » de l
 
 ## Compte rendu
 
-_À remplir par Copilot : ce que chaque étape a changé, fichiers modifiés, tests et résultats, images de référence changées ou ajoutées, questions._
+### Étapes réalisées
+
+1. Fondations Nuit/Clair, extension de palette, préférence persistée et test de contraste WCAG.
+2. Écrans et composants migrés vers les rôles de couleur ; identités de camp présentées avec une pastille et un texte contrasté.
+3. Écrans de spectacle enveloppés dans `ToujoursNuit`, avec barre système adaptée.
+4. Cartes aérées, accueil et navigation ajustés, messages techniques remplacés par des textes humains, réglage Apparence ajouté et entrées de fil sans contenu filtrées.
+
+### Fichiers
+
+Modifications limitées à `apps/mobile/lib/`, `apps/mobile/test/` (tests et captures dans `test/goldens/`) et cette fiche. Les changements couvrent le thème, la palette, les préférences, le routeur, les composants communs et les écrans concernés.
+
+### Vérifications
+
+- `flutter test --concurrency=1 --update-goldens` : captures régénérées ; cette première passe a révélé des assertions textuelles obsolètes, corrigées ensuite.
+- `flutter test --concurrency=1` : **270 tests passent**, 5 sont ignorés.
+- `flutter analyze` : aucun diagnostic nouveau ; il reste une information préexistante sur l’utilisation dépréciée de `getToken` dans `push_notifications.dart:90`.
+- Aucune construction Android/Gradle ni étape du MVP lancée ou cochée.
+
+### Captures et essai fondateur
+
+Goldens sombres régénérés pour les écrans concernés. Goldens clairs ajoutés : `accueil-clair.png`, `carte-duel-clair.png`, `mon-profil-clair.png`, `parametres-clair.png` et `defis-clair.png`, dans `apps/mobile/test/goldens/`.
+
+Les écarts éventuels avec les planches et le comportement sur téléphone restent à confirmer par l’essai du fondateur. La génération des captures ne remplace pas cette vérification visuelle.
+
+### Questions
+
+Aucune. L’essai réel du fondateur reste à faire avant validation du lot.
+
+## Retouches après relecture (Claude, 4 novembre 2026)
+
+Le thème sombre est bon : on n'y touche pas (le fondateur l'a aimé). Claude a fait passer tous les écrans en clair dans les tests : sept défauts, tous en **thème clair**. Corrige-les dans l'ordre, sans changer l'apparence en sombre : les goldens sombres ne doivent pas bouger, sauf si une retouche le demande ici.
+
+1. **Logo blanc sur fond clair** (accueil) : en clair, le logo doit avoir des lettres bleu nuit et la couronne orange, comme dans `themes-choisis.html` (le CSS y utilise `invert(1) hue-rotate(180deg) saturate(1.4)`). Dans `AreneLogo`, applique l'équivalent avec un `ColorFilter.matrix` seulement quand le thème est clair. Les écrans toujours sombres gardent le logo blanc.
+2. **« Choisir » invisible** (carte de duel du fil, Défis) : le texte est blanc sur la carte blanche. En clair, le bouton non choisi a un contour bleu nuit et un texte bleu nuit, sans fond. Utilise `palette.text` pour le texte au lieu de `secondaryButtonForeground` ; le bouton « Choisi » ne change pas.
+3. **`OutlineNeonButton` sans texte visible** (« Choisis ton favori » de la carte du fil, composants, publication du fil, deuxième bouton du profil créateur) : le style `labelLarge` impose sa couleur au texte, si bien qu'en clair on a un texte bleu nuit sur un fond bleu nuit. Passe le style par `OutlinedButton.styleFrom(textStyle: …)` et ne donne pas de couleur au `Text`, pour que `foregroundColor` s'applique. Donne aussi `disabledForegroundColor` et `disabledBackgroundColor` aux mêmes rôles, pour que le bouton désactivé du duel en plein écran ne change pas.
+4. **Texte sur une image** (carte du défi flash) : le titre et le sous-titre deviennent bleu nuit sur la photo assombrie. Règle pour tout le lot : un texte posé sur une photo ou une vidéo reste **blanc** (`#FFFFFF`, sous-titre `#DDE5EE`) sur le dégradé sombre, dans les deux thèmes.
+5. **Or illisible sur blanc** (« +flair et 1 gel de série », « 4 voix décisives », noms des trophées « Vainqueur de bataille », « Coupe des supporters » du profil créateur) : ajoute à `ArenePalette` un rôle `goldText` (nuit `#FFC23D`, clair `#8A5A00`) et ajoute-le au test de contraste. De même, « Série de 12 jours » utilise `actionText` (orange foncé en clair).
+6. **Nom de camp en couleur sur fond clair** (« Camp A », « Camp B » sous les candidats de la carte du fil et de Défis) : en clair, affiche le camp dans la pastille de sa couleur avec un texte nuit `#020C18` (ton `CampIdentityPill`). En sombre, garde le texte coloré actuel.
+7. **Visionneuse de story** (`/stories/:id`) : en clair, le nom et la croix deviennent foncés sur la photo. Enveloppe la route dans `ToujoursNuit`, comme le duel en plein écran.
+
+**Petit détail :** `SharedPreferencesThemePreferenceStore.readPreference` lève une exception sur une valeur inconnue. Renvoie `null` à la place, pour retomber sur Nuit.
+
+**Images de référence à ajouter :** `composants-clair.png`, `publication-fil-clair.png`, `profil-createur-clair.png`, `story-visionneuse-clair.png`. Mets à jour `accueil-clair.png`, `carte-duel-clair.png`, `defis-clair.png` et `mon-profil-clair.png`. Ajoute aussi en clair la boutique, le portefeuille, les notifications et la recherche : leurs tests imposent le thème sombre, donc Claude n'a pas pu les voir en clair. Vérifie toi-même chaque nouvelle image : aucun texte invisible, aucun texte coloré pâle sur fond blanc.
+
+**Critères :** `flutter analyze` sans nouveau diagnostic ; `flutter test --concurrency=1` tout vert ; les goldens sombres identiques, sauf ceux que touche la retouche 3, si le texte du bouton désactivé change d'un pixel (dis-le). Complète ensuite le compte rendu avec une section « Retouches » et repasse le statut à « À relire ».
+
+### Retouches
+
+- Les sept défauts de thème clair ont été corrigés : logo, boutons, texte sur image, rôle `goldText`, noms de camps et story toujours sombre. Une valeur de préférence inconnue est maintenant ignorée et revient à Nuit ; son décodage a un test dédié.
+- Les captures claires demandées ont été ajoutées ou mises à jour. La boutique et le portefeuille avaient été capturés pendant leur chargement ; le test attend maintenant les données avant de figer les animations, vérifie le solde et les neuf cadeaux, puis capture les écrans complets.
+- Vérification visuelle des captures claires : les contenus affichés sont lisibles, notamment les cartes de cadeaux et les montants. La comparaison exacte avec les planches et l'essai sur téléphone restent à faire.
+- `flutter test --concurrency=1` : **276 tests passent, 5 sont ignorés**.
+- `flutter analyze` : aucun nouveau diagnostic ; seul le diagnostic préexistant sur `getToken` dans `push_notifications.dart:90` reste présent.
+- Les captures sombres ont été régénérées avec `--update-goldens` puis validées par la suite sans cette option. Leur comparaison pixel à pixel avec l'état antérieur n'a pas été faite ; la seule retouche sombre autorisée concerne l'état désactivé du bouton de la retouche 3.
+- Aucune construction Android/Gradle ni étape du MVP lancée ou cochée.
+
+## Deuxième relecture (Claude, 4 novembre 2026)
+
+Les sept retouches sont faites. Claude a comparé pixel par pixel les goldens sombres à ceux d'avant les retouches, puis a corrigé lui-même ce qui restait :
+
+- **« Choisir » en sombre :** le contour était devenu blanc. Il reprend `secondaryButtonBorder` (orange en sombre, bleu nuit en clair). Le texte de « Choisi » utilise `campForeground` (nuit sur la couleur du camp, dans les deux thèmes).
+- **Nom de camp sur l'écran du duel :** il était passé en `labelMedium`, plus petit. Il revient en `bodyMedium`, car l'écran est toujours sombre.
+- **Prix de la boutique :** ils passent en `goldText` (illisibles en clair).
+- **Filtres de la recherche :** le texte des filtres non choisis était blanc sur blanc en clair. Il passe à `palette.text`.
+
+**Résultat :**
+- en sombre, tous les goldens sont identiques à l'original, sauf le sous-titre du défi flash (voulu) et le texte des filtres de recherche, revenu à sa couleur d'avant le lot 0 ;
+- 276 tests passent, 5 sont ignorés ;
+- `flutter analyze` ne signale que `getToken`, déjà connu.
+
+**Pour plus tard (lot de la boutique) :** « 10 000 » sans « crédits » sur la Grande Arène (texte coupé) ; « Google Play · simulation » dans le portefeuille (texte de développeur, D-041).

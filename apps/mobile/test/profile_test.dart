@@ -149,6 +149,33 @@ void main() {
     );
   });
 
+  testWidgets('golden clair de Mon profil à 390 × 844', (tester) async {
+    _setViewport(tester);
+    await _pumpProfile(
+      tester,
+      FakeProfileRepository(),
+      theme: areneThemeClair(),
+    );
+    await _precacheProfileImages(tester);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/mon-profil-clair.png'),
+    );
+  });
+
+  testWidgets('golden clair du profil créateur à 390 × 844', (tester) async {
+    _setViewport(tester);
+    await _pumpCreator(tester, theme: areneThemeClair());
+    await tester.pumpAndSettle();
+    await _precacheCreatorTrophies(tester);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/profil-createur-clair.png'),
+    );
+  });
+
   testWidgets('un badge verrouillé affiche sa condition', (tester) async {
     await _pumpProfile(tester, FakeProfileRepository());
     await tester.tap(find.text('Mes badges'));
@@ -226,23 +253,20 @@ void main() {
   ) async {
     await _pumpProfile(tester, _ServerProfileRepository());
 
-    expect(find.text('Compte serveur'), findsOneWidget);
+    expect(find.text('Compte de test'), findsOneWidget);
     expect(find.text('Titre indisponible'), findsOneWidget);
     expect(find.text('MayaStyle'), findsNothing);
 
     await tester.tap(find.text('Mes badges'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Les badges ne sont pas disponibles sur le serveur.'),
-      findsOneWidget,
-    );
+    expect(find.text('Tes badges apparaîtront ici.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Retour au profil'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mes votes'));
     await tester.pumpAndSettle();
     expect(
-      find.text('L’historique des votes n’est pas disponible sur le serveur.'),
+      find.text('Ton historique de votes apparaîtra ici.'),
       findsOneWidget,
     );
   });
@@ -251,7 +275,7 @@ void main() {
     tester,
   ) async {
     final repository = _ServerProfileRepository();
-    await _pumpCreator(tester, repository);
+    await _pumpCreator(tester, repository: repository);
     await tester.pumpAndSettle();
 
     expect(find.text('S’abonner'), findsOneWidget);
@@ -316,14 +340,15 @@ void _expectOverlayFontSize(WidgetTester tester, String text, double size) {
 
 Future<void> _pumpProfile(
   WidgetTester tester,
-  ProfileRepository repository,
-) async {
+  ProfileRepository repository, {
+  ThemeData? theme,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [profileRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: areneTheme(),
+        theme: theme ?? areneTheme(),
         home: Builder(
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -337,9 +362,10 @@ Future<void> _pumpProfile(
 }
 
 Future<void> _pumpCreator(
-  WidgetTester tester, [
+  WidgetTester tester, {
   ProfileRepository? repository,
-]) async {
+  ThemeData? theme,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -349,7 +375,7 @@ Future<void> _pumpCreator(
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: areneTheme(),
+        theme: theme ?? areneTheme(),
         home: Builder(
           builder: (context) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -366,7 +392,7 @@ class _ServerProfileRepository implements ProfileRepository {
 
   @override
   Future<UserProfile> fetchMyProfile() async => const UserProfile(
-    name: 'Compte serveur',
+    name: 'Compte de test',
     initial: 'C',
     title: EarnedTitle(name: 'Titre indisponible', isSeasonChampion: false),
     earnedTitles: [],
@@ -381,7 +407,7 @@ class _ServerProfileRepository implements ProfileRepository {
   @override
   Future<CreatorProfile?> fetchCreator(String id) async => CreatorProfile(
     id: id,
-    name: 'Créateur serveur',
+    name: 'Créateur de test',
     initial: 'C',
     category: 'Catégorie non renseignée',
     followers: '0',

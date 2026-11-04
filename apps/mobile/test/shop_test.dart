@@ -4,6 +4,7 @@ import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_colors.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
+import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/widgets/glow_image.dart';
 import 'package:arene_mobile/features/shop/shop.dart';
 import 'package:flutter/material.dart';
@@ -213,6 +214,31 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('goldens clairs du portefeuille et de la boutique', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final repository = FakeWalletRepository();
+
+    await _pumpLightPage(tester, const WalletPage(), repository);
+    await _precacheShopImages(tester);
+    expect(find.text('4 250 crédits'), findsOneWidget);
+    expect(find.text('500 / 5 000 FCFA'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/portefeuille-clair.png'),
+    );
+
+    await _pumpLightPage(tester, const ShopPage(), repository);
+    await _precacheShopImages(tester);
+    expect(find.text('Prix tout compris : 1 crédit = 1 FCFA'), findsOneWidget);
+    expect(find.byType(GlowImage), findsNWidgets(9));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/boutique-clair.png'),
+    );
+  });
+
   testWidgets('le bouton du profil ouvre le portefeuille', (tester) async {
     final repository = FakeWalletRepository();
     final router = createAreneRouter(initialLocation: '/profil');
@@ -308,6 +334,36 @@ Future<void> _pumpApp(
       child: AreneApp(router: router),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pumpLightPage(
+  WidgetTester tester,
+  Widget page,
+  WalletRepository repository,
+) async {
+  final tickerMode = ValueNotifier(true);
+  addTearDown(tickerMode.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: [walletRepositoryProvider.overrideWithValue(repository)],
+      child: ValueListenableBuilder<bool>(
+        valueListenable: tickerMode,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: areneThemeClair(),
+          home: page,
+        ),
+        builder: (context, enabled, child) =>
+            TickerMode(enabled: enabled, child: child!),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 100));
+  tickerMode.value = false;
+  await tester.pump();
   await tester.pumpAndSettle();
 }
 

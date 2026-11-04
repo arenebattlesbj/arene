@@ -7,6 +7,7 @@ import 'package:arene_api_client/arene_api_client.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/core/network/token_store.dart';
 import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
+import 'package:arene_mobile/core/settings/theme_preference.dart';
 import 'package:arene_mobile/features/auth/auth_session_provider.dart';
 import 'package:arene_mobile/features/challenges/data/challenge_repository.dart';
 import 'package:arene_mobile/features/challenges/data/fake_challenge_repository.dart';
@@ -54,6 +55,7 @@ List<Override> mondeEssai({
   NotificationApiService? notifications,
   TokenStore? tokens,
   PushMessagingGateway? push,
+  ThemePreferenceStore? themePreference,
 }) => [
   duelRepositoryProvider.overrideWithValue(
     duels ?? FakeDuelRepository(delay: Duration.zero),
@@ -94,7 +96,24 @@ List<Override> mondeEssai({
   giftSoundsPreferenceStoreProvider.overrideWithValue(
     MemoryGiftSoundsPreferenceStore(),
   ),
+  themePreferenceStoreProvider.overrideWithValue(
+    themePreference ?? MemoryThemePreferenceStore(),
+  ),
 ];
+
+class MemoryThemePreferenceStore implements ThemePreferenceStore {
+  MemoryThemePreferenceStore({this.preference = AreneThemePreference.nuit});
+
+  AreneThemePreference? preference;
+
+  @override
+  Future<AreneThemePreference?> readPreference() async => preference;
+
+  @override
+  Future<void> writePreference(AreneThemePreference preference) async {
+    this.preference = preference;
+  }
+}
 
 class MemoryPredictionRepository implements DuelPredictionRepository {
   final submissions = <String>[];

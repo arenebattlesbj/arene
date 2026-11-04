@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -62,7 +64,7 @@ class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
     final itemCount =
         state.items.length + (canShowRetry || state.hasMore ? 1 : 0);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: state.items.isEmpty && state.error != null
             ? _FeedFailure(
@@ -75,7 +77,7 @@ class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
                 children: [
                   RefreshIndicator(
                     color: AreneColors.action,
-                    backgroundColor: AreneColors.surface,
+                    backgroundColor: context.palette.card,
                     onRefresh: _refresh,
                     child: PageView.builder(
                       key: const ValueKey('duel-feed'),
@@ -216,7 +218,7 @@ class _FeedFullScreenMessage extends StatelessWidget {
     return TickerMode(
       enabled: isActive,
       child: Scaffold(
-        backgroundColor: AreneColors.night,
+        backgroundColor: context.palette.background,
         body: SafeArea(
           child: Center(
             child: Padding(

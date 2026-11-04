@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../core/network/api_failure.dart';
 import '../../../core/network/arene_network_client_provider.dart';
 import '../data/api_duel_repository.dart';
 import '../data/feed_repository.dart';
@@ -92,7 +93,12 @@ class FeedController extends ChangeNotifier {
       );
     } on FeedRepositoryException catch (error) {
       if (requestVersion != _requestVersion) return;
-      _setState(_state.copyWith(isLoading: false, error: error.toString()));
+      _setState(
+        _state.copyWith(
+          isLoading: false,
+          error: areneErrorMessage(error.toString()),
+        ),
+      );
     }
   }
 
@@ -115,7 +121,12 @@ class FeedController extends ChangeNotifier {
       );
     } on FeedRepositoryException catch (error) {
       if (requestVersion != _requestVersion) return;
-      _setState(_state.copyWith(isRefreshing: false, error: error.toString()));
+      _setState(
+        _state.copyWith(
+          isRefreshing: false,
+          error: areneErrorMessage(error.toString()),
+        ),
+      );
     }
   }
 

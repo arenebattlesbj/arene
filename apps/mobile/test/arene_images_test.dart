@@ -1,4 +1,5 @@
 import 'package:arene_mobile/core/design/arene_colors.dart';
+import 'package:arene_mobile/core/design/arene_palette.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/widgets/glow_image.dart';
@@ -190,7 +191,7 @@ Widget _imageTile(_ImageSpec item) => SizedBox(
           item.label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: AreneColors.muted, fontSize: 9),
+          style: TextStyle(color: ArenePalette.nuit.secondaryText, fontSize: 9),
         ),
     ],
   ),

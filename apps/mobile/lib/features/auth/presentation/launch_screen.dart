@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/neon_button.dart';
@@ -61,7 +62,7 @@ class LaunchScreen extends ConsumerWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AreneColors.ivory,
                       backgroundColor: AreneColors.abyss.withValues(alpha: .64),
-                      side: const BorderSide(color: AreneColors.line),
+                      side: BorderSide(color: context.palette.line),
                       shape: const StadiumBorder(),
                     ),
                     child: Text(

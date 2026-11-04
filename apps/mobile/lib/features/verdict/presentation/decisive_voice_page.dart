@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_text.dart';
 import '../../../core/design/tokens.dart';
@@ -21,9 +22,9 @@ class DecisiveVoicePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final officialVerdict = ref.watch(officialDuelVerdictProvider(duelId));
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
-        backgroundColor: AreneColors.night,
+        backgroundColor: context.palette.background,
         leading: IconButton(
           tooltip: 'Retour',
           onPressed: () => context.pop(),
@@ -50,13 +51,9 @@ class DecisiveVoicePage extends ConsumerWidget {
       body: SafeArea(
         child: officialVerdict.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) => Center(
-            child: Text(
-              error.toString(),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: AreneColors.error),
-            ),
+          error: (error, stackTrace) => _VerdictRetryMessage(
+            message: 'Une erreur est survenue. Réessaie.',
+            onRetry: () => ref.invalidate(officialDuelVerdictProvider(duelId)),
           ),
           data: (verdict) {
             if (verdict.status == OfficialVerdictStatus.sealed) {
@@ -78,8 +75,10 @@ class DecisiveVoicePage extends ConsumerWidget {
             }
             final displayVerdict = displayVerdictFromOfficial(verdict);
             if (displayVerdict == null) {
-              return const Center(
-                child: Text('La réponse officielle du serveur est incomplète.'),
+              return _VerdictRetryMessage(
+                message: 'Le résultat n’est pas encore prêt. Reviens dans un instant.',
+                onRetry: () =>
+                    ref.invalidate(officialDuelVerdictProvider(duelId)),
               );
             }
             return _DecisiveVoiceContent(verdict: displayVerdict);
@@ -88,6 +87,28 @@ class DecisiveVoicePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _VerdictRetryMessage extends StatelessWidget {
+  const _VerdictRetryMessage({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AreneTokens.space24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: AreneTokens.space8),
+          TextButton(onPressed: onRetry, child: const Text('Réessayer')),
+        ],
+      ),
+    ),
+  );
 }
 
 class _DecisiveVoiceContent extends StatelessWidget {
@@ -139,10 +160,11 @@ class _DecisiveVoiceContent extends StatelessWidget {
               ),
             ),
             Text(
-              'Le serveur ne fournit pas de confirmation personnelle '
-              'de ta voix décisive.',
+              'La confirmation de ta voix décisive n’est pas encore disponible.',
               textAlign: TextAlign.center,
-              style: AreneText.bodyMedium.copyWith(color: AreneColors.muted),
+              style: AreneText.bodyMedium.copyWith(
+                color: context.palette.secondaryText,
+              ),
             ),
             const SizedBox(height: AreneTokens.space16),
             SizedBox(
@@ -194,9 +216,11 @@ class _DecisiveVoiceContent extends StatelessWidget {
             ),
             const SizedBox(height: AreneTokens.space8),
             Text(
-              'Le nom et le média du candidat ne sont pas fournis par cette route.',
+              'Le média du candidat n’est pas encore disponible.',
               textAlign: TextAlign.center,
-              style: AreneText.labelMedium.copyWith(color: AreneColors.muted),
+              style: AreneText.labelMedium.copyWith(
+                color: context.palette.secondaryText,
+              ),
             ),
             const SizedBox(height: AreneTokens.space16),
             _ShareButton(

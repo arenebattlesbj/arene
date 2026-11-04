@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../data/community_repository.dart';
@@ -24,7 +26,7 @@ class _CommunitiesPageState extends ConsumerState<CommunitiesPage> {
   Widget build(BuildContext context) {
     final camp = ref.watch(weeklyCampProvider);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Communautés'),
@@ -65,9 +67,7 @@ class _CommunitiesPageState extends ConsumerState<CommunitiesPage> {
             style: _sectionStyle(context),
           ),
           const SizedBox(height: AreneTokens.space8),
-          const Text(
-            'Les communautés ne sont pas encore disponibles sur le serveur.',
-          ),
+          const Text('Les communautés arrivent bientôt.'),
         ],
       ),
     );
@@ -81,8 +81,11 @@ class _CommunitiesPageState extends ConsumerState<CommunitiesPage> {
     try {
       await ref.read(communityRepositoryProvider).joinCamp(side);
       ref.invalidate(weeklyCampProvider);
-    } on CommunityRepositoryException catch (error) {
-      if (mounted) setState(() => _errorMessage = error.message);
+    } on CommunityRepositoryException catch (error, stackTrace) {
+      debugPrint('Échec du choix de camp : $error\n$stackTrace');
+      if (mounted) {
+        setState(() => _errorMessage = 'Une erreur est survenue. Réessaie.');
+      }
     } finally {
       if (mounted) setState(() => _joiningSide = null);
     }
@@ -130,7 +133,7 @@ class _WeeklyCampCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: AreneTokens.space8),
             child: Text(
-              'Ton choix est enregistré par le serveur.',
+              'Ton choix est enregistré.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: AreneColors.success),
@@ -180,7 +183,7 @@ class _CampSide extends StatelessWidget {
             Text(
               '$members membres',
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
             ),
           ],
         ),
@@ -220,8 +223,8 @@ class _CommunityTabs extends StatelessWidget {
       height: 46,
       padding: const EdgeInsets.all(AreneTokens.space4),
       decoration: BoxDecoration(
-        color: AreneColors.surface,
-        border: Border.all(color: AreneColors.line),
+        color: context.palette.card,
+        border: Border.all(color: context.palette.line),
         borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
       ),
       child: Row(
@@ -235,7 +238,7 @@ class _CommunityTabs extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: index == selectedIndex
-                        ? AreneColors.raised
+                        ? context.palette.cardRelief
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
                     border: index == selectedIndex
@@ -283,7 +286,7 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
     );
 
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Abonnés et abonnements'),
@@ -330,10 +333,8 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
                               horizontal: AreneTokens.space16,
                             ),
                             itemCount: page.items.length,
-                            separatorBuilder: (context, index) => const Divider(
-                              height: 1,
-                              color: AreneColors.line,
-                            ),
+                            separatorBuilder: (context, index) =>
+                                Divider(height: 1, color: context.palette.line),
                             itemBuilder: (context, index) {
                               final member = page.items[index];
                               return _FollowRow(
@@ -409,12 +410,11 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
     try {
       await ref.read(followRepositoryProvider).setFollowing(member, false);
       ref.invalidate(connectionsProvider);
-    } on CommunityRepositoryException catch (error) {
+    } on CommunityRepositoryException catch (error, stackTrace) {
+      debugPrint('Échec du désabonnement : $error\n$stackTrace');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Impossible de se désabonner : ${error.message}'),
-          ),
+          SnackBar(content: Text(areneErrorMessage(error.message))),
         );
       }
     } finally {
@@ -444,7 +444,7 @@ class _FollowRow extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundColor: AreneColors.raised,
+            backgroundColor: context.palette.cardRelief,
             child: Text(
               member.name.isEmpty ? '?' : member.name.substring(0, 1),
               style: Theme.of(context).textTheme.titleMedium,
@@ -479,7 +479,7 @@ class _FollowRow extends StatelessWidget {
                   Text(
                     member.verified ? 'Créateur vérifié' : 'Profil public',
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AreneColors.muted),
+                        ?.copyWith(color: context.palette.secondaryText),
                   ),
                 ],
               ),

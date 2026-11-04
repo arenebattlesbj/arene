@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/design/arene_colors.dart';
+import '../../../core/design/arene_palette.dart';
+
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
 
@@ -67,7 +68,7 @@ class _HelpPageState extends State<HelpPage> {
     );
 
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Centre d’aide'),
@@ -78,7 +79,7 @@ class _HelpPageState extends State<HelpPage> {
           Text(
             'Nous sommes là pour vous aider',
             style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
           const SizedBox(height: AreneTokens.space16),
           TextField(
@@ -227,8 +228,8 @@ class _HelpTopicRow extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 24,
-                  backgroundColor: AreneColors.raised,
-                  child: Icon(topic.icon, color: AreneColors.ivory),
+                  backgroundColor: context.palette.cardRelief,
+                  child: Icon(topic.icon, color: context.palette.text),
                 ),
                 const SizedBox(width: AreneTokens.space12),
                 Expanded(
@@ -243,12 +244,12 @@ class _HelpTopicRow extends StatelessWidget {
                       Text(
                         topic.subtitle,
                         style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: AreneColors.muted),
+                            ?.copyWith(color: context.palette.secondaryText),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AreneColors.muted),
+                Icon(Icons.chevron_right, color: context.palette.secondaryText),
               ],
             ),
           ),

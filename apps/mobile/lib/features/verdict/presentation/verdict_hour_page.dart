@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/arene_text.dart';
@@ -18,9 +19,9 @@ class VerdictHourPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final verdicts = ref.watch(dayVerdictsProvider);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
-        backgroundColor: AreneColors.night,
+        backgroundColor: context.palette.background,
         leading: IconButton(
           tooltip: 'Retour',
           onPressed: () => context.pop(),
@@ -45,7 +46,7 @@ class VerdictHourPage extends ConsumerWidget {
         child: verdicts.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => _LoadError(
-            message: error.toString(),
+            message: 'Une erreur est survenue. Réessaie.',
             onRetry: () => ref.invalidate(dayVerdictsProvider),
           ),
           data: (items) => _VerdictList(verdicts: items),
@@ -120,7 +121,7 @@ class _VerdictList extends StatelessWidget {
                       Text(
                         'Tous les duels du jour révélés\n21 h',
                         style: AreneText.bodyMedium.copyWith(
-                          color: AreneColors.muted,
+                          color: context.palette.secondaryText,
                         ),
                       ),
                     ],
@@ -168,7 +169,7 @@ class _VerdictRow extends StatelessWidget {
         ? AreneColors.campA
         : AreneColors.campB;
     return Material(
-      color: AreneColors.surface,
+      color: context.palette.card,
       borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
       child: InkWell(
         borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
@@ -207,7 +208,7 @@ class _VerdictRow extends StatelessWidget {
                       Text(
                         verdict.duel.category,
                         style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: AreneColors.muted),
+                            ?.copyWith(color: context.palette.secondaryText),
                       ),
                       Text(
                         '${verdict.duel.campA.name} · '
@@ -237,7 +238,7 @@ class _VerdictRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AreneTokens.space4),
-                const Icon(Icons.chevron_right, color: AreneColors.muted),
+                Icon(Icons.chevron_right, color: context.palette.secondaryText),
               ],
             ),
           ),

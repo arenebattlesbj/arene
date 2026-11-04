@@ -167,19 +167,20 @@ class PushRegistrationController extends Notifier<PushRegistrationState> {
         return;
       }
     } on FirebaseException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage:
-            'Firebase ne peut pas vérifier les notifications : ${error.message ?? error.code}.',
+        errorMessage: 'Impossible de vérifier les notifications. Réessaie.',
       );
       return;
     } on PlatformException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage:
-            'Le téléphone ne peut pas vérifier les notifications : ${error.message ?? error.code}.',
+        errorMessage: 'Impossible de vérifier les notifications. Réessaie.',
       );
     } on MissingPluginException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage: 'Le réglage des notifications est indisponible : $error',
+        errorMessage: 'Les notifications sont indisponibles. Réessaie.',
       );
       return;
     }
@@ -213,20 +214,21 @@ class PushRegistrationController extends Notifier<PushRegistrationState> {
       _listenForTokenRefresh(userId, messaging);
       state = const PushRegistrationState(isEnabled: true);
     } on ApiFailure catch (failure) {
-      state = PushRegistrationState(errorMessage: failure.message);
+      state = PushRegistrationState(errorMessage: areneErrorMessage(failure));
     } on FirebaseException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage:
-            'Firebase ne peut pas activer les notifications : ${error.message ?? error.code}.',
+        errorMessage: 'Impossible d’activer les notifications. Réessaie.',
       );
     } on PlatformException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage:
-            'Le téléphone ne peut pas activer les notifications : ${error.message ?? error.code}.',
+        errorMessage: 'Impossible d’activer les notifications. Réessaie.',
       );
     } on MissingPluginException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage: 'Le réglage des notifications est indisponible : $error',
+        errorMessage: 'Les notifications sont indisponibles. Réessaie.',
       );
     }
   }
@@ -251,27 +253,28 @@ class PushRegistrationController extends Notifier<PushRegistrationState> {
             .read(pushOptInPreferenceStoreProvider)
             .writeEnabled(userId, wasEnabled);
       } on PlatformException catch (error) {
+        _reportNotificationError(error);
         state = PushRegistrationState(
           isEnabled: wasEnabled,
-          errorMessage:
-              'La révocation a échoué et le choix local n’a pas pu être rétabli : ${error.message ?? error.code}.',
+          errorMessage: 'Impossible d’enregistrer ce choix. Réessaie.',
         );
         return;
       }
       state = PushRegistrationState(
         isEnabled: wasEnabled,
-        errorMessage: failure.message,
+        errorMessage: areneErrorMessage(failure),
       );
     } on PlatformException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
         isEnabled: wasEnabled,
-        errorMessage:
-            'Le téléphone n’a pas pu enregistrer ce choix : ${error.message ?? error.code}.',
+        errorMessage: 'Impossible d’enregistrer ce choix. Réessaie.',
       );
     } on MissingPluginException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
         isEnabled: wasEnabled,
-        errorMessage: 'Le réglage des notifications est indisponible : $error',
+        errorMessage: 'Les notifications sont indisponibles. Réessaie.',
       );
     }
   }
@@ -292,16 +295,16 @@ class PushRegistrationController extends Notifier<PushRegistrationState> {
       _listenForTokenRefresh(userId, messaging);
       state = const PushRegistrationState(isEnabled: true);
     } on ApiFailure catch (failure) {
-      state = PushRegistrationState(errorMessage: failure.message);
+      state = PushRegistrationState(errorMessage: areneErrorMessage(failure));
     } on FirebaseException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage:
-            'Firebase ne peut pas activer les notifications : ${error.message ?? error.code}.',
+        errorMessage: 'Impossible d’activer les notifications. Réessaie.',
       );
     } on PlatformException catch (error) {
+      _reportNotificationError(error);
       state = PushRegistrationState(
-        errorMessage:
-            'Le téléphone ne peut pas activer les notifications : ${error.message ?? error.code}.',
+        errorMessage: 'Impossible d’activer les notifications. Réessaie.',
       );
     }
   }
@@ -319,10 +322,10 @@ class PushRegistrationController extends Notifier<PushRegistrationState> {
         unawaited(_refreshToken(userId, token));
       },
       onError: (Object error, StackTrace stackTrace) {
+        _reportNotificationError(error, stackTrace);
         state = PushRegistrationState(
           isEnabled: state.isEnabled,
-          errorMessage:
-              'Impossible de suivre le renouvellement du jeton : $error',
+          errorMessage: 'Impossible d’activer les notifications. Réessaie.',
         );
       },
     );
@@ -334,8 +337,18 @@ class PushRegistrationController extends Notifier<PushRegistrationState> {
       await _registerToken(userId, token);
       state = const PushRegistrationState(isEnabled: true);
     } on ApiFailure catch (failure) {
-      state = PushRegistrationState(errorMessage: failure.message);
+      state = PushRegistrationState(errorMessage: areneErrorMessage(failure));
     }
+  }
+
+  void _reportNotificationError(Object error, [StackTrace? stackTrace]) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace ?? StackTrace.current,
+        library: 'notifications',
+      ),
+    );
   }
 }
 

@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -46,15 +48,18 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final controller = ref.watch(feedControllerProvider);
     final state = controller.state;
+    final visibleItems = state.items
+        .where(_hasDisplayableFeedContent)
+        .toList(growable: false);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: RefreshIndicator(
                 color: AreneColors.action,
-                backgroundColor: AreneColors.surface,
+                backgroundColor: context.palette.card,
                 onRefresh: controller.refresh,
                 child: ListView.builder(
                   key: const ValueKey('home-feed'),
@@ -67,10 +72,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                     AreneTokens.space24,
                   ),
                   itemCount:
-                      (1 +
-                              state.items.length +
-                              (state.error != null || state.hasMore ? 1 : 0))
-                          .toInt(),
+                      1 +
+                      visibleItems.length +
+                      (state.error != null || state.hasMore ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       return Column(
@@ -80,23 +84,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                           const _VerdictBanner(),
                           const SizedBox(height: AreneTokens.space12),
                           const _HomeTabs(),
-                          const Padding(
-                            padding: EdgeInsets.only(top: AreneTokens.space4),
-                            child: Text(
-                              'Tendances et Suivis ne sont pas encore disponibles.',
-                            ),
-                          ),
                           const SizedBox(height: AreneTokens.space8),
                           const StoriesStrip(),
-                          // Le bandeau du grand direct reviendra quand le serveur
-                          // annoncera ses directs (F-045) ; pas d'erreur affichée en attendant.
                         ],
                       );
                     }
-
                     final feedIndex = index - 1;
-                    if (feedIndex < state.items.length) {
-                      if (state.items.length - feedIndex <= 3 &&
+                    if (feedIndex < visibleItems.length) {
+                      if (visibleItems.length - feedIndex <= 3 &&
                           state.hasMore &&
                           !state.isLoading &&
                           state.error == null) {
@@ -114,9 +109,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                         child: _HomeFeedCard(
                           key: ValueKey(
-                            'feed-entry-${state.items[feedIndex].id}',
+                            'feed-entry-${visibleItems[feedIndex].id}',
                           ),
-                          entry: state.items[feedIndex],
+                          entry: visibleItems[feedIndex],
                           videoPlaybackGroup: _videoPlaybackGroup,
                         ),
                       );
@@ -128,6 +123,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                             ? controller.initialize
                             : controller.loadNext,
                       );
+                    }
+                    if (visibleItems.isEmpty &&
+                        state.hasMore &&
+                        !state.isLoading) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          unawaited(
+                            ref.read(feedControllerProvider).loadNext(),
+                          );
+                        }
+                      });
                     }
                     return state.isLoading
                         ? const Padding(
@@ -177,18 +183,13 @@ class _HomeFeedCard extends ConsumerWidget {
     FeedItemType.createursADecouvrir => _CreatorCarousel(
       creators: entry.creatorNames,
     ),
-    FeedItemType.live => const _LiveBanner(),
-    FeedItemType.ceremony => const _MissingFeedContent(
-      message: 'Cérémonie indisponible : aucune donnée serveur disponible.',
-    ),
+    FeedItemType.ceremony || FeedItemType.live => const SizedBox.shrink(),
   };
 
   Widget _publicationCard(BuildContext context) {
     final serverContent = entry.serverContent;
     if (serverContent == null) {
-      return const _MissingFeedContent(
-        message: 'Publication indisponible : contenu du serveur absent.',
-      );
+      return const SizedBox.shrink();
     }
 
     final body = serverContent['body'];
@@ -197,17 +198,14 @@ class _HomeFeedCard extends ConsumerWidget {
     if ((body != null && body is! String) ||
         mediaValue is! List<Object?> ||
         !const {'public', 'followers'}.contains(visibility)) {
-      return const _MissingFeedContent(
-        message: 'Publication indisponible : contenu du serveur invalide.',
-      );
+      return const SizedBox.shrink();
     }
 
     return Container(
       padding: const EdgeInsets.all(AreneTokens.space12),
       decoration: BoxDecoration(
-        color: AreneColors.surface,
+        color: context.palette.card,
         borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-        border: Border.all(color: AreneColors.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,7 +215,7 @@ class _HomeFeedCard extends ConsumerWidget {
           Text(
             visibility == 'public' ? 'Publique' : 'Abonnés',
             style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
           if (body is String && body.trim().isNotEmpty) ...[
             const SizedBox(height: AreneTokens.space8),
@@ -241,7 +239,7 @@ class _HomeFeedCard extends ConsumerWidget {
   Widget _duelCard({required bool sponsored}) {
     final duel = entry.duel;
     if (duel == null) {
-      return const _MissingFeedContent(message: 'Duel indisponible.');
+      return const SizedBox.shrink();
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,7 +253,7 @@ class _HomeFeedCard extends ConsumerWidget {
   Widget _pronosticCard() {
     final duel = entry.duel;
     if (duel == null) {
-      return const _MissingFeedContent(message: 'Pronostic indisponible.');
+      return const SizedBox.shrink();
     }
     return PronosticCard(duel: duel);
   }
@@ -274,16 +272,15 @@ class _SponsorLabel extends StatelessWidget {
       vertical: AreneTokens.space6,
     ),
     decoration: BoxDecoration(
-      color: AreneColors.surface,
+      color: context.palette.card,
       borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-      border: Border.all(color: AreneColors.line),
     ),
     child: Row(
       children: [
-        const Icon(
+        Icon(
           Icons.campaign_outlined,
           size: AreneTokens.iconSize,
-          color: AreneColors.muted,
+          color: context.palette.secondaryText,
         ),
         const SizedBox(width: AreneTokens.space6),
         Expanded(
@@ -297,7 +294,7 @@ class _SponsorLabel extends StatelessWidget {
         Text(
           'Sponsorisé',
           style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: AreneColors.muted),
+              ?.copyWith(color: context.palette.secondaryText),
         ),
       ],
     ),
@@ -321,9 +318,8 @@ class _SimpleFeedCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(AreneTokens.space12),
     decoration: BoxDecoration(
-      color: AreneColors.surface,
+      color: context.palette.card,
       borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-      border: Border.all(color: AreneColors.line),
     ),
     child: Row(
       children: [
@@ -337,7 +333,7 @@ class _SimpleFeedCard extends StatelessWidget {
               Text(
                 description,
                 style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: AreneColors.muted),
+                    ?.copyWith(color: context.palette.secondaryText),
               ),
             ],
           ),
@@ -345,7 +341,7 @@ class _SimpleFeedCard extends StatelessWidget {
         Text(
           action,
           style: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(color: AreneColors.action),
+              ?.copyWith(color: context.palette.actionText),
         ),
       ],
     ),
@@ -361,9 +357,8 @@ class _CreatorCarousel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(AreneTokens.space12),
     decoration: BoxDecoration(
-      color: AreneColors.surface,
+      color: context.palette.card,
       borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-      border: Border.all(color: AreneColors.line),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,7 +398,7 @@ class _CreatorCarousel extends StatelessWidget {
                     Text(
                       index < 3 ? 'À suivre' : 'Nouveau',
                       style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: AreneColors.muted),
+                          ?.copyWith(color: context.palette.secondaryText),
                     ),
                   ],
                 ),
@@ -427,9 +422,8 @@ class _FeedRetryCard extends StatelessWidget {
     margin: const EdgeInsets.only(top: AreneTokens.space12),
     padding: const EdgeInsets.all(AreneTokens.space12),
     decoration: BoxDecoration(
-      color: AreneColors.surface,
+      color: context.palette.card,
       borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-      border: Border.all(color: AreneColors.line),
     ),
     child: Column(
       children: [
@@ -441,19 +435,6 @@ class _FeedRetryCard extends StatelessWidget {
         TextButton(onPressed: onRetry, child: const Text('Réessayer')),
       ],
     ),
-  );
-}
-
-class _MissingFeedContent extends StatelessWidget {
-  const _MissingFeedContent({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    message,
-    style: Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: AreneColors.error),
   );
 }
 
@@ -471,12 +452,12 @@ class _FeedPostMedia extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = media;
     if (value is! Map) {
-      return const _UnavailablePostMedia(message: 'Média indisponible.');
+      return const _UnavailablePostMedia();
     }
     final mediaType = value['mediaType'];
     final variants = value['variants'];
     if (mediaType is! String || variants is! Map) {
-      return const _UnavailablePostMedia(message: 'Média indisponible.');
+      return const _UnavailablePostMedia();
     }
     if (mediaType == 'video') {
       return _FeedPostVideo(
@@ -485,16 +466,12 @@ class _FeedPostMedia extends StatelessWidget {
       );
     }
     if (mediaType != 'image') {
-      return const _UnavailablePostMedia(
-        message: 'Type de média indisponible.',
-      );
+      return const _UnavailablePostMedia();
     }
     final imageUrl = variants['image'];
     final uri = imageUrl is String ? Uri.tryParse(imageUrl) : null;
     if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) {
-      return const _UnavailablePostMedia(
-        message: 'Image indisponible : adresse sécurisée absente.',
-      );
+      return const _UnavailablePostMedia();
     }
 
     return ClipRRect(
@@ -505,7 +482,7 @@ class _FeedPostMedia extends StatelessWidget {
         width: double.infinity,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) =>
-            const _UnavailablePostMedia(message: 'Image indisponible.'),
+            const _UnavailablePostMedia(),
       ),
     );
   }
@@ -611,14 +588,14 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
     if (playing == _isPlaying && !hasError) return;
     setState(() {
       _isPlaying = playing;
-      if (hasError) _errorMessage = 'Lecture vidéo indisponible.';
+      if (hasError) _errorMessage = 'Une erreur est survenue. Réessaie.';
     });
   }
 
   Future<void> _togglePlayback() async {
     final uri = _feedVideoUri(widget.videoUrl);
     if (uri == null) {
-      setState(() => _errorMessage = 'Vidéo indisponible.');
+      setState(() => _errorMessage = 'Une erreur est survenue. Réessaie.');
       return;
     }
 
@@ -631,7 +608,7 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
           final paused = await widget.playbackGroup.activate(_playbackId);
           if (!paused) {
             setState(
-              () => _errorMessage = 'Impossible de suspendre une autre vidéo.',
+              () => _errorMessage = 'Une erreur est survenue. Réessaie.',
             );
             return;
           }
@@ -650,9 +627,7 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
 
     final paused = await widget.playbackGroup.activate(_playbackId);
     if (!paused) {
-      setState(
-        () => _errorMessage = 'Impossible de suspendre une autre vidéo.',
-      );
+      setState(() => _errorMessage = 'Une erreur est survenue. Réessaie.');
       return;
     }
     if (!mounted || !widget.playbackGroup.isActive(_playbackId)) return;
@@ -689,7 +664,7 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
   void _setPlaybackError(VideoPlayerController controller) {
     if (!mounted || _controller != controller) return;
     setState(() {
-      _errorMessage = 'Impossible de lire cette vidéo.';
+      _errorMessage = 'Une erreur est survenue. Réessaie.';
       _isInitializing = false;
       _isPlaying = false;
     });
@@ -712,21 +687,19 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
       child: Container(
         width: double.infinity,
         constraints: const BoxConstraints(minHeight: 112),
-        color: AreneColors.abyss,
+        color: context.palette.cardRelief,
         child: _errorMessage != null
-            ? _UnavailablePostMedia(message: _errorMessage!)
+            ? const _UnavailablePostMedia()
             : uri == null
-            ? const _UnavailablePostMedia(
-                message: 'Vidéo indisponible : adresse sécurisée absente.',
-              )
+            ? const _UnavailablePostMedia()
             : controller == null || !controller.value.isInitialized
             ? Center(
                 child: FilledButton.icon(
                   key: const ValueKey('feed-post-video-play'),
                   onPressed: _isInitializing ? null : _togglePlayback,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AreneColors.raised,
-                    foregroundColor: AreneColors.ivory,
+                    backgroundColor: context.palette.cardRelief,
+                    foregroundColor: context.palette.text,
                   ),
                   icon: _isInitializing
                       ? const SizedBox(
@@ -756,8 +729,8 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
                           : 'Reprendre la vidéo',
                       onPressed: _togglePlayback,
                       style: IconButton.styleFrom(
-                        backgroundColor: AreneColors.raised,
-                        foregroundColor: AreneColors.ivory,
+                        backgroundColor: context.palette.cardRelief,
+                        foregroundColor: context.palette.text,
                       ),
                       icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
                     ),
@@ -770,23 +743,21 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
 }
 
 class _UnavailablePostMedia extends StatelessWidget {
-  const _UnavailablePostMedia({required this.message});
-
-  final String message;
+  const _UnavailablePostMedia();
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(AreneTokens.space16),
     decoration: BoxDecoration(
-      color: AreneColors.raised,
+      color: context.palette.cardRelief,
       borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
     ),
     child: Text(
-      message,
+      'Une erreur est survenue. Réessaie.',
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.labelMedium
-          ?.copyWith(color: AreneColors.muted),
+          ?.copyWith(color: context.palette.secondaryText),
     ),
   );
 }
@@ -857,21 +828,29 @@ class _HomeTabs extends StatelessWidget {
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
-                onTap: null,
+                onTap: index == 0
+                    ? null
+                    : () => ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Bientôt disponible')),
+                      ),
                 child: AnimatedContainer(
                   duration: AreneTokens.motionFast,
                   padding: const EdgeInsets.symmetric(
                     vertical: AreneTokens.space8,
                   ),
                   decoration: BoxDecoration(
-                    color: index == 0 ? AreneColors.action : Colors.transparent,
+                    color: index == 0
+                        ? context.palette.activeTabBackground
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
                   ),
                   child: Text(
                     labels[index],
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: index == 0 ? AreneColors.ivory : AreneColors.muted,
+                      color: index == 0
+                          ? context.palette.activeTabForeground
+                          : context.palette.secondaryText,
                       fontWeight: index == 0
                           ? FontWeight.w700
                           : FontWeight.w500,
@@ -894,11 +873,11 @@ class _VerdictBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AreneTokens.space12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           colors: [
             AreneColors.actionDeep,
             AreneColors.action,
-            AreneColors.abyss,
+            context.palette.background,
           ],
         ),
         borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
@@ -921,7 +900,7 @@ class _VerdictBanner extends StatelessWidget {
                 TextButton(
                   onPressed: () => context.push('/verdict'),
                   style: TextButton.styleFrom(
-                    foregroundColor: AreneColors.ivory,
+                    foregroundColor: context.palette.followButtonForeground,
                     padding: EdgeInsets.zero,
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -945,11 +924,25 @@ class _VerdictBanner extends StatelessWidget {
   }
 }
 
-class _LiveBanner extends StatelessWidget {
-  const _LiveBanner();
+bool _hasDisplayableFeedContent(FeedEntry entry) => switch (entry.type) {
+  FeedItemType.duel ||
+  FeedItemType.sponsorise ||
+  FeedItemType.pronostic => entry.duel != null,
+  FeedItemType.publication => _hasDisplayablePublication(entry.serverContent),
+  FeedItemType.defiFlash || FeedItemType.choisisTonCamp => true,
+  FeedItemType.createursADecouvrir => entry.creatorNames.isNotEmpty,
+  FeedItemType.live || FeedItemType.ceremony => false,
+};
 
-  @override
-  Widget build(BuildContext context) => const _MissingFeedContent(
-    message: 'Grand direct indisponible : aucune donnée serveur disponible.',
-  );
+bool _hasDisplayablePublication(Map<String, Object?>? content) {
+  if (content == null) return false;
+  final body = content['body'];
+  final media = content['media'];
+  final visibility = content['visibility'];
+  if ((body != null && body is! String) ||
+      media is! List<Object?> ||
+      !const {'public', 'followers'}.contains(visibility)) {
+    return false;
+  }
+  return (body is String && body.trim().isNotEmpty) || media.isNotEmpty;
 }

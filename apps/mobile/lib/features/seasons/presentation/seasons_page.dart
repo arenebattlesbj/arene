@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/season_subtabs.dart';
@@ -13,7 +14,7 @@ class SeasonPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const _SeasonUnavailablePage(
     selectedTab: 'Saison',
-    message: 'La saison est indisponible : le serveur ne fournit pas encore la liste des saisons.',
+    message: 'La saison n’a pas encore commencé.',
   );
 }
 
@@ -23,7 +24,7 @@ class RankingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const _SeasonUnavailablePage(
     selectedTab: 'Classement',
-    message: 'Le classement est indisponible : le serveur ne fournit pas encore de saison à afficher.',
+    message: 'Le classement apparaîtra au début de la saison.',
   );
 }
 
@@ -38,7 +39,7 @@ class _SeasonUnavailablePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AreneColors.night,
+    backgroundColor: context.palette.background,
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(AreneTokens.space12),
@@ -54,7 +55,7 @@ class _SeasonUnavailablePage extends StatelessWidget {
           Text(
             message,
             style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
             textAlign: TextAlign.center,
           ),
         ],
@@ -82,9 +83,9 @@ class _SeasonCreditsPageState extends ConsumerState<SeasonCreditsPage> {
       seasonCreditsProvider((widget.seasonId, _cursors[_pageIndex])),
     );
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
-        backgroundColor: AreneColors.night,
+        backgroundColor: context.palette.background,
         title: const Text('Générique de la saison'),
         leading: IconButton(
           onPressed: () => context.pop(),
@@ -98,7 +99,7 @@ class _SeasonCreditsPageState extends ConsumerState<SeasonCreditsPage> {
           child: Padding(
             padding: const EdgeInsets.all(AreneTokens.space16),
             child: Text(
-              error.toString(),
+              'Une erreur est survenue. Réessaie.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: AreneColors.error),
@@ -119,7 +120,7 @@ class _SeasonCreditsPageState extends ConsumerState<SeasonCreditsPage> {
                 'Aucun nom à afficher pour cette page.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: AreneColors.muted),
+                    ?.copyWith(color: context.palette.secondaryText),
               )
             else
               for (final name in credits.names)

@@ -114,7 +114,10 @@ class NotificationInboxController
     } on ApiFailure catch (failure) {
       final latest = state.asData?.value ?? current;
       state = AsyncData(
-        latest.copyWith(isLoadingMore: false, loadMoreError: failure.message),
+        latest.copyWith(
+          isLoadingMore: false,
+          loadMoreError: areneErrorMessage(failure),
+        ),
       );
     }
   }
@@ -140,7 +143,9 @@ class NotificationInboxController
       return true;
     } on ApiFailure catch (failure) {
       final latest = state.asData?.value ?? current;
-      state = AsyncData(latest.copyWith(actionError: failure.message));
+      state = AsyncData(
+        latest.copyWith(actionError: areneErrorMessage(failure)),
+      );
       return false;
     }
   }
@@ -168,7 +173,10 @@ class NotificationInboxController
     } on ApiFailure catch (failure) {
       final latest = state.asData?.value ?? current;
       state = AsyncData(
-        latest.copyWith(isMarkingAllRead: false, actionError: failure.message),
+        latest.copyWith(
+          isMarkingAllRead: false,
+          actionError: areneErrorMessage(failure),
+        ),
       );
       return false;
     }
@@ -235,7 +243,7 @@ class NotificationPreferencesController
     } on ApiFailure catch (failure) {
       state = AsyncData(
         current.copyWith(
-          errorMessage: failure.message,
+          errorMessage: areneErrorMessage(failure),
           clearSavingCategory: true,
         ),
       );

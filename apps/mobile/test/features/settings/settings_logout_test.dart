@@ -1,5 +1,6 @@
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
+import 'package:arene_mobile/core/settings/theme_preference.dart';
 import 'package:arene_mobile/features/auth/auth_session_provider.dart';
 import 'package:arene_mobile/features/auth/domain/auth_session.dart';
 import 'package:arene_mobile/features/settings/presentation/settings_pages.dart';
@@ -20,7 +21,28 @@ void main() {
     await tester.pumpWidget(_app(router, controller));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bientôt'), findsOneWidget);
+    expect(find.text('Bientôt'), findsNWidgets(2));
+  });
+
+  testWidgets('enregistre le choix d’apparence', (tester) async {
+    final controller = _TestAuthSessionController();
+    final store = _TestThemePreferenceStore();
+    final router = _router();
+    addTearDown(router.dispose);
+
+    _setViewport(tester);
+    await tester.pumpWidget(_app(router, controller, themeStore: store));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Apparence'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sombre'), findsOneWidget);
+    expect(find.text('Clair'), findsOneWidget);
+    expect(find.text('Comme le téléphone'), findsOneWidget);
+    await tester.tap(find.text('Clair'));
+    await tester.pumpAndSettle();
+
+    expect(store.preference, AreneThemePreference.clair);
   });
 
   testWidgets('déconnecte la session après confirmation', (tester) async {
@@ -54,10 +76,7 @@ void main() {
     expect(controller.logoutCalled, isTrue);
     expect(find.text('Commencer'), findsOneWidget);
     expect(
-      find.text(
-        'La session locale est effacée, mais le serveur n’a pas confirmé '
-        'la déconnexion : Serveur inaccessible.',
-      ),
+      find.text('La déconnexion n’a pas abouti. Réessaie.'),
       findsOneWidget,
     );
   });
@@ -75,16 +94,22 @@ Future<void> _confirmSignOut(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Widget _app(GoRouter router, _TestAuthSessionController controller) =>
-    ProviderScope(
-      overrides: [
-        authSessionProvider.overrideWith(() => controller),
-        giftSoundsPreferenceStoreProvider.overrideWithValue(
-          _TestGiftSoundsPreferenceStore(),
-        ),
-      ],
-      child: MaterialApp.router(theme: areneTheme(), routerConfig: router),
-    );
+Widget _app(
+  GoRouter router,
+  _TestAuthSessionController controller, {
+  ThemePreferenceStore? themeStore,
+}) => ProviderScope(
+  overrides: [
+    authSessionProvider.overrideWith(() => controller),
+    giftSoundsPreferenceStoreProvider.overrideWithValue(
+      _TestGiftSoundsPreferenceStore(),
+    ),
+    themePreferenceStoreProvider.overrideWithValue(
+      themeStore ?? _TestThemePreferenceStore(),
+    ),
+  ],
+  child: MaterialApp.router(theme: areneTheme(), routerConfig: router),
+);
 
 GoRouter _router() => GoRouter(
   initialLocation: '/parametres',
@@ -135,6 +160,18 @@ class _TestGiftSoundsPreferenceStore implements GiftSoundsPreferenceStore {
 
   @override
   Future<void> writeEnabled(bool enabled) async {}
+}
+
+class _TestThemePreferenceStore implements ThemePreferenceStore {
+  AreneThemePreference? preference = AreneThemePreference.nuit;
+
+  @override
+  Future<AreneThemePreference?> readPreference() async => preference;
+
+  @override
+  Future<void> writePreference(AreneThemePreference preference) async {
+    this.preference = preference;
+  }
 }
 
 void _setViewport(WidgetTester tester) {

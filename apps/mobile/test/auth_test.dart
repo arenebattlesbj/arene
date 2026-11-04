@@ -296,7 +296,8 @@ void main() {
     ).read(authSessionProvider);
     expect(session.isLoading, isFalse);
     expect(session.errorMessage, contains('ARENE_API_BASE_URL'));
-    expect(find.textContaining('ARENE_API_BASE_URL'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
+    expect(find.textContaining('ARENE_API_BASE_URL'), findsNothing);
   });
 
   testWidgets('une connexion avec double vérification ouvre son défi', (

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
@@ -42,7 +43,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Compte et sécurité'),
@@ -52,7 +53,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
         children: [
           const AreneCard(
             child: Text(
-              'Démo : les informations affichées sont des exemples. Les actions de sécurité ne sont pas reliées au serveur et ne modifient pas ton compte.',
+              'Les réglages de sécurité de ton compte arrivent bientôt.',
             ),
           ),
           const SizedBox(height: AreneTokens.space20),
@@ -108,7 +109,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
             ),
           ),
           const SizedBox(height: AreneTokens.space20),
-          _sectionTitle(context, 'Exemples d’appareils connectés'),
+          _sectionTitle(context, 'Appareils connectés'),
           AreneCard(
             padding: EdgeInsets.zero,
             child: Column(
@@ -119,7 +120,7 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
                       device.current ? Icons.phone_android : Icons.devices,
                       color: device.current
                           ? AreneColors.action
-                          : AreneColors.muted,
+                          : context.palette.secondaryText,
                     ),
                     title: Text(device.name),
                     subtitle: Text(
@@ -152,9 +153,9 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
           AreneCard(
             padding: EdgeInsets.zero,
             child: Material(
-              color: AreneColors.surface,
+              color: context.palette.card,
               child: SwitchListTile(
-                title: const Text('Double vérification (démo)'),
+                title: const Text('Double vérification'),
                 subtitle: Text(
                   _twoFactorEnabled
                       ? 'Activée sur les nouveaux appareils'
@@ -171,26 +172,17 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Exemple d’alerte : nouvelle connexion sur un Samsung Galaxy A14.',
-                ),
-                const SizedBox(height: AreneTokens.space8),
-                TextButton(
-                  onPressed: _reportUnknownDevice,
-                  child: const Text('Ce n’est pas moi'),
-                ),
+                const Text('Les alertes de sécurité apparaîtront ici.'),
               ],
             ),
           ),
           const SizedBox(height: AreneTokens.space20),
-          _sectionTitle(context, 'Données personnelles'),
+          _sectionTitle(context, 'Informations personnelles'),
           AreneCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'La gestion de la suppression du compte n’est pas encore disponible.',
-                ),
+                const Text('La suppression du compte sera bientôt disponible.'),
                 const SizedBox(height: AreneTokens.space8),
                 TextButton(
                   onPressed: _confirmDeletion,
@@ -231,19 +223,11 @@ class _AccountSecurityPageState extends State<AccountSecurityPage> {
   void _disconnectOtherDevices() =>
       _showUnavailable('Déconnexion des autres appareils');
 
-  void _reportUnknownDevice() =>
-      _showUnavailable('Traitement de l’alerte de sécurité');
-
   void _confirmDeletion() => _showUnavailable('Suppression du compte');
 
   void _showUnavailable(String action) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$action indisponible : aucune modification n’a été effectuée.',
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$action : bientôt disponible.')));
   }
 }
 
@@ -281,7 +265,7 @@ class _CreatorVerificationPageState extends State<CreatorVerificationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Vérification créateur'),
@@ -290,9 +274,7 @@ class _CreatorVerificationPageState extends State<CreatorVerificationPage> {
         padding: const EdgeInsets.all(AreneTokens.space16),
         children: [
           const AreneCard(
-            child: Text(
-              'Démo : ce formulaire et les statuts affichés ne sont pas reliés au serveur. Aucune demande ne sera envoyée.',
-            ),
+            child: Text('La vérification des créateurs arrivera bientôt.'),
           ),
           if (!_submitted) const SizedBox(height: AreneTokens.space16),
           AreneCard(
@@ -421,7 +403,7 @@ class _SecurityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     contentPadding: EdgeInsets.zero,
-    leading: Icon(icon, color: AreneColors.muted),
+    leading: Icon(icon, color: context.palette.secondaryText),
     title: Text(title),
     subtitle: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

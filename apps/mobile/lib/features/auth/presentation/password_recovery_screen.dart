@@ -78,7 +78,7 @@ class _PasswordRecoveryScreenState
     try {
       await request();
     } on ApiFailure catch (failure) {
-      if (mounted) setState(() => _requestError = failure.message);
+      if (mounted) setState(() => _requestError = areneErrorMessage(failure));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../../core/network/api_failure.dart';
 import '../../../core/network/arene_network_client_provider.dart';
 import '../data/api_duel_repository.dart';
 import '../data/duel_repository.dart';
@@ -96,7 +97,7 @@ class DuelsController extends ChangeNotifier {
         _state.copyWith(
           isLoading: false,
           hasLoaded: true,
-          error: error.message,
+          error: areneErrorMessage(error.message),
         ),
       );
     }
@@ -173,9 +174,10 @@ class DuelVoteController extends Notifier<Map<String, DuelVoteState>> {
     } on DuelRepositoryException catch (error) {
       _update(
         duel.id,
-        stateFor(
-          duel.id,
-        ).copyWith(status: DuelVoteStatus.failed, errorMessage: error.message),
+        stateFor(duel.id).copyWith(
+          status: DuelVoteStatus.failed,
+          errorMessage: areneErrorMessage(error.message),
+        ),
       );
     }
   }

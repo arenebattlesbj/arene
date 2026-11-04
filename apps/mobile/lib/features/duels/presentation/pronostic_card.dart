@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/arene_bottom_bar.dart';
 import '../../../core/widgets/arene_logo.dart';
@@ -84,7 +86,7 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
       if (!mounted) return;
       setState(() {
         _sending = false;
-        _errorMessage = error.message;
+        _errorMessage = areneErrorMessage(error.message);
       });
       ref.invalidate(duelsProvider);
     }
@@ -147,7 +149,7 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
             'Aucun argent n’est en jeu',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
           const SizedBox(height: AreneTokens.space8),
           if (_recorded)
@@ -162,7 +164,7 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
               'Les pronostics sont fermés pour ce duel.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
             )
           else
             ..._submissionControls(context),
@@ -173,7 +175,7 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
 
   Widget _buildFullScreen(BuildContext context) {
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -256,7 +258,7 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
                           'Aucun argent n’est en jeu',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: AreneColors.muted),
+                              ?.copyWith(color: context.palette.secondaryText),
                         ),
                         const SizedBox(height: AreneTokens.space12),
                         if (_recorded)
@@ -271,7 +273,9 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
                             'Les pronostics sont fermés pour ce duel.',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: AreneColors.muted),
+                                ?.copyWith(
+                                  color: context.palette.secondaryText,
+                                ),
                           )
                         else
                           ..._submissionControls(context),
@@ -355,7 +359,7 @@ class _PronosticCandidate extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
             border: Border.all(
-              color: selected ? color : AreneColors.line,
+              color: selected ? color : context.palette.line,
               width: selected ? AreneTokens.space2 : 1,
             ),
             boxShadow: selected
@@ -438,9 +442,7 @@ class _PronosticCandidate extends StatelessWidget {
                     ),
                     Text(
                       candidate.campName ??
-                          (candidate.camp == DuelCamp.a
-                              ? 'Camp A'
-                              : 'Camp B'),
+                          (candidate.camp == DuelCamp.a ? 'Camp A' : 'Camp B'),
                       style: Theme.of(context).textTheme.labelMedium
                           ?.copyWith(color: color),
                     ),
@@ -461,15 +463,15 @@ class PronosticPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final duels = ref.watch(duelsProvider);
     return duels.when(
-      loading: () => const Scaffold(
-        backgroundColor: AreneColors.night,
+      loading: () => Scaffold(
+        backgroundColor: context.palette.background,
         body: Center(child: CircularProgressIndicator()),
       ),
       error: (error, stackTrace) => Scaffold(
-        backgroundColor: AreneColors.night,
+        backgroundColor: context.palette.background,
         body: Center(
           child: Text(
-            'Impossible de charger ce pronostic : $error',
+            'Une erreur est survenue. Réessaie.',
             style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: AreneColors.error),
           ),
@@ -478,8 +480,8 @@ class PronosticPage extends ConsumerWidget {
       data: (items) {
         final duel = items.where((item) => item.id == duelId).firstOrNull;
         if (duel == null) {
-          return const Scaffold(
-            backgroundColor: AreneColors.night,
+          return Scaffold(
+            backgroundColor: context.palette.background,
             body: Center(child: Text('Ce duel est introuvable.')),
           );
         }

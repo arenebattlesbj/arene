@@ -104,7 +104,7 @@ void main() {
     await tester.tap(find.text('Envoyer le code'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Serveur inaccessible.'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
     expect(find.text('Code reçu par e-mail'), findsNothing);
   });
 }

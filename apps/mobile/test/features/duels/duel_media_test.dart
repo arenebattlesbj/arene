@@ -136,7 +136,7 @@ void main() {
     await tester.tap(find.text('Lire la vidéo'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Impossible de lire cette vidéo.'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
   });
 
   testWidgets('refuse une URL vidéo non HTTPS', (tester) async {
@@ -157,7 +157,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Vidéo indisponible'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
     expect(platform.createCount, 0);
   });
 
@@ -178,7 +178,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Vidéo indisponible'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
     expect(platform.createCount, 0);
   });
 }

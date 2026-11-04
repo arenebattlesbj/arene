@@ -1,3 +1,5 @@
+import '../../core/design/arene_palette.dart';
+
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -198,7 +200,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final camera = _camera;
     final (advice, ready) = _coach(_frame);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -219,7 +221,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         tooltip: 'Retour',
                       ),
                       const SizedBox(width: 10),
-                      const Text(
+                      Text(
                         'STUDIO ARÈNE',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
@@ -274,7 +276,7 @@ class _StudioScreenState extends State<StudioScreen> {
                               : Icons.tips_and_updates_outlined,
                           color: ready
                               ? AreneColors.success
-                              : AreneColors.ivory,
+                              : context.palette.text,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -291,9 +293,12 @@ class _StudioScreenState extends State<StudioScreen> {
                   ),
                   if (_exposureOnPerson) ...[
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Exposition réglée sur toi, pas sur la pièce.',
-                      style: TextStyle(fontSize: 12, color: AreneColors.muted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.palette.secondaryText,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 10),
@@ -485,8 +490,8 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AreneColors.night.withValues(alpha: .78),
-        border: Border.all(color: AreneColors.line),
+        color: context.palette.background.withValues(alpha: .78),
+        border: Border.all(color: context.palette.line),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(padding: const EdgeInsets.all(12), child: child),
@@ -517,7 +522,9 @@ class _Toggle extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                color: selected ? AreneColors.ivory : Colors.transparent,
+                color: selected
+                    ? context.palette.activeTabBackground
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Row(
@@ -538,7 +545,9 @@ class _Toggle extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: selected ? AreneColors.night : AreneColors.muted,
+                      color: selected
+                          ? context.palette.activeTabForeground
+                          : context.palette.secondaryText,
                     ),
                   ),
                 ],
@@ -549,8 +558,8 @@ class _Toggle extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: AreneColors.night.withValues(alpha: .8),
-        border: Border.all(color: AreneColors.line),
+        color: context.palette.background.withValues(alpha: .8),
+        border: Border.all(color: context.palette.line),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

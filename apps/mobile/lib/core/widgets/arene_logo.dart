@@ -17,6 +17,7 @@ class AreneLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final crownHeight = size * .45;
+    final isLight = Theme.of(context).brightness == Brightness.light;
     return Semantics(
       label: 'Arène',
       child: ExcludeSemantics(
@@ -42,11 +43,21 @@ class AreneLogo extends StatelessWidget {
                     ),
                   ),
                 ),
-              Image.asset(
-                AreneImages.logo,
-                height: size + crownHeight,
-                fit: BoxFit.contain,
-              ),
+              if (isLight)
+                ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(_logoLightMatrix),
+                  child: Image.asset(
+                    AreneImages.logo,
+                    height: size + crownHeight,
+                    fit: BoxFit.contain,
+                  ),
+                )
+              else
+                Image.asset(
+                  AreneImages.logo,
+                  height: size + crownHeight,
+                  fit: BoxFit.contain,
+                ),
             ],
           ),
         ),
@@ -54,3 +65,26 @@ class AreneLogo extends StatelessWidget {
     );
   }
 }
+
+const _logoLightMatrix = <double>[
+  0.8888,
+  -1.716,
+  -0.0246528,
+  0,
+  0.8518528 * 255,
+  -0.5112,
+  -0.316,
+  -0.0246528,
+  0,
+  0.8518528 * 255,
+  -0.5112,
+  -1.716,
+  1.1737472,
+  0,
+  1.0534528 * 255,
+  0,
+  0,
+  0,
+  1,
+  0,
+];

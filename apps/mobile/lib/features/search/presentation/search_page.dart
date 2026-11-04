@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/creator_emblem.dart';
@@ -105,7 +106,7 @@ class _SearchPageState extends State<SearchPage> {
     });
 
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Recherche'),
@@ -186,7 +187,7 @@ class _SearchPageState extends State<SearchPage> {
               ),
               itemCount: results.length,
               separatorBuilder: (context, index) =>
-                  const Divider(height: 1, color: AreneColors.line),
+                  Divider(height: 1, color: context.palette.line),
               itemBuilder: (context, index) {
                 final result = results.elementAt(index);
                 return _SearchResultRow(
@@ -222,7 +223,7 @@ class _SearchPageState extends State<SearchPage> {
   Future<void> _showFilters() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AreneTokens.space16),
@@ -269,9 +270,13 @@ class _FilterChip extends StatelessWidget {
             height: 36,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isSelected ? AreneColors.action : AreneColors.surface,
+              color: isSelected
+                  ? context.palette.activeTabBackground
+                  : context.palette.card,
               border: Border.all(
-                color: isSelected ? AreneColors.action : AreneColors.line,
+                color: isSelected
+                    ? context.palette.activeTabBackground
+                    : context.palette.line,
               ),
               borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
             ),
@@ -281,7 +286,9 @@ class _FilterChip extends StatelessWidget {
                 label,
                 maxLines: 1,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: AreneColors.ivory,
+                  color: isSelected
+                      ? context.palette.activeTabForeground
+                      : context.palette.text,
                   fontWeight: isSelected ? FontWeight.bold : null,
                 ),
               ),
@@ -339,7 +346,7 @@ class _SearchResultRow extends StatelessWidget {
                 Text(
                   result.detail,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AreneColors.muted),
+                      ?.copyWith(color: context.palette.secondaryText),
                 ),
               ],
             ),
@@ -352,12 +359,12 @@ class _SearchResultRow extends StatelessWidget {
                 backgroundColor:
                     actionLabel == 'Suivre' || actionLabel == 'Rejoindre'
                     ? AreneColors.action
-                    : AreneColors.raised,
+                    : context.palette.cardRelief,
               ),
               child: Text(actionLabel!),
             ),
           ] else
-            const Icon(Icons.chevron_right, color: AreneColors.muted),
+            Icon(Icons.chevron_right, color: context.palette.secondaryText),
         ],
       ),
     );

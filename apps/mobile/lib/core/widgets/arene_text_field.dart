@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../design/arene_colors.dart';
+import '../design/arene_palette.dart';
 import '../design/tokens.dart';
 
 class AreneTextField extends StatefulWidget {
@@ -58,7 +58,7 @@ class _AreneTextFieldState extends State<AreneTextField> {
                 ),
               )
             : null,
-        prefixIconColor: AreneColors.muted,
+        prefixIconColor: context.palette.icon,
       ),
     );
   }

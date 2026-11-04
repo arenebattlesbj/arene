@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/widgets/neon_button.dart';
@@ -357,6 +358,51 @@ void main() {
       matchesGoldenFile('goldens/publier.png'),
     );
   });
+
+  testWidgets('goldens clairs de la publication et de la visionneuse', (
+    tester,
+  ) async {
+    await _setViewport(tester);
+    final postRepository = FakePostRepository();
+    final post = postRepository.posts.first;
+
+    await _pump(
+      tester: tester,
+      child: Scaffold(
+        body: SingleChildScrollView(child: PublicationCard(post: post)),
+      ),
+      repository: postRepository,
+      theme: areneThemeClair(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/publication-fil-clair.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final router = createAreneRouter(initialLocation: '/stories/maya-story');
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [postRepositoryProvider.overrideWithValue(postRepository)],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: areneThemeClair(),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      Theme.of(tester.element(find.byType(StoryViewerPage))).brightness,
+      Brightness.dark,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/story-visionneuse-clair.png'),
+    );
+  });
 }
 
 Future<void> _pump({
@@ -364,6 +410,7 @@ Future<void> _pump({
   required Widget child,
   required FakePostRepository repository,
   bool settle = true,
+  ThemeData? theme,
 }) async {
   await _setViewport(tester);
   await tester.pumpWidget(
@@ -371,7 +418,7 @@ Future<void> _pump({
       overrides: [postRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: areneTheme(),
+        theme: theme ?? areneTheme(),
         home: child,
       ),
     ),

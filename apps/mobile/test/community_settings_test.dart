@@ -6,6 +6,7 @@ import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
+import 'package:arene_mobile/core/settings/theme_preference.dart';
 import 'package:arene_mobile/features/communities/data/community_repository.dart';
 import 'package:arene_mobile/features/communities/presentation/community_pages.dart';
 import 'package:arene_mobile/features/help/presentation/help_page.dart';
@@ -21,23 +22,19 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
 
-  testWidgets(
-    'les camps viennent du serveur et les communautés indisponibles restent signalées',
-    (tester) async {
-      await _pump(tester, const CommunitiesPage());
+  testWidgets('les camps et les communautés affichent un état lisible', (
+    tester,
+  ) async {
+    await _pump(tester, const CommunitiesPage());
 
-      expect(find.text('Team A du serveur'), findsOneWidget);
-      expect(
-        find.text(
-          'Les communautés ne sont pas encore disponibles sur le serveur.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Gaming'), findsNothing);
-    },
-  );
+    expect(find.text('Team A'), findsOneWidget);
+    expect(find.text('Les communautés arrivent bientôt.'), findsOneWidget);
+    expect(find.text('Gaming'), findsNothing);
+  });
 
-  testWidgets('le choix du camp est confirmé par le serveur', (tester) async {
+  testWidgets('le choix du camp est confirmé après enregistrement', (
+    tester,
+  ) async {
     final repository = _TestCommunityRepository();
     await _pump(
       tester,
@@ -49,10 +46,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.selectedSide, 'A');
-    expect(
-      find.text('Ton choix est enregistré par le serveur.'),
-      findsOneWidget,
-    );
+    expect(find.text('Ton choix est enregistré.'), findsOneWidget);
   });
 
   testWidgets('un échec de choix ne présente pas le camp comme rejoint', (
@@ -68,8 +62,8 @@ void main() {
     await tester.tap(find.text('Choisir').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Ton choix est enregistré par le serveur.'), findsNothing);
-    expect(find.text('serveur indisponible.'), findsOneWidget);
+    expect(find.text('Ton choix est enregistré.'), findsNothing);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
   });
 
   testWidgets('un camp absent et une erreur réseau ont des états explicites', (
@@ -293,6 +287,76 @@ void main() {
       }
     },
   );
+
+  testWidgets('golden clair des Paramètres à 390 × 844', (tester) async {
+    await _setViewport(tester);
+    final router = createAreneRouter(initialLocation: '/parametres');
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          themePreferenceStoreProvider.overrideWithValue(
+            _LightThemePreferenceStore(),
+          ),
+        ],
+        child: AreneApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/parametres-clair.png'),
+    );
+  });
+
+  testWidgets('goldens clairs des notifications et de la recherche', (
+    tester,
+  ) async {
+    await _setViewport(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          _notificationServiceOverride,
+          giftSoundsPreferenceStoreProvider.overrideWithValue(
+            _MemoryGiftSoundsPreferenceStore(),
+          ),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: areneThemeClair(),
+          home: const NotificationsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/notifications-clair.png'),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: areneThemeClair(),
+        home: const SearchPage(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/recherche-clair.png'),
+    );
+  });
+}
+
+class _LightThemePreferenceStore implements ThemePreferenceStore {
+  @override
+  Future<AreneThemePreference?> readPreference() async =>
+      AreneThemePreference.clair;
+
+  @override
+  Future<void> writePreference(AreneThemePreference preference) async {}
 }
 
 final _notificationServiceOverride = notificationApiServiceProvider
@@ -330,8 +394,8 @@ class _TestCommunityRepository implements CommunityRepository {
 
   WeeklyCamp _camp() => WeeklyCamp(
     weekStart: '2026-10-26',
-    nameA: 'Team A du serveur',
-    nameB: 'Team B du serveur',
+    nameA: 'Team A',
+    nameB: 'Team B',
     membersA: 120,
     membersB: 98,
     selectedSide: selectedSide,

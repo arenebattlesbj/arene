@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/settings/theme_preference.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../auth/auth_session_provider.dart';
 
@@ -19,7 +21,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final pseudo = ref.watch(authSessionProvider).user?.pseudo;
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Paramètres'),
@@ -62,12 +64,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _SettingsLink(
                     icon: Icons.lock_outline,
                     label: 'Compte et sécurité',
-                    onTap: () => context.push('/securite'),
+                    available: false,
                   ),
                   _SettingsLink(
                     icon: Icons.notifications_none,
                     label: 'Notifications',
                     onTap: () => context.push('/notifications'),
+                  ),
+                  _SettingsLink(
+                    icon: Icons.palette_outlined,
+                    label: 'Apparence',
+                    onTap: _showAppearance,
                   ),
                   _SettingsLink(
                     icon: Icons.shield_outlined,
@@ -112,7 +119,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     minimumSize: const Size.fromHeight(
                       AreneTokens.buttonHeight,
                     ),
-                    side: const BorderSide(color: AreneColors.line),
+                    side: BorderSide(color: context.palette.line),
                   ),
                 ),
               ),
@@ -152,10 +159,71 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (errorMessage != null) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            'La session locale est effacée, mais le serveur n’a pas confirmé '
-            'la déconnexion : $errorMessage',
+          content: const Text('La déconnexion n’a pas abouti. Réessaie.'),
+          backgroundColor: AreneColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _showAppearance() async {
+    final selected =
+        ref.read(themePreferenceProvider).asData?.value ??
+        AreneThemePreference.nuit;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Apparence'),
+        content: RadioGroup<AreneThemePreference>(
+          groupValue: selected,
+          onChanged: (preference) {
+            if (preference != null) {
+              _saveAppearance(dialogContext, preference);
+            }
+          },
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioListTile(
+                title: Text('Sombre'),
+                value: AreneThemePreference.nuit,
+              ),
+              RadioListTile(
+                title: Text('Clair'),
+                value: AreneThemePreference.clair,
+              ),
+              RadioListTile(
+                title: Text('Comme le téléphone'),
+                value: AreneThemePreference.systeme,
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveAppearance(
+    BuildContext dialogContext,
+    AreneThemePreference preference,
+  ) async {
+    try {
+      await ref
+          .read(themePreferenceProvider.notifier)
+          .setPreference(preference);
+      if (dialogContext.mounted) Navigator.pop(dialogContext);
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'préférence d’apparence',
+        ),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible d’enregistrer ce choix. Réessaie.'),
           backgroundColor: AreneColors.error,
         ),
       );
@@ -203,17 +271,20 @@ class _SettingsLink extends StatelessWidget {
       child: AreneCard(
         padding: EdgeInsets.zero,
         child: Material(
-          color: AreneColors.surface,
+          color: context.palette.card,
           borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
           child: ListTile(
             leading: Icon(icon),
             title: Text(label),
             trailing: available
-                ? const Icon(Icons.chevron_right, color: AreneColors.muted)
+                ? Icon(
+                    Icons.chevron_right,
+                    color: context.palette.secondaryText,
+                  )
                 : Text(
                     'Bientôt',
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AreneColors.muted),
+                        ?.copyWith(color: context.palette.secondaryText),
                   ),
             onTap: onTap,
           ),

@@ -257,7 +257,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('liste des verdicts du jour'), findsOneWidget);
+      expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
       expect(find.text('Afi · Nova'), findsNothing);
     },
   );

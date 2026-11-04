@@ -115,10 +115,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tu as rejoint Camp A serveur'), findsNothing);
-    expect(
-      find.text('Impossible de rejoindre ce camp : refus du serveur.'),
-      findsOneWidget,
-    );
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
   });
 }
 

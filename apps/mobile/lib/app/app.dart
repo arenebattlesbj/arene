@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/design/arene_theme.dart';
+import '../core/settings/theme_preference.dart';
 import '../features/auth/auth_session_provider.dart';
 import '../features/notifications/notifications_provider.dart';
 import '../features/notifications/push_notifications.dart';
@@ -60,6 +61,7 @@ class _AreneAppState extends ConsumerState<AreneApp> {
 
   @override
   Widget build(BuildContext context) {
+    final themePreference = ref.watch(themePreferenceProvider);
     ref.listen(authSessionProvider, (previous, next) {
       final previousUserId = previous?.user?.id;
       final userId = next.user?.id;
@@ -81,7 +83,9 @@ class _AreneAppState extends ConsumerState<AreneApp> {
     return MaterialApp.router(
       title: 'Arène',
       debugShowCheckedModeBanner: false,
-      theme: areneTheme(),
+      theme: areneThemeClair(),
+      darkTheme: areneThemeNuit(),
+      themeMode: themePreference.asData?.value.themeMode ?? ThemeMode.dark,
       routerConfig: _router,
     );
   }

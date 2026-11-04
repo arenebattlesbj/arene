@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../design/arene_colors.dart';
+import '../design/arene_palette.dart';
 
 class EmptyFeaturePage extends StatelessWidget {
   const EmptyFeaturePage({super.key, required this.title});
@@ -15,7 +15,7 @@ class EmptyFeaturePage extends StatelessWidget {
           title,
           key: const ValueKey('feature-page-title'),
           style: Theme.of(context).textTheme.displayMedium
-              ?.copyWith(color: AreneColors.ivory),
+              ?.copyWith(color: context.palette.text),
         ),
       ),
     );

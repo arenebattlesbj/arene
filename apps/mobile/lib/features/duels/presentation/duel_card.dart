@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_bottom_bar.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/arene_logo.dart';
+import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
@@ -70,7 +73,7 @@ class _DuelCardState extends ConsumerState<DuelCard> {
           Text(
             duel.category.toUpperCase(),
             style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: AreneColors.action),
+                ?.copyWith(color: context.palette.actionText),
           ),
           const SizedBox(height: AreneTokens.space4),
           Text(duel.question, style: Theme.of(context).textTheme.titleMedium),
@@ -136,7 +139,7 @@ class _DuelCardState extends ConsumerState<DuelCard> {
             'Gratuit · 1 voix · le résultat ne s’achète pas',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
           const SizedBox(height: AreneTokens.space12),
           _VoteAction(
@@ -157,7 +160,7 @@ class _DuelCardState extends ConsumerState<DuelCard> {
             Padding(
               padding: const EdgeInsets.only(top: AreneTokens.space8),
               child: Text(
-                '${vote.errorMessage ?? 'Ton vote n’a pas été enregistré.'} Réessaie.',
+                'Une erreur est survenue. Réessaie.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(color: AreneColors.error),
@@ -199,7 +202,7 @@ class _RecordedReceipt extends StatelessWidget {
             child: Text(
               'Voix enregistrée · ${receipt.time} · reçu n° ${_formatVoterCount(receipt.number)}',
               style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: AreneColors.ivory),
+                  ?.copyWith(color: context.palette.text),
             ),
           ),
         ],
@@ -239,10 +242,10 @@ class _CandidatePanel extends StatelessWidget {
         duration: AreneTokens.motionFast,
         padding: const EdgeInsets.all(AreneTokens.space6),
         decoration: BoxDecoration(
-          color: AreneColors.abyss,
+          color: context.palette.cardRelief,
           borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
           border: Border.all(
-            color: selected || voted ? campColor : AreneColors.line,
+            color: selected || voted ? campColor : Colors.transparent,
             width: selected || voted ? AreneTokens.space2 : 1,
           ),
           boxShadow: selected || voted
@@ -290,7 +293,9 @@ class _CandidatePanel extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.all(AreneTokens.space4),
                           decoration: BoxDecoration(
-                            color: AreneColors.night.withValues(alpha: .75),
+                            color: context.palette.background.withValues(
+                              alpha: .75,
+                            ),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
@@ -327,12 +332,7 @@ class _CandidatePanel extends StatelessWidget {
                 ),
               ],
             ),
-            Text(
-              _campLabel(candidate),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: campColor),
-            ),
+            _DuelCampLabel(candidate: candidate, color: campColor),
             const SizedBox(height: AreneTokens.space4),
             if (voted)
               Text(
@@ -358,10 +358,18 @@ class _CandidatePanel extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     backgroundColor: selected ? campColor : null,
                     foregroundColor: selected
-                        ? AreneColors.night
-                        : AreneColors.ivory,
+                        ? context.palette.campForeground
+                        : context.palette.text,
+                    disabledForegroundColor: selected
+                        ? context.palette.campForeground
+                        : context.palette.text,
+                    disabledBackgroundColor: selected
+                        ? campColor
+                        : Colors.transparent,
                     side: BorderSide(
-                      color: selected ? campColor : AreneColors.line,
+                      color: selected
+                          ? campColor
+                          : context.palette.secondaryButtonBorder,
                     ),
                     shape: const StadiumBorder(),
                   ),
@@ -413,7 +421,7 @@ class _CandidateMediaViewerState extends State<_CandidateMediaViewer> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        foregroundColor: AreneColors.ivory,
+        foregroundColor: context.palette.campForeground,
         title: Text('${candidate.name} · ${_campLabel(candidate)}'),
       ),
       body: SafeArea(
@@ -485,7 +493,7 @@ class _VoteAction extends StatelessWidget {
           onPressed: null,
           style: FilledButton.styleFrom(
             backgroundColor: selected == null
-                ? AreneColors.line
+                ? context.palette.line
                 : _campColor(selected),
             shape: const StadiumBorder(),
           ),
@@ -505,7 +513,7 @@ class _VoteAction extends StatelessWidget {
               onPressed: onSubmit,
               style: FilledButton.styleFrom(
                 backgroundColor: color,
-                foregroundColor: AreneColors.ivory,
+                foregroundColor: context.palette.campForeground,
                 shape: const StadiumBorder(),
               ),
               child: const Text('Réessayer'),
@@ -518,7 +526,7 @@ class _VoteAction extends StatelessWidget {
               onPressed: onSubmit,
               style: FilledButton.styleFrom(
                 backgroundColor: _campColor(selected),
-                foregroundColor: AreneColors.ivory,
+                foregroundColor: context.palette.campForeground,
                 shape: const StadiumBorder(),
               ),
               child: Text('Voter pour ${selected.name}'),
@@ -576,7 +584,7 @@ class _RecordedVote extends StatelessWidget {
             Text(
               'Tendance',
               style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: AreneColors.action),
+                  ?.copyWith(color: context.palette.actionText),
             ),
             const SizedBox(height: AreneTokens.space4),
             ClipRRect(
@@ -598,7 +606,7 @@ class _RecordedVote extends StatelessWidget {
                         '${visibleTrend.campAPercentage} %',
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
-                              color: AreneColors.ivory,
+                              color: context.palette.campForeground,
                               fontWeight: FontWeight.w700,
                             ),
                       ),
@@ -619,7 +627,7 @@ class _RecordedVote extends StatelessWidget {
                         '${visibleTrend.campBPercentage} %',
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
-                              color: AreneColors.ivory,
+                              color: context.palette.campForeground,
                               fontWeight: FontWeight.w700,
                             ),
                       ),
@@ -701,7 +709,7 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
     return TickerMode(
       enabled: isActive,
       child: Scaffold(
-        backgroundColor: AreneColors.night,
+        backgroundColor: context.palette.background,
         body: SafeArea(
           child: Column(
             children: [
@@ -789,7 +797,9 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
                             'Gratuit · 1 voix par personne · le résultat ne s’achète pas',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(color: AreneColors.muted),
+                                ?.copyWith(
+                                  color: context.palette.secondaryText,
+                                ),
                           ),
                           const SizedBox(height: AreneTokens.space12),
                           _VoteAction(
@@ -813,7 +823,7 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
                                 top: AreneTokens.space8,
                               ),
                               child: Text(
-                                '${vote.errorMessage ?? 'Ton vote n’a pas été enregistré.'} Réessaie.',
+                                'Une erreur est survenue. Réessaie.',
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(color: AreneColors.error),
@@ -853,7 +863,7 @@ class _DuelSponsorLabel extends StatelessWidget {
       'Défi présenté par VOTRE MARQUE · Sponsorisé',
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.labelMedium
-          ?.copyWith(color: AreneColors.muted),
+          ?.copyWith(color: context.palette.secondaryText),
     ),
   );
 }
@@ -963,7 +973,7 @@ class _DuelStatus extends StatelessWidget {
                   vertical: AreneTokens.space4,
                 ),
                 decoration: BoxDecoration(
-                  border: Border.all(color: AreneColors.line),
+                  border: Border.all(color: context.palette.line),
                   borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
                 ),
                 child: Text(
@@ -1013,7 +1023,7 @@ class _DuelScreenCandidate extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
           border: Border.all(
-            color: selected || voted ? campColor : AreneColors.line,
+            color: selected || voted ? campColor : Colors.transparent,
             width: selected || voted ? AreneTokens.space2 : 1,
           ),
           boxShadow: selected || voted
@@ -1076,7 +1086,7 @@ class _DuelScreenCandidate extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(AreneTokens.space4),
                     decoration: BoxDecoration(
-                      color: AreneColors.night.withValues(alpha: .75),
+                      color: context.palette.background.withValues(alpha: .75),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -1119,6 +1129,7 @@ class _DuelScreenCandidate extends StatelessWidget {
                           ),
                         ],
                       ),
+                      // Écran toujours sombre (ToujoursNuit) : le camp reste en texte coloré.
                       Text(
                         _campLabel(candidate),
                         overflow: TextOverflow.ellipsis,
@@ -1150,12 +1161,22 @@ class _DuelScreenCandidate extends StatelessWidget {
                               padding: EdgeInsets.zero,
                               backgroundColor: selected
                                   ? campColor
-                                  : AreneColors.night.withValues(alpha: .6),
+                                  : context.palette.background.withValues(
+                                      alpha: .6,
+                                    ),
                               foregroundColor: selected
-                                  ? AreneColors.night
-                                  : AreneColors.ivory,
+                                  ? context.palette.campForeground
+                                  : context.palette.text,
+                              disabledForegroundColor: selected
+                                  ? context.palette.campForeground
+                                  : context.palette.text,
+                              disabledBackgroundColor: selected
+                                  ? campColor
+                                  : Colors.transparent,
                               side: BorderSide(
-                                color: selected ? campColor : AreneColors.line,
+                                color: selected
+                                    ? campColor
+                                    : context.palette.secondaryButtonBorder,
                               ),
                               shape: const StadiumBorder(),
                             ),
@@ -1184,6 +1205,26 @@ Color _campColor(DuelCandidate candidate) => CampPalette.colorFor(
 String _campLabel(DuelCandidate candidate) =>
     candidate.campName ?? (candidate.camp == DuelCamp.a ? 'Camp A' : 'Camp B');
 
+class _DuelCampLabel extends StatelessWidget {
+  const _DuelCampLabel({required this.candidate, required this.color});
+
+  final DuelCandidate candidate;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _campLabel(candidate);
+    if (Theme.of(context).brightness == Brightness.light) {
+      return CampIdentityPill(name: name, color: color);
+    }
+    return Text(
+      name,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
+    );
+  }
+}
+
 DuelVoteState _voteForDuel(DuelVoteState localVote, Duel duel) {
   if (localVote.status != DuelVoteStatus.none ||
       duel.selectedCandidateId == null) {
@@ -1196,7 +1237,7 @@ DuelVoteState _voteForDuel(DuelVoteState localVote, Duel duel) {
   );
 }
 
-/// Compte du serveur, plus sa propre voix quand le serveur vient de la confirmer
+/// Compte officiel, plus sa voix quand elle a été confirmée.
 /// par un reçu et que le duel affiché a été chargé avant ce vote.
 int _shownVoterCount(Duel duel, DuelVoteState vote) =>
     vote.status == DuelVoteStatus.recorded &&

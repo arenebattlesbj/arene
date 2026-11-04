@@ -1,3 +1,5 @@
+import '../../core/design/arene_palette.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -33,7 +35,11 @@ class _ArenaBackdropState extends State<ArenaBackdrop>
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: CustomPaint(
-        painter: _BackdropPainter(_clock, widget.camp),
+        painter: _BackdropPainter(
+          _clock,
+          widget.camp,
+          context.palette.background,
+        ),
         child: const SizedBox.expand(),
       ),
     );
@@ -48,10 +54,12 @@ class _Bokeh {
 }
 
 class _BackdropPainter extends CustomPainter {
-  _BackdropPainter(this.clock, this.camp) : super(repaint: clock);
+  _BackdropPainter(this.clock, this.camp, this.background)
+    : super(repaint: clock);
 
   final Animation<double> clock;
   final Color camp;
+  final Color background;
 
   static final _bokeh = List.generate(18, (i) {
     final rnd = math.Random(i * 7 + 3);
@@ -80,7 +88,7 @@ class _BackdropPainter extends CustomPainter {
           end: Alignment.bottomCenter,
           colors: [
             const Color(0xFF07080D),
-            Color.lerp(AreneColors.night, camp, .18)!,
+            Color.lerp(background, camp, .18)!,
             const Color(0xFF07080D),
           ],
           stops: const [0, .6, 1],

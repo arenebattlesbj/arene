@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:arene_api_client/arene_api_client.dart';
@@ -32,7 +34,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final inbox = ref.watch(notificationInboxProvider);
     final data = inbox.asData?.value;
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Notifications'),
@@ -121,7 +123,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         : 'Aucune notification dans cette catégorie.';
     return Column(
       children: [
-        if (state.actionError case final error?) _InlineError(message: error),
+        if (state.actionError case final error?)
+          _InlineError(message: areneErrorMessage(error)),
         Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.all(AreneTokens.space12),
@@ -209,8 +212,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         .markAllRead();
     if (!mounted || marked) return;
     _showMessage(
-      ref.read(notificationInboxProvider).asData?.value.actionError ??
-          'Impossible de marquer la boîte comme lue.',
+      areneErrorMessage(
+        ref.read(notificationInboxProvider).asData?.value.actionError ??
+            'Une erreur est survenue. Réessaie.',
+      ),
     );
   }
 
@@ -220,9 +225,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   Future<void> _setGiftSoundsEnabled(bool enabled) async {
     try {
       await ref.read(giftSoundsEnabledProvider.notifier).setEnabled(enabled);
-    } on Exception catch (error) {
+    } on Exception catch (error, stackTrace) {
       if (!mounted) return;
-      _showMessage('Impossible d’enregistrer le réglage : $error');
+      debugPrint('Échec du réglage des sons : $error\n$stackTrace');
+      _showMessage(areneErrorMessage(error));
     }
   }
 
@@ -258,9 +264,13 @@ class _FilterChip extends StatelessWidget {
             height: 38,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isSelected ? AreneColors.action : AreneColors.surface,
+              color: isSelected
+                  ? context.palette.activeTabBackground
+                  : context.palette.card,
               border: Border.all(
-                color: isSelected ? AreneColors.action : AreneColors.line,
+                color: isSelected
+                    ? context.palette.activeTabBackground
+                    : context.palette.line,
               ),
               borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
             ),
@@ -270,7 +280,9 @@ class _FilterChip extends StatelessWidget {
                 label,
                 maxLines: 1,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: AreneColors.ivory,
+                  color: isSelected
+                      ? context.palette.activeTabForeground
+                      : context.palette.text,
                   fontWeight: isSelected ? FontWeight.bold : null,
                 ),
               ),
@@ -304,7 +316,7 @@ class _NotificationRow extends StatelessWidget {
           children: [
             CircleAvatar(
               radius: 25,
-              backgroundColor: AreneColors.raised,
+              backgroundColor: context.palette.cardRelief,
               child: Icon(
                 _notificationIcon(notification.category),
                 color: AreneColors.action,
@@ -329,7 +341,7 @@ class _NotificationRow extends StatelessWidget {
                   Text(
                     _timeLabel(notification.createdAt),
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: AreneColors.muted),
+                        ?.copyWith(color: context.palette.secondaryText),
                   ),
                 ],
               ),
@@ -338,7 +350,7 @@ class _NotificationRow extends StatelessWidget {
               const SizedBox(width: AreneTokens.space8),
               const Icon(Icons.circle, size: 9, color: AreneColors.action),
             ],
-            const Icon(Icons.chevron_right, color: AreneColors.muted),
+            Icon(Icons.chevron_right, color: context.palette.secondaryText),
           ],
         ),
       ),
@@ -362,7 +374,7 @@ class _NotificationPreferencesSection extends ConsumerWidget {
       child: AreneCard(
         padding: EdgeInsets.zero,
         child: Material(
-          color: AreneColors.surface,
+          color: context.palette.card,
           borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
           child: ExpansionTile(
             leading: const Icon(Icons.tune),
@@ -573,9 +585,7 @@ class _PreferenceError extends StatelessWidget {
   );
 }
 
-String _errorMessage(Object error) => error is ApiFailure
-    ? error.message
-    : 'Impossible de charger les notifications. Réessaie.';
+String _errorMessage(Object error) => areneErrorMessage(error);
 
 String _preferenceLabel(String category) => switch (category) {
   'duel_verdict' => 'Verdict des duels',

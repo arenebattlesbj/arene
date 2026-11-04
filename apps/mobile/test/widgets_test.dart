@@ -1,4 +1,5 @@
 import 'package:arene_mobile/core/design/arene_colors.dart';
+import 'package:arene_mobile/core/design/arene_palette.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/design/tokens.dart';
 import 'package:arene_mobile/core/widgets/arene_bottom_bar.dart';
@@ -59,11 +60,11 @@ void main() {
         tester
             .widget<Icon>(find.byIcon(Icons.local_fire_department_outlined))
             .color,
-        AreneColors.muted,
+        ArenePalette.nuit.secondaryText,
       );
       expect(
         tester.widget<Icon>(find.byIcon(Icons.home_outlined)).color,
-        AreneColors.muted,
+        ArenePalette.nuit.secondaryText,
       );
       final publishButton = tester.widget<IconButton>(find.byType(IconButton));
       expect(publishButton.style?.shape?.resolve({}), const CircleBorder());

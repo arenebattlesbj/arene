@@ -54,7 +54,7 @@ void main() {
     await tester.tap(find.text('Enregistrer mon pronostic'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Le serveur a refusé le pronostic.'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
     expect(find.textContaining('Pronostic enregistré'), findsNothing);
 
     await tester.tap(find.text('Enregistrer mon pronostic'));

@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -70,7 +72,17 @@ class _LivePageState extends ConsumerState<LivePage> {
         data: _handleEvent,
         loading: () {},
         error: (error, stackTrace) {
-          setState(() => _streamError = 'Le direct est interrompu : $error');
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: error,
+              stack: stackTrace,
+              library: 'connexion au direct',
+            ),
+          );
+          setState(
+            () => _streamError =
+                'Impossible de rejoindre le direct. Vérifie ta connexion.',
+          );
         },
       );
     });
@@ -199,10 +211,25 @@ class _LivePageState extends ConsumerState<LivePage> {
                     left: AreneTokens.space12,
                     right: AreneTokens.space12,
                     child: AreneCard(
-                      child: Text(
-                        error,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: AreneColors.error),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            error,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: AreneColors.error),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              ref.invalidate(
+                                liveEventsProvider(widget.battleId),
+                              );
+                              setState(() => _streamError = null);
+                            },
+                            child: const Text('Réessayer'),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -295,7 +322,7 @@ class _LivePageState extends ConsumerState<LivePage> {
     },
     onError: (gift, error, stackTrace) {
       _showGiftSoundUnavailable(gift);
-      _showError('Impossible de jouer le cri de ${gift.gift.name} : $error');
+      _showError(error, stackTrace);
     },
     onOverflow: _showGiftSoundUnavailable,
   );
@@ -314,8 +341,8 @@ class _LivePageState extends ConsumerState<LivePage> {
   Future<void> _stopGiftCryAudio() async {
     try {
       await ref.read(giftCryPlayerProvider).stop();
-    } on Exception catch (error) {
-      _showError('Impossible de couper le son des cadeaux : $error');
+    } on Exception catch (error, stackTrace) {
+      _showError(error, stackTrace);
     }
   }
 
@@ -351,8 +378,8 @@ class _LivePageState extends ConsumerState<LivePage> {
     if (camp == null) return;
     try {
       await ref.read(liveRepositoryProvider).sendDrum(widget.battleId, camp);
-    } on Exception catch (error) {
-      _showError('Impossible d’envoyer le tambour : $error');
+    } on Exception catch (error, stackTrace) {
+      _showError(error, stackTrace);
     }
   }
 
@@ -361,8 +388,8 @@ class _LivePageState extends ConsumerState<LivePage> {
       await ref
           .read(liveRepositoryProvider)
           .sendReaction(widget.battleId, reaction);
-    } on Exception catch (error) {
-      _showError('Impossible d’envoyer la réaction : $error');
+    } on Exception catch (error, stackTrace) {
+      _showError(error, stackTrace);
     }
   }
 
@@ -371,7 +398,7 @@ class _LivePageState extends ConsumerState<LivePage> {
     if (camp == null) return;
     final gift = await showModalBottomSheet<ShopGift>(
       context: context,
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       isScrollControlled: true,
       builder: (context) => _GiftPanel(
         gifts: giftCatalog.where((gift) => !gift.isSponsorGift).toList(),
@@ -405,8 +432,8 @@ class _LivePageState extends ConsumerState<LivePage> {
             idempotencyKey: idempotencyKey,
           );
       _pendingGiftRequestKeys.remove(requestId);
-    } on Exception catch (error) {
-      _showError('Impossible d’envoyer le cadeau : $error');
+    } on Exception catch (error, stackTrace) {
+      _showError(error, stackTrace);
     } finally {
       _sendingGiftRequests.remove(requestId);
     }
@@ -415,8 +442,8 @@ class _LivePageState extends ConsumerState<LivePage> {
   Future<void> _vote(DuelCamp camp) async {
     try {
       await ref.read(liveRepositoryProvider).castVote(widget.battleId, camp);
-    } on Exception catch (error) {
-      _showError('Ton vote n’a pas été enregistré : $error');
+    } on Exception catch (error, stackTrace) {
+      _showError(error, stackTrace);
     }
   }
 
@@ -428,10 +455,20 @@ class _LivePageState extends ConsumerState<LivePage> {
     });
   }
 
-  void _showError(String message) {
+  void _showError(Object error, StackTrace stackTrace) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        library: 'direct',
+      ),
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AreneColors.error),
+      const SnackBar(
+        content: Text('Une erreur est survenue. Réessaie.'),
+        backgroundColor: AreneColors.error,
+      ),
     );
   }
 }
@@ -469,9 +506,9 @@ class _VideoUnavailableSurface extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.videocam_off_outlined,
-              color: AreneColors.muted,
+              color: context.palette.secondaryText,
               size: 48,
             ),
             const SizedBox(height: AreneTokens.space12),
@@ -485,7 +522,7 @@ class _VideoUnavailableSurface extends StatelessWidget {
               'Le fournisseur vidéo reste à choisir.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
             ),
           ],
         ),
@@ -503,9 +540,7 @@ class _LiveWaitingPanel extends StatelessWidget {
   Widget build(BuildContext context) => AreneCard(
     padding: const EdgeInsets.all(AreneTokens.space12),
     child: Text(
-      connected
-          ? 'En attente de l’état officiel du direct.'
-          : 'Connexion au serveur du direct…',
+      connected ? 'Aucun grand direct en ce moment.' : 'Connexion au direct…',
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.labelLarge,
     ),
@@ -629,7 +664,7 @@ class _LiveTopBar extends StatelessWidget {
                   ? AreneColors.error
                   : connected
                   ? AreneColors.action
-                  : AreneColors.muted,
+                  : context.palette.secondaryText,
               borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
             ),
             child: Text(
@@ -664,7 +699,7 @@ class _LiveTopBar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AreneColors.abyss.withValues(alpha: .8),
                 borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
-                border: Border.all(color: AreneColors.line),
+                border: Border.all(color: context.palette.line),
               ),
               child: Text(
                 round > 0 ? 'Manche $round' : 'État du direct en attente',
@@ -724,8 +759,9 @@ class _ScorePlate extends StatelessWidget {
         ],
         Flexible(
           child: Column(
-            crossAxisAlignment:
-                alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            crossAxisAlignment: alignEnd
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
             children: [
               Text(
                 creatorName,
@@ -817,7 +853,7 @@ class _LiveEnergyGauge extends StatelessWidget {
                       Container(
                         width: AreneTokens.space8,
                         decoration: BoxDecoration(
-                          color: AreneColors.line,
+                          color: context.palette.line,
                           borderRadius: BorderRadius.circular(
                             AreneTokens.radiusPill,
                           ),
@@ -1018,9 +1054,7 @@ class _LiveActions extends StatelessWidget {
                 supportCamp == DuelCamp.a ? campAName : campBName,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: supportCamp == DuelCamp.a
-                      ? campAColor
-                      : campBColor,
+                  color: supportCamp == DuelCamp.a ? campAColor : campBColor,
                 ),
               ),
             ),
@@ -1136,7 +1170,7 @@ class _LiveVotePanel extends StatelessWidget {
                     ? _campColor(state.campAColorId, DuelCamp.a)
                     : selectedCamp == DuelCamp.b
                     ? _campColor(state.campBColorId, DuelCamp.b)
-                    : AreneColors.surface,
+                    : context.palette.card,
                 onPressed: voteCamp == null ? null : () => onVote(voteCamp),
               ),
             ],
@@ -1145,7 +1179,7 @@ class _LiveVotePanel extends StatelessWidget {
               'Vote gratuit · Le résultat reste secret jusqu’au moment de vérité',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
             ),
           ],
         ],
@@ -1231,10 +1265,10 @@ class _GiftPanel extends StatelessWidget {
           ),
           const SizedBox(height: AreneTokens.space8),
           Text(
-            'Le serveur vérifie la disponibilité du cadeau dans ton inventaire.',
+            'Vérification du cadeau dans ton inventaire en cours.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
           Flexible(
             child: ListView.separated(
@@ -1275,7 +1309,9 @@ class _GiftPanel extends StatelessWidget {
                             Text(
                               '+${gift.energyGain} % d’énergie pour ton camp',
                               style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(color: AreneColors.muted),
+                                  ?.copyWith(
+                                    color: context.palette.secondaryText,
+                                  ),
                             ),
                             Text(
                               gift.priceFcfa == 0
@@ -1387,7 +1423,7 @@ class _GiftAnnouncementBanner extends StatelessWidget {
             'Son momentanément indisponible',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
       ],
     ),

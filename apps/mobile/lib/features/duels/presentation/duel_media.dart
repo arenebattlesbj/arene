@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -153,7 +155,7 @@ class _DuelMediaState extends State<DuelMedia> {
     _lastPlaying = isPlaying;
     _lastHasError = hasError;
     setState(() {
-      if (hasError) _errorMessage = 'Lecture vidéo indisponible.';
+      if (hasError) _errorMessage = 'Une erreur est survenue. Réessaie.';
     });
   }
 
@@ -162,7 +164,7 @@ class _DuelMediaState extends State<DuelMedia> {
     final candidateId = widget.candidateId;
     final uri = _secureVideoUri(widget.videoUrl);
     if (group == null || candidateId == null || uri == null) {
-      setState(() => _errorMessage = 'Vidéo indisponible.');
+      setState(() => _errorMessage = 'Une erreur est survenue. Réessaie.');
       return;
     }
 
@@ -231,7 +233,7 @@ class _DuelMediaState extends State<DuelMedia> {
     final group = widget.playbackGroup;
     if (group != null) unawaited(group.stop());
     setState(() {
-      _errorMessage = 'Impossible de lire cette vidéo.';
+      _errorMessage = 'Une erreur est survenue. Réessaie.';
       _isInitializing = false;
     });
   }
@@ -241,7 +243,7 @@ class _DuelMediaState extends State<DuelMedia> {
     final group = widget.playbackGroup;
     if (group != null) unawaited(group.stop());
     setState(() {
-      _errorMessage = 'Impossible de suspendre l’autre vidéo.';
+      _errorMessage = 'Une erreur est survenue. Réessaie.';
       _isInitializing = false;
     });
   }
@@ -249,7 +251,7 @@ class _DuelMediaState extends State<DuelMedia> {
   void _showPauseFailure() {
     if (!mounted) return;
     setState(() {
-      _errorMessage = 'Impossible de suspendre l’autre vidéo.';
+      _errorMessage = 'Une erreur est survenue. Réessaie.';
     });
   }
 
@@ -265,9 +267,7 @@ class _DuelMediaState extends State<DuelMedia> {
   Widget build(BuildContext context) {
     final campColor =
         widget.campColor ??
-        (widget.camp == DuelCamp.a
-            ? AreneColors.campA
-            : AreneColors.campB);
+        (widget.camp == DuelCamp.a ? AreneColors.campA : AreneColors.campB);
     return Container(
       height: widget.expand ? null : widget.height,
       alignment: Alignment.center,
@@ -294,7 +294,7 @@ class _DuelMediaState extends State<DuelMedia> {
     final imageUrl = widget.imageUrl;
     if (imageUrl == null) {
       return widget.mediaType == DuelMediaType.image
-          ? _message(context, 'Média indisponible')
+          ? _message(context, 'Une erreur est survenue. Réessaie.')
           : Text(
               widget.initial,
               style: Theme.of(context).textTheme.displayLarge?.copyWith(
@@ -316,7 +316,7 @@ class _DuelMediaState extends State<DuelMedia> {
         height: widget.expand ? double.infinity : widget.height,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) =>
-            _message(context, 'Média indisponible'),
+            _message(context, 'Une erreur est survenue. Réessaie.'),
       ),
     );
   }
@@ -324,7 +324,7 @@ class _DuelMediaState extends State<DuelMedia> {
   Widget _buildVideo(BuildContext context) {
     final videoUrl = _secureVideoUri(widget.videoUrl);
     if (videoUrl == null || widget.videoUrl == null) {
-      return _message(context, 'Vidéo indisponible');
+      return _message(context, 'Une erreur est survenue. Réessaie.');
     }
     if (!widget.allowVideoPlayback ||
         widget.playbackGroup == null ||
@@ -340,8 +340,8 @@ class _DuelMediaState extends State<DuelMedia> {
         child: FilledButton.icon(
           onPressed: _isInitializing ? null : _toggleVideo,
           style: FilledButton.styleFrom(
-            backgroundColor: AreneColors.raised,
-            foregroundColor: AreneColors.ivory,
+            backgroundColor: context.palette.cardRelief,
+            foregroundColor: context.palette.text,
           ),
           icon: _isInitializing
               ? const SizedBox(
@@ -381,8 +381,8 @@ class _DuelMediaState extends State<DuelMedia> {
                     : 'Reprendre la vidéo',
                 onPressed: _toggleVideo,
                 style: IconButton.styleFrom(
-                  backgroundColor: AreneColors.raised,
-                  foregroundColor: AreneColors.ivory,
+                  backgroundColor: context.palette.cardRelief,
+                  foregroundColor: context.palette.text,
                 ),
                 icon: Icon(
                   controller.value.isPlaying ? Icons.pause : Icons.play_arrow,

@@ -1,5 +1,7 @@
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
+import 'package:arene_mobile/core/design/arene_palette.dart';
+import 'package:arene_mobile/core/settings/theme_preference.dart';
 import 'package:arene_mobile/features/duels/presentation/duels_page.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_feed.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
@@ -8,7 +10,9 @@ import 'package:arene_mobile/features/auth/presentation/launch_screen.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_card.dart';
 import 'package:arene_mobile/features/profile/presentation/creator_profile_page.dart';
 import 'package:arene_mobile/features/profile/presentation/profile_page.dart';
+import 'package:arene_mobile/features/settings/presentation/settings_pages.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -114,6 +118,66 @@ void main() {
 
     expect(find.byType(LaunchScreen), findsOneWidget);
     expect(find.text('Le réseau social où le public décide'), findsOneWidget);
+  });
+
+  testWidgets('un duel reste en thème Nuit si le choix général est Clair', (
+    tester,
+  ) async {
+    final router = createAreneRouter(initialLocation: '/duel/dance');
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(
+          themePreference: MemoryThemePreferenceStore(
+            preference: AreneThemePreference.clair,
+          ),
+        ),
+        child: AreneApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final duel = find.byType(DuelPage);
+    expect(duel, findsOneWidget);
+    final duelContext = tester.element(duel);
+    expect(Theme.of(duelContext).brightness, Brightness.dark);
+    expect(Theme.of(duelContext).extension<ArenePalette>(), ArenePalette.nuit);
+    final overlay = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find
+          .ancestor(
+            of: duel,
+            matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+          )
+          .first,
+    );
+    expect(overlay.value.statusBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets('le choix Apparence applique le thème immédiatement', (
+    tester,
+  ) async {
+    final themePreference = MemoryThemePreferenceStore();
+    final router = createAreneRouter(initialLocation: '/parametres');
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(themePreference: themePreference),
+        child: AreneApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apparence'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clair'));
+    await tester.pumpAndSettle();
+
+    expect(themePreference.preference, AreneThemePreference.clair);
+    expect(
+      Theme.of(tester.element(find.byType(SettingsPage))).brightness,
+      Brightness.light,
+    );
   });
 
   testWidgets('la route créateur affiche le profil demandé', (tester) async {

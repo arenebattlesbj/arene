@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design/arene_colors.dart';
+import '../design/arene_palette.dart';
 import '../design/tokens.dart';
 
 enum AreneCamp { a, b }
@@ -28,7 +29,7 @@ class CampButton extends StatelessWidget {
         onPressed: onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: _campColor,
-          foregroundColor: AreneColors.ivory,
+          foregroundColor: context.palette.campForeground,
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space16),
           textStyle: Theme.of(context).textTheme.labelLarge,

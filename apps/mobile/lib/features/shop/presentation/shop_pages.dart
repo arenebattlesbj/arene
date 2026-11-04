@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
@@ -22,7 +23,7 @@ class WalletPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(walletSnapshotProvider);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('Mon portefeuille'),
         leading: IconButton(
@@ -35,7 +36,7 @@ class WalletPage extends ConsumerWidget {
       body: wallet.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => _LoadError(
-          message: 'Impossible de charger le portefeuille : $error',
+          message: 'Une erreur est survenue. Réessaie.',
           onRetry: () => ref.invalidate(walletSnapshotProvider),
         ),
         data: (snapshot) => ListView(
@@ -63,7 +64,7 @@ class WalletPage extends ConsumerWidget {
             Text(
               'Prix tout compris : 1 crédit = 1 FCFA',
               style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
               textAlign: TextAlign.center,
             ),
           ],
@@ -75,7 +76,7 @@ class WalletPage extends ConsumerWidget {
   Future<void> _openRecharge(BuildContext context, WidgetRef ref) async {
     final accepted = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AreneTokens.space16),
@@ -91,13 +92,13 @@ class WalletPage extends ConsumerWidget {
               Text(
                 'Paiement Google Play · simulation',
                 style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: AreneColors.muted),
+                    ?.copyWith(color: context.palette.secondaryText),
               ),
               const SizedBox(height: AreneTokens.space12),
               AreneCard(
                 padding: const EdgeInsets.all(AreneTokens.space8),
                 child: Material(
-                  color: AreneColors.surface,
+                  color: context.palette.card,
                   borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -107,9 +108,9 @@ class WalletPage extends ConsumerWidget {
                     subtitle: Text(
                       '${FakeWalletRepository.rechargePackPriceFcfa} FCFA',
                     ),
-                    trailing: const Icon(
+                    trailing: Icon(
                       Icons.chevron_right,
-                      color: AreneColors.muted,
+                      color: context.palette.secondaryText,
                     ),
                     onTap: () => Navigator.pop(context, true),
                   ),
@@ -125,7 +126,7 @@ class WalletPage extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AreneColors.surface,
+        backgroundColor: context.palette.card,
         title: const Text('Confirmer la recharge'),
         content: Text(
           '${FakeWalletRepository.rechargePackCredits} crédits · '
@@ -160,11 +161,12 @@ class WalletPage extends ConsumerWidget {
           const SnackBar(content: Text('Recharge simulée avec succès.')),
         );
       }
-    } on Exception catch (error) {
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Échec de la recharge : $error\n$stackTrace');
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Recharge impossible : $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Une erreur est survenue. Réessaie.')),
+        );
       }
     }
   }
@@ -175,7 +177,7 @@ class WalletPage extends ConsumerWidget {
   ) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       isScrollControlled: true,
       builder: (context) => SafeArea(
         child: Padding(
@@ -201,7 +203,7 @@ class WalletPage extends ConsumerWidget {
   void _showGifts(BuildContext context, List<WalletTransaction> gifts) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AreneTokens.space16),
@@ -231,7 +233,7 @@ class ShopPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(walletSnapshotProvider);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('Boutique'),
         leading: IconButton(
@@ -244,7 +246,7 @@ class ShopPage extends ConsumerWidget {
       body: wallet.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => _LoadError(
-          message: 'Impossible de charger la boutique : $error',
+          message: 'Une erreur est survenue. Réessaie.',
           onRetry: () => ref.invalidate(walletSnapshotProvider),
         ),
         data: (snapshot) => Column(
@@ -299,7 +301,7 @@ class ShopPage extends ConsumerWidget {
                 'Prix tout compris : 1 crédit = 1 FCFA',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: AreneColors.muted),
+                    ?.copyWith(color: context.palette.secondaryText),
               ),
             ),
             Padding(
@@ -313,7 +315,7 @@ class ShopPage extends ConsumerWidget {
                 'Les cadeaux font vibrer l’arène, jamais gagner.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: AreneColors.ivory,
+                  color: context.palette.text,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -373,16 +375,16 @@ class _GiftPurchaseConfirmationState
   Widget build(BuildContext context) {
     final wallet = ref.watch(walletSnapshotProvider);
     return AlertDialog(
-      backgroundColor: AreneColors.surface,
+      backgroundColor: context.palette.card,
       title: Text(widget.gift.name),
       content: wallet.when(
         loading: () => const SizedBox(
           height: 48,
           child: Center(child: CircularProgressIndicator()),
         ),
-        error: (error, stackTrace) => Text(
-          'Impossible de vérifier le solde : $error',
-          style: const TextStyle(color: AreneColors.error),
+        error: (error, stackTrace) => const Text(
+          'Une erreur est survenue. Réessaie.',
+          style: TextStyle(color: AreneColors.error),
         ),
         data: (snapshot) => Column(
           mainAxisSize: MainAxisSize.min,
@@ -403,7 +405,7 @@ class _GiftPurchaseConfirmationState
             Text(
               'Prix tout compris : 1 crédit = 1 FCFA',
               style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
             ),
             if (snapshot.credits < widget.gift.creditCost) ...[
               const SizedBox(height: AreneTokens.space8),
@@ -454,11 +456,12 @@ class _GiftPurchaseConfirmationState
           );
       ref.invalidate(walletSnapshotProvider);
       if (mounted) Navigator.pop(context, true);
-    } on Exception catch (error) {
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Échec de l’achat du cadeau : $error\n$stackTrace');
       if (mounted) {
         setState(() {
           _purchasing = false;
-          _errorMessage = error.toString().replaceFirst('Bad state: ', '');
+          _errorMessage = 'Une erreur est survenue. Réessaie.';
         });
       }
     }
@@ -566,7 +569,7 @@ class _DailyLimitCard extends StatelessWidget {
         LinearProgressIndicator(
           value: (recharged / dailySpendingLimitFcfa).clamp(0, 1),
           color: AreneColors.action,
-          backgroundColor: AreneColors.raised,
+          backgroundColor: context.palette.cardRelief,
           minHeight: 6,
         ),
       ],
@@ -606,7 +609,7 @@ class _DailyLimitSummary extends StatelessWidget {
         LinearProgressIndicator(
           value: (recharged / dailySpendingLimitFcfa).clamp(0, 1),
           color: AreneColors.action,
-          backgroundColor: AreneColors.raised,
+          backgroundColor: context.palette.cardRelief,
           minHeight: 4,
         ),
       ],
@@ -632,12 +635,15 @@ class _WalletLink extends StatelessWidget {
       vertical: AreneTokens.space4,
     ),
     child: Material(
-      color: AreneColors.surface,
+      color: context.palette.card,
       borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
       child: ListTile(
-        leading: Icon(icon, color: AreneColors.ivory),
+        leading: Icon(icon, color: context.palette.icon),
         title: Text(label),
-        trailing: const Icon(Icons.chevron_right, color: AreneColors.muted),
+        trailing: Icon(
+          Icons.chevron_right,
+          color: context.palette.secondaryText,
+        ),
         onTap: onTap,
       ),
     ),
@@ -691,10 +697,10 @@ class _GiftTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AreneTokens.space4),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AreneColors.raised, AreneColors.surface],
+          colors: [context.palette.cardRelief, context.palette.card],
         ),
         border: Border.all(
           color: glowColor.withValues(alpha: gift.lightsUpArena ? .85 : .55),
@@ -744,7 +750,7 @@ class _GiftTile extends StatelessWidget {
                 maxLines: 1,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AreneColors.gold,
+                  color: context.palette.goldText,
                   fontWeight: FontWeight.w700,
                 ),
               ),

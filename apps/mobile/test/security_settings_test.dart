@@ -15,7 +15,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
 
-  testWidgets('la ligne des paramètres ouvre la sécurité du compte', (
+  testWidgets('la sécurité du compte est annoncée sans ouvrir la page', (
     tester,
   ) async {
     final router = createAreneRouter(initialLocation: '/parametres');
@@ -31,19 +31,8 @@ void main() {
     await tester.tap(find.text('Compte et sécurité'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AccountSecurityPage), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Exemples d’appareils connectés'),
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('Exemples d’appareils connectés'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Double vérification (démo)'),
-      120,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('Vérification en deux étapes'), findsOneWidget);
+    expect(find.byType(AccountSecurityPage), findsNothing);
+    expect(find.text('Bientôt'), findsNWidgets(2));
   });
 
   testWidgets('les changements de sécurité restent indisponibles', (
@@ -63,17 +52,13 @@ void main() {
 
     expect(find.text('Connexion sociale'), findsOneWidget);
     expect(
-      find.textContaining(
-        'Les actions de sécurité ne sont pas reliées au serveur',
-      ),
+      find.text('Les réglages de sécurité de ton compte arrivent bientôt.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Changer').first);
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'Changement d’e-mail indisponible : aucune modification n’a été effectuée.',
-      ),
+      find.text('Changement d’e-mail : bientôt disponible.'),
       findsOneWidget,
     );
   });
@@ -113,9 +98,7 @@ void main() {
     await tester.tap(find.text('Changer').first);
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'Changement d’e-mail indisponible : aucune modification n’a été effectuée.',
-      ),
+      find.text('Changement d’e-mail : bientôt disponible.'),
       findsOneWidget,
     );
     expect(find.text('maya@example.com'), findsOneWidget);
@@ -135,27 +118,24 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('Vérification en deux étapes'),
+        find.byType(SwitchListTile),
         120,
         scrollable: find.byType(Scrollable).last,
       );
       expect(
-        tester.widget<Switch>(find.byType(Switch).first).onChanged,
+        tester
+            .widget<SwitchListTile>(find.byType(SwitchListTile).first)
+            .onChanged,
         isNull,
       );
 
       await tester.scrollUntilVisible(
-        find.text('Ce n’est pas moi'),
+        find.text('Les alertes de sécurité apparaîtront ici.'),
         120,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.textContaining('Exemple d’alerte'), findsOneWidget);
-      await tester.tap(find.text('Ce n’est pas moi'));
-      await tester.pumpAndSettle();
       expect(
-        find.text(
-          'Traitement de l’alerte de sécurité indisponible : aucune modification n’a été effectuée.',
-        ),
+        find.text('Les alertes de sécurité apparaîtront ici.'),
         findsOneWidget,
       );
     },
@@ -187,7 +167,7 @@ void main() {
     );
   });
 
-  testWidgets('un profil non vérifié ouvre la demande de vérification', (
+  testWidgets('la demande de vérification reste annoncée comme bientôt', (
     tester,
   ) async {
     final router = createAreneRouter(initialLocation: '/createur/nova');
@@ -201,10 +181,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CreatorProfilePage), findsOneWidget);
-    await tester.tap(find.text('Demander la vérification'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(CreatorVerificationPage), findsOneWidget);
+    final requestButton = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Bientôt'),
+    );
+    expect(requestButton.onPressed, isNull);
+    expect(find.byType(CreatorVerificationPage), findsNothing);
   });
 
   testWidgets('le motif de refus est présenté au créateur', (tester) async {
@@ -243,7 +224,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('Aucune demande ne sera envoyée'),
+      find.text('La vérification des créateurs arrivera bientôt.'),
       findsOneWidget,
     );
     await tester.enterText(find.byType(TextField).at(0), 'https://exemple.bj');

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/arene_palette.dart';
 import '../design/arene_colors.dart';
 import '../design/tokens.dart';
 
@@ -51,8 +52,9 @@ class NeonButton extends StatelessWidget {
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: AreneColors.ivory),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: context.palette.followButtonForeground,
+                    ),
                   ),
                 ),
               ),
@@ -69,12 +71,12 @@ class OutlineNeonButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.borderColor = AreneColors.line,
+    this.borderColor,
   });
 
   final String label;
   final VoidCallback? onPressed;
-  final Color borderColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -83,16 +85,19 @@ class OutlineNeonButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: AreneColors.ivory,
-          side: BorderSide(color: borderColor),
+          foregroundColor: context.palette.secondaryButtonForeground,
+          backgroundColor: context.palette.secondaryButtonBackground,
+          disabledForegroundColor: context.palette.secondaryButtonForeground,
+          disabledBackgroundColor: context.palette.secondaryButtonBackground,
+          side: BorderSide(
+            color: borderColor ?? context.palette.secondaryButtonBorder,
+          ),
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space16),
+          textStyle: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: null),
         ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelLarge,
-        ),
+        child: Text(label, textAlign: TextAlign.center),
       ),
     );
   }

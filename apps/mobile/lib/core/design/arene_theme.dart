@@ -1,44 +1,65 @@
 import 'package:flutter/material.dart';
 
+import 'arene_palette.dart';
 import 'arene_colors.dart';
 import 'arene_text.dart';
 import 'tokens.dart';
 
-ThemeData areneTheme() {
-  final scheme = const ColorScheme.dark(
+ThemeData areneTheme([ArenePalette palette = ArenePalette.nuit]) {
+  final isDark = identical(palette, ArenePalette.nuit);
+  final scheme = ColorScheme(
+    brightness: isDark ? Brightness.dark : Brightness.light,
     primary: AreneColors.action,
-    onPrimary: AreneColors.ivory,
+    onPrimary: palette.followButtonForeground,
     secondary: AreneColors.campB,
-    onSecondary: AreneColors.ivory,
-    surface: AreneColors.surface,
-    onSurface: AreneColors.ivory,
+    onSecondary: palette.text,
     error: AreneColors.error,
     onError: AreneColors.abyss,
-    outline: AreneColors.line,
+    surface: palette.card,
+    onSurface: palette.text,
+    outline: palette.line,
   );
 
   return ThemeData(
-    brightness: Brightness.dark,
+    brightness: scheme.brightness,
     useMaterial3: true,
     fontFamily: AreneText.family,
     colorScheme: scheme,
-    scaffoldBackgroundColor: AreneColors.night,
-    textTheme: AreneText.theme,
-    dividerColor: AreneColors.line,
+    scaffoldBackgroundColor: palette.background,
+    textTheme: AreneText.theme.apply(
+      bodyColor: palette.text,
+      displayColor: palette.text,
+    ),
+    dividerColor: palette.line,
+    extensions: [palette],
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.background,
+      foregroundColor: palette.text,
+      iconTheme: IconThemeData(color: palette.icon),
+      titleTextStyle: AreneText.titleLarge.copyWith(color: palette.text),
+    ),
+    cardTheme: CardThemeData(
+      color: palette.card,
+      elevation: isDark ? 0 : 2,
+      shadowColor: const Color(0x140B1A2B),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: AreneColors.surface,
+      fillColor: palette.cardRelief,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AreneTokens.space16,
         vertical: AreneTokens.space16,
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-        borderSide: const BorderSide(color: AreneColors.line),
+        borderSide: BorderSide(color: palette.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-        borderSide: const BorderSide(color: AreneColors.line),
+        borderSide: BorderSide(color: palette.line),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
@@ -47,3 +68,7 @@ ThemeData areneTheme() {
     ),
   );
 }
+
+ThemeData areneThemeNuit() => areneTheme(ArenePalette.nuit);
+
+ThemeData areneThemeClair() => areneTheme(ArenePalette.clair);

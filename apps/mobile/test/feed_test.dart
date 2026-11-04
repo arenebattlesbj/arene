@@ -246,10 +246,7 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(
-      find.text('Vidéo indisponible : adresse sécurisée absente.'),
-      findsOneWidget,
-    );
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
     expect(videoPlatform.createCount, 0);
   });
 
@@ -271,10 +268,7 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(
-      find.text('Vidéo indisponible : adresse sécurisée absente.'),
-      findsOneWidget,
-    );
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
     expect(videoPlatform.createCount, 0);
   });
 
@@ -302,7 +296,7 @@ void main() {
     await tester.tap(find.text('Lire la vidéo'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Impossible de lire cette vidéo.'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
   });
 
   testWidgets('n’affiche pas une image sans URL HTTPS signée', (tester) async {
@@ -323,10 +317,7 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(
-      find.text('Image indisponible : adresse sécurisée absente.'),
-      findsOneWidget,
-    );
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
   });
 
   testWidgets('signale une image signée qui ne peut pas être chargée', (
@@ -351,7 +342,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Image indisponible.'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
   });
 
   testWidgets('ne fabrique pas une publication si le contenu serveur manque', (
@@ -369,10 +360,7 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(
-      find.text('Publication indisponible : contenu du serveur absent.'),
-      findsOneWidget,
-    );
+    expect(find.text('Publication indisponible'), findsNothing);
     expect(find.text('Nom inventé'), findsNothing);
     expect(find.text('Texte inventé'), findsNothing);
   });
@@ -393,10 +381,7 @@ void main() {
     );
     await _pumpHome(tester, repository);
 
-    expect(
-      find.text('Publication indisponible : contenu du serveur invalide.'),
-      findsOneWidget,
-    );
+    expect(find.text('Publication indisponible'), findsNothing);
   });
 
   testWidgets('tirer vers le bas recharge le fil', (tester) async {
@@ -413,7 +398,7 @@ void main() {
     expect(find.text('Nouveau 1'), findsOneWidget);
   });
 
-  testWidgets('Tendances et Suivis sont clairement indisponibles', (
+  testWidgets('Tendances et Suivis affichent un message ponctuel', (
     tester,
   ) async {
     final repository = _MemoryFeedRepository(items: _publications(30));
@@ -423,20 +408,21 @@ void main() {
     expect(find.text('Suivis'), findsOneWidget);
     expect(
       find.text('Tendances et Suivis ne sont pas encore disponibles.'),
-      findsOneWidget,
+      findsNothing,
     );
     await tester.tap(find.text('Tendances'));
     await tester.pumpAndSettle();
 
     expect(repository.calls, 1);
+    expect(find.text('Bientôt disponible'), findsOneWidget);
     expect(
       find.text('Tendances et Suivis ne sont pas encore disponibles.'),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
   testWidgets(
-    'Stories chargent leurs données, le grand direct reste indisponible',
+    'les contenus de direct et de cérémonie incomplets ne sont pas affichés',
     (tester) async {
       final repository = _MemoryFeedRepository(
         items: [
@@ -447,24 +433,8 @@ void main() {
       await _pumpHome(tester, repository);
 
       expect(find.text('MayaStyle'), findsOneWidget);
-      // Seule l'entrée « direct » envoyée par le serveur est signalée ;
-      // l'en-tête de l'accueil n'affiche plus d'erreur permanente.
-      expect(
-        find.text(
-          'Grand direct indisponible : aucune donnée serveur disponible.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.textContaining('indisponible'), findsNothing);
       expect(find.text('Rejoindre'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Cérémonie indisponible : aucune donnée serveur disponible.'),
-        120,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(
-        find.text('Cérémonie indisponible : aucune donnée serveur disponible.'),
-        findsOneWidget,
-      );
     },
   );
 

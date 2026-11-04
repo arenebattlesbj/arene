@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_card.dart';
+import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
@@ -33,7 +36,7 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
   Widget build(BuildContext context) {
     final creator = ref.watch(creatorProfileProvider(widget.creatorId));
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('Profil créateur'),
         leading: IconButton(
@@ -106,15 +109,15 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
                     if (!profile.verified) ...[
                       const SizedBox(height: AreneTokens.space8),
                       OutlinedButton.icon(
-                        onPressed: () => context.push('/verification-createur'),
+                        onPressed: null,
                         icon: const Icon(Icons.shield_outlined),
-                        label: const Text('Demander la vérification'),
+                        label: const Text('Bientôt'),
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(
                             AreneTokens.buttonHeight,
                           ),
-                          foregroundColor: AreneColors.ivory,
-                          side: const BorderSide(color: AreneColors.line),
+                          foregroundColor: context.palette.text,
+                          side: BorderSide(color: context.palette.line),
                         ),
                       ),
                     ],
@@ -217,7 +220,7 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
             child: Padding(
               padding: EdgeInsets.all(AreneTokens.space24),
               child: Text(
-                'Les badges ne sont pas disponibles sur le serveur.',
+                'Tes badges apparaîtront ici.',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -268,7 +271,7 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
             child: Padding(
               padding: EdgeInsets.all(AreneTokens.space24),
               child: Text(
-                'La vitrine des coupes n’est pas disponible sur le serveur.',
+                'Ses coupes apparaîtront ici dès sa première victoire.',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -301,14 +304,13 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
           .setFollowing(profile.id, !profile.isFollowing);
       ref.invalidate(creatorProfileProvider(widget.creatorId));
       ref.invalidate(myProfileProvider);
-    } on ProfileRepositoryException catch (error) {
+    } on ProfileRepositoryException catch (error, stackTrace) {
+      debugPrint(
+        'Échec de la modification de l’abonnement : $error\n$stackTrace',
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Impossible de modifier l’abonnement : ${error.message}',
-            ),
-          ),
+          SnackBar(content: Text(areneErrorMessage(error.message))),
         );
       }
     } finally {
@@ -363,11 +365,11 @@ class _CreatorHeader extends StatelessWidget {
                   ),
                   child: CircleAvatar(
                     radius: 48,
-                    backgroundColor: AreneColors.raised,
+                    backgroundColor: context.palette.cardRelief,
                     child: Text(
                       profile.initial,
                       style: Theme.of(context).textTheme.headlineLarge
-                          ?.copyWith(color: AreneColors.ivory),
+                          ?.copyWith(color: context.palette.text),
                     ),
                   ),
                 ),
@@ -400,7 +402,7 @@ class _CreatorHeader extends StatelessWidget {
                           ? profile.category
                           : 'Créatrice de contenu · ${profile.category}',
                       style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: AreneColors.muted),
+                          ?.copyWith(color: context.palette.secondaryText),
                     ),
                   ],
                 ),
@@ -420,7 +422,7 @@ class _CreatorHeader extends StatelessWidget {
                     ? profile.tribeName!
                     : '${profile.tribeName} · ${_grouped(profile.tribeSupporters!)} supporters',
                 style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: AreneColors.muted),
+                    ?.copyWith(color: context.palette.secondaryText),
               ),
             ),
           ),
@@ -431,32 +433,12 @@ class _CreatorHeader extends StatelessWidget {
             ),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.flag,
-                    size: AreneTokens.emblemSize,
-                    color: CampPalette.colorFor(
-                      profile.campColorId,
-                      fallback: AreneColors.campA,
-                    ),
-                  ),
-                  const SizedBox(width: AreneTokens.space4),
-                  Flexible(
-                    child: Text(
-                      profile.campName ?? 'Camp ${profile.name}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: CampPalette.colorFor(
-                          profile.campColorId,
-                          fallback: AreneColors.campA,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              child: CampIdentityPill(
+                name: profile.campName ?? 'Camp ${profile.name}',
+                color: CampPalette.colorFor(
+                  profile.campColorId,
+                  fallback: AreneColors.campA,
+                ),
               ),
             ),
           ),
@@ -505,7 +487,7 @@ class _CreatorGlory extends StatelessWidget {
         children: [
           if (profile.isServerData)
             const Text(
-              'Les distinctions ne sont pas disponibles sur le serveur.',
+              'Tes badges apparaîtront ici.',
               textAlign: TextAlign.center,
             ),
           for (final trophy
@@ -527,7 +509,7 @@ class _CreatorGlory extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: AreneColors.gold),
+                        ?.copyWith(color: context.palette.goldText),
                   ),
                 ],
               ),
@@ -537,7 +519,7 @@ class _CreatorGlory extends StatelessWidget {
             Text(
               'Les coupes se gagnent au fil des saisons.',
               style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
             ),
         ],
       ),
@@ -559,7 +541,7 @@ class _CreatorStat extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.labelSmall
-              ?.copyWith(color: AreneColors.muted),
+              ?.copyWith(color: context.palette.secondaryText),
         ),
       ],
     );
@@ -593,17 +575,17 @@ class _CreatorTabs extends StatelessWidget {
                 label: Text(_labels[tab]!),
                 selected: selected == tab,
                 onSelected: (_) => onSelected(tab),
-                selectedColor: AreneColors.action,
-                backgroundColor: AreneColors.surface,
+                selectedColor: context.palette.activeTabBackground,
+                backgroundColor: context.palette.card,
                 labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: selected == tab
-                      ? AreneColors.ivory
-                      : AreneColors.muted,
+                      ? context.palette.activeTabForeground
+                      : context.palette.secondaryText,
                 ),
                 side: BorderSide(
                   color: selected == tab
-                      ? AreneColors.action
-                      : AreneColors.line,
+                      ? context.palette.activeTabBackground
+                      : context.palette.line,
                 ),
               ),
             ),

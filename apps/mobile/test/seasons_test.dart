@@ -56,28 +56,22 @@ void main() {
     expect(sorted.map((tribe) => tribe.creatorName), ['Afi', 'Zenith', 'Nova']);
   });
 
-  testWidgets(
-    'saison et classement signalent l’absence de route de découverte',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(theme: areneTheme(), home: const SeasonPage()),
-      );
-      expect(
-        find.textContaining('ne fournit pas encore la liste'),
-        findsOneWidget,
-      );
-      expect(find.text('Saison 1 · Les Voix de Cotonou'), findsNothing);
+  testWidgets('saison et classement affichent un état lisible', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: areneTheme(), home: const SeasonPage()),
+    );
+    expect(find.text('La saison n’a pas encore commencé.'), findsOneWidget);
+    expect(find.text('Saison 1 · Les Voix de Cotonou'), findsNothing);
 
-      await tester.pumpWidget(
-        MaterialApp(theme: areneTheme(), home: const RankingPage()),
-      );
-      expect(
-        find.textContaining('ne fournit pas encore de saison'),
-        findsOneWidget,
-      );
-      expect(find.text('Zenith'), findsNothing);
-    },
-  );
+    await tester.pumpWidget(
+      MaterialApp(theme: areneTheme(), home: const RankingPage()),
+    );
+    expect(
+      find.text('Le classement apparaîtra au début de la saison.'),
+      findsOneWidget,
+    );
+    expect(find.text('Zenith'), findsNothing);
+  });
 
   testWidgets(
     'le générique affiche uniquement les personnes reçues du serveur',
@@ -116,10 +110,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('Le générique de cette saison est indisponible.'),
-      findsOneWidget,
-    );
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
 
     await _pumpCredits(tester, _StubSeasonRepository(empty: true));
     expect(find.text('Aucun nom à afficher pour cette page.'), findsOneWidget);

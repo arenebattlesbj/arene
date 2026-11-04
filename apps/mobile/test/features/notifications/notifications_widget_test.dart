@@ -30,7 +30,8 @@ void main() {
     await tester.pumpWidget(ProviderScope(child: AreneApp(router: router)));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('ARENE_API_BASE_URL'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
+    expect(find.textContaining('ARENE_API_BASE_URL'), findsNothing);
     expect(find.text('Réessayer'), findsOneWidget);
   });
 

@@ -10,7 +10,7 @@ abstract final class AreneTokens {
   static const space32 = 32.0;
 
   static const radiusSmall = 10.0;
-  static const radiusCard = 18.0;
+  static const radiusCard = 16.0;
   static const radiusPill = 999.0;
   static const buttonHeight = 52.0;
   static const bottomBarHeight = 72.0;

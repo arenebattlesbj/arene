@@ -44,7 +44,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byType(InteractiveViewer).evaluate().isNotEmpty ||
-          find.text('Image indisponible.').evaluate().isNotEmpty,
+          find.text('Image indisponible.').evaluate().isNotEmpty ||
+          find.text('Une erreur est survenue. Réessaie.').evaluate().isNotEmpty,
       isTrue,
     );
 
@@ -88,7 +89,7 @@ void main() {
     await tester.tap(find.text('Voter pour Nova'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Connexion indisponible'), findsOneWidget);
+    expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
     expect(find.text('Réessayer'), findsOneWidget);
 
     await tester.tap(find.text('Réessayer'));

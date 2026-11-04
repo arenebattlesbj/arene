@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/arene_palette.dart';
 import '../design/arene_colors.dart';
 import '../design/tokens.dart';
 
@@ -17,10 +18,11 @@ class AreneBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AreneColors.surface,
-        border: Border(top: BorderSide(color: AreneColors.line)),
+        color: palette.bottomBar,
+        border: Border(top: BorderSide(color: palette.line)),
       ),
       child: SafeArea(
         top: false,
@@ -75,7 +77,7 @@ class AreneBottomBar extends StatelessWidget {
                           ),
                           style: IconButton.styleFrom(
                             backgroundColor: AreneColors.action,
-                            foregroundColor: AreneColors.ivory,
+                            foregroundColor: palette.followButtonForeground,
                             fixedSize: const Size.square(
                               AreneTokens.publishButtonSize,
                             ),
@@ -126,7 +128,8 @@ class _Destination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AreneColors.action : AreneColors.muted;
+    final palette = context.palette;
+    final color = selected ? palette.actionText : palette.secondaryText;
     return Expanded(
       child: Semantics(
         button: true,
@@ -172,7 +175,7 @@ class _CrossedSwordsIcon extends StatelessWidget {
     return CustomPaint(
       size: const Size.square(AreneTokens.iconSize),
       painter: _CrossedSwordsPainter(
-        IconTheme.of(context).color ?? AreneColors.muted,
+        IconTheme.of(context).color ?? context.palette.secondaryText,
       ),
     );
   }

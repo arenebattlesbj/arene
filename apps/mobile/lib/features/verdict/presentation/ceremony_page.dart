@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -40,7 +42,7 @@ class CeremonyPage extends ConsumerWidget {
         backgroundColor: AreneColors.abyss,
         body: Center(
           child: _VerdictStatusMessage(
-            message: error.toString(),
+            message: 'Une erreur est survenue. Réessaie.',
             onRetry: () => ref.invalidate(officialDuelVerdictProvider(duelId)),
           ),
         ),
@@ -65,7 +67,8 @@ class CeremonyPage extends ConsumerWidget {
           return Scaffold(
             backgroundColor: AreneColors.abyss,
             body: _VerdictStatusMessage(
-              message: 'La réponse officielle du serveur est incomplète.',
+              message:
+                  'Le résultat n’est pas encore prêt. Reviens dans un instant.',
               onRetry: () =>
                   ref.invalidate(officialDuelVerdictProvider(duelId)),
             ),
@@ -104,7 +107,7 @@ class _SealedVerdictPage extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(AreneTokens.space24),
         child: Text(
-          'Le serveur a scellé le verdict. Le résultat reste caché jusqu’à '
+          'Le verdict est scellé. Le résultat reste caché jusqu’à '
           '${_formatTime(verdict.revealAt)}.',
           textAlign: TextAlign.center,
           style: AreneText.titleMedium.copyWith(color: AreneColors.ivory),
@@ -128,7 +131,8 @@ class _TiedVerdictPage extends StatelessWidget {
       return Scaffold(
         backgroundColor: AreneColors.abyss,
         body: _VerdictStatusMessage(
-          message: 'La réponse officielle du serveur est incomplète.',
+          message:
+              'Le résultat n’est pas encore prêt. Reviens dans un instant.',
           onRetry: onRefresh,
         ),
       );
@@ -153,7 +157,7 @@ class _TiedVerdictPage extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Le serveur confirme une égalité officielle.',
+                'Le verdict officiel confirme une égalité.',
                 textAlign: TextAlign.center,
                 style: AreneText.titleMedium.copyWith(color: AreneColors.ivory),
               ),
@@ -161,7 +165,9 @@ class _TiedVerdictPage extends StatelessWidget {
               Text(
                 'Camp A : $votesA voix · Camp B : $votesB voix',
                 textAlign: TextAlign.center,
-                style: AreneText.bodyMedium.copyWith(color: AreneColors.muted),
+                style: AreneText.bodyMedium.copyWith(
+                  color: context.palette.secondaryText,
+                ),
               ),
             ],
           ),
@@ -353,7 +359,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                 ),
                 const SizedBox(height: AreneTokens.space8),
                 Text(
-                  'Résultat officiel révélé par le serveur',
+                  'Résultat officiel',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: AreneTokens.space20),
@@ -373,7 +379,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                   'par la route actuelle.',
                   textAlign: TextAlign.center,
                   style: AreneText.bodyMedium.copyWith(
-                    color: AreneColors.muted,
+                    color: context.palette.secondaryText,
                   ),
                 ),
               ],
@@ -544,7 +550,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
     return Expanded(
       child: Container(
         decoration: BoxDecoration(
-          color: AreneColors.surface.withValues(alpha: .86),
+          color: context.palette.card.withValues(alpha: .86),
           border: Border.all(color: campColor, width: 1.4),
           borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
         ),
@@ -729,7 +735,7 @@ class _CurrentFlair extends ConsumerWidget {
     return flair.when(
       loading: () => const CircularProgressIndicator(),
       error: (error, stackTrace) => Text(
-        'Flair indisponible : $error',
+        'Une erreur est survenue. Réessaie.',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.labelMedium
             ?.copyWith(color: AreneColors.error),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/season_subtabs.dart';
@@ -27,7 +28,7 @@ class _DuelsPageState extends ConsumerState<DuelsPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(duelsControllerProvider).state;
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: !state.hasLoaded && state.isLoading
             ? const Center(child: CircularProgressIndicator())

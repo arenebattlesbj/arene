@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/nombres.dart';
 import '../../../core/widgets/arene_card.dart';
+import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../../core/widgets/vs_badge.dart';
@@ -62,7 +65,7 @@ class _ChallengesPageState extends ConsumerState<ChallengesPage> {
   Widget build(BuildContext context) {
     final daily = ref.watch(dailyChallengesProvider);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(title: const Text('Défis')),
       body: SafeArea(
         top: false,
@@ -131,11 +134,7 @@ class _ChallengesFeed extends StatelessWidget {
           ),
         const SizedBox(height: AreneTokens.space12),
         if (challenges.isServerData)
-          const AreneCard(
-            child: Text(
-              'Les informations de série et de gel ne sont pas disponibles sur le serveur.',
-            ),
-          )
+          const AreneCard(child: Text('Ta série et ton gel apparaîtront ici.'))
         else
           _StreakCard(
             days: challenges.streakDays!,
@@ -214,7 +213,8 @@ class _FlashChallengeCard extends StatelessWidget {
                         children: [
                           Text(
                             challenge.title,
-                            style: Theme.of(context).textTheme.titleLarge,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(color: Colors.white),
                           ),
                           if (!isServerData) ...[
                             const SizedBox(height: AreneTokens.space4),
@@ -223,7 +223,7 @@ class _FlashChallengeCard extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: AreneColors.muted),
+                                  ?.copyWith(color: AreneColors.photoSubtitle),
                             ),
                           ],
                           const SizedBox(height: AreneTokens.space8),
@@ -254,13 +254,15 @@ class _FlashChallengeCard extends StatelessWidget {
                     vertical: AreneTokens.space4,
                   ),
                   decoration: BoxDecoration(
-                    color: ended ? AreneColors.raised : AreneColors.campB,
+                    color: ended
+                        ? context.palette.cardRelief
+                        : AreneColors.campB,
                     borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
                   ),
                   child: Text(
                     challenge.remainingLabel(now),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: AreneColors.ivory,
+                      color: context.palette.campForeground,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -271,7 +273,9 @@ class _FlashChallengeCard extends StatelessWidget {
                 top: AreneTokens.space8,
                 child: Icon(
                   Icons.flash_on,
-                  color: ended ? AreneColors.muted : AreneColors.gold,
+                  color: ended
+                      ? context.palette.secondaryText
+                      : AreneColors.gold,
                 ),
               ),
             ],
@@ -311,7 +315,7 @@ class _DailyQuestsCard extends StatelessWidget {
               '+flair et 1 gel de série',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: AreneColors.gold),
+                  ?.copyWith(color: context.palette.goldText),
             ),
           ],
         ],
@@ -373,7 +377,7 @@ class _QuestRow extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: quest.progress,
                   minHeight: AreneTokens.space4,
-                  backgroundColor: AreneColors.raised,
+                  backgroundColor: context.palette.cardRelief,
                   valueColor: AlwaysStoppedAnimation(statusColor),
                 ),
               ),
@@ -438,12 +442,14 @@ class _StreakCard extends StatelessWidget {
                 CircleAvatar(
                   radius: AreneTokens.space12,
                   backgroundColor: active
-                      ? AreneColors.action
-                      : AreneColors.raised,
+                      ? context.palette.activeTabBackground
+                      : context.palette.cardRelief,
                   child: Text(
                     ['L', 'M', 'M', 'J', 'V', 'S', 'D'][index],
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: active ? AreneColors.ivory : AreneColors.muted,
+                      color: active
+                          ? context.palette.activeTabForeground
+                          : context.palette.secondaryText,
                     ),
                   ),
                 ),
@@ -453,7 +459,7 @@ class _StreakCard extends StatelessWidget {
           Text(
             'Un gel protège ta série un jour d’absence',
             style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AreneColors.muted),
+                ?.copyWith(color: context.palette.secondaryText),
           ),
         ],
       ),
@@ -580,7 +586,7 @@ class _ChooseYourCampCardState extends ConsumerState<_ChooseYourCampCard> {
               'Tes votes de la semaine comptent pour ton camp',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AreneColors.muted),
+                  ?.copyWith(color: context.palette.secondaryText),
             ),
           if (joinedCamp == null && _pendingCamp != null) ...[
             const SizedBox(height: AreneTokens.space8),
@@ -631,10 +637,11 @@ class _ChooseYourCampCardState extends ConsumerState<_ChooseYourCampCard> {
           _isJoining = false;
         });
       }
-    } on ChallengeRepositoryException catch (error) {
+    } on ChallengeRepositoryException catch (error, stackTrace) {
+      debugPrint('Échec du choix de camp : $error\n$stackTrace');
       if (mounted) {
         setState(() {
-          _errorMessage = 'Impossible de rejoindre ce camp : ${error.message}';
+          _errorMessage = 'Une erreur est survenue. Réessaie.';
           _isJoining = false;
         });
       }
@@ -679,18 +686,23 @@ class _TeamChoice extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                name,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: selected ? AreneColors.ivory : color,
-                  fontWeight: FontWeight.w700,
+              if (Theme.of(context).brightness == Brightness.light)
+                CampIdentityPill(name: name, color: color)
+              else
+                Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: selected
+                        ? context.palette.campForeground
+                        : context.palette.text,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
               Text(
                 '${formatNumber(members)} ${members > 1 ? 'membres' : 'membre'}',
                 style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: AreneColors.muted),
+                    ?.copyWith(color: context.palette.secondaryText),
               ),
             ],
           ),

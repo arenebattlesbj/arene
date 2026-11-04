@@ -110,6 +110,83 @@ void main() {
       matchesGoldenFile('goldens/composants.png'),
     );
   });
+
+  testWidgets('planche claire des composants partagés à 390 × 844', (
+    tester,
+  ) async {
+    await _loadFonts();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final passwordController = TextEditingController();
+    addTearDown(passwordController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: areneThemeClair(),
+        home: Scaffold(
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AreneTokens.space16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Center(child: AreneLogo()),
+                  const SizedBox(height: AreneTokens.space12),
+                  AreneCard(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const CreatorEmblem(rank: CreatorRank.creator),
+                        const Text('Créateur'),
+                        const VsBadge(),
+                        const CreatorEmblem(rank: CreatorRank.champion),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AreneTokens.space12),
+                  NeonButton(label: 'Commencer', onPressed: () {}),
+                  const SizedBox(height: AreneTokens.space8),
+                  OutlineNeonButton(
+                    label: 'Choisis ton favori',
+                    onPressed: () {},
+                  ),
+                  const SizedBox(height: AreneTokens.space8),
+                  const CampButton(
+                    creatorName: 'Nova',
+                    camp: AreneCamp.b,
+                    onPressed: _noop,
+                  ),
+                  const SizedBox(height: AreneTokens.space8),
+                  AreneTextField(
+                    label: 'Mot de passe',
+                    icon: Icons.lock_outline,
+                    controller: passwordController,
+                    obscureText: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          bottomNavigationBar: AreneBottomBar(
+            currentIndex: 0,
+            onDestinationSelected: _ignoreIndex,
+            onPublish: _noop,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choisis ton favori'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/composants-clair.png'),
+    );
+  });
 }
 
 void _noop() {}

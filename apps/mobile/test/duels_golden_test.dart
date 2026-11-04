@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:arene_mobile/core/design/arene_colors.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_text.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
@@ -22,6 +21,37 @@ import 'support/monde_essai.dart';
 
 void main() {
   final duel = FakeDuelRepository.sampleDuels.first;
+
+  testWidgets('goldens clairs de l’accueil et de la carte de duel', (
+    tester,
+  ) async {
+    await _loadFonts();
+    _setViewport(tester);
+
+    await _pumpGolden(tester, const HomePage(), theme: areneThemeClair());
+    await tester.runAsync(() async {
+      await precacheImage(
+        AssetImage(AreneImages.coupes.heureDuVerdict),
+        tester.element(find.byType(Scaffold).first),
+      );
+    });
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/accueil-clair.png'),
+    );
+
+    await _pumpGolden(
+      tester,
+      DuelCard(duel: duel, compact: true),
+      theme: areneThemeClair(),
+    );
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/carte-duel-clair.png'),
+    );
+  });
 
   testWidgets('goldens du fil et du parcours de vote à 390 × 844', (
     tester,
@@ -172,7 +202,12 @@ void _setViewport(WidgetTester tester) {
 
 Widget _buildDuelFeed() => const DuelFeedScreen(initialDuelId: 'dance');
 
-Future<void> _pumpGolden(WidgetTester tester, Widget content) async {
+Future<void> _pumpGolden(
+  WidgetTester tester,
+  Widget content, {
+  ThemeData? theme,
+}) async {
+  final effectiveTheme = theme ?? areneTheme();
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
   await tester.pumpWidget(
@@ -180,14 +215,14 @@ Future<void> _pumpGolden(WidgetTester tester, Widget content) async {
       overrides: mondeEssai(),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: areneTheme(),
+        theme: effectiveTheme,
         home:
             content is DuelScreen ||
                 content is DuelFeedScreen ||
                 (content is PronosticCard && content.fullScreen)
             ? content
             : Scaffold(
-                backgroundColor: AreneColors.night,
+                backgroundColor: effectiveTheme.scaffoldBackgroundColor,
                 body: content is HomePage
                     ? content
                     : SafeArea(

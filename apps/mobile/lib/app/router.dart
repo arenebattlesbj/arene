@@ -1,5 +1,9 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../core/design/arene_palette.dart';
+import '../core/design/arene_theme.dart';
 import '../features/challenges/presentation/challenges_page.dart';
 import '../features/duels/presentation/duels_page.dart';
 import '../features/duels/presentation/duel_card.dart';
@@ -36,40 +40,47 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
     routes: [
       GoRoute(
         path: '/lancement',
-        builder: (context, state) => const LaunchScreen(),
+        builder: (context, state) => const ToujoursNuit(child: LaunchScreen()),
       ),
       GoRoute(
         path: '/connexion',
-        builder: (context, state) => const LoginScreen(),
+        builder: (context, state) => const ToujoursNuit(child: LoginScreen()),
       ),
       GoRoute(
         path: '/mot-de-passe-oublie',
-        builder: (context, state) => const PasswordRecoveryScreen(),
+        builder: (context, state) =>
+            const ToujoursNuit(child: PasswordRecoveryScreen()),
       ),
       GoRoute(
         path: '/inscription',
-        builder: (context, state) => SignupScreen(
-          initialDraft: state.extra is SignupDraft
-              ? state.extra! as SignupDraft
-              : null,
+        builder: (context, state) => ToujoursNuit(
+          child: SignupScreen(
+            initialDraft: state.extra is SignupDraft
+                ? state.extra! as SignupDraft
+                : null,
+          ),
         ),
       ),
       GoRoute(
         path: '/verification-email',
-        builder: (context, state) => state.extra is SignupDraft
-            ? EmailVerificationScreen(
-                signupDraft: state.extra! as SignupDraft,
-              )
-            : EmailVerificationScreen(
-                email: state.extra is String ? state.extra! as String : null,
-              ),
+        builder: (context, state) => ToujoursNuit(
+          child: state.extra is SignupDraft
+              ? EmailVerificationScreen(
+                  signupDraft: state.extra! as SignupDraft,
+                )
+              : EmailVerificationScreen(
+                  email: state.extra is String ? state.extra! as String : null,
+                ),
+        ),
       ),
       GoRoute(
         path: '/verification-connexion',
-        builder: (context, state) => LoginChallengeScreen(
-          challenge: state.extra is PendingLoginChallenge
-              ? state.extra! as PendingLoginChallenge
-              : null,
+        builder: (context, state) => ToujoursNuit(
+          child: LoginChallengeScreen(
+            challenge: state.extra is PendingLoginChallenge
+                ? state.extra! as PendingLoginChallenge
+                : null,
+          ),
         ),
       ),
       StatefulShellRoute.indexedStack(
@@ -84,12 +95,16 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
               ),
               GoRoute(
                 path: '/verdict',
-                builder: (context, state) => const VerdictHourPage(),
+                builder: (context, state) =>
+                    const ToujoursNuit(child: VerdictHourPage()),
               ),
               GoRoute(
                 path: '/voix-decisive/:duelId',
-                builder: (context, state) =>
-                    DecisiveVoicePage(duelId: state.pathParameters['duelId']!),
+                builder: (context, state) => ToujoursNuit(
+                  child: DecisiveVoicePage(
+                    duelId: state.pathParameters['duelId']!,
+                  ),
+                ),
               ),
               GoRoute(
                 path: '/communautes',
@@ -173,8 +188,9 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
       ),
       GoRoute(
         path: '/stories/:id',
-        builder: (context, state) =>
-            StoryViewerPage(storyId: state.pathParameters['id']!),
+        builder: (context, state) => ToujoursNuit(
+          child: StoryViewerPage(storyId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/publication/:id',
@@ -189,18 +205,20 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
       ),
       GoRoute(
         path: '/direct/:id',
-        builder: (context, state) =>
-            LivePage(battleId: state.pathParameters['id']!),
+        builder: (context, state) => ToujoursNuit(
+          child: LivePage(battleId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/duel/:id',
         builder: (context, state) =>
-            DuelPage(duelId: state.pathParameters['id']!),
+            ToujoursNuit(child: DuelPage(duelId: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/pronostic/:id',
-        builder: (context, state) =>
-            PronosticPage(duelId: state.pathParameters['id']!),
+        builder: (context, state) => ToujoursNuit(
+          child: PronosticPage(duelId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/generique/:saison',
@@ -223,9 +241,28 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
       ),
       GoRoute(
         path: '/ceremonie/:duelId',
-        builder: (context, state) =>
-            CeremonyPage(duelId: state.pathParameters['duelId']!),
+        builder: (context, state) => ToujoursNuit(
+          child: CeremonyPage(duelId: state.pathParameters['duelId']!),
+        ),
       ),
     ],
+  );
+}
+
+class ToujoursNuit extends StatelessWidget {
+  const ToujoursNuit({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: ArenePalette.nuit.background,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+    child: Theme(data: areneThemeNuit(), child: child),
   );
 }

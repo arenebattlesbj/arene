@@ -29,7 +29,7 @@ class ApiFailure implements Exception {
       DioExceptionType.receiveTimeout =>
         'La connexion prend trop de temps. Réessaie.',
       DioExceptionType.connectionError =>
-        'Impossible de joindre le serveur. Vérifie ta connexion.',
+        'Impossible de se connecter. Vérifie ta connexion.',
       DioExceptionType.cancel => 'La requête a été annulée.',
       _ => switch (statusCode) {
         400 => 'Les informations envoyées sont invalides.',
@@ -38,8 +38,9 @@ class ApiFailure implements Exception {
         404 => 'Cette information est introuvable.',
         409 => 'Cette action n’est pas possible pour le moment.',
         429 => 'Trop de tentatives. Réessaie dans un instant.',
-        _ when statusCode != null && statusCode >= 500 => 'Erreur serveur inattendue (HTTP $statusCode).',
-        _ => 'Une erreur réseau inattendue est survenue.',
+        _ when statusCode != null && statusCode >= 500 =>
+          'Une erreur est survenue. Réessaie.',
+        _ => 'Une erreur est survenue. Réessaie.',
       },
     };
     return ApiFailure(translated, statusCode: statusCode, cause: error);
@@ -61,4 +62,15 @@ class ApiFailure implements Exception {
 
   @override
   String toString() => message;
+}
+
+String areneErrorMessage(Object error) {
+  final message = error is ApiFailure ? error.message : error.toString();
+  final isTechnical = RegExp(
+    r'\b(serveur|server|api|http|exception|stack trace|données)\b',
+    caseSensitive: false,
+  ).hasMatch(message);
+  return isTechnical || message.contains('ARENE_API_BASE_URL')
+      ? 'Une erreur est survenue. Réessaie.'
+      : message;
 }

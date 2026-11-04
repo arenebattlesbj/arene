@@ -1,3 +1,5 @@
+import '../../../core/design/arene_palette.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../data/post_repository.dart';
@@ -45,7 +48,7 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.message;
+          _error = areneErrorMessage(error.message);
         });
       }
     }
@@ -132,12 +135,12 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       );
       await _loadStories();
     } on PostRepositoryException catch (error) {
-      if (mounted) _showMessage(context, error.message);
+      if (mounted) _showMessage(context, areneErrorMessage(error.message));
     } on PlatformException catch (error) {
       if (mounted) {
         _showMessage(
           context,
-          error.message ?? 'Impossible d’ouvrir les médias.',
+          areneErrorMessage(error.message ?? 'Impossible d’ouvrir les médias.'),
         );
       }
     }
@@ -180,7 +183,7 @@ class _StoryTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isViewed && !isMine
-                      ? AreneColors.muted
+                      ? context.palette.secondaryText
                       : AreneColors.action,
                   boxShadow: isViewed
                       ? null
@@ -193,7 +196,7 @@ class _StoryTile extends StatelessWidget {
                 ),
                 child: CircleAvatar(
                   radius: 27,
-                  backgroundColor: AreneColors.raised,
+                  backgroundColor: context.palette.cardRelief,
                   backgroundImage: media?.imageUrl == null
                       ? null
                       : NetworkImage(media!.imageUrl!),
@@ -201,7 +204,7 @@ class _StoryTile extends StatelessWidget {
                       ? Text(
                           initial,
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(color: AreneColors.ivory),
+                              ?.copyWith(color: context.palette.text),
                         )
                       : null,
                 ),
@@ -263,7 +266,7 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
       await action();
       _refresh();
     } on PostRepositoryException catch (error) {
-      if (mounted) _showMessage(context, error.message);
+      if (mounted) _showMessage(context, areneErrorMessage(error.message));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -282,9 +285,9 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
     final repository = ref.read(postRepositoryProvider);
     return Container(
       decoration: BoxDecoration(
-        color: AreneColors.surface,
+        color: context.palette.card,
         borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-        border: Border.all(color: AreneColors.line),
+        border: Border.all(color: context.palette.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -325,16 +328,16 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                         Text(
                           _timeAgo(_post.createdAt),
                           style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: AreneColors.muted),
+                              ?.copyWith(color: context.palette.secondaryText),
                         ),
                       ],
                     ),
                   ),
                 ),
                 if (!_post.isFollowing)
-                  const Text(
+                  Text(
                     'Suivi indisponible',
-                    style: TextStyle(color: AreneColors.muted),
+                    style: TextStyle(color: context.palette.secondaryText),
                   ),
                 PopupMenuButton<String>(
                   tooltip: 'Plus d’actions',
@@ -390,7 +393,7 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                     label: _compact(_post.likeCount),
                     color: _post.isLiked
                         ? AreneColors.error
-                        : AreneColors.muted,
+                        : context.palette.secondaryText,
                     onPressed: _busy
                         ? null
                         : () => _perform(() async {
@@ -499,7 +502,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.message;
+          _error = areneErrorMessage(error.message);
         });
       }
     }
@@ -509,7 +512,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     try {
       await ref.read(postRepositoryProvider).loadComments(widget.postId);
     } on PostRepositoryException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) {
+        setState(() => _error = areneErrorMessage(error.message));
+      }
     } finally {
       if (mounted) setState(() => _commentsLoading = false);
     }
@@ -522,7 +527,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
       await action();
       _refresh();
     } on PostRepositoryException catch (error) {
-      if (mounted) _showMessage(context, error.message);
+      if (mounted) _showMessage(context, areneErrorMessage(error.message));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -538,14 +543,18 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
         body: Center(
           child: _loading
               ? const CircularProgressIndicator()
-              : Text(_error ?? 'Cette publication est introuvable.'),
+              : Text(
+                  areneErrorMessage(
+                    _error ?? 'Cette publication est introuvable.',
+                  ),
+                ),
         ),
       );
     }
     final repository = ref.read(postRepositoryProvider);
     final comments = repository.commentsFor(post.id);
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('Publication'),
         leading: IconButton(
@@ -605,7 +614,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           label: _compact(post.likeCount),
                           color: post.isLiked
                               ? AreneColors.error
-                              : AreneColors.muted,
+                              : context.palette.secondaryText,
                           onPressed: _busy
                               ? null
                               : () => _perform(() async {
@@ -640,7 +649,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           post.isSaved ? Icons.bookmark : Icons.bookmark_border,
                           color: post.isSaved
                               ? AreneColors.action
-                              : AreneColors.ivory,
+                              : context.palette.icon,
                         ),
                       ),
                     ],
@@ -669,7 +678,9 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           Text(
                             _timeAgo(post.createdAt),
                             style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: AreneColors.muted),
+                                ?.copyWith(
+                                  color: context.palette.secondaryText,
+                                ),
                           ),
                         ],
                       ),
@@ -689,7 +700,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                       const SizedBox(height: AreneTokens.space8),
                       if (_error != null)
                         Text(
-                          _error!,
+                          areneErrorMessage(_error!),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: AreneColors.error),
                         ),
@@ -799,12 +810,14 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
   Widget build(BuildContext context) {
     if (_loading || _stories.isEmpty) {
       return Scaffold(
-        backgroundColor: AreneColors.abyss,
+        backgroundColor: context.palette.background,
         body: Center(
           child: _loading
               ? const CircularProgressIndicator()
               : Text(
-                  _error ?? 'Cette story est introuvable ou expirée.',
+                  areneErrorMessage(
+                    _error ?? 'Cette story est introuvable ou expirée.',
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
         ),
@@ -815,7 +828,7 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
         ? null
         : _story.mediaAssets[_frameIndex];
     return Scaffold(
-      backgroundColor: AreneColors.abyss,
+      backgroundColor: context.palette.background,
       body: GestureDetector(
         onTapUp: (details) {
           if (details.localPosition.dx > MediaQuery.sizeOf(context).width / 2) {
@@ -887,7 +900,8 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
                                             : index == _frameIndex
                                             ? _progress.value
                                             : 0,
-                                        backgroundColor: AreneColors.muted,
+                                        backgroundColor:
+                                            context.palette.secondaryText,
                                         valueColor:
                                             const AlwaysStoppedAnimation(
                                               AreneColors.ivory,
@@ -986,7 +1000,7 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.message;
+          _error = areneErrorMessage(error.message);
         });
       }
     }
@@ -996,7 +1010,7 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
     try {
       await ref.read(postRepositoryProvider).markStoryViewed(_story.id);
     } on PostRepositoryException catch (error) {
-      if (mounted) _showMessage(context, error.message);
+      if (mounted) _showMessage(context, areneErrorMessage(error.message));
     }
   }
 
@@ -1005,7 +1019,7 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
       await ref.read(postRepositoryProvider).reactToStory(_story.id, reaction);
       if (mounted) _showMessage(context, 'Réaction enregistrée.');
     } on PostRepositoryException catch (error) {
-      if (mounted) _showMessage(context, error.message);
+      if (mounted) _showMessage(context, areneErrorMessage(error.message));
     }
   }
 
@@ -1079,7 +1093,7 @@ class _SavedPostsPageState extends ConsumerState<SavedPostsPage> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = error.message;
+          _error = areneErrorMessage(error.message);
         });
       }
     }
@@ -1097,7 +1111,7 @@ class _SavedPostsPageState extends ConsumerState<SavedPostsPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_error!),
+                  Text(areneErrorMessage(_error!)),
                   TextButton(onPressed: _load, child: const Text('Réessayer')),
                 ],
               ),
@@ -1145,7 +1159,7 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
     final hasMedia = _selectedFiles.isNotEmpty;
     final canPublish = _description.text.trim().isNotEmpty || hasMedia;
     return Scaffold(
-      backgroundColor: AreneColors.night,
+      backgroundColor: context.palette.background,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Fermer',
@@ -1170,33 +1184,35 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                     label: const Text('Publication'),
                     selected: true,
                     onSelected: (_) {},
-                    selectedColor: AreneColors.action,
-                    backgroundColor: AreneColors.surface,
+                    selectedColor: context.palette.activeTabBackground,
+                    backgroundColor: context.palette.card,
                     labelStyle: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: AreneColors.ivory),
-                    side: const BorderSide(color: AreneColors.action),
+                        ?.copyWith(color: context.palette.activeTabForeground),
+                    side: BorderSide(
+                      color: context.palette.activeTabBackground,
+                    ),
                   ),
                   const SizedBox(width: AreneTokens.space6),
                   ChoiceChip(
                     label: const Text('Duel'),
                     selected: false,
                     onSelected: (_) => context.go('/duels'),
-                    selectedColor: AreneColors.action,
-                    backgroundColor: AreneColors.surface,
+                    selectedColor: context.palette.activeTabBackground,
+                    backgroundColor: context.palette.card,
                     labelStyle: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: AreneColors.muted),
-                    side: const BorderSide(color: AreneColors.line),
+                        ?.copyWith(color: context.palette.secondaryText),
+                    side: BorderSide(color: context.palette.line),
                   ),
                   const SizedBox(width: AreneTokens.space6),
                   ChoiceChip(
                     label: const Text('Répondre à un défi'),
                     selected: false,
                     onSelected: (_) => context.go('/defis'),
-                    selectedColor: AreneColors.action,
-                    backgroundColor: AreneColors.surface,
+                    selectedColor: context.palette.activeTabBackground,
+                    backgroundColor: context.palette.card,
                     labelStyle: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: AreneColors.muted),
-                    side: const BorderSide(color: AreneColors.line),
+                        ?.copyWith(color: context.palette.secondaryText),
+                    side: BorderSide(color: context.palette.line),
                   ),
                 ],
               ),
@@ -1210,18 +1226,18 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                       child: ChoiceChip(
                         label: Text(_mediaKindLabel(kind)),
                         selected: _kind == kind,
-                        selectedColor: AreneColors.action,
-                        backgroundColor: AreneColors.surface,
+                        selectedColor: context.palette.activeTabBackground,
+                        backgroundColor: context.palette.card,
                         labelStyle: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
                               color: _kind == kind
-                                  ? AreneColors.ivory
-                                  : AreneColors.muted,
+                                  ? context.palette.activeTabForeground
+                                  : context.palette.secondaryText,
                             ),
                         side: BorderSide(
                           color: _kind == kind
-                              ? AreneColors.action
-                              : AreneColors.line,
+                              ? context.palette.activeTabBackground
+                              : context.palette.line,
                         ),
                         onSelected: (_) => setState(() {
                           _kind = kind;
@@ -1235,18 +1251,18 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                     child: ChoiceChip(
                       label: const Text('Plusieurs'),
                       selected: _multiple,
-                      selectedColor: AreneColors.action,
-                      backgroundColor: AreneColors.surface,
+                      selectedColor: context.palette.activeTabBackground,
+                      backgroundColor: context.palette.card,
                       labelStyle: Theme.of(context).textTheme.labelMedium
                           ?.copyWith(
                             color: _multiple
-                                ? AreneColors.ivory
-                                : AreneColors.muted,
+                                ? context.palette.activeTabForeground
+                                : context.palette.secondaryText,
                           ),
                       side: BorderSide(
                         color: _multiple
-                            ? AreneColors.action
-                            : AreneColors.line,
+                            ? context.palette.activeTabBackground
+                            : context.palette.line,
                       ),
                       onSelected: (_) => setState(() {
                         _kind = PostMediaKind.photo;
@@ -1285,11 +1301,11 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(AreneTokens.space12),
                         decoration: BoxDecoration(
-                          color: AreneColors.surface,
+                          color: context.palette.card,
                           borderRadius: BorderRadius.circular(
                             AreneTokens.radiusSmall,
                           ),
-                          border: Border.all(color: AreneColors.line),
+                          border: Border.all(color: context.palette.line),
                         ),
                         child: Text(
                           '${_selectedFiles.length} média${_selectedFiles.length > 1 ? 's' : ''} sélectionné${_selectedFiles.length > 1 ? 's' : ''}',
@@ -1305,15 +1321,15 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                   ),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: const Text(
+                    child: Text(
                       'L’ajout de position n’est pas encore disponible.',
-                      style: TextStyle(color: AreneColors.muted),
+                      style: TextStyle(color: context.palette.secondaryText),
                     ),
                   ),
                   const SizedBox(height: AreneTokens.space12),
                   if (_error != null)
                     Text(
-                      _error!,
+                      areneErrorMessage(_error!),
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: AreneColors.error),
                     ),
@@ -1374,7 +1390,9 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
     } on PlatformException catch (error) {
       if (mounted) {
         setState(
-          () => _error = error.message ?? 'Impossible d’ouvrir les médias.',
+          () => _error = areneErrorMessage(
+            error.message ?? 'Impossible d’ouvrir les médias.',
+          ),
         );
       }
     }
@@ -1424,7 +1442,7 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
       );
       context.pop();
     } on PostRepositoryException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) setState(() => _error = areneErrorMessage(error.message));
     } finally {
       if (mounted) setState(() => _publishing = false);
     }
@@ -1458,7 +1476,7 @@ class _CommentTile extends ConsumerWidget {
                   Text(
                     comment.createdAt,
                     style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: AreneColors.muted),
+                        ?.copyWith(color: context.palette.secondaryText),
                   ),
                   const Spacer(),
                   PopupMenuButton<String>(
@@ -1481,7 +1499,7 @@ class _CommentTile extends ConsumerWidget {
                   Icon(
                     Icons.favorite_border,
                     size: 16,
-                    color: AreneColors.muted,
+                    color: context.palette.secondaryText,
                   ),
                   const SizedBox(width: AreneTokens.space4),
                   Text('${comment.likes}'),
@@ -1668,9 +1686,12 @@ class _PostNetworkVideoState extends State<_PostNetworkVideo> {
                 ),
               )
             else
-              const ColoredBox(color: AreneColors.abyss),
+              ColoredBox(color: context.palette.cardRelief),
             if (_error != null)
-              _UnavailablePostMedia(message: _error!, height: widget.height)
+              _UnavailablePostMedia(
+                message: areneErrorMessage(_error!),
+                height: widget.height,
+              )
             else if (_loading)
               const CircularProgressIndicator()
             else
@@ -1701,7 +1722,7 @@ class _PostAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CircleAvatar(
     radius: size / 2,
-    backgroundColor: AreneColors.raised,
+    backgroundColor: context.palette.cardRelief,
     child: Text(initial),
   );
 }
@@ -1718,12 +1739,12 @@ class _UnavailablePostMedia extends StatelessWidget {
     width: double.infinity,
     alignment: Alignment.center,
     padding: const EdgeInsets.all(AreneTokens.space12),
-    color: AreneColors.raised,
+    color: context.palette.cardRelief,
     child: Text(
-      message,
+      areneErrorMessage(message),
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.labelMedium
-          ?.copyWith(color: AreneColors.muted),
+          ?.copyWith(color: context.palette.secondaryText),
     ),
   );
 }
@@ -1733,19 +1754,19 @@ class _PostAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
-    this.color = AreneColors.muted,
+    this.color,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => TextButton.icon(
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      foregroundColor: color,
+      foregroundColor: color ?? context.palette.secondaryText,
       padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space4),
     ),
     icon: Icon(icon, size: AreneTokens.iconSize),
@@ -1833,13 +1854,15 @@ Future<void> _reportContent(
       _showMessage(context, 'Signalement envoyé à la modération.');
     }
   } on PostRepositoryException catch (error) {
-    if (context.mounted) _showMessage(context, error.message);
+    if (context.mounted) {
+      _showMessage(context, areneErrorMessage(error.message));
+    }
   }
 }
 
 Future<void> _showShare(BuildContext context) => showModalBottomSheet<void>(
   context: context,
-  backgroundColor: AreneColors.surface,
+  backgroundColor: context.palette.card,
   builder: (context) => SafeArea(
     child: Wrap(
       children: [
@@ -1871,7 +1894,8 @@ Future<void> _showShare(BuildContext context) => showModalBottomSheet<void>(
 );
 
 void _showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(areneErrorMessage(message))));
 }
 
 String _mediaKindLabel(PostMediaKind kind) =>

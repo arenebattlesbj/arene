@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_logo.dart';
 
 class AuthBackground extends StatelessWidget {
@@ -155,9 +157,9 @@ class BrandSignInButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: AreneColors.ivory,
-          backgroundColor: AreneColors.surface,
-          side: const BorderSide(color: AreneColors.line),
+          foregroundColor: context.palette.text,
+          backgroundColor: context.palette.card,
+          side: BorderSide(color: context.palette.line),
           shape: const StadiumBorder(),
           padding: EdgeInsets.zero,
         ),
@@ -169,8 +171,8 @@ class BrandSignInButton extends StatelessWidget {
                 'Continuer avec $provider',
                 key: ValueKey('brand-sign-in-label-$key'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AreneColors.ivory,
+                style: TextStyle(
+                  color: context.palette.text,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -204,12 +206,12 @@ class AuthDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Expanded(child: Divider(color: AreneColors.line)),
+        Expanded(child: Divider(color: context.palette.line)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space16),
           child: Text('ou', style: Theme.of(context).textTheme.bodyMedium),
         ),
-        const Expanded(child: Divider(color: AreneColors.line)),
+        Expanded(child: Divider(color: context.palette.line)),
       ],
     );
   }
@@ -223,13 +225,14 @@ class AuthStatusMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (message == null) return const SizedBox.shrink();
+    final displayMessage = areneErrorMessage(message!);
     return Padding(
       padding: const EdgeInsets.only(
         top: AreneTokens.space8,
         bottom: AreneTokens.space8,
       ),
       child: Text(
-        message!,
+        displayMessage,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: AreneColors.error),

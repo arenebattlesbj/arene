@@ -12,6 +12,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/monde_essai.dart';
 
 void main() {
+  testWidgets('golden clair de l’onglet Défis à 390 × 844', (tester) async {
+    await _loadFonts();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final now = DateTime(2026, 10, 29, 21);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(
+          challenges: FakeChallengeRepository(
+            clock: () => now,
+            flashEndsAt: now.add(const Duration(minutes: 7)),
+          ),
+        ),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: areneThemeClair(),
+          home: ChallengesPage(clock: () => now),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _precache(tester, AreneImages.icones.serie);
+    await _precache(tester, AreneImages.icones.gelDeSerie);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/defis-clair.png'),
+    );
+  });
+
   testWidgets('les deux vues de l’onglet Défis à 390 × 844', (tester) async {
     await _loadFonts();
     tester.view.devicePixelRatio = 1;

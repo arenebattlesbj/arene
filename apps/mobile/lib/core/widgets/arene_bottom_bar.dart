@@ -10,11 +10,13 @@ class AreneBottomBar extends StatelessWidget {
     required this.currentIndex,
     required this.onDestinationSelected,
     required this.onPublish,
+    this.homeNewCount = 0,
   });
 
   final int currentIndex;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onPublish;
+  final int homeNewCount;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +36,7 @@ class AreneBottomBar extends StatelessWidget {
                 label: 'Accueil',
                 icon: Icons.home_outlined,
                 selected: currentIndex == 0,
+                badgeCount: homeNewCount,
                 onTap: () => onDestinationSelected(0),
               ),
               _Destination(
@@ -116,6 +119,7 @@ class _Destination extends StatelessWidget {
     required this.label,
     required this.icon,
     this.customIcon,
+    this.badgeCount = 0,
     required this.selected,
     required this.onTap,
   });
@@ -123,6 +127,7 @@ class _Destination extends StatelessWidget {
   final String label;
   final IconData icon;
   final Widget? customIcon;
+  final int badgeCount;
   final bool selected;
   final VoidCallback onTap;
 
@@ -134,7 +139,9 @@ class _Destination extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: selected,
-        label: label,
+        label: badgeCount > 0
+            ? '$label, $badgeCount nouvelles publications'
+            : label,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
@@ -142,16 +149,49 @@ class _Destination extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (customIcon case final customIcon?)
-                  IconTheme(
-                    data: IconThemeData(
-                      color: color,
-                      size: AreneTokens.iconSize,
-                    ),
-                    child: customIcon,
-                  )
-                else
-                  Icon(icon, size: AreneTokens.iconSize, color: color),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (customIcon case final customIcon?)
+                      IconTheme(
+                        data: IconThemeData(
+                          color: color,
+                          size: AreneTokens.iconSize,
+                        ),
+                        child: customIcon,
+                      )
+                    else
+                      Icon(icon, size: AreneTokens.iconSize, color: color),
+                    if (badgeCount > 0)
+                      Positioned(
+                        top: -AreneTokens.space8,
+                        right: -AreneTokens.space12,
+                        child: Semantics(
+                          label: '$badgeCount nouvelles publications',
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 18,
+                              minHeight: 18,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AreneColors.action,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Text(
+                              badgeCount > 9 ? '9+' : '$badgeCount',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: palette.campForeground,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 SizedBox(height: AreneTokens.space2),
                 Text(
                   label,

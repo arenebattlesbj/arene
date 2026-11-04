@@ -458,6 +458,7 @@ export class DuelsService {
       opensAt: duel.opensAt,
       votingClosesAt: duel.closesAt,
       verdictAt: duel.verdictAt,
+      launchedBy: await this.repository.launchedBy(duel.id),
       voterCount: duel.voterCount,
       selectedCandidateId: hasVoted ? duel.voteCandidateId : null,
       trend: viewerId && hasVoted && total > 0

@@ -133,6 +133,21 @@ export class DuelsRepository {
     }
   }
 
+  async launchedBy(id: string): Promise<{ name: string; isArene: boolean }> {
+    const result = await this.pool.query<{ name: string; is_arene: boolean }>(
+      `select case when exists (
+                select 1 from user_roles ur where ur.user_id = d.created_by and ur.role in ('regie', 'admin')
+              ) then 'Arène' else u.pseudo end as name,
+              exists (
+                select 1 from user_roles ur where ur.user_id = d.created_by and ur.role in ('regie', 'admin')
+              ) as is_arene
+       from duels d join users u on u.id = d.created_by where d.id = $1`,
+      [id],
+    );
+    if (!result.rows[0]) return { name: "Arène", isArene: true };
+    return { name: result.rows[0].name, isArene: result.rows[0].is_arene }; 
+  }
+
   async create(input: NewDuelRecord): Promise<void> {
     const client = await this.pool.connect();
     try {

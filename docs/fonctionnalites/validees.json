@@ -78,6 +78,48 @@
           "capture": "captures/1-5.jpg"
         }
       ]
+    },
+    {
+      "numero": 2,
+      "titre": "Le fil",
+      "valideLe": "2026-11-04",
+      "fonctionnalites": [
+        {
+          "numero": "2-1",
+          "titre": "Le fil des publications",
+          "description": "Le fil rassemble les publications, leurs auteurs, leurs médias et les compteurs transmis par le serveur.",
+          "capture": "captures/2-1.jpg",
+          "captureClair": "captures/2-1b.jpg"
+        },
+        {
+          "numero": "2-2",
+          "titre": "Suivre et aimer",
+          "description": "On peut suivre un auteur et aimer ses publications depuis le fil. L’état « Suivi » reste visible sur ses autres publications.",
+          "capture": "captures/2-2.jpg",
+          "captureClair": "captures/2-2b.jpg"
+        },
+        {
+          "numero": "2-3",
+          "titre": "Partager une publication",
+          "description": "Depuis une publication, on retrouve les actions pour aimer, ouvrir les commentaires, partager et enregistrer.",
+          "capture": "captures/2-3a.jpg",
+          "captureClair": "captures/2-3.jpg"
+        },
+        {
+          "numero": "2-4",
+          "titre": "Détail et commentaires",
+          "description": "Le détail affiche le média, l’auteur, la liste des commentaires et le champ pour en écrire un.",
+          "capture": "captures/2-4.jpg",
+          "captureClair": "captures/2-4b.jpg"
+        },
+        {
+          "numero": "2-5",
+          "titre": "Un fil qui continue",
+          "description": "Le fil charge les publications suivantes et indique clairement quand tout a été vu.",
+          "capture": "captures/2-5.jpg",
+          "captureClair": "captures/2-5b.jpg"
+        }
+      ]
     }
   ],
   "prochains": [

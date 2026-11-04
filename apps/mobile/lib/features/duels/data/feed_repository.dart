@@ -23,6 +23,7 @@ class FeedEntry {
     this.creatorNames = const [],
     this.serverContent,
     this.sponsorBrandName,
+    this.createdAt,
   });
 
   final String id;
@@ -33,6 +34,7 @@ class FeedEntry {
   final List<String> creatorNames;
   final Map<String, Object?>? serverContent;
   final String? sponsorBrandName;
+  final DateTime? createdAt;
 }
 
 class FeedPage {
@@ -44,6 +46,7 @@ class FeedPage {
 
 abstract interface class FeedRepository {
   Future<FeedPage> page(String? cursor);
+  Future<int> countNewPosts(DateTime after);
 }
 
 class FeedRepositoryException implements Exception {
@@ -137,6 +140,12 @@ class FakeFeedRepository implements FeedRepository {
       items: items,
       nextCursor: end < _items.length ? '$end' : null,
     );
+  }
+
+  @override
+  Future<int> countNewPosts(DateTime after) async {
+    await Future<void>.delayed(delay);
+    return 0;
   }
 
   int _parseCursor(String cursor) {

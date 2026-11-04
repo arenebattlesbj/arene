@@ -24,6 +24,7 @@ import {
   type ContentCursor,
   type PostVisibility,
 } from "./posts.ts";
+import { contientMotInterdit } from "./mots-interdits.ts";
 import { PostsRepository, type CommentRecord, type PostRecord, type StoryRecord } from "./posts.repository.ts";
 
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
@@ -80,6 +81,17 @@ export class PostsService {
     const items = await this.withPostMedia(rows.slice(0, limit));
     const last = rows[Math.min(rows.length, limit) - 1];
     return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
+  async countNewPosts(viewerId: string, afterInput: string | undefined) {
+    if (!afterInput) throw new BadRequestException("La date de référence est requise.");
+    const after = new Date(afterInput);
+    if (!Number.isFinite(after.getTime())) throw new BadRequestException("La date de référence est invalide.");
+    const [following, excludedOwnerIds] = await Promise.all([
+      this.profiles.followingIds(viewerId),
+      this.blocks.blockedIds(viewerId),
+    ]);
+    return { count: await this.repository.countNewPosts(viewerId, following, excludedOwnerIds, after) };
   }
 
   async saved(viewerId: string, cursorInput: string | undefined, limitInput: number) {
@@ -141,7 +153,8 @@ export class PostsService {
     }
     const post = await this.getPost(viewerId, postId);
     if (!post) throw new NotFoundException("Cette publication est introuvable.");
-    const comment = await this.repository.createComment({ postId, userId: viewerId, key, body });
+    const status = contientMotInterdit(body) ? "pending_moderation" : "published";
+    const comment = await this.repository.createComment({ postId, userId: viewerId, key, body, status });
     if (comment.status === "published" && post.ownerId !== viewerId) {
       await this.notifications.notify({
         recipientId: post.ownerId,

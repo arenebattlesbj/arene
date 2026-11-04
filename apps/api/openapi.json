@@ -3768,6 +3768,62 @@
         ]
       }
     },
+    "/posts/nouveautes": {
+      "get": {
+        "operationId": "PostsController_newPostsCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Nombre léger de publications nouvelles visibles par le membre.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewPostsCountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Publications"
+        ]
+      }
+    },
     "/posts/saved": {
       "get": {
         "operationId": "PostsController_saved",
@@ -3942,6 +3998,84 @@
         "responses": {
           "200": {
             "description": "Publication masquée par son auteur."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Publications"
+        ]
+      }
+    },
+    "/posts/comments/{id}": {
+      "delete": {
+        "operationId": "PostsController_withdrawComment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Commentaire supprimé par son auteur ou par l’auteur de la publication."
           },
           "400": {
             "description": "Requête invalide.",
@@ -4363,7 +4497,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Commentaires publiés, du plus ancien au plus récent.",
+            "description": "Commentaires publiés et commentaires en attente visibles par leur auteur.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4464,7 +4598,7 @@
         },
         "responses": {
           "201": {
-            "description": "Commentaire soumis à la modération.",
+            "description": "Commentaire publié immédiatement ou envoyé en modération par le filtre automatique.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4957,84 +5091,6 @@
         "responses": {
           "200": {
             "description": "Enregistre une réaction rapide, sans message libre."
-          },
-          "400": {
-            "description": "Requête invalide.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentification requise ou jeton invalide.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Accès interdit.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Ressource introuvable.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Erreur serveur inattendue.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Stories"
-        ]
-      }
-    },
-    "/stories/comments/{id}": {
-      "delete": {
-        "operationId": "StoriesController_withdrawComment",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Commentaire masqué par son auteur."
           },
           "400": {
             "description": "Requête invalide.",
@@ -11930,6 +11986,19 @@
         "required": [
           "mediaIds",
           "visibility"
+        ]
+      },
+      "NewPostsCountResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "LikeResponse": {

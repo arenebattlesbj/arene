@@ -114,6 +114,7 @@ export 'package:arene_api_client/src/model/moderation_preview_response.dart';
 export 'package:arene_api_client/src/model/moderation_queue_item_response.dart';
 export 'package:arene_api_client/src/model/moderation_queue_response.dart';
 export 'package:arene_api_client/src/model/moment_dto.dart';
+export 'package:arene_api_client/src/model/new_posts_count_response.dart';
 export 'package:arene_api_client/src/model/notification_page_response.dart';
 export 'package:arene_api_client/src/model/notification_preference_dto.dart';
 export 'package:arene_api_client/src/model/notification_preference_response.dart';

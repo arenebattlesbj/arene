@@ -46,6 +46,15 @@ class FakePostRepository extends PostRepository {
   };
 
   final Map<String, List<PostComment>> _comments = {
+    'user-1': const [
+      PostComment(
+        id: 'comment-user-1',
+        author: 'Koffi_Style',
+        initial: 'K',
+        text: 'Belle publication !',
+        createdAt: '10 min',
+      ),
+    ],
     'maya-1': [
       const PostComment(
         id: 'comment-1',
@@ -271,9 +280,18 @@ class FakePostRepository extends PostRepository {
   Future<void> deleteComment(String postId, String commentId) async {
     final comments = _comments[postId];
     if (comments == null) return;
+    var wasPublished = false;
+    for (final comment in comments) {
+      if (comment.id == commentId) {
+        wasPublished = comment.status == 'published';
+        break;
+      }
+    }
     comments.removeWhere((comment) => comment.id == commentId);
     final post = _requirePost(postId);
-    _posts[postId] = post.copyWith(commentCount: post.commentCount - 1);
+    if (wasPublished && post.commentCount > 0) {
+      _posts[postId] = post.copyWith(commentCount: post.commentCount - 1);
+    }
     notifyListeners();
   }
 

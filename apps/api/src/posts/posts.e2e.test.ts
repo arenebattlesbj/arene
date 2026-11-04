@@ -11,6 +11,8 @@ import { AppModule, configureApp } from "../app.module.ts";
 import type { AppConfig } from "../config.ts";
 import { createPool, migrate } from "../db/database.ts";
 import { MEDIA_STORAGE, type InMemoryMediaStorage } from "../media/media.storage.ts";
+import { PostsRepository } from "./posts.repository.ts";
+import { PostsService } from "./posts.service.ts";
 
 const databaseUrl = process.env.DATABASE_URL_TEST;
 const jwtSecret = "arene-posts-test-secret-0123456789";
@@ -158,7 +160,19 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.equal(queue.status, 200);
     assert.ok((await queue.json() as { items: Array<{ id: string }> }).items.some((item) => item.id === post.id));
     assert.equal((await moderate("posts", post.id, true)).status, 200);
-    const strangerPost = await request(`/posts/${post.id}`, "GET", strangerToken).then((response) => response.json()) as {
+    const moderatedState = await db.query<{ status: string; moderation_hidden: boolean }>(
+      "select status, moderation_hidden from posts where id = $1",
+      [post.id],
+    );
+    assert.equal(moderatedState.rows[0]?.status, "published");
+    assert.equal(moderatedState.rows[0]?.moderation_hidden, false);
+    const storedPost = await app.get(PostsRepository).post(post.id, strangerId);
+    assert.ok(storedPost);
+    assert.equal(storedPost!.status, "published");
+    assert.equal((await app.get(PostsService).getPost(strangerId, post.id))?.id, post.id);
+    const strangerPostResponse = await request(`/posts/${post.id}`, "GET", strangerToken);
+    assert.equal(strangerPostResponse.status, 200);
+    const strangerPost = await strangerPostResponse.json() as {
       ownerName: string;
       ownerFollowed: boolean;
       ownerVerified: boolean;
@@ -186,33 +200,75 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       `/posts/${post.id}/comments`,
       "POST",
       strangerToken,
-      { body: "Commentaire à vérifier" },
+      { body: "Commentaire publié immédiatement" },
       "comment-idempotency-key",
     );
     assert.equal(comment.status, 201);
     const createdComment = await comment.json() as {
       id: string;
       status: string;
+      body: string;
       authorName: string;
       isMine: boolean;
     };
-    assert.equal(createdComment.status, "pending_moderation");
+    assert.equal(createdComment.status, "published");
+    assert.equal(createdComment.body, "Commentaire publié immédiatement");
     assert.equal(createdComment.authorName, "PostStranger");
     assert.equal(createdComment.isMine, true);
-    assert.equal((await request(`/posts/${post.id}/comments`, "GET", strangerToken).then((response) => response.json()) as { items: unknown[] }).items.length, 0);
-    assert.equal((await moderate("comments", createdComment.id, true)).status, 200);
     const comments = await request(`/posts/${post.id}/comments`, "GET", strangerToken);
     const strangerComments = await comments.json() as {
-      items: Array<{ body: string; authorName: string; isMine: boolean }>;
+      items: Array<{ body: string; authorName: string; isMine: boolean; status: string }>;
     };
-    assert.equal(strangerComments.items[0]?.body, "Commentaire à vérifier");
+    assert.equal(strangerComments.items[0]?.body, "Commentaire publié immédiatement");
     assert.equal(strangerComments.items[0]?.authorName, "PostStranger");
     assert.equal(strangerComments.items[0]?.isMine, true);
+    assert.equal(strangerComments.items[0]?.status, "published");
+    const countAfterPublish = await request(`/posts/${post.id}`, "GET", ownerToken).then((response) => response.json()) as { commentCount: number };
+    assert.equal(countAfterPublish.commentCount, 1);
     const ownerComments = await request(`/posts/${post.id}/comments`, "GET", ownerToken).then((response) => response.json()) as {
-      items: Array<{ authorName: string; isMine: boolean }>;
+      items: Array<{ authorName: string; isMine: boolean; status: string }>;
     };
     assert.equal(ownerComments.items[0]?.authorName, "PostStranger");
     assert.equal(ownerComments.items[0]?.isMine, false);
+    assert.equal(ownerComments.items[0]?.status, "published");
+    const withdrawalState = await db.query<{ owner_id: string; user_id: string; status: string }>(
+      `select p.owner_id, c.user_id, c.status
+       from post_comments c join posts p on p.id = c.post_id
+       where c.id = $1`,
+      [createdComment.id],
+    );
+    assert.equal(withdrawalState.rows[0]?.owner_id, ownerId);
+    assert.equal(withdrawalState.rows[0]?.user_id, strangerId);
+    assert.equal(withdrawalState.rows[0]?.status, "published");
+    assert.equal((await request(`/posts/comments/${createdComment.id}`, "DELETE", followerToken)).status, 404);
+    assert.equal((await request(`/posts/comments/${createdComment.id}`, "DELETE", ownerToken)).status, 200);
+    const countAfterOwnerDeletion = await request(`/posts/${post.id}`, "GET", ownerToken).then((response) => response.json()) as { commentCount: number };
+    assert.equal(countAfterOwnerDeletion.commentCount, 0);
+
+    const filteredComment = await request(
+      `/posts/${post.id}/comments`,
+      "POST",
+      strangerToken,
+      { body: "Crétin, retourne dans ton pays !" },
+      "filtered-comment-idempotency-key",
+    );
+    assert.equal(filteredComment.status, 201);
+    const pendingComment = await filteredComment.json() as { id: string; status: string; isMine: boolean };
+    assert.equal(pendingComment.status, "pending_moderation");
+    assert.equal(pendingComment.isMine, true);
+    const authorPending = await request(`/posts/${post.id}/comments`, "GET", strangerToken).then((response) => response.json()) as {
+      items: Array<{ id: string; status: string; isMine: boolean }>;
+    };
+    assert.deepEqual(authorPending.items.map((item) => [item.id, item.status, item.isMine]), [
+      [pendingComment.id, "pending_moderation", true],
+    ]);
+    const ownerPending = await request(`/posts/${post.id}/comments`, "GET", ownerToken).then((response) => response.json()) as { items: unknown[] };
+    const followerPending = await request(`/posts/${post.id}/comments`, "GET", followerToken).then((response) => response.json()) as { items: unknown[] };
+    assert.equal(ownerPending.items.length, 0);
+    assert.equal(followerPending.items.length, 0);
+    const countAfterFilter = await request(`/posts/${post.id}`, "GET", ownerToken).then((response) => response.json()) as { commentCount: number };
+    assert.equal(countAfterFilter.commentCount, 0);
+    assert.equal((await request(`/posts/comments/${pendingComment.id}`, "DELETE", strangerToken)).status, 200);
     assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 200);
 
     assert.equal((await request(`/posts/${post.id}`, "DELETE", ownerToken)).status, 200);
@@ -269,6 +325,46 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       "pending-media-key",
     );
     assert.equal(pending.status, 400);
+  });
+
+  it("compte uniquement les nouveautés visibles et exclut les comptes bloqués et ses propres publications", async () => {
+    await db.query("delete from posts where true");
+    const baseline = new Date(Date.now() - 1000).toISOString();
+    await db.query(
+      `insert into posts (id, owner_id, idempotency_key, body, visibility, status, published_at, created_at)
+       values ($1, $2, $3, 'Publique suivie', 'public', 'published', now(), now()),
+              ($4, $2, $5, 'Réservée aux abonnés', 'followers', 'published', now(), now()),
+              ($6, $7, $8, 'Publique étrangère', 'public', 'published', now(), now()),
+              ($9, $10, $11, 'Publication propre', 'public', 'published', now(), now())`,
+      [randomUUID(), ownerId, `count-public-${randomUUID()}`, randomUUID(), `count-followers-${randomUUID()}`,
+       randomUUID(), strangerId, `count-stranger-${randomUUID()}`, randomUUID(), followerId, `count-own-${randomUUID()}`],
+    );
+
+    assert.equal((await request("/posts/nouveautes?apres=", "GET", followerToken)).status, 400);
+    assert.equal((await request("/posts/nouveautes?apres=pas-une-date", "GET", followerToken)).status, 400);
+    assert.equal((await request(`/posts/nouveautes?apres=${encodeURIComponent(baseline)}`, "GET")).status, 401);
+
+    await db.query("insert into blocks (blocker_id, blocked_id) values ($1, $2)", [followerId, strangerId]);
+    assert.equal(await app.get(PostsRepository).countNewPosts(
+      followerId,
+      [ownerId],
+      [],
+      new Date(baseline),
+    ), 3);
+    assert.equal(await app.get(PostsRepository).countNewPosts(
+      followerId,
+      [ownerId],
+      [strangerId],
+      new Date(baseline),
+    ), 2);
+    const blocked = await request(`/posts/nouveautes?apres=${encodeURIComponent(baseline)}`, "GET", followerToken);
+    assert.equal(blocked.status, 200);
+    assert.deepEqual(await blocked.json(), { count: 2 });
+
+    await db.query("delete from blocks where blocker_id = $1 and blocked_id = $2", [followerId, strangerId]);
+    const visible = await request(`/posts/nouveautes?apres=${encodeURIComponent(baseline)}`, "GET", followerToken);
+    assert.equal(visible.status, 200);
+    assert.deepEqual(await visible.json(), { count: 3 });
   });
 
   it("publie les stories après modération, applique l’audience, les vues, les réactions et l’expiration", async () => {

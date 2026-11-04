@@ -112,6 +112,19 @@ void main() {
     },
   );
 
+  test('compte les nouveautés puis les efface après actualisation', () async {
+    final repository = _MemoryFeedRepository(items: _publications(3));
+    final controller = FeedController(repository);
+
+    await controller.initialize();
+    await controller.checkForNewItems();
+    expect(controller.state.newItemsCount, 1);
+
+    await controller.refresh();
+    expect(controller.state.newItemsCount, 0);
+    controller.dispose();
+  });
+
   testWidgets('charge le paquet suivant quand il reste trois éléments', (
     tester,
   ) async {
@@ -556,6 +569,9 @@ class _MemoryFeedRepository implements FeedRepository {
   var _refreshNumber = 0;
 
   @override
+  Future<int> countNewPosts(DateTime after) async => 1;
+
+  @override
   Future<FeedPage> page(String? cursor) async {
     calls++;
     if (failures > 0) {
@@ -581,6 +597,9 @@ class _MemoryFeedRepository implements FeedRepository {
 
 class _CursorFeedRepository implements FeedRepository {
   final cursors = <String?>[];
+
+  @override
+  Future<int> countNewPosts(DateTime after) async => 0;
 
   @override
   Future<FeedPage> page(String? cursor) async {

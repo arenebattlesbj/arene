@@ -363,8 +363,10 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                               ? null
                               : () => _toggleFollow(repository, post),
                           style: FilledButton.styleFrom(
-                            backgroundColor: context.palette.followButtonBackground,
-                            foregroundColor: context.palette.followButtonForeground,
+                            backgroundColor:
+                                context.palette.followButtonBackground,
+                            foregroundColor:
+                                context.palette.followButtonForeground,
                             padding: const EdgeInsets.symmetric(
                               horizontal: AreneTokens.space12,
                             ),
@@ -800,8 +802,10 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           _PostAvatar(
                             initial: post.initial,
                             size: 36,
-                            backgroundColor: context.palette.followButtonBackground,
-                            foregroundColor: context.palette.followButtonForeground,
+                            backgroundColor:
+                                context.palette.followButtonBackground,
+                            foregroundColor:
+                                context.palette.followButtonForeground,
                           ),
                           const SizedBox(width: AreneTokens.space8),
                           Text(
@@ -850,6 +854,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                             key: ValueKey(comment.id),
                             postId: post.id,
                             comment: comment,
+                            canDelete: post.isMine,
                           ),
                     ],
                   ),
@@ -898,7 +903,6 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     await _perform(() async {
       await ref.read(postRepositoryProvider).addComment(post.id, text);
       _commentController.clear();
-      await ref.read(postRepositoryProvider).loadComments(post.id);
     });
   }
 
@@ -1587,10 +1591,16 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
 }
 
 class _CommentTile extends ConsumerWidget {
-  const _CommentTile({super.key, required this.postId, required this.comment});
+  const _CommentTile({
+    super.key,
+    required this.postId,
+    required this.comment,
+    required this.canDelete,
+  });
 
   final String postId;
   final PostComment comment;
+  final bool canDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Padding(
@@ -1613,20 +1623,51 @@ class _CommentTile extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      comment.author,
-                      style: Theme.of(context).textTheme.labelLarge,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              comment.author,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                          ),
+                          const SizedBox(width: AreneTokens.space8),
+                          Text(
+                            comment.createdAt,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: context.palette.secondaryText,
+                                ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: AreneTokens.space8),
-                    Text(
-                      comment.createdAt,
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: context.palette.secondaryText),
-                    ),
-                    if (comment.isMine)
-                      PopupMenuButton<String>(
+                    // Menu discret en haut à droite : il ne doit pas agrandir la ligne.
+                    SizedBox(
+                      width: 32,
+                      height: 22,
+                      child: PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        iconSize: 18,
+                        icon: Icon(
+                          Icons.more_vert,
+                          size: 18,
+                          color: context.palette.secondaryText,
+                        ),
                         tooltip: 'Actions sur le commentaire',
                         onSelected: (value) async {
+                          if (value == 'report') {
+                            await _reportContent(
+                              context,
+                              ref,
+                              targetType: 'comment',
+                              targetId: comment.id,
+                            );
+                            return;
+                          }
                           if (value != 'delete') return;
                           try {
                             await ref
@@ -1641,13 +1682,20 @@ class _CommentTile extends ConsumerWidget {
                             }
                           }
                         },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Supprimer'),
-                          ),
+                        itemBuilder: (context) => [
+                          if (comment.isMine || canDelete)
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Supprimer'),
+                            ),
+                          if (!comment.isMine)
+                            const PopupMenuItem(
+                              value: 'report',
+                              child: Text('Signaler'),
+                            ),
                         ],
                       ),
+                    ),
                   ],
                 ),
                 Text(comment.text),

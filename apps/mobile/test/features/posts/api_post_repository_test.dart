@@ -311,6 +311,50 @@ void main() {
   });
 
   test(
+    'conserve le commentaire filtré de son auteur après relecture',
+    () async {
+      var isMine = true;
+      final repository = ApiPostRepository(
+        Future.value(
+          _client(
+            _TestAdapter(
+              (_) async => _jsonResponse(200, {
+                'items': [
+                  {
+                    'id': 'comment-pending',
+                    'postId': 'post-1',
+                    'userId': 'viewer-1',
+                    'authorName': 'Aïcha',
+                    'isMine': isMine,
+                    'body': 'Commentaire filtré.',
+                    'status': 'pending_moderation',
+                    'createdAt': '2026-10-30T10:00:00.000Z',
+                  },
+                ],
+                'nextCursor': null,
+              }),
+            ),
+          ),
+        ),
+      );
+
+      await repository.loadComments('post-1');
+
+      expect(
+        repository.commentsFor('post-1').single.status,
+        'pending_moderation',
+      );
+      expect(repository.commentsFor('post-1').single.isMine, isTrue);
+
+      isMine = false;
+      await expectLater(
+        repository.loadComments('post-1'),
+        throwsA(isA<PostRepositoryException>()),
+      );
+    },
+  );
+
+  test(
     'ajoute en tête un commentaire en attente sans changer le compteur public',
     () async {
       final repository = ApiPostRepository(

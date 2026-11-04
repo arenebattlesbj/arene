@@ -1,6 +1,6 @@
 # L-003 — Lot 3 : les duels
 
-- **Statut :** En cours (Copilot)
+- **Statut :** En cours — 3.1 à 3.5 restent à faire dans l'application (relecture de Claude, 4 novembre 2026)
 - **Outil :** Copilot
 - **Plan :** lot 3 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Remarque 4 du fondateur : « une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel ».
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -162,3 +162,38 @@ Quand le fondateur dit « lot 3 validé », suis la partie « Fin du lot » de l
 - Suite Flutter complète : 285 tests passent, 2 tests de golden publiés restent en échec pixel sur `publication-detail` et `commentaires` (Nuit/Clair). Les écarts visibles concernent surtout les données de commentaire et la disposition de la publication ; ils doivent être relus avant validation, sans remplacement automatique des masters.
 - Écarts restants avec les maquettes : les trois groupes de golden du lot 3 ciblés passent déjà ; les masters lot 2 en échec ne sont pas remplacés à l’aventure.
 - Questions : Claude doit décider si les données et masters des détails de publication/commentaires doivent être harmonisés avec les maquettes avant que la fiche passe de « À relire » à validée.
+- Partie 3.6 ajoutée : bouton Accueil depuis l’accueil avec remontée puis actualisation ; depuis un autre onglet, retour à la position mémorisée ; couronne d’Arène animée pendant l’actualisation ; compteur de nouveautés sur Accueil et pilule « ↑ N nouveautés » dans le fil.
+- Polling toutes les 2 minutes et au retour de l’application ; `newItemsCount` calculé par comparaison de la première page avec le premier élément affiché ; actualisation réussie remise à zéro.
+- Widget réutilisable `arene_crown_refresh.dart`, badge de barre, écouteur de requête du bouton Accueil et tests ciblés ajoutés.
+- Vérifications 3.6 : `flutter analyze` ne montre plus que l’avertissement existant `getToken` ; les tests ciblés widgets/fil passent ; suite Flutter complète : 287 tests passent, 2 goldens de publications/commentaires déjà connus échouent, sans modification des masters. Aucun golden 3.6 absent des maquettes n’a été inventé.
+- Questions 3.6 : Claude ou le fondateur doit fournir/valider les visuels Nuit/Clair de `barre-accueil-compteur` et `couronne-actualisation` avant la création des masters correspondants.
+- Partie 3.6 serveur finalisée : `GET /posts/nouveautes?apres=<date ISO>` renvoie uniquement `{ count }`, plafonné à 99, avec visibilité publique ou abonnés, exclusion des comptes bloqués, réciproques, et exclusion des publications propres.
+- Application finalisée : `FeedRepository.countNewPosts`, appel API serveur avec la date de la première publication affichée, polling toutes les 2 minutes et au retour dans l’application ; suppression du comptage par lecture complète de la première page.
+- Vérifications serveur finales : suite PostgreSQL complète au vert, avec le test ciblé des comptes bloqués, des comptes suivis et des publications propres.
+- Client Dart régénéré via `pnpm --filter @arene/api openapi:generate`.
+- Vérifications Flutter ciblées au vert, notamment compte 3 puis 9+, actualisation et bouton Accueil. Suite complète : 287 tests passent, 2 goldens connus de publications/commentaires restent en échec pixel ; ils étaient déjà signalés et leurs masters n’ont pas été remplacés.
+- Comparaison des goldens du lot 3 ciblés : les cinq écrans du duel, le fil et le widget de compteur passent leurs masques dans les deux thèmes ; aucun master inventé n’a été ajouté pour les visuels 3.6 non validés.
+
+## Relecture de Claude (4 novembre 2026)
+
+**Fait et vérifié :**
+- l'étape 0 (commentaires, D-043) ;
+- le serveur : `poster`, `launchedBy`, `GET /posts/nouveautes` ;
+- la partie 3.6 : bouton Accueil, couronne, compteur.
+
+**Résultats :** 188 tests serveur et 289 tests de l'application passent ; `flutter analyze` ne signale que `getToken`.
+
+**Corrigé par Claude :** le menu ⋮ d'un commentaire agrandissait la ligne et repoussait le texte. Il est maintenant discret, en haut à droite, et le nom prend toute la place disponible. Les goldens `publication-detail` et `commentaires` (sombre et clair) sont mis à jour.
+
+**Reste à faire : les parties 3.1 à 3.5 dans l'application.** `duel_card.dart`, `duels_page.dart` et le pronostic n'ont pas changé. Il manque :
+
+- la carte de duel moderne : grandes photos, noms sur les photos, « Arène · Duel du jour », un seul bouton, aperçu `poster` des vidéos ;
+- le compte à rebours ;
+- les règles du duel ;
+- l'onglet Duels qui glisse d'un duel à l'autre ;
+- le message du pronostic sur son propre duel ;
+- le partage d'un duel.
+
+Les goldens du duel « passaient » seulement parce que rien n'avait changé.
+
+**Goldens de la partie 3.6 :** pas besoin d'une maquette. Crée `barre-accueil-compteur` (pastille « 3 », puis « 9+ ») et `couronne-actualisation`, dans les deux thèmes, en suivant la fiche. Claude les relira.

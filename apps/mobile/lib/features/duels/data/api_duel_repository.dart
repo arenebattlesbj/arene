@@ -142,6 +142,29 @@ class ApiDuelRepository
   }
 
   @override
+  Future<int> countNewPosts(DateTime after) async {
+    try {
+      final client = await _clientFuture;
+      final response = await client.dio.get<Map<String, dynamic>>(
+        '/posts/nouveautes',
+        queryParameters: {'apres': after.toUtc().toIso8601String()},
+      );
+      final data = _requiredMap(response.data, 'La réponse du compteur de nouveautés');
+      final count = data['count'];
+      if (count is! int || count < 0 || count > 99) {
+        throw const FormatException('Le nombre de nouveautés est invalide.');
+      }
+      return count;
+    } on DioException catch (error) {
+      throw FeedRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw FeedRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw FeedRepositoryException(error.message);
+    }
+  }
+
+  @override
   Future<FeedPage> page(String? cursor) async {
     try {
       final client = await _clientFuture;
@@ -164,7 +187,7 @@ class ApiDuelRepository
       for (final item in rawItems) {
         final entry = _requiredMap(item, 'Un élément du fil');
         final id = _requiredString(entry['id'], 'L’identifiant du fil');
-        _dateTime(entry['createdAt'], 'La date de l’élément du fil');
+        final createdAt = _dateTime(entry['createdAt'], 'La date de l’élément du fil');
         final type = _requiredString(entry['type'], 'Le type du fil');
         final content = _requiredMap(entry['content'], 'Le contenu du fil');
         final sponsored = entry['sponsored'];
@@ -192,6 +215,7 @@ class ApiDuelRepository
               id: id,
               type: type == 'live' ? FeedItemType.live : FeedItemType.ceremony,
               serverContent: content,
+              createdAt: createdAt,
             ),
           );
           continue;
@@ -210,6 +234,7 @@ class ApiDuelRepository
               duel: duel,
               serverContent: content,
               sponsorBrandName: sponsorBrandName as String?,
+              createdAt: createdAt,
             ),
           );
           continue;
@@ -226,6 +251,7 @@ class ApiDuelRepository
               id: id,
               type: FeedItemType.publication,
               serverContent: content,
+              createdAt: createdAt,
             ),
           );
           continue;

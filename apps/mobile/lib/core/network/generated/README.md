@@ -159,11 +159,13 @@ Class | Method | HTTP request | Description
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerFeed**](doc/PublicationsApi.md#postscontrollerfeed) | **GET** /posts | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerGet**](doc/PublicationsApi.md#postscontrollerget) | **GET** /posts/{id} | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerLike**](doc/PublicationsApi.md#postscontrollerlike) | **POST** /posts/{id}/like | 
+[*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerNewPostsCount**](doc/PublicationsApi.md#postscontrollernewpostscount) | **GET** /posts/nouveautes | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerSave**](doc/PublicationsApi.md#postscontrollersave) | **POST** /posts/{id}/save | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerSaved**](doc/PublicationsApi.md#postscontrollersaved) | **GET** /posts/saved | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerUnlike**](doc/PublicationsApi.md#postscontrollerunlike) | **DELETE** /posts/{id}/like | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerUnsave**](doc/PublicationsApi.md#postscontrollerunsave) | **DELETE** /posts/{id}/save | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerWithdraw**](doc/PublicationsApi.md#postscontrollerwithdraw) | **DELETE** /posts/{id} | 
+[*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerWithdrawComment**](doc/PublicationsApi.md#postscontrollerwithdrawcomment) | **DELETE** /posts/comments/{id} | 
 [*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorsControllerList**](doc/RgieCrateursApi.md#regiecreatorscontrollerlist) | **GET** /regie/createurs | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateChallenge**](doc/RgieDesDfisApi.md#challengesregiecontrollercreatechallenge) | **POST** /regie/challenges | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateWeeklyCamp**](doc/RgieDesDfisApi.md#challengesregiecontrollercreateweeklycamp) | **POST** /regie/challenges/weekly-camps | 
@@ -198,7 +200,6 @@ Class | Method | HTTP request | Description
 [*StoriesApi*](doc/StoriesApi.md) | [**storiesControllerReact**](doc/StoriesApi.md#storiescontrollerreact) | **POST** /stories/{id}/reactions | 
 [*StoriesApi*](doc/StoriesApi.md) | [**storiesControllerView**](doc/StoriesApi.md#storiescontrollerview) | **POST** /stories/{id}/view | 
 [*StoriesApi*](doc/StoriesApi.md) | [**storiesControllerWithdraw**](doc/StoriesApi.md#storiescontrollerwithdraw) | **DELETE** /stories/{id} | 
-[*StoriesApi*](doc/StoriesApi.md) | [**storiesControllerWithdrawComment**](doc/StoriesApi.md#storiescontrollerwithdrawcomment) | **DELETE** /stories/comments/{id} | 
 [*VerdictsApi*](doc/VerdictsApi.md) | [**verdictControllerGet**](doc/VerdictsApi.md#verdictcontrollerget) | **GET** /verdicts/{id} | 
 [*VerdictsApi*](doc/VerdictsApi.md) | [**verdictControllerGetBySource**](doc/VerdictsApi.md#verdictcontrollergetbysource) | **GET** /verdicts/source/{sourceType}/{sourceId} | 
 [*VerdictsApi*](doc/VerdictsApi.md) | [**verdictControllerGetToday**](doc/VerdictsApi.md#verdictcontrollergettoday) | **GET** /verdicts/today | 
@@ -285,6 +286,7 @@ Class | Method | HTTP request | Description
  - [ModerationQueueItemResponse](doc/ModerationQueueItemResponse.md)
  - [ModerationQueueResponse](doc/ModerationQueueResponse.md)
  - [MomentDto](doc/MomentDto.md)
+ - [NewPostsCountResponse](doc/NewPostsCountResponse.md)
  - [NotificationPageResponse](doc/NotificationPageResponse.md)
  - [NotificationPreferenceDto](doc/NotificationPreferenceDto.md)
  - [NotificationPreferenceResponse](doc/NotificationPreferenceResponse.md)

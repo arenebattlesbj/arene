@@ -168,6 +168,27 @@ void main() {
     expect(repository.findPost(post.id)?.commentCount, post.commentCount + 1);
   });
 
+  testWidgets(
+    'le menu permet au propriétaire de supprimer ou signaler un commentaire',
+    (tester) async {
+      final repository = FakePostRepository();
+      final post = repository.posts.firstWhere((post) => post.isMine);
+      await _pump(
+        tester: tester,
+        child: PostDetailPage(postId: post.id, initialPost: post),
+        repository: repository,
+      );
+      await tester.drag(find.byType(ListView).first, const Offset(0, -420));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Actions sur le commentaire').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Supprimer'), findsOneWidget);
+      expect(find.text('Signaler'), findsOneWidget);
+    },
+  );
+
   testWidgets('publier est impossible sans texte ni média', (tester) async {
     final repository = FakePostRepository();
     final before = repository.posts.length;
@@ -590,6 +611,9 @@ ScrollableState _postDetailScrollable(WidgetTester tester) => find
 
 class _StoriesFeedRepository implements FeedRepository {
   @override
+  Future<int> countNewPosts(DateTime after) async => 0;
+
+  @override
   Future<FeedPage> page(String? cursor) async => FeedPage(
     items: cursor == null
         ? [
@@ -622,6 +646,9 @@ class _StoriesFeedRepository implements FeedRepository {
 }
 
 class _EmptyFeedRepository implements FeedRepository {
+  @override
+  Future<int> countNewPosts(DateTime after) async => 0;
+
   @override
   Future<FeedPage> page(String? cursor) async =>
       const FeedPage(items: [], nextCursor: null);

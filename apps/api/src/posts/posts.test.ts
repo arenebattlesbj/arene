@@ -11,6 +11,7 @@ import {
   isValidStoryReaction,
   isValidVisibility,
 } from "./posts.ts";
+import { contientMotInterdit } from "./mots-interdits.ts";
 
 test("une publication exige du texte ou un média et respecte les limites", () => {
   assert.equal(isValidPostContent(null, []), false);
@@ -42,4 +43,12 @@ test("le curseur de contenu se décode de façon réversible et rejette les vale
   const cursor = { createdAt: new Date("2026-10-30T12:00:00.000Z"), id: "123e4567-e89b-12d3-a456-426614174000" };
   assert.deepEqual(decodeContentCursor(encodeContentCursor(cursor)), cursor);
   assert.equal(decodeContentCursor("invalide"), null);
+});
+
+test("le filtre des commentaires ignore la casse et les accents, sans sous-chaînes", () => {
+  assert.equal(contientMotInterdit("Tu es un CRÉTIN."), true);
+  assert.equal(contientMotInterdit("Sale NOIR !"), true);
+  assert.equal(contientMotInterdit("Retourne dans ton pays"), true);
+  assert.equal(contientMotInterdit("Ce concombre est bon."), false);
+  assert.equal(contientMotInterdit("J’aime beaucoup cette danse."), false);
 });

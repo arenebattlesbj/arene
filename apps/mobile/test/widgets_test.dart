@@ -80,6 +80,43 @@ void main() {
     },
   );
 
+  testWidgets('AreneBottomBar affiche 9+ puis retire le compteur', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: areneTheme(),
+        home: Scaffold(
+          bottomNavigationBar: AreneBottomBar(
+            currentIndex: 0,
+            homeNewCount: 10,
+            onDestinationSelected: (_) {},
+            onPublish: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('9+'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: areneTheme(),
+        home: Scaffold(
+          bottomNavigationBar: AreneBottomBar(
+            currentIndex: 0,
+            homeNewCount: 0,
+            onDestinationSelected: (_) {},
+            onPublish: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('9+'), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('CampButton nomme le créateur sur la couleur de son camp', (
     tester,
   ) async {

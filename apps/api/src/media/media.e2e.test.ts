@@ -256,4 +256,27 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
     assert.equal(videoPreview.mediaType, "video");
     assert.ok(videoPreview.previewUrl.includes(encodeURIComponent(videoKey)));
   });
+
+  it("renvoie l’aperçu d’une vidéo approuvée comme poster sans exposer preview", async () => {
+    const mediaId = randomUUID();
+    const videoKey = `processed/${mediaId}/360p`;
+    const previewKey = `processed/${mediaId}/preview`;
+    const variants = { "360p": videoKey, preview: previewKey };
+    await db.query(
+      `insert into media_assets
+        (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+         variant_keys, status, delete_after)
+       values ($1, $2, $3, 'video', 'video/mp4', 1, $4, 'ready', now() + interval '1 day')`,
+      [mediaId, ownerId, `approved-poster-${mediaId}`, JSON.stringify(variants)],
+    );
+    storage.seed(videoKey, { sizeBytes: 456, contentType: "video/mp4" });
+    storage.seed(previewKey, { sizeBytes: 123, contentType: "image/jpeg" });
+
+    const [approved] = await app.get(MediaService).approvedVariants([mediaId]);
+
+    assert.ok(approved);
+    assert.ok(approved.variants["360p"]?.includes(encodeURIComponent(videoKey)));
+    assert.ok(approved.variants.poster?.includes(encodeURIComponent(previewKey)));
+    assert.equal(approved.variants.preview, undefined);
+  });
 });

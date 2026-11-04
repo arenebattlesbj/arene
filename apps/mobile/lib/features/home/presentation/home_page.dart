@@ -13,6 +13,7 @@ import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_logo.dart';
+import '../../../core/widgets/arene_crown_refresh.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../duels/data/feed_repository.dart';
 import '../../duels/duels.dart';
@@ -38,6 +39,17 @@ class _HomePageState extends ConsumerState<HomePage> {
     });
   }
 
+  Future<void> _scrollToTopAndRefresh() async {
+    if (_scrollController.hasClients) {
+      await _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    await ref.read(feedControllerProvider).refresh();
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
@@ -49,6 +61,11 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final controller = ref.watch(feedControllerProvider);
     final state = controller.state;
+    ref.listen<int>(homeRefreshRequestProvider, (previous, next) {
+      if (previous != null && previous != next) {
+        unawaited(_scrollToTopAndRefresh());
+      }
+    });
     final visibleItems = state.items
         .where(_hasDisplayableFeedContent)
         .toList(growable: false);
@@ -58,100 +75,152 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: Column(
           children: [
             Expanded(
-              child: RefreshIndicator(
-                color: AreneColors.action,
-                backgroundColor: context.palette.card,
-                onRefresh: controller.refresh,
-                child: ListView.builder(
-                  key: const ValueKey('home-feed'),
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(
-                    AreneTokens.space12,
-                    AreneTokens.space8,
-                    AreneTokens.space12,
-                    AreneTokens.space24,
-                  ),
-                  itemCount: 2 + visibleItems.length,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return Column(
-                        children: [
-                          _HomeHeader(),
-                          const SizedBox(height: AreneTokens.space8),
-                          const _VerdictBanner(),
-                          const SizedBox(height: AreneTokens.space12),
-                          const _HomeTabs(),
-                          const SizedBox(height: AreneTokens.space8),
-                          const StoriesStrip(),
-                        ],
-                      );
-                    }
-                    final feedIndex = index - 1;
-                    if (feedIndex < visibleItems.length) {
-                      if (visibleItems.length - feedIndex <= 3 &&
-                          state.hasMore &&
-                          !state.isLoading &&
-                          state.error == null) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted) {
-                            unawaited(
-                              ref.read(feedControllerProvider).loadNext(),
-                            );
-                          }
-                        });
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(
-                          top: AreneTokens.space12,
-                        ),
-                        child: _HomeFeedCard(
-                          key: ValueKey(
-                            'feed-entry-${visibleItems[feedIndex].id}',
-                          ),
-                          entry: visibleItems[feedIndex],
-                          videoPlaybackGroup: _videoPlaybackGroup,
-                        ),
-                      );
-                    }
-                    if (state.error != null) {
-                      return _FeedRetryCard(
-                        message: visibleItems.isEmpty
-                            ? 'Impossible de charger le fil.'
-                            : 'Impossible de charger la suite.',
-                        onRetry: state.items.isEmpty
-                            ? controller.initialize
-                            : controller.loadNext,
-                      );
-                    }
-                    if (visibleItems.isEmpty &&
-                        state.hasMore &&
-                        !state.isLoading) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) {
-                          unawaited(
-                            ref.read(feedControllerProvider).loadNext(),
+              child: Stack(
+                children: [
+                  RefreshIndicator(
+                    color: Colors.transparent,
+                    backgroundColor: Colors.transparent,
+                    onRefresh: controller.refresh,
+                    child: ListView.builder(
+                      key: const ValueKey('home-feed'),
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AreneTokens.space12,
+                        AreneTokens.space8,
+                        AreneTokens.space12,
+                        AreneTokens.space24,
+                      ),
+                      itemCount: 2 + visibleItems.length,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Column(
+                            children: [
+                              _HomeHeader(),
+                              const SizedBox(height: AreneTokens.space8),
+                              const _VerdictBanner(),
+                              if (state.newItemsCount > 0) ...[
+                                const SizedBox(height: AreneTokens.space8),
+                                Semantics(
+                                  button: true,
+                                  label: '${state.newItemsCount} nouveautés',
+                                  child: GestureDetector(
+                                    key: const ValueKey('home-new-items-pill'),
+                                    onTap: _scrollToTopAndRefresh,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AreneTokens.space12,
+                                        vertical: AreneTokens.space8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AreneColors.action,
+                                        borderRadius: BorderRadius.circular(18),
+                                      ),
+                                      child: Text(
+                                        '↑ ${state.newItemsCount > 9 ? '9+' : state.newItemsCount} nouveautés',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              color: context
+                                                  .palette
+                                                  .campForeground,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: AreneTokens.space12),
+                              const _HomeTabs(),
+                              const SizedBox(height: AreneTokens.space8),
+                              const StoriesStrip(),
+                            ],
                           );
                         }
-                      });
-                    }
-                    return state.isLoading
-                        ? const Padding(
-                            padding: EdgeInsets.all(AreneTokens.space16),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        : visibleItems.isEmpty
-                        ? _EmptyFeed(onPublish: () => context.push('/publier'))
-                        : const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: AreneTokens.space24,
+                        final feedIndex = index - 1;
+                        if (feedIndex < visibleItems.length) {
+                          if (visibleItems.length - feedIndex <= 3 &&
+                              state.hasMore &&
+                              !state.isLoading &&
+                              state.error == null) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) {
+                                unawaited(
+                                  ref.read(feedControllerProvider).loadNext(),
+                                );
+                              }
+                            });
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              top: AreneTokens.space12,
                             ),
-                            child: Center(
-                              child: Text('Tu as tout vu. Reviens plus tard !'),
+                            child: _HomeFeedCard(
+                              key: ValueKey(
+                                'feed-entry-${visibleItems[feedIndex].id}',
+                              ),
+                              entry: visibleItems[feedIndex],
+                              videoPlaybackGroup: _videoPlaybackGroup,
                             ),
                           );
-                  },
-                ),
+                        }
+                        if (state.error != null) {
+                          return _FeedRetryCard(
+                            message: visibleItems.isEmpty
+                                ? 'Impossible de charger le fil.'
+                                : 'Impossible de charger la suite.',
+                            onRetry: state.items.isEmpty
+                                ? controller.initialize
+                                : controller.loadNext,
+                          );
+                        }
+                        if (visibleItems.isEmpty &&
+                            state.hasMore &&
+                            !state.isLoading) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) {
+                              unawaited(
+                                ref.read(feedControllerProvider).loadNext(),
+                              );
+                            }
+                          });
+                        }
+                        return state.isLoading
+                            ? const Padding(
+                                padding: EdgeInsets.all(AreneTokens.space16),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            : visibleItems.isEmpty
+                            ? _EmptyFeed(
+                                onPublish: () => context.push('/publier'),
+                              )
+                            : const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AreneTokens.space24,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Tu as tout vu. Reviens plus tard !',
+                                  ),
+                                ),
+                              );
+                      },
+                    ),
+                  ),
+                  if (state.isRefreshing)
+                    Positioned(
+                      top: AreneTokens.space8,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: const AreneCrownRefresh(compact: false),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

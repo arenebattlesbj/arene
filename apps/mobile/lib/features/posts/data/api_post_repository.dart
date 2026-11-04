@@ -150,7 +150,11 @@ class ApiPostRepository extends PostRepository {
         final body = _string(data['body'], 'Le texte du commentaire');
         final id = _string(data['id'], 'L’identifiant du commentaire');
         final createdAt = _date(data['createdAt'], 'La date du commentaire');
-        if (data['status'] != 'published' || data['isMine'] is! bool) {
+        final status = data['status'];
+        final isMine = data['isMine'];
+        if (!const {'published', 'pending_moderation'}.contains(status) ||
+            isMine is! bool ||
+            (status == 'pending_moderation' && !isMine)) {
           throw const PostRepositoryException(
             'Le statut du commentaire est invalide.',
           );
@@ -161,7 +165,8 @@ class ApiPostRepository extends PostRepository {
           initial: String.fromCharCode(author.runes.first).toUpperCase(),
           text: body,
           createdAt: _timeAgo(createdAt),
-          isMine: data['isMine'] as bool,
+          isMine: isMine,
+          status: status as String,
         );
       }),
     );
@@ -341,13 +346,20 @@ class ApiPostRepository extends PostRepository {
       );
     }
     final comments = _comments[postId];
+    var wasPublished = false;
     if (comments != null) {
+      for (final comment in comments) {
+        if (comment.id == commentId) {
+          wasPublished = comment.status == 'published';
+          break;
+        }
+      }
       _comments[postId] = List.unmodifiable(
         comments.where((comment) => comment.id != commentId),
       );
     }
     final post = _posts[postId];
-    if (post != null && post.commentCount > 0) {
+    if (wasPublished && post != null && post.commentCount > 0) {
       _posts[postId] = post.copyWith(commentCount: post.commentCount - 1);
     }
     notifyListeners();

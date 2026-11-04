@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -15,6 +17,8 @@ final feedControllerProvider = ChangeNotifierProvider<FeedController>(
   (ref) => FeedController(ref.watch(feedRepositoryProvider)),
 );
 
+final homeRefreshRequestProvider = StateProvider<int>((ref) => 0);
+
 class FeedState {
   const FeedState({
     this.items = const [],
@@ -22,6 +26,7 @@ class FeedState {
     this.hasMore = true,
     this.isLoading = false,
     this.isRefreshing = false,
+    this.newItemsCount = 0,
     this.error,
   });
 
@@ -30,6 +35,7 @@ class FeedState {
   final bool hasMore;
   final bool isLoading;
   final bool isRefreshing;
+  final int newItemsCount;
   final String? error;
 
   FeedState copyWith({
@@ -39,6 +45,7 @@ class FeedState {
     bool? hasMore,
     bool? isLoading,
     bool? isRefreshing,
+    int? newItemsCount,
     String? error,
     bool clearError = false,
   }) => FeedState(
@@ -47,23 +54,46 @@ class FeedState {
     hasMore: hasMore ?? this.hasMore,
     isLoading: isLoading ?? this.isLoading,
     isRefreshing: isRefreshing ?? this.isRefreshing,
+    newItemsCount: newItemsCount ?? this.newItemsCount,
     error: clearError ? null : error ?? this.error,
   );
 }
 
-class FeedController extends ChangeNotifier {
+class FeedController extends ChangeNotifier with WidgetsBindingObserver {
   FeedController(this._repository);
 
   final FeedRepository _repository;
   FeedState _state = const FeedState();
   var _initialized = false;
   var _requestVersion = 0;
+  Timer? _newItemsTimer;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(checkForNewItems());
+    }
+  }
+
+  @override
+  void dispose() {
+    _newItemsTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   FeedState get state => _state;
 
   Future<void> initialize() async {
-    if (_initialized && _state.items.isNotEmpty) return;
-    _initialized = true;
+    if (!_initialized) {
+      _initialized = true;
+      WidgetsBinding.instance.addObserver(this);
+      _newItemsTimer = Timer.periodic(
+        const Duration(minutes: 2),
+        (_) => unawaited(checkForNewItems()),
+      );
+    }
+    if (_state.items.isNotEmpty) return;
     await loadNext();
   }
 
@@ -117,6 +147,7 @@ class FeedController extends ChangeNotifier {
           items: List.unmodifiable(page.items),
           nextCursor: page.nextCursor,
           hasMore: page.nextCursor != null,
+          newItemsCount: 0,
         ),
       );
     } on FeedRepositoryException catch (error) {
@@ -127,6 +158,25 @@ class FeedController extends ChangeNotifier {
           error: areneErrorMessage(error.toString()),
         ),
       );
+    }
+  }
+
+  Future<void> checkForNewItems() async {
+    if (_state.isRefreshing || _state.isLoading) return;
+    final firstPublication = _state.items.cast<FeedEntry?>().firstWhere(
+          (item) => item?.type == FeedItemType.publication,
+          orElse: () => null,
+        );
+    if (firstPublication == null) return;
+    final rawCreatedAt = firstPublication.serverContent?['createdAt'];
+    final after = firstPublication.createdAt ??
+        (rawCreatedAt is String ? DateTime.tryParse(rawCreatedAt) : null);
+    if (after == null) return;
+    try {
+      final count = await _repository.countNewPosts(after);
+      _setState(_state.copyWith(newItemsCount: count));
+    } on FeedRepositoryException {
+      // Le compteur reste discret si le serveur est indisponible.
     }
   }
 

@@ -130,7 +130,7 @@ export class MediaService {
     const media = await this.ownedMedia(ownerId, id);
     const result = publicMediaStatus(media);
     if (media.status === "ready") {
-      result.variants = await this.signedVariants(media.variantKeys);
+      result.variants = await this.signedVariants(media.variantKeys, media.mediaType);
     }
     return result;
   }
@@ -156,7 +156,7 @@ export class MediaService {
       width: asset.width,
       height: asset.height,
       durationSeconds: asset.durationSeconds,
-      variants: await this.signedVariants(asset.variantKeys),
+      variants: await this.signedVariants(asset.variantKeys, asset.mediaType),
     })));
   }
 
@@ -230,7 +230,7 @@ export class MediaService {
     const media = await this.repository.moderate(id, approved, normalizedReason, moderatorId);
     if (!media) throw new ConflictException("Une autre décision de modération vient d’être enregistrée.");
     const result = publicMediaStatus(media);
-    if (media.status === "ready") result.variants = await this.signedVariants(media.variantKeys);
+    if (media.status === "ready") result.variants = await this.signedVariants(media.variantKeys, media.mediaType);
     return result;
   }
 
@@ -274,10 +274,16 @@ export class MediaService {
     return expired.length + readySources.length;
   }
 
-  private async signedVariants(keys: Record<string, string>) {
+  private async signedVariants(keys: Record<string, string>, mediaType: MediaAsset["mediaType"]) {
     const variants: Record<string, string> = {};
     for (const [name, key] of Object.entries(keys)) {
-      if (name !== "preview") variants[name] = await this.storage.createReadUrl(key, READ_URL_TTL_SECONDS);
+      if (name === "preview") {
+        if (mediaType === "video") {
+          variants.poster = await this.storage.createReadUrl(key, READ_URL_TTL_SECONDS);
+        }
+      } else {
+        variants[name] = await this.storage.createReadUrl(key, READ_URL_TTL_SECONDS);
+      }
     }
     return variants;
   }

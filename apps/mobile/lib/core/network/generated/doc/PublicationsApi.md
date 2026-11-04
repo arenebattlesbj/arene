@@ -15,11 +15,13 @@ Method | HTTP request | Description
 [**postsControllerFeed**](PublicationsApi.md#postscontrollerfeed) | **GET** /posts | 
 [**postsControllerGet**](PublicationsApi.md#postscontrollerget) | **GET** /posts/{id} | 
 [**postsControllerLike**](PublicationsApi.md#postscontrollerlike) | **POST** /posts/{id}/like | 
+[**postsControllerNewPostsCount**](PublicationsApi.md#postscontrollernewpostscount) | **GET** /posts/nouveautes | 
 [**postsControllerSave**](PublicationsApi.md#postscontrollersave) | **POST** /posts/{id}/save | 
 [**postsControllerSaved**](PublicationsApi.md#postscontrollersaved) | **GET** /posts/saved | 
 [**postsControllerUnlike**](PublicationsApi.md#postscontrollerunlike) | **DELETE** /posts/{id}/like | 
 [**postsControllerUnsave**](PublicationsApi.md#postscontrollerunsave) | **DELETE** /posts/{id}/save | 
 [**postsControllerWithdraw**](PublicationsApi.md#postscontrollerwithdraw) | **DELETE** /posts/{id} | 
+[**postsControllerWithdrawComment**](PublicationsApi.md#postscontrollerwithdrawcomment) | **DELETE** /posts/comments/{id} | 
 
 
 # **postsControllerAddComment**
@@ -276,6 +278,43 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **postsControllerNewPostsCount**
+> NewPostsCountResponse postsControllerNewPostsCount()
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getPublicationsApi();
+
+try {
+    final response = api.postsControllerNewPostsCount();
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling PublicationsApi->postsControllerNewPostsCount: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**NewPostsCountResponse**](NewPostsCountResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **postsControllerSave**
 > SaveResponse postsControllerSave(id)
 
@@ -456,6 +495,46 @@ try {
     api.postsControllerWithdraw(id);
 } on DioException catch (e) {
     print('Exception when calling PublicationsApi->postsControllerWithdraw: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **postsControllerWithdrawComment**
+> postsControllerWithdrawComment(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getPublicationsApi();
+final String id = id_example; // String | 
+
+try {
+    api.postsControllerWithdrawComment(id);
+} on DioException catch (e) {
+    print('Exception when calling PublicationsApi->postsControllerWithdrawComment: $e\n');
 }
 ```
 

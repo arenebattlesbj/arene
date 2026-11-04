@@ -184,4 +184,25 @@ describe("équité des votes et pronostics PostgreSQL", { skip: databaseUrl ? fa
     const replay = await repository.recordPronostic({ duelId: second.duelId, userId: second.viewerId, candidateId: second.creatorAId, now: new Date() });
     assert.equal(replay.candidateId, firstPronostic.candidateId);
   });
+
+  it("identifie la régie comme lanceur, et conserve le pseudo d’un créateur", async () => {
+    const creatorDuel = await createDuel();
+    const creator = await db.query<{ pseudo: string }>(
+      "select pseudo from users where id = $1",
+      [creatorDuel.creatorAId],
+    );
+    const creatorResponse = await service.get(creatorDuel.duelId, null);
+    assert.deepEqual(creatorResponse.launchedBy, {
+      name: creator.rows[0]!.pseudo,
+      isArene: false,
+    });
+
+    const regieDuel = await createDuel();
+    await db.query(
+      "insert into user_roles (user_id, role) values ($1, 'admin')",
+      [regieDuel.creatorAId],
+    );
+    const regieResponse = await service.get(regieDuel.duelId, null);
+    assert.deepEqual(regieResponse.launchedBy, { name: "Arène", isArene: true });
+  });
 });

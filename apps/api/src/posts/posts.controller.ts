@@ -88,6 +88,10 @@ class LikeResponse {
   @ApiProperty({ type: "integer", minimum: 0 }) likeCount!: number;
 }
 
+class NewPostsCountResponse {
+  @ApiProperty({ type: "integer", minimum: 0, maximum: 99 }) count!: number;
+}
+
 class MediaVariantResponse {
   @ApiProperty({ format: "uuid" }) mediaId!: string;
   @ApiProperty({ enum: ["image", "video"] }) mediaType!: string;
@@ -199,6 +203,15 @@ export class PostsController {
     return this.posts.feed(identity.userId, cursor, limit, ownerId);
   }
 
+  @Get("nouveautes")
+  @ApiOkResponse({ description: "Nombre léger de publications nouvelles visibles par le membre.", type: NewPostsCountResponse })
+  async newPostsCount(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Query("apres") afterInput: string | undefined,
+  ) {
+    return this.posts.countNewPosts(identity.userId, afterInput);
+  }
+
   @Get("saved")
   @ApiOkResponse({ description: "Publications enregistrées par le membre.", type: ContentPageResponse })
   async saved(
@@ -213,6 +226,13 @@ export class PostsController {
   @ApiOkResponse({ type: PostResponse })
   async get(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
     return this.posts.getPost(identity.userId, id);
+  }
+
+  @Delete("comments/:id")
+  @HttpCode(200)
+  @ApiOkResponse({ description: "Commentaire supprimé par son auteur ou par l’auteur de la publication." })
+  async withdrawComment(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
+    return this.posts.withdrawComment(identity.userId, id);
   }
 
   @Delete(":id")
@@ -251,7 +271,7 @@ export class PostsController {
   }
 
   @Get(":id/comments")
-  @ApiOkResponse({ description: "Commentaires publiés, du plus ancien au plus récent.", type: CommentPageResponse })
+  @ApiOkResponse({ description: "Commentaires publiés et commentaires en attente visibles par leur auteur.", type: CommentPageResponse })
   async comments(
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Param("id", ParseUUIDPipe) id: string,
@@ -263,7 +283,7 @@ export class PostsController {
 
   @Post(":id/comments")
   @ApiHeader({ name: "idempotency-key", required: true })
-  @ApiCreatedResponse({ description: "Commentaire soumis à la modération.", type: CommentResponse })
+  @ApiCreatedResponse({ description: "Commentaire publié immédiatement ou envoyé en modération par le filtre automatique.", type: CommentResponse })
   async addComment(
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Param("id", ParseUUIDPipe) id: string,
@@ -338,12 +358,6 @@ export class StoriesController {
     return this.posts.withdrawStory(identity.userId, id);
   }
 
-  @Delete("comments/:id")
-  @HttpCode(200)
-  @ApiOkResponse({ description: "Commentaire masqué par son auteur." })
-  async withdrawComment(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
-    return this.posts.withdrawComment(identity.userId, id);
-  }
 }
 
 @Controller("posts/moderation")

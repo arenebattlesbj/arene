@@ -36,6 +36,9 @@ test("la création d'un duel conserve l'identité des camps après une modificat
   ]);
   let savedDuel: NewDuelRecord | null = null;
   const repository = {
+    async launchedBy() {
+      return { name: "Arène", isArene: true };
+    },
     async create(input: NewDuelRecord) {
       savedDuel = { ...input };
     },

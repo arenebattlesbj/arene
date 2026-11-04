@@ -15,7 +15,6 @@ Method | HTTP request | Description
 [**storiesControllerReact**](StoriesApi.md#storiescontrollerreact) | **POST** /stories/{id}/reactions | 
 [**storiesControllerView**](StoriesApi.md#storiescontrollerview) | **POST** /stories/{id}/view | 
 [**storiesControllerWithdraw**](StoriesApi.md#storiescontrollerwithdraw) | **DELETE** /stories/{id} | 
-[**storiesControllerWithdrawComment**](StoriesApi.md#storiescontrollerwithdrawcomment) | **DELETE** /stories/comments/{id} | 
 
 
 # **storiesControllerCreate**
@@ -241,46 +240,6 @@ try {
     api.storiesControllerWithdraw(id);
 } on DioException catch (e) {
     print('Exception when calling StoriesApi->storiesControllerWithdraw: $e\n');
-}
-```
-
-### Parameters
-
-Name | Type | Description  | Notes
-------------- | ------------- | ------------- | -------------
- **id** | **String**|  | 
-
-### Return type
-
-void (empty response body)
-
-### Authorization
-
-[bearer](../README.md#bearer)
-
-### HTTP request headers
-
- - **Content-Type**: Not defined
- - **Accept**: application/json
-
-[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
-
-# **storiesControllerWithdrawComment**
-> storiesControllerWithdrawComment(id)
-
-
-
-### Example
-```dart
-import 'package:arene_api_client/api.dart';
-
-final api = AreneApiClient().getStoriesApi();
-final String id = id_example; // String | 
-
-try {
-    api.storiesControllerWithdrawComment(id);
-} on DioException catch (e) {
-    print('Exception when calling StoriesApi->storiesControllerWithdrawComment: $e\n');
 }
 ```
 

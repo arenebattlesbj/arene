@@ -134,6 +134,27 @@ export class PostsRepository {
     return result.rows.map(toPost);
   }
 
+  async countNewPosts(
+    viewerId: string,
+    followingIds: string[],
+    excludedOwnerIds: string[],
+    after: Date,
+  ): Promise<number> {
+    const result = await this.pool.query<{ count: number }>(
+      `select least(count(*), 99)::int as count
+       from posts p
+       where p.status = 'published'
+         and not p.moderation_hidden
+         and p.owner_id != $1
+         and p.created_at > $2
+         and (p.visibility = 'public' or
+              (p.visibility = 'followers' and p.owner_id = any($3::uuid[])))
+         and not (p.owner_id = any($4::uuid[]))`,
+      [viewerId, after, followingIds, excludedOwnerIds],
+    );
+    return result.rows[0]?.count ?? 0;
+  }
+
   async post(id: string, viewerId: string): Promise<PostRecord | null> {
     const result = await this.pool.query<PostRow>(
       `${POST_SELECT} where p.id = $2 and not p.moderation_hidden group by p.id`,
@@ -223,14 +244,20 @@ export class PostsRepository {
     return result.rows.map(toPost);
   }
 
-  async createComment(input: { postId: string; userId: string; key: string; body: string }): Promise<CommentRecord> {
+  async createComment(input: {
+    postId: string;
+    userId: string;
+    key: string;
+    body: string;
+    status: "published" | "pending_moderation";
+  }): Promise<CommentRecord> {
     const result = await this.pool.query<{ id: string }>(
-      `insert into post_comments (post_id, user_id, idempotency_key, body)
-       select p.id, $2, $3, $4 from posts p
+      `insert into post_comments (post_id, user_id, idempotency_key, body, status, published_at)
+       select p.id, $2, $3, $4, $5, case when $5 = 'published' then now() else null end from posts p
        where p.id = $1 and p.status = 'published' and not p.moderation_hidden
        on conflict (user_id, idempotency_key) do nothing
        returning id`,
-      [input.postId, input.userId, input.key, input.body],
+      [input.postId, input.userId, input.key, input.body, input.status],
     );
     let id = result.rows[0]?.id;
     if (!id) {
@@ -260,7 +287,9 @@ export class PostsRepository {
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
               c.body, c.status, c.created_at
        from post_comments c join users u on u.id = c.user_id
-       where c.post_id = $1 and c.status = 'published' and not c.moderation_hidden
+       where c.post_id = $1
+         and (c.status = 'published' or (c.status = 'pending_moderation' and c.user_id = $2))
+         and not c.moderation_hidden
          and not (c.user_id = any($3::uuid[]))
          and ($4::timestamptz is null or (c.created_at, c.id) > ($4::timestamptz, $5::uuid))
        order by c.created_at, c.id limit $6`,
@@ -334,12 +363,23 @@ export class PostsRepository {
   }
 
   async withdrawComment(userId: string, id: string): Promise<void> {
-    const result = await this.pool.query(
-      `update post_comments set status = 'withdrawn', updated_at = now()
-       where id = $1 and user_id = $2 and status in ('pending_moderation', 'published', 'withdrawn')`,
-      [id, userId],
+    const comment = await this.pool.query<{ user_id: string; owner_id: string; status: string }>(
+      `select c.user_id, p.owner_id, c.status
+       from post_comments c join posts p on p.id = c.post_id
+       where c.id = $1`,
+      [id],
     );
-    if (result.rowCount === 0) throw new NotFoundException("Ce commentaire est introuvable.");
+    const row = comment.rows[0];
+    if (!row || !["pending_moderation", "published"].includes(row.status)) {
+      throw new NotFoundException("Ce commentaire est introuvable.");
+    }
+    if (row.user_id !== userId && row.owner_id !== userId) {
+      throw new NotFoundException("Ce commentaire est introuvable.");
+    }
+    await this.pool.query(
+      "update post_comments set status = 'withdrawn', updated_at = now() where id = $1",
+      [id],
+    );
   }
 
   async createStory(input: { ownerId: string; key: string; visibility: PostVisibility; mediaIds: string[] }): Promise<StoryRecord> {

@@ -93,6 +93,7 @@ doc/ModerationQueueResponse.md
 doc/ModrationApi.md
 doc/ModrationDesPublicationsApi.md
 doc/MomentDto.md
+doc/NewPostsCountResponse.md
 doc/NotificationPageResponse.md
 doc/NotificationPreferenceDto.md
 doc/NotificationPreferenceResponse.md
@@ -290,6 +291,7 @@ lib/src/model/moderation_queue_item_response.dart
 lib/src/model/moderation_queue_response.dart
 lib/src/model/moment_dto.dart
 lib/src/model/momenttriggered.dart
+lib/src/model/new_posts_count_response.dart
 lib/src/model/notification_page_response.dart
 lib/src/model/notification_preference_dto.dart
 lib/src/model/notification_preference_response.dart
@@ -363,3 +365,4 @@ lib/src/model/wallet_history_response.dart
 lib/src/model/wallet_inventory_item_response.dart
 lib/src/model/wallet_ledger_entry_response.dart
 pubspec.yaml
+test/new_posts_count_response_test.dart

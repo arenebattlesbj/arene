@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
+import 'package:arene_mobile/core/design/arene_colors.dart';
 import 'package:arene_mobile/core/network/api_failure.dart';
 import 'package:arene_mobile/core/network/token_store.dart';
 import 'package:arene_mobile/features/auth/auth_session_provider.dart';
 import 'package:arene_mobile/features/auth/data/auth_gateway.dart';
 import 'package:arene_mobile/features/auth/data/identity_sign_in_gateway.dart';
+import 'package:arene_mobile/features/auth/domain/auth_input.dart';
 import 'package:arene_mobile/features/auth/domain/auth_session.dart';
 import 'package:arene_mobile/features/auth/presentation/login_screen.dart';
 import 'package:arene_mobile/features/auth/presentation/email_verification_screen.dart';
@@ -21,6 +23,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('normalise les téléphones locaux et les deux indicatifs sans plus', () {
+    for (final phone in [
+      '01 90 00 00 01',
+      '+229 01 90 00 00 01',
+      '229 01 90 00 00 01',
+      '00229 01 90 00 00 01',
+    ]) {
+      expect(normalizeAuthPhone(phone), '+2290190000001');
+      expect(isValidAuthPhone(phone), isTrue);
+    }
+    expect(isValidAuthPhone('téléphone'), isFalse);
+  });
+
   test('l’URL API est HTTPS sauf hôte local en mode développement', () {
     expect(
       const ApiRuntimeConfig(baseUrl: 'https://api.arene.test/')
@@ -194,6 +209,72 @@ void main() {
     await tester.tap(find.text('Se connecter').last);
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
+  });
+
+  testWidgets('la connexion envoie le téléphone sous sa forme normalisée', (
+    tester,
+  ) async {
+    final identifiers = <String>[];
+    final gateway = _FakeAuthGateway(
+      loginResult: const AuthFlowResult.cancelled(),
+      onLogin: identifiers.add,
+    );
+    await _pumpApp(tester, '/connexion', gateway: gateway);
+
+    for (final phone in [
+      '01 90 00 00 01',
+      '+229 01 90 00 00 01',
+      '229 01 90 00 00 01',
+      '00229 01 90 00 00 01',
+    ]) {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'E-mail ou numéro de téléphone'),
+        phone,
+      );
+      await tester.enterText(find.byType(TextField).last, 'motdepasse1');
+      await tester.tap(find.text('Se connecter').last);
+      await tester.pumpAndSettle();
+    }
+
+    expect(identifiers, hasLength(4));
+    expect(identifiers, everyElement('+2290190000001'));
+  });
+
+  testWidgets('l’inscription envoie le téléphone sous sa forme normalisée', (
+    tester,
+  ) async {
+    String? registeredPhone;
+    await _pumpApp(
+      tester,
+      '/inscription',
+      gateway: _FakeAuthGateway(onRegister: (phone) => registeredPhone = phone),
+    );
+
+    await tester.enterText(find.byType(TextField).at(0), 'Nova');
+    await tester.enterText(find.byType(TextField).at(1), 'nova@example.com');
+    await tester.enterText(find.byType(TextField).at(2), 'motdepasse1');
+    await tester.enterText(
+      find.byType(TextField).at(3),
+      '00229 01 90 00 00 01',
+    );
+    await tester.tap(find.text('Créer mon compte'));
+    await tester.pumpAndSettle();
+
+    expect(registeredPhone, '+2290190000001');
+    expect(find.byType(EmailVerificationScreen), findsOneWidget);
+  });
+
+  testWidgets('le lien du mot de passe oublié est blanc et non gras', (
+    tester,
+  ) async {
+    await _pumpApp(tester, '/connexion', gateway: const _FakeAuthGateway());
+
+    final button = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Mot de passe oublié ?'),
+    );
+    final style = button.style!;
+    expect(style.foregroundColor!.resolve({}), AreneColors.ivory);
+    expect(style.textStyle!.resolve({})!.fontWeight, FontWeight.normal);
   });
 
   testWidgets('la connexion exige la configuration API avant de réussir', (
@@ -421,16 +502,22 @@ const _testUser = AuthenticatedUser(
 class _FakeAuthGateway implements AuthGateway {
   const _FakeAuthGateway({
     this.loginResult = const AuthFlowResult.authenticated(_testUser),
+    this.onLogin,
+    this.onRegister,
   });
 
   final AuthFlowResult loginResult;
+  final void Function(String identifier)? onLogin;
+  final void Function(String? phone)? onRegister;
 
   @override
   Future<AuthenticatedUser> currentUser() async => _testUser;
 
   @override
-  Future<AuthFlowResult> login(String identifier, String password) async =>
-      loginResult;
+  Future<AuthFlowResult> login(String identifier, String password) async {
+    onLogin?.call(identifier);
+    return loginResult;
+  }
 
   @override
   Future<void> logout() async {}
@@ -441,7 +528,9 @@ class _FakeAuthGateway implements AuthGateway {
     required String email,
     required String password,
     String? phone,
-  }) async {}
+  }) async {
+    onRegister?.call(phone);
+  }
 
   @override
   Future<void> resendVerificationCode(String email) async {}

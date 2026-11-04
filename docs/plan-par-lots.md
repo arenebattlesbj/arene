@@ -50,7 +50,7 @@ Tes remarques 1 et 2 : l'interface doit ressembler aux maquettes, plus aérée, 
 | 1.1 | Écran de lancement : Commencer, Se connecter | p1-01 | ✅ |
 | 1.2 | Inscription avec une vraie adresse e-mail et son code ; reprendre une inscription non terminée (fiche B-028) | o1-02 | 🟠 pas testée avec une vraie adresse |
 | 1.3 | Connexion par e-mail ou téléphone, mot de passe oublié | p1-02 | 🟠 e-mail ✅, téléphone et mot de passe oublié pas testés |
-| 1.4 | Continuer avec Google, continuer avec Facebook | p1-02 | 🟠 Google ✅, Facebook sans identifiant d'application |
+| 1.4 | Continuer avec Google (Facebook reporté : la création de l'application Facebook demande un code WhatsApp qui n'arrive pas ; le bouton reste caché) | p1-02 | ✅ Google |
 | 1.5 | Rester connecté ; Paramètres et Se déconnecter | o2-11 | 🟠 session ✅, déconnexion à vérifier |
 
 ## Lot 2 — Le fil
@@ -192,6 +192,7 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 | 12.3 | Confidentialité, mode économie de données | o2-11 | ⬜ |
 | 12.4 | Centre d'aide : questions, contacter, signaler | o3-07 | ⬜ rien n'est envoyé |
 | 12.5 | Supprimer son compte | o2-11 | ⬜ |
+| 12.6 | Continuer avec Facebook (reporté du lot 1) | p1-02 | ⬜ application Facebook à créer |
 
 ---
 

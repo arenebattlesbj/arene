@@ -142,7 +142,11 @@ test("les clés d'appareil et les téléphones facultatifs sont validés", () =>
   assert.equal(isValidPhone("+22901234567"), true);
   assert.equal(normalizePhone("01 90 00 00 01"), "+2290190000001");
   assert.equal(normalizePhone("+229 01 90 00 00 01"), "+2290190000001");
+  assert.equal(normalizePhone("229 01 90 00 00 01"), "+2290190000001");
+  assert.equal(normalizePhone("00229 01 90 00 00 01"), "+2290190000001");
   assert.equal(isValidPhone("01 90 00 00 01"), true);
+  assert.equal(isValidPhone("229 01 90 00 00 01"), true);
+  assert.equal(isValidPhone("00229 01 90 00 00 01"), true);
   assert.equal(isValidPhone("letters"), false);
 });
 

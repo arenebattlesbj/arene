@@ -9,6 +9,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_text_field.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../auth_session_provider.dart';
+import '../domain/auth_input.dart';
 import '../domain/auth_session.dart';
 import '../data/identity_sign_in_gateway.dart';
 import 'auth_widgets.dart';
@@ -37,7 +38,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final identity = _identityController.text.trim();
     final password = _passwordController.text;
     final isEmail = _isValidEmail(identity);
-    final isPhone = RegExp(r'^\+?[0-9][0-9\s()-]{6,}$').hasMatch(identity);
+    final isPhone = isValidAuthPhone(identity);
 
     setState(() {
       _identityError = isEmail || isPhone
@@ -49,7 +50,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     if (_identityError == null && _passwordError == null) {
-      unawaited(_submitLogin(identity, password));
+      unawaited(
+        _submitLogin(
+          isEmail ? identity : normalizeAuthPhone(identity),
+          password,
+        ),
+      );
     }
   }
 
@@ -130,6 +136,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 alignment: Alignment.center,
                 child: TextButton(
                   onPressed: () => context.push('/mot-de-passe-oublie'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AreneColors.ivory,
+                    textStyle: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.normal),
+                  ),
                   child: const Text('Mot de passe oublié ?'),
                 ),
               ),

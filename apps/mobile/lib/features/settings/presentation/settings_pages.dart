@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
-import '../../../core/settings/gift_sounds_preference.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../auth/auth_session_provider.dart';
@@ -16,11 +15,8 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  var _lightDataMode = true;
-
   @override
   Widget build(BuildContext context) {
-    final giftSounds = ref.watch(giftSoundsEnabledProvider);
     final pseudo = ref.watch(authSessionProvider).user?.pseudo;
     return Scaffold(
       backgroundColor: AreneColors.night,
@@ -28,147 +24,103 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         leading: const BackButton(),
         title: const Text('Paramètres'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(AreneTokens.space16),
-        children: [
-          AreneCard(
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 31,
-                  backgroundColor: AreneColors.action,
-                  child: Text(
-                    pseudo == null || pseudo.isEmpty
-                        ? 'M'
-                        : pseudo.substring(0, 1).toUpperCase(),
-                  ),
-                ),
-                const SizedBox(width: AreneTokens.space12),
-                Expanded(
-                  child: Text(
-                    'Mon profil',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/profil'),
-                  child: const Text('Modifier'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AreneTokens.space12),
-          _SettingsLink(
-            icon: Icons.lock_outline,
-            label: 'Compte et sécurité',
-            onTap: () => context.push('/securite'),
-          ),
-          _SettingsLink(
-            icon: Icons.notifications_none,
-            label: 'Notifications',
-            onTap: () => context.push('/notifications'),
-          ),
-          _SettingsLink(
-            icon: Icons.shield_outlined,
-            label: 'Confidentialité',
-            available: false,
-          ),
-          _SettingsLink(
-            icon: Icons.account_balance_wallet_outlined,
-            label: 'Paiements et portefeuille',
-            onTap: () => context.push('/portefeuille'),
-          ),
-          AreneCard(
-            padding: EdgeInsets.zero,
-            child: Material(
-              color: AreneColors.surface,
-              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-              child: Column(
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(AreneTokens.space16),
                 children: [
-                  SwitchListTile(
-                    secondary: const Icon(Icons.volume_up_outlined),
-                    title: const Text('Cris des cadeaux'),
-                    subtitle: Text(
-                      giftSounds.when(
-                        data: (enabled) => enabled
-                            ? 'Sons et annonce vocale pendant les directs'
-                            : 'Sons et annonce vocale coupés',
-                        loading: () => 'Chargement du réglage…',
-                        error: (_, _) => 'Réglage momentanément indisponible',
-                      ),
+                  AreneCard(
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 31,
+                          backgroundColor: AreneColors.action,
+                          child: Text(
+                            pseudo == null || pseudo.isEmpty
+                                ? 'M'
+                                : pseudo.substring(0, 1).toUpperCase(),
+                          ),
+                        ),
+                        const SizedBox(width: AreneTokens.space12),
+                        Expanded(
+                          child: Text(
+                            'Mon profil',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => context.go('/profil'),
+                          child: const Text('Modifier'),
+                        ),
+                      ],
                     ),
-                    value: giftSounds.asData?.value ?? false,
-                    onChanged: giftSounds.hasValue
-                        ? _setGiftSoundsEnabled
-                        : null,
                   ),
-                  if (giftSounds.hasError)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: () =>
-                            ref.invalidate(giftSoundsEnabledProvider),
-                        child: const Text('Réessayer'),
-                      ),
-                    ),
+                  const SizedBox(height: AreneTokens.space12),
+                  _SettingsLink(
+                    icon: Icons.lock_outline,
+                    label: 'Compte et sécurité',
+                    onTap: () => context.push('/securite'),
+                  ),
+                  _SettingsLink(
+                    icon: Icons.notifications_none,
+                    label: 'Notifications',
+                    onTap: () => context.push('/notifications'),
+                  ),
+                  _SettingsLink(
+                    icon: Icons.shield_outlined,
+                    label: 'Confidentialité',
+                    available: false,
+                  ),
+                  _SettingsLink(
+                    icon: Icons.account_balance_wallet_outlined,
+                    label: 'Paiements et portefeuille',
+                    onTap: () => context.push('/portefeuille'),
+                  ),
+                  _SettingsLink(
+                    icon: Icons.help_outline,
+                    label: 'Aide et support',
+                    onTap: () => context.push('/aide'),
+                  ),
+                  _SettingsLink(
+                    icon: Icons.info_outline,
+                    label: 'À propos d’Arène',
+                    onTap: _showAbout,
+                  ),
                 ],
               ),
             ),
-          ),
-          AreneCard(
-            padding: EdgeInsets.zero,
-            child: Material(
-              color: AreneColors.surface,
-              borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-              child: SwitchListTile(
-                secondary: const Icon(Icons.data_saver_on_outlined),
-                title: const Text('Données mobiles'),
-                subtitle: const Text('Mode léger'),
-                value: _lightDataMode,
-                onChanged: (value) => setState(() => _lightDataMode = value),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AreneTokens.space16,
+                0,
+                AreneTokens.space16,
+                AreneTokens.space16,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _confirmSignOut,
+                  icon: const Icon(Icons.logout, color: AreneColors.error),
+                  label: const Text(
+                    'Se déconnecter',
+                    style: TextStyle(color: AreneColors.error),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(
+                      AreneTokens.buttonHeight,
+                    ),
+                    side: const BorderSide(color: AreneColors.line),
+                  ),
+                ),
               ),
             ),
-          ),
-          _SettingsLink(
-            icon: Icons.help_outline,
-            label: 'Aide et support',
-            onTap: () => context.push('/aide'),
-          ),
-          _SettingsLink(
-            icon: Icons.info_outline,
-            label: 'À propos d’Arène',
-            onTap: _showAbout,
-          ),
-          const SizedBox(height: AreneTokens.space24),
-          OutlinedButton.icon(
-            onPressed: _confirmSignOut,
-            icon: const Icon(Icons.logout, color: AreneColors.error),
-            label: const Text(
-              'Se déconnecter',
-              style: TextStyle(color: AreneColors.error),
-            ),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(AreneTokens.buttonHeight),
-              side: const BorderSide(color: AreneColors.line),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
-  }
-
-  Future<void> _setGiftSoundsEnabled(bool enabled) async {
-    try {
-      await ref.read(giftSoundsEnabledProvider.notifier).setEnabled(enabled);
-    } on Exception catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Impossible d’enregistrer le réglage : $error'),
-          backgroundColor: AreneColors.error,
-        ),
-      );
-    }
   }
 
   Future<void> _confirmSignOut() async {
@@ -260,9 +212,8 @@ class _SettingsLink extends StatelessWidget {
                 ? const Icon(Icons.chevron_right, color: AreneColors.muted)
                 : Text(
                     'Bientôt',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AreneColors.muted,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AreneColors.muted),
                   ),
             onTap: onTap,
           ),

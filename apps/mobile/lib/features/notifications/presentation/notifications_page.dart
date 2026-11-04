@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/settings/gift_sounds_preference.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../auth/auth_session_provider.dart';
 import '../notifications_provider.dart';
@@ -88,7 +89,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               ),
             ),
           ),
-          const _NotificationPreferencesSection(),
+          _NotificationPreferencesSection(
+            onGiftSoundsChanged: _setGiftSoundsEnabled,
+          ),
           Expanded(
             child: inbox.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -214,6 +217,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   Future<void> _loadMore() =>
       ref.read(notificationInboxProvider.notifier).loadMore();
 
+  Future<void> _setGiftSoundsEnabled(bool enabled) async {
+    try {
+      await ref.read(giftSoundsEnabledProvider.notifier).setEnabled(enabled);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      _showMessage('Impossible d’enregistrer le réglage : $error');
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -335,12 +347,15 @@ class _NotificationRow extends StatelessWidget {
 }
 
 class _NotificationPreferencesSection extends ConsumerWidget {
-  const _NotificationPreferencesSection();
+  const _NotificationPreferencesSection({required this.onGiftSoundsChanged});
+
+  final ValueChanged<bool> onGiftSoundsChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preferences = ref.watch(notificationPreferencesProvider);
     final registration = ref.watch(pushRegistrationProvider);
+    final giftSounds = ref.watch(giftSoundsEnabledProvider);
     final userId = ref.watch(authSessionProvider).user?.id;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space12),
@@ -353,6 +368,29 @@ class _NotificationPreferencesSection extends ConsumerWidget {
             leading: const Icon(Icons.tune),
             title: const Text('Préférences de notifications'),
             children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.volume_up_outlined),
+                title: const Text('Cris des cadeaux'),
+                subtitle: Text(
+                  giftSounds.when(
+                    data: (enabled) => enabled
+                        ? 'Sons et annonce vocale pendant les directs'
+                        : 'Sons et annonce vocale coupés',
+                    loading: () => 'Chargement du réglage…',
+                    error: (_, _) => 'Réglage momentanément indisponible',
+                  ),
+                ),
+                value: giftSounds.asData?.value ?? false,
+                onChanged: giftSounds.hasValue ? onGiftSoundsChanged : null,
+              ),
+              if (giftSounds.hasError)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => ref.invalidate(giftSoundsEnabledProvider),
+                    child: const Text('Réessayer'),
+                  ),
+                ),
               SwitchListTile(
                 title: const Text('Notifications sur ce téléphone'),
                 subtitle: Text(

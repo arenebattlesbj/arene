@@ -10,6 +10,7 @@ import '../../../core/widgets/arene_text_field.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../auth_session_provider.dart';
 import '../data/identity_sign_in_gateway.dart';
+import '../domain/auth_input.dart';
 import '../domain/auth_session.dart';
 import 'auth_widgets.dart';
 
@@ -72,15 +73,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     String email,
     String password,
   ) async {
+    final phone = _phoneController.text.trim();
     await ref
         .read(authSessionProvider.notifier)
         .register(
           pseudo: pseudo,
           email: email,
           password: password,
-          phone: _phoneController.text.trim().isEmpty
-              ? null
-              : _phoneController.text.trim(),
+          phone: phone.isEmpty ? null : normalizeAuthPhone(phone),
         );
     if (!mounted) return;
 
@@ -92,7 +92,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           pseudo: pseudo,
           email: email,
           password: password,
-          phone: _phoneController.text.trim(),
+          phone: phone,
         ),
       );
     }

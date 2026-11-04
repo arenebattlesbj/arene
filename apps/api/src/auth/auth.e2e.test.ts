@@ -340,7 +340,12 @@ describe(
       await register(email, "PhoneLogin", deviceKey, "01 90 00 00 03");
       await verify(email);
 
-      for (const identifier of ["01 90 00 00 03", "+229 01 90 00 00 03"]) {
+      for (const identifier of [
+        "01 90 00 00 03",
+        "+229 01 90 00 00 03",
+        "229 01 90 00 00 03",
+        "00229 01 90 00 00 03",
+      ]) {
         const response = await expectStatus(
           request("/auth/connexion", {
             identifier,

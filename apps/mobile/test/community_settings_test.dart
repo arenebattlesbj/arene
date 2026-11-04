@@ -163,7 +163,8 @@ void main() {
 
   testWidgets('se déconnecter demande confirmation', (tester) async {
     await _pump(tester, const SettingsPage());
-    await tester.ensureVisible(find.text('Se déconnecter'));
+    final logoutButton = tester.getRect(find.text('Se déconnecter'));
+    expect(logoutButton.bottom, lessThanOrEqualTo(844));
     await tester.tap(find.text('Se déconnecter').first);
     await tester.pumpAndSettle();
 
@@ -173,22 +174,23 @@ void main() {
     expect(find.text('Se déconnecter ?'), findsNothing);
   });
 
-  testWidgets('la confidentialité, pas encore branchée, est annoncée « Bientôt »', (
-    tester,
-  ) async {
-    await _pump(tester, const SettingsPage());
-    final ligne = find.ancestor(
-      of: find.text('Confidentialité'),
-      matching: find.byType(ListTile),
-    );
-    expect(
-      find.descendant(of: ligne, matching: find.text('Bientôt')),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Confidentialité'));
-    await tester.pumpAndSettle();
-    expect(find.text('Qui peut voir mes votes'), findsNothing);
-  });
+  testWidgets(
+    'la confidentialité, pas encore branchée, est annoncée « Bientôt »',
+    (tester) async {
+      await _pump(tester, const SettingsPage());
+      final ligne = find.ancestor(
+        of: find.text('Confidentialité'),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        find.descendant(of: ligne, matching: find.text('Bientôt')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Confidentialité'));
+      await tester.pumpAndSettle();
+      expect(find.text('Qui peut voir mes votes'), findsNothing);
+    },
+  );
 
   testWidgets('le réglage des cris est partagé et enregistré', (tester) async {
     await _setViewport(tester);
@@ -196,13 +198,20 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          _notificationServiceOverride,
           giftSoundsPreferenceStoreProvider.overrideWithValue(preferenceStore),
         ],
-        child: MaterialApp(theme: areneTheme(), home: const SettingsPage()),
+        child: MaterialApp(
+          theme: areneTheme(),
+          home: const NotificationsPage(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Cris des cadeaux'), findsNothing);
+    await tester.tap(find.text('Préférences de notifications'));
+    await tester.pumpAndSettle();
     final switchTile = find.ancestor(
       of: find.text('Cris des cadeaux'),
       matching: find.byType(SwitchListTile),
@@ -215,6 +224,14 @@ void main() {
     expect(preferenceStore.enabled, isFalse);
   });
 
+  testWidgets('les paramètres principaux ne gardent que les lignes prévues', (
+    tester,
+  ) async {
+    await _pump(tester, const SettingsPage());
+
+    expect(find.text('Cris des cadeaux'), findsNothing);
+    expect(find.text('Données mobiles'), findsNothing);
+  });
 
   testWidgets('la loupe et la cloche ouvrent leurs écrans', (tester) async {
     final router = createAreneRouter(initialLocation: '/accueil');
@@ -485,6 +502,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        _notificationServiceOverride,
         communityRepositoryProvider.overrideWithValue(
           communityRepository ?? _TestCommunityRepository(),
         ),

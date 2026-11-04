@@ -50,6 +50,8 @@ export function isValidPhone(phone: string): boolean {
 
 export function normalizePhone(phone: string): string {
   const normalized = phone.replace(/[\s.-]/gu, "");
+  if (/^00229\d+$/u.test(normalized)) return `+${normalized.slice(2)}`;
+  if (/^229\d+$/u.test(normalized)) return `+${normalized}`;
   return /^\d{10}$/u.test(normalized) && normalized.startsWith("0")
     ? `+229${normalized}`
     : normalized;

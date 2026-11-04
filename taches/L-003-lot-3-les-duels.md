@@ -91,12 +91,13 @@ De haut en bas :
 
 ## 3.6 — Ajout du fondateur : le bouton Accueil qui actualise
 
-Demandé par le fondateur le 4 novembre 2026, pendant le lot. Il ne touche que l'application.
+Demandé par le fondateur le 4 novembre 2026, pendant le lot. Une petite route serveur, puis l'application.
 
 - **Toucher « Accueil » quand on y est déjà :** le fil remonte en haut en douceur, puis s'actualise. Si on est sur un autre onglet, le toucher ramène simplement à l'accueil, à l'endroit où on l'avait laissé.
 - **Notre signe pendant l'actualisation :** à la place de la roue habituelle, **la couronne d'Arène** s'illumine en orange et pulse doucement, que ce soit par le bouton ou en tirant le fil vers le bas. Un petit widget réutilisable dans `lib/core/widgets/`.
 - **Compteur sur le bouton Accueil :** quand de nouvelles publications existent, une pastille orange avec le nombre (« 3 », puis « 9+ » au-delà de 9) s'affiche sur l'icône Accueil, dans les deux thèmes.
-  - Pour le savoir : l'application relit la première page du fil au retour dans l'application, puis toutes les 2 minutes tant qu'elle est ouverte. Elle compte les publications plus récentes que la première du fil affiché. Pas de nouvelle route serveur ; rien à charger en mode léger hors Wi-Fi.
+  - **Serveur, nouvelle route légère :** `GET /posts/nouveautes?apres=<date ISO>` renvoie seulement `{ "count": 3 }`. Elle compte les publications publiées après cette date que la personne connectée a le droit de voir : mêmes règles que le fil (visibilité, comptes bloqués exclus, ses propres publications exclues), plafonnées à 99. Connexion requise. Tests : un compte juste, les comptes bloqués exclus, ses propres publications exclues. Régénère le client Dart.
+  - **Application :** elle appelle cette route avec la date de la première publication affichée, au retour dans l'application, puis toutes les 2 minutes tant qu'elle est ouverte. Quelques octets par appel, jamais la première page du fil.
   - La pastille disparaît quand on actualise.
 - **Pastille « ↑ 3 nouveautés »** en haut du fil, quand on fait défiler et que des nouveautés existent. La toucher ramène en haut et actualise. La pilule des nouveautés existe déjà dans le fil des duels : réutilise-la.
 - **Lecteurs d'écran :** le bouton Accueil annonce « Accueil, 3 nouvelles publications ».
@@ -147,4 +148,17 @@ Quand le fondateur dit « lot 3 validé », suis la partie « Fin du lot » de l
 
 ## Compte rendu
 
-_À remplir par Copilot : étapes réalisées, fichiers, migration éventuelle, vérifications, écarts restants avec les maquettes, questions._
+## Compte rendu — Copilot
+
+- Étape 0 D-043 poursuivie et corrigée : le commentaire normal est publié immédiatement, le filtre crée un commentaire en attente, les commentaires visibles respectent l’auteur et le propriétaire, et la suppression de commentaire supporte l’auteur ou le propriétaire de la publication.
+- Le routage `DELETE /posts/comments/:id` était masqué par la route générique de publication : la route spécifique est désormais déclarée avant la route générique.
+- Serveur du lot poursuivi : variante vidéo `poster`, `launchedBy` avec lanceur créateur ou Arène, séparé de la requête partagée des duels.
+- Client Dart régénéré avec `pnpm --filter @arene/api openapi:generate`.
+- Fichiers principaux : `apps/api/src/posts/posts.controller.ts`, `apps/api/src/posts/posts.repository.ts`, `apps/api/src/posts/posts.e2e.test.ts`, `apps/api/src/posts/mots-interdits.ts`, `apps/api/src/media/media.service.ts`, `apps/api/src/duels/duels.repository.ts`, `apps/api/src/duels/duels.service.ts`.
+- Migration SQL : aucune.
+- Vérifications API au vert : typecheck, régénération OpenAPI/Dart, suite PostgreSQL complète et test ciblé des publications/commentaires.
+- Vérifications Flutter : les tests du lot 3 ciblés passent, ainsi que leurs goldens et actions, avec `flutter test --concurrency=1 test/features/duels test/duels_golden_test.dart test/widgets_test.dart`.
+- `flutter analyze` ne remonte qu’un avertissement existant sur `getToken` déprécié dans `push_notifications.dart`; aucun nouveau diagnostic du lot n’a été ajouté.
+- Suite Flutter complète : 285 tests passent, 2 tests de golden publiés restent en échec pixel sur `publication-detail` et `commentaires` (Nuit/Clair). Les écarts visibles concernent surtout les données de commentaire et la disposition de la publication ; ils doivent être relus avant validation, sans remplacement automatique des masters.
+- Écarts restants avec les maquettes : les trois groupes de golden du lot 3 ciblés passent déjà ; les masters lot 2 en échec ne sont pas remplacés à l’aventure.
+- Questions : Claude doit décider si les données et masters des détails de publication/commentaires doivent être harmonisés avec les maquettes avant que la fiche passe de « À relire » à validée.

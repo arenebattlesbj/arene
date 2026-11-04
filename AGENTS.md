@@ -119,3 +119,6 @@ lib/
 - Les erreurs repérées dans chaque planche sont listées dans [docs/maquette/relecture-planches.md](docs/maquette/relecture-planches.md) : applique ces corrections, pas l'image.
 - Couleurs : uniquement `AreneColors` (`apps/mobile/lib/core/design/`, après F-001 ; avant : `lib/theme.dart`), jamais un code couleur en dur dans un écran.
 - Chaque écran a son test golden à 390 × 844 (`test/goldens/`), pour que Claude compare le rendu à la planche.
+- Un golden se régénère **avec le fichier de test complet** (`flutter test --update-goldens test/xxx_test.dart`), jamais un test isolé. Charge les polices avec `chargerPolicesArene()` (`test/support/polices.dart`). Mets `debugShowCheckedModeBanner: false`. Précharge les images avant la capture.
+- **Ouvre chaque image avant de la livrer.** Des carrés à la place du texte, un bandeau « DEBUG » ou un logo absent : l'image est fausse. Ne la livre pas.
+- Un golden montre le **vrai écran** de l'application, jamais un texte écrit dans le test. Un écran toujours sombre (D-042) n'a pas de version `-clair`.

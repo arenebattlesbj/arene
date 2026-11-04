@@ -72,3 +72,6 @@ __pycache__/
 
 # Cache du compilateur Kotlin
 apps/mobile/android/.kotlin/
+
+# Page intermédiaire du PDF des fonctionnalités (le PDF, lui, est versionné)
+docs/fonctionnalites/fonctionnalites.html

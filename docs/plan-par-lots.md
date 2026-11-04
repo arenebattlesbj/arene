@@ -11,6 +11,7 @@ Décidé avec le fondateur le 4 novembre 2026 (fichier `remarque.txt`). On avanc
 3. **Claude compare** chaque écran de l'application avec sa maquette, côte à côte, et vérifie le serveur, avant de dire « à essayer ».
 4. **Le fondateur teste** les 5 fonctionnalités avec ses vraies adresses e-mail. Il note ce qui ne va pas.
 5. Corrections, puis lot suivant seulement quand les 5 sont vertes.
+6. **Quand le fondateur valide le lot, Copilot met à jour le PDF « Ce qui fonctionne dans Arène »** (`docs/fonctionnalites/Arene-fonctionnalites.pdf`), comme indiqué dans la partie « Fin du lot » de chaque fiche.
 
 **Les maquettes de référence** sont dans `__Maquette__/ecrans/`. La série **p** (p1, p2, p3) est la référence principale, déjà corrigée selon les règles d'Arène. La série **o** sert pour les écrans que la série p n'a pas.
 

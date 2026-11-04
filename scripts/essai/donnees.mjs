@@ -5,7 +5,8 @@
 // node scripts/essai/comptes.mjs puis scripts/essai/medias.sh.
 // Usage : node scripts/essai/donnees.mjs [--publications 25] [--sans-duels] [--sans-publications] [--videos]
 //   --videos : trois publications vidéo (vidéos modernes de scripts/essai/medias.sh).
-import { readFileSync, statSync } from "node:fs";
+//   --photos-reelles : six publications avec les photos réalistes de .local/medias-essai/ (orion-*, nova-*, votant-*).
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
 const racine = new URL("../../", import.meta.url).pathname;
@@ -16,6 +17,7 @@ const nombrePublications = Number(args[args.indexOf("--publications") + 1] ?? 25
 const avecDuels = !args.includes("--sans-duels");
 const avecPublications = !args.includes("--sans-publications");
 const avecVideos = args.includes("--videos");
+const avecPhotosReelles = args.includes("--photos-reelles");
 
 // pseudo → { email, motDePasse }, lu dans la fiche écrite par comptes.mjs.
 const comptes = Object.fromEntries(
@@ -94,8 +96,10 @@ if (avecDuels) {
   } else {
     const ouverture = benin(Math.ceil((maintenant + 2 * 60_000) / 60_000) * 60_000);
     console.log("Envoi des photos et vidéos des duels…");
-    const photoOrion = await envoyerMedia(orion, regie, "orion-portrait.jpg");
-    const photoNova = await envoyerMedia(nova, regie, "nova-portrait.jpg");
+    // Photos réalistes (générées par le fondateur) si elles existent, sinon les dégradés.
+    const photoDuel = (nom) => existsSync(`${medias}/${nom}-duel.jpg`) ? `${nom}-duel.jpg` : `${nom}-portrait.jpg`;
+    const photoOrion = await envoyerMedia(orion, regie, photoDuel("orion"));
+    const photoNova = await envoyerMedia(nova, regie, photoDuel("nova"));
     const videoOrion = await envoyerMedia(orion, regie, "orion-danse.mp4");
     const videoNova = await envoyerMedia(nova, regie, "nova-danse.mp4");
     for (const [question, categorie, a, b] of [
@@ -151,6 +155,25 @@ if (avecVideos) {
     const post = await appel("/posts", { jeton, methode: "POST", corps: { body: texte, mediaIds, visibility: "public" } });
     await appel(`/posts/moderation/posts/${post.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
     console.log(`  vidéo de ${nom} publiée`);
+  }
+}
+if (avecPhotosReelles) {
+  console.log("Création de 6 publications avec de vraies photos…");
+  const reelles = [
+    ["Orion", orion, ["orion-couverture.jpg"], "Ce soir on a enflammé la place ! Merci Cotonou 🔥 #danse #cotonou"],
+    ["Nova", nova, ["nova-couverture.jpg"], "Merci pour l'énergie d'hier soir, vous êtes incroyables 💙 #chant #live"],
+    ["Votant_Essai", votant, ["votant-couverture.jpg"], "Soirée au maquis avec la team, on attend le verdict de 21 h ! #arene"],
+    ["Votant_Essai", votant, ["chanteur-neon.jpg"], "Le concert d'hier, quelle ambiance ! #musique"],
+    ["Nova", nova, ["nova-profil.jpg", "nova-couverture.jpg", "nova-duel.jpg"], "Mes trois looks de la semaine, votre préféré ? #style"],
+    ["Orion", orion, ["orion-duel.jpg", "orion-couverture.jpg", "orion-profil.jpg"], "Coulisses de la répétition 💜 #danse"],
+  ];
+  for (const [nom, jeton, fichiers, texte] of reelles) {
+    if (!fichiers.every((f) => existsSync(`${medias}/${f}`))) { console.log(`  ${nom} : photo absente, publication ignorée`); continue; }
+    const mediaIds = [];
+    for (const f of fichiers) mediaIds.push(await envoyerMedia(jeton, regie, f));
+    const post = await appel("/posts", { jeton, methode: "POST", corps: { body: texte, mediaIds, visibility: "public" } });
+    await appel(`/posts/moderation/posts/${post.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
+    console.log(`  ${nom} : ${fichiers.length} photo${fichiers.length > 1 ? "s" : ""}`);
   }
 }
 console.log("Données d'essai prêtes.");

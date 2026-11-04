@@ -27,6 +27,10 @@ class UpdateProfileDto {
      this.campName,
 
      this.campColorId,
+
+     this.avatarMediaId,
+
+     this.coverMediaId,
   });
 
   @JsonKey(
@@ -77,6 +81,30 @@ class UpdateProfileDto {
 
 
 
+  @JsonKey(
+    
+    name: r'avatarMediaId',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final Object? avatarMediaId;
+
+
+
+  @JsonKey(
+    
+    name: r'coverMediaId',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final Object? coverMediaId;
+
+
+
 
 
     @override
@@ -84,14 +112,18 @@ class UpdateProfileDto {
       other.category == category &&
       other.presentation == presentation &&
       other.campName == campName &&
-      other.campColorId == campColorId;
+      other.campColorId == campColorId &&
+      other.avatarMediaId == avatarMediaId &&
+      other.coverMediaId == coverMediaId;
 
     @override
     int get hashCode =>
         (category == null ? 0 : category.hashCode) +
         (presentation == null ? 0 : presentation.hashCode) +
         (campName == null ? 0 : campName.hashCode) +
-        (campColorId == null ? 0 : campColorId.hashCode);
+        (campColorId == null ? 0 : campColorId.hashCode) +
+        (avatarMediaId == null ? 0 : avatarMediaId.hashCode) +
+        (coverMediaId == null ? 0 : coverMediaId.hashCode);
 
   factory UpdateProfileDto.fromJson(Map<String, dynamic> json) => _$UpdateProfileDtoFromJson(json);
 

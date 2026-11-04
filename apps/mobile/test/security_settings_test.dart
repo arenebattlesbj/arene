@@ -181,10 +181,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CreatorProfilePage), findsOneWidget);
-    final requestButton = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Bientôt'),
+    expect(find.text('Défier'), findsOneWidget);
+    await tester.tap(find.text('Défier'));
+    await tester.pump();
+    expect(
+      find.text('Bientôt : tu pourras défier ce créateur en duel.'),
+      findsOneWidget,
     );
-    expect(requestButton.onPressed, isNull);
     expect(find.byType(CreatorVerificationPage), findsNothing);
   });
 

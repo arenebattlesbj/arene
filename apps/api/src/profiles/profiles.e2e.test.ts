@@ -4,12 +4,14 @@ import { Test } from "@nestjs/testing";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
 import { SignJWT } from "jose";
 import { after, before, describe, it } from "node:test";
 import pg from "pg";
 import { AppModule, configureApp } from "../app.module.ts";
 import type { AppConfig } from "../config.ts";
 import { createPool, migrate } from "../db/database.ts";
+import { MEDIA_STORAGE, type InMemoryMediaStorage } from "../media/media.storage.ts";
 
 const databaseUrl = process.env.DATABASE_URL_TEST;
 const jwtSecret = "arene-profiles-test-secret-0123456789";
@@ -27,6 +29,7 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
   let followerTwoId = "";
   let followerTwoToken = "";
   let regieToken = "";
+  let storage: InMemoryMediaStorage;
 
   async function createAccount(pseudo: string, roles = ["membre"]) {
     const user = await db.query<{ id: string }>(
@@ -82,6 +85,7 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     configureApp(app);
     await app.listen(0);
     url = `http://localhost:${(app.getHttpServer().address() as AddressInfo).port}`;
+    storage = app.get(MEDIA_STORAGE);
     const creator = await createAccount("ProfileCreator");
     const first = await createAccount("FollowerOne");
     const second = await createAccount("FollowerTwo");
@@ -133,6 +137,10 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
       verified: true,
       followers: 0,
       following: 0,
+      avatarMediaId: null,
+      avatarUrl: null,
+      coverMediaId: null,
+      coverUrl: null,
       isFollowing: false,
       tribe: { name: "Tribu ProfileCreator" },
     });
@@ -175,6 +183,35 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     const clear = await request("/profiles/me", "PATCH", creatorToken, { presentation: null });
     assert.equal(clear.status, 200);
     assert.equal((await clear.json() as { presentation: string | null }).presentation, null);
+  });
+
+  it("expose une photo validée, garde une photo en attente privée et refuse le média d’un autre", async () => {
+    const readyId = randomUUID();
+    const pendingId = randomUUID();
+    const otherId = randomUUID();
+    await db.query(
+      `insert into media_assets
+         (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+          variant_keys, status, width, height, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 100, '{"image":"ready-image.jpg"}', 'ready', 640, 640, now() + interval '1 day'),
+              ($4, $2, $5, 'image', 'image/jpeg', 100, '{"image":"pending-image.jpg"}', 'pending_moderation', 640, 640, now() + interval '1 day'),
+              ($6, $7, $8, 'image', 'image/jpeg', 100, '{"image":"other-image.jpg"}', 'ready', 640, 640, now() + interval '1 day')`,
+      [readyId, creatorId, `profile-ready-${readyId}`, pendingId, `profile-pending-${pendingId}`, otherId, followerOneId, `profile-other-${otherId}`],
+    );
+    const seedFile = fileURLToPath(new URL("../../package.json", import.meta.url));
+    await storage.upload("ready-image.jpg", seedFile, "image/jpeg");
+    await storage.upload("pending-image.jpg", seedFile, "image/jpeg");
+
+    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: readyId })).status, 200);
+    const readyProfile = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { avatarUrl: string | null };
+    assert.ok(readyProfile.avatarUrl);
+
+    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: pendingId })).status, 200);
+    const ownerPending = await request(`/profiles/${creatorId}`, "GET", creatorToken).then((response) => response.json()) as { avatarUrl: string | null };
+    const otherPending = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { avatarUrl: string | null };
+    assert.ok(ownerPending.avatarUrl);
+    assert.equal(otherPending.avatarUrl, null);
+    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: otherId })).status, 400);
   });
 
   it("crée un abonnement de manière idempotente et retourne les compteurs calculés", async () => {

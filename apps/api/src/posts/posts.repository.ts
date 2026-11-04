@@ -29,9 +29,16 @@ export interface CommentRecord {
   userId: string;
   authorName: string;
   isMine: boolean;
+  avatarUrl: string | null;
+  replyCount: number;
+  likeCount: number;
+  likedByMe: boolean;
+  likedByPostAuthor: boolean;
+  pinned: boolean;
   body: string;
   status: string;
   createdAt: Date;
+  parentId: string | null;
 }
 
 export interface StoryRecord {
@@ -250,14 +257,17 @@ export class PostsRepository {
     key: string;
     body: string;
     status: "published" | "pending_moderation";
+    parentId: string | null;
   }): Promise<CommentRecord> {
     const result = await this.pool.query<{ id: string }>(
-      `insert into post_comments (post_id, user_id, idempotency_key, body, status, published_at)
-       select p.id, $2, $3, $4, $5, case when $5 = 'published' then now() else null end from posts p
+      `insert into post_comments (post_id, user_id, idempotency_key, body, status, parent_id, published_at)
+       select p.id, $2, $3, $4, $5, $6,
+              case when $5 = 'published' then now() else null end
+       from posts p
        where p.id = $1 and p.status = 'published' and not p.moderation_hidden
        on conflict (user_id, idempotency_key) do nothing
        returning id`,
-      [input.postId, input.userId, input.key, input.body, input.status],
+      [input.postId, input.userId, input.key, input.body, input.status, input.parentId],
     );
     let id = result.rows[0]?.id;
     if (!id) {
@@ -285,14 +295,20 @@ export class PostsRepository {
   ): Promise<CommentRecord[]> {
     const result = await this.pool.query<CommentRow>(
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
-              c.body, c.status, c.created_at
+              null::text as avatar_url,
+              (select count(*)::int from post_comments r where coalesce(r.parent_id, r.id) = c.id and r.parent_id is not null and r.status = 'published' and not r.moderation_hidden) as reply_count,
+              (select count(*)::int from post_comment_likes cl where cl.comment_id = c.id) as like_count,
+              exists(select 1 from post_comment_likes ml where ml.comment_id = c.id and ml.user_id = $2) as liked_by_me,
+              exists(select 1 from post_comment_likes al join posts p on p.id = c.post_id where al.comment_id = c.id and p.owner_id = al.user_id) as liked_by_post_author,
+              c.pinned_at is not null as pinned,
+              c.body, c.status, c.created_at, c.parent_id
        from post_comments c join users u on u.id = c.user_id
-       where c.post_id = $1
+       where c.post_id = $1 and c.parent_id is null
          and (c.status = 'published' or (c.status = 'pending_moderation' and c.user_id = $2))
          and not c.moderation_hidden
          and not (c.user_id = any($3::uuid[]))
          and ($4::timestamptz is null or (c.created_at, c.id) > ($4::timestamptz, $5::uuid))
-       order by c.created_at, c.id limit $6`,
+       order by c.pinned_at desc nulls last, c.created_at, c.id limit $6`,
       [postId, viewerId, excludedUserIds, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
     );
     return result.rows.map(toComment);
@@ -301,7 +317,9 @@ export class PostsRepository {
   async moderationComments(cursor: ContentCursor | null, limit: number): Promise<CommentRecord[]> {
     const result = await this.pool.query<CommentRow>(
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, false as is_mine,
-              c.body, c.status, c.created_at
+              null::text as avatar_url, 0::int as reply_count, 0::int as like_count,
+              false as liked_by_me, false as liked_by_post_author, false as pinned,
+              c.body, c.status, c.created_at, c.parent_id
        from post_comments c join users u on u.id = c.user_id
        where c.status = 'pending_moderation'
          and ($1::timestamptz is null or (c.created_at, c.id) > ($1::timestamptz, $2::uuid))
@@ -380,6 +398,84 @@ export class PostsRepository {
       "update post_comments set status = 'withdrawn', updated_at = now() where id = $1",
       [id],
     );
+  }
+
+  async resolveCommentParent(postId: string, parentId: string): Promise<{ originId: string; authorName: string; authorId: string } | null> {
+    const result = await this.pool.query<{ origin_id: string; author_name: string; author_id: string }>(
+      `select coalesce(c.parent_id, c.id) as origin_id, u.pseudo as author_name, u.id as author_id
+       from post_comments c join users u on u.id = c.user_id
+       where c.id = $1 and c.post_id = $2 and c.status in ('published', 'pending_moderation')
+         and not c.moderation_hidden`,
+      [parentId, postId],
+    );
+    const row = result.rows[0];
+    return row ? { originId: row.origin_id, authorName: row.author_name, authorId: row.author_id } : null;
+  }
+
+  async commentReplies(postId: string, viewerId: string, parentId: string, excludedUserIds: string[], cursor: ContentCursor | null, limit: number): Promise<CommentRecord[]> {
+    const result = await this.pool.query<CommentRow>(
+      `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
+              null::text as avatar_url,
+              0::int as reply_count, count(cl.user_id)::int as like_count,
+              exists(select 1 from post_comment_likes ml where ml.comment_id = c.id and ml.user_id = $2) as liked_by_me,
+              exists(select 1 from post_comment_likes al join posts p on p.id = c.post_id
+                     where al.comment_id = c.id and p.owner_id = al.user_id) as liked_by_post_author,
+              c.pinned_at is not null as pinned, c.body, c.status, c.created_at, c.parent_id
+       from post_comments c join users u on u.id = c.user_id
+       left join post_comment_likes cl on cl.comment_id = c.id
+       where c.post_id = $1 and coalesce(c.parent_id, c.id) = $3
+         and c.parent_id is not null and c.status = 'published' and not c.moderation_hidden
+         and not (c.user_id = any($4::uuid[]))
+         and ($5::timestamptz is null or (c.created_at, c.id) > ($5::timestamptz, $6::uuid))
+       group by c.id, u.pseudo
+       order by c.created_at, c.id limit $7`,
+      [postId, viewerId, parentId, excludedUserIds, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+    );
+    return result.rows.map(toComment);
+  }
+
+  async likeComment(commentId: string, userId: string, liked: boolean): Promise<{ commentId: string; liked: boolean; likeCount: number }> {
+    if (liked) {
+      await this.pool.query(
+        `insert into post_comment_likes (comment_id, user_id)
+         select c.id, $2 from post_comments c where c.id = $1 and c.status = 'published' and not c.moderation_hidden
+         on conflict (comment_id, user_id) do nothing`,
+        [commentId, userId],
+      );
+    } else {
+      await this.pool.query("delete from post_comment_likes where comment_id = $1 and user_id = $2", [commentId, userId]);
+    }
+    const result = await this.pool.query<{ count: number; liked: boolean }>(
+      `select count(*)::int as count, exists(select 1 from post_comment_likes where comment_id = $1 and user_id = $2) as liked
+       from post_comment_likes where comment_id = $1`,
+      [commentId, userId],
+    );
+    const row = result.rows[0];
+    return { commentId, liked: row?.liked ?? false, likeCount: row?.count ?? 0 };
+  }
+
+  async commentContext(commentId: string): Promise<{ authorId: string; postId: string } | null> {
+    const result = await this.pool.query<{ author_id: string; post_id: string }>(
+      "select user_id as author_id, post_id from post_comments where id = $1 and status = 'published' and not moderation_hidden",
+      [commentId],
+    );
+    const row = result.rows[0];
+    return row ? { authorId: row.author_id, postId: row.post_id } : null;
+  }
+
+  async pinComment(userId: string, commentId: string, pinned: boolean): Promise<{ commentId: string; pinned: boolean }> {
+    const context = await this.pool.query<{ owner_id: string }>(
+      `select p.owner_id from post_comments c join posts p on p.id = c.post_id where c.id = $1`,
+      [commentId],
+    );
+    if (!context.rows[0] || context.rows[0].owner_id !== userId) throw new NotFoundException("Ce commentaire est introuvable.");
+    if (pinned) {
+      await this.pool.query("update post_comments c set pinned_at = null from posts p where c.post_id = p.id and p.owner_id = $1 and c.pinned_at is not null", [userId]);
+      await this.pool.query("update post_comments set pinned_at = now() where id = $1 and status = 'published' and not moderation_hidden", [commentId]);
+    } else {
+      await this.pool.query("update post_comments set pinned_at = null where id = $1", [commentId]);
+    }
+    return { commentId, pinned };
   }
 
   async createStory(input: { ownerId: string; key: string; visibility: PostVisibility; mediaIds: string[] }): Promise<StoryRecord> {
@@ -527,7 +623,13 @@ export class PostsRepository {
   private async commentForViewer(id: string, viewerId: string): Promise<CommentRecord | null> {
     const result = await this.pool.query<CommentRow>(
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
-              c.body, c.status, c.created_at
+              null::text as avatar_url,
+              (select count(*)::int from post_comments r where coalesce(r.parent_id, r.id) = c.id and r.parent_id is not null and r.status = 'published' and not r.moderation_hidden) as reply_count,
+              (select count(*)::int from post_comment_likes cl where cl.comment_id = c.id) as like_count,
+              exists(select 1 from post_comment_likes ml where ml.comment_id = c.id and ml.user_id = $2) as liked_by_me,
+              exists(select 1 from post_comment_likes al join posts p on p.id = c.post_id where al.comment_id = c.id and p.owner_id = al.user_id) as liked_by_post_author,
+              c.pinned_at is not null as pinned,
+              c.body, c.status, c.created_at, c.parent_id
        from post_comments c join users u on u.id = c.user_id where c.id = $1`,
       [id, viewerId],
     );
@@ -596,9 +698,16 @@ interface CommentRow {
   user_id: string;
   author_name: string;
   is_mine: boolean;
+  avatar_url: string | null;
+  reply_count: number;
+  like_count: number;
+  liked_by_me: boolean;
+  liked_by_post_author: boolean;
+  pinned: boolean;
   body: string;
   status: string;
   created_at: Date;
+  parent_id: string | null;
 }
 
 interface StoryRow {
@@ -665,9 +774,16 @@ function toComment(row: CommentRow): CommentRecord {
     userId: row.user_id,
     authorName: row.author_name,
     isMine: row.is_mine,
+    avatarUrl: row.avatar_url ?? null,
+    replyCount: row.reply_count ?? 0,
+    likeCount: row.like_count ?? 0,
+    likedByMe: row.liked_by_me ?? false,
+    likedByPostAuthor: row.liked_by_post_author ?? false,
+    pinned: row.pinned ?? false,
     body: row.body,
     status: row.status,
     createdAt: row.created_at,
+    parentId: row.parent_id ?? null,
   };
 }
 

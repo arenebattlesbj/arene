@@ -22,7 +22,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
 import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { ProfileRateLimitGuard } from "./profile-rate-limit.guard.ts";
@@ -56,6 +56,16 @@ class UpdateProfileDto {
   @IsString()
   @IsIn(CREATOR_CAMP_COLOR_IDS)
   campColorId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  avatarMediaId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, format: "uuid" })
+  @IsOptional()
+  @IsUUID()
+  coverMediaId?: string | null;
 }
 
 class ProfileResponse {
@@ -70,6 +80,8 @@ class ProfileResponse {
   @ApiProperty() verified!: boolean;
   @ApiProperty({ type: "integer", minimum: 0 }) followers!: number;
   @ApiProperty({ type: "integer", minimum: 0 }) following!: number;
+  @ApiProperty({ type: "string", nullable: true }) avatarUrl!: string | null;
+  @ApiProperty({ type: "string", nullable: true }) coverUrl!: string | null;
   @ApiProperty() isFollowing!: boolean;
   @ApiProperty({ type: "object", nullable: true, properties: { name: { type: "string" } } })
   tribe!: { name: string } | null;

@@ -101,26 +101,17 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
                         Expanded(
                           child: OutlineNeonButton(
                             label: 'Défier',
-                            onPressed: () => context.go('/duels'),
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Bientôt : tu pourras défier ce créateur en duel.'),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
                     ),
-                    if (!profile.verified) ...[
-                      const SizedBox(height: AreneTokens.space8),
-                      OutlinedButton.icon(
-                        onPressed: null,
-                        icon: const Icon(Icons.shield_outlined),
-                        label: const Text('Bientôt'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(
-                            AreneTokens.buttonHeight,
-                          ),
-                          foregroundColor: context.palette.text,
-                          side: BorderSide(color: context.palette.line),
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: AreneTokens.space16),
                     Padding(
                       padding: const EdgeInsets.symmetric(

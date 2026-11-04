@@ -3,6 +3,8 @@ export interface ProfileFieldsUpdate {
   presentation?: string | null;
   campName?: string | null;
   campColorId?: string | null;
+  avatarMediaId?: string | null;
+  coverMediaId?: string | null;
 }
 
 export const CREATOR_CAMP_COLOR_IDS = [

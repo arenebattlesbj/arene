@@ -276,6 +276,82 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.equal((await request(`/posts/${post.id}/comments`, "DELETE", strangerToken)).status, 404);
   });
 
+  it("applique les notifications de modération aux publications et aux stories", async () => {
+    const approvedPostResponse = await request("/posts", "POST", ownerToken, { body: "Publication approuvée", mediaIds: [], visibility: "public" }, `approved-post-${randomUUID()}`);
+    assert.equal(approvedPostResponse.status, 201);
+    const approvedPost = await approvedPostResponse.json() as { id: string };
+    assert.equal((await moderate("posts", approvedPost.id, true)).status, 200);
+
+    const rejectedPostResponse = await request("/posts", "POST", ownerToken, { body: "Publication refusée", mediaIds: [], visibility: "public" }, `rejected-post-${randomUUID()}`);
+    const rejectedPost = await rejectedPostResponse.json() as { id: string };
+    assert.equal((await moderate("posts", rejectedPost.id, false, "Texte non conforme")).status, 200);
+
+    const approvedStoryResponse = await request("/stories", "POST", ownerToken, { mediaIds: [mediaId], visibility: "public" }, `approved-story-${randomUUID()}`);
+    const approvedStory = await approvedStoryResponse.json() as { id: string };
+    assert.equal((await moderate("stories", approvedStory.id, true)).status, 200);
+
+    const notifications = await db.query<{ title: string; body: string }>(
+      "select title, body from notifications where recipient_id = $1 order by created_at",
+      [ownerId],
+    );
+    assert.ok(notifications.rows.some((item) => item.title === "Publication approuvée" && item.body === "Ta publication est en ligne."));
+    assert.ok(notifications.rows.some((item) => item.title === "Publication refusée" && item.body.includes("Texte non conforme")));
+    assert.ok(notifications.rows.some((item) => item.title === "Story approuvée"));
+  });
+
+  it("applique les règles des réponses, cœurs, épinglage et notifications", async () => {
+    const postResponse = await request("/posts", "POST", ownerToken, { body: "Publication des commentaires vivants", mediaIds: [], visibility: "public" }, `live-comments-post-${randomUUID()}`);
+    const post = await postResponse.json() as { id: string };
+    assert.equal((await moderate("posts", post.id, true)).status, 200);
+
+    const originResponse = await request(`/posts/${post.id}/comments`, "POST", strangerToken, { body: "Commentaire d’origine" }, `origin-${randomUUID()}`);
+    const origin = await originResponse.json() as { id: string };
+    const firstReplyResponse = await request(`/posts/${post.id}/comments`, "POST", followerToken, { body: "Réponse simple", parentId: origin.id }, `reply-one-${randomUUID()}`);
+    const firstReply = await firstReplyResponse.json() as { id: string; body: string };
+    assert.equal(firstReply.body.startsWith("@PostStranger "), true);
+
+    const secondReplyResponse = await request(`/posts/${post.id}/comments`, "POST", ownerToken, { body: "Réponse à une réponse", parentId: firstReply.id }, `reply-two-${randomUUID()}`);
+    const secondReply = await secondReplyResponse.json() as { id: string; body: string };
+    assert.equal(secondReply.body.startsWith("@PostFollower "), true);
+
+    const replies = await request(`/posts/comments/${origin.id}/replies`, "GET", strangerToken).then((response) => response.json()) as { items: Array<{ id: string }> };
+    assert.equal(replies.items.length, 2);
+
+    const filteredReply = await request(`/posts/${post.id}/comments`, "POST", followerToken, { body: "Crétin, c’est interdit", parentId: origin.id }, `filtered-reply-${randomUUID()}`);
+    assert.equal(filteredReply.status, 201);
+    assert.equal((await filteredReply.json() as { status: string }).status, "pending_moderation");
+
+    assert.equal((await request(`/posts/comments/${origin.id}/like`, "POST", followerToken)).status, 200);
+    assert.equal((await request(`/posts/comments/${origin.id}/like`, "POST", followerToken)).status, 200);
+    assert.equal((await request(`/posts/comments/${origin.id}/like`, "POST", ownerToken)).status, 200);
+    const comments = await request(`/posts/${post.id}/comments`, "GET", followerToken).then((response) => response.json()) as { items: Array<{ id: string; likeCount: number; likedByMe: boolean; likedByPostAuthor: boolean }> };
+    const originView = comments.items.find((item) => item.id === origin.id)!;
+    assert.equal(originView.likeCount, 2);
+    assert.equal(originView.likedByMe, true);
+    assert.equal(originView.likedByPostAuthor, true);
+
+    assert.equal((await request(`/posts/comments/${origin.id}/pin`, "POST", ownerToken)).status, 200);
+    assert.equal((await request(`/posts/comments/${firstReply.id}/pin`, "POST", ownerToken)).status, 200);
+    assert.equal((await request(`/posts/comments/${firstReply.id}/pin`, "POST", strangerToken)).status, 404);
+    const pinnedCount = await db.query<{ count: number }>("select count(*)::int as count from post_comments where post_id = $1 and pinned_at is not null", [post.id]);
+    assert.equal(pinnedCount.rows[0]?.count, 1);
+
+    const notifications = await db.query<{ title: string }>(
+      "select title from notifications where recipient_id in ($1, $2, $3)",
+      [ownerId, followerId, strangerId],
+    );
+    assert.ok(notifications.rows.some((item) => item.title === "Ton commentaire a été aimé"));
+    assert.ok(notifications.rows.some((item) => item.title === "Nouveau commentaire" || item.title === "Réponse à ton commentaire"));
+
+    await db.query("delete from notifications where event_key like 'comment-like:%'");
+    assert.equal((await request(`/posts/comments/${origin.id}/like`, "POST", strangerToken)).status, 200);
+    const selfLikeNotifications = await db.query<{ count: number }>(
+      "select count(*)::int as count from notifications where source_user_id = $1 and event_key like $2",
+      [strangerId, `comment-like:${origin.id}:%`],
+    );
+    assert.equal(selfLikeNotifications.rows[0]?.count, 0);
+  });
+
   it("protège les publications réservées aux abonnés et refuse les médias non possédés ou non approuvés", async () => {
     const privatePost = await request(
       "/posts",

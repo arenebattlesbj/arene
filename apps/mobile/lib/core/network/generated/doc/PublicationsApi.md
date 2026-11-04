@@ -10,15 +10,20 @@ All URIs are relative to *http://localhost*
 Method | HTTP request | Description
 ------------- | ------------- | -------------
 [**postsControllerAddComment**](PublicationsApi.md#postscontrolleraddcomment) | **POST** /posts/{id}/comments | 
+[**postsControllerCommentReplies**](PublicationsApi.md#postscontrollercommentreplies) | **GET** /posts/comments/{id}/replies | 
 [**postsControllerComments**](PublicationsApi.md#postscontrollercomments) | **GET** /posts/{id}/comments | 
 [**postsControllerCreate**](PublicationsApi.md#postscontrollercreate) | **POST** /posts | 
 [**postsControllerFeed**](PublicationsApi.md#postscontrollerfeed) | **GET** /posts | 
 [**postsControllerGet**](PublicationsApi.md#postscontrollerget) | **GET** /posts/{id} | 
 [**postsControllerLike**](PublicationsApi.md#postscontrollerlike) | **POST** /posts/{id}/like | 
+[**postsControllerLikeComment**](PublicationsApi.md#postscontrollerlikecomment) | **POST** /posts/comments/{id}/like | 
 [**postsControllerNewPostsCount**](PublicationsApi.md#postscontrollernewpostscount) | **GET** /posts/nouveautes | 
+[**postsControllerPinComment**](PublicationsApi.md#postscontrollerpincomment) | **POST** /posts/comments/{id}/pin | 
 [**postsControllerSave**](PublicationsApi.md#postscontrollersave) | **POST** /posts/{id}/save | 
 [**postsControllerSaved**](PublicationsApi.md#postscontrollersaved) | **GET** /posts/saved | 
 [**postsControllerUnlike**](PublicationsApi.md#postscontrollerunlike) | **DELETE** /posts/{id}/like | 
+[**postsControllerUnlikeComment**](PublicationsApi.md#postscontrollerunlikecomment) | **DELETE** /posts/comments/{id}/like | 
+[**postsControllerUnpinComment**](PublicationsApi.md#postscontrollerunpincomment) | **DELETE** /posts/comments/{id}/pin | 
 [**postsControllerUnsave**](PublicationsApi.md#postscontrollerunsave) | **DELETE** /posts/{id}/save | 
 [**postsControllerWithdraw**](PublicationsApi.md#postscontrollerwithdraw) | **DELETE** /posts/{id} | 
 [**postsControllerWithdrawComment**](PublicationsApi.md#postscontrollerwithdrawcomment) | **DELETE** /posts/comments/{id} | 
@@ -65,6 +70,49 @@ Name | Type | Description  | Notes
 ### HTTP request headers
 
  - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **postsControllerCommentReplies**
+> CommentPageResponse postsControllerCommentReplies(id, limit)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getPublicationsApi();
+final String id = id_example; // String | 
+final num limit = 8.14; // num | 
+
+try {
+    final response = api.postsControllerCommentReplies(id, limit);
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling PublicationsApi->postsControllerCommentReplies: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+ **limit** | **num**|  | 
+
+### Return type
+
+[**CommentPageResponse**](CommentPageResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -278,6 +326,46 @@ Name | Type | Description  | Notes
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **postsControllerLikeComment**
+> postsControllerLikeComment(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getPublicationsApi();
+final String id = id_example; // String | 
+
+try {
+    api.postsControllerLikeComment(id);
+} on DioException catch (e) {
+    print('Exception when calling PublicationsApi->postsControllerLikeComment: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **postsControllerNewPostsCount**
 > NewPostsCountResponse postsControllerNewPostsCount()
 
@@ -303,6 +391,46 @@ This endpoint does not need any parameter.
 ### Return type
 
 [**NewPostsCountResponse**](NewPostsCountResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **postsControllerPinComment**
+> postsControllerPinComment(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getPublicationsApi();
+final String id = id_example; // String | 
+
+try {
+    api.postsControllerPinComment(id);
+} on DioException catch (e) {
+    print('Exception when calling PublicationsApi->postsControllerPinComment: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
 
 ### Authorization
 
@@ -426,6 +554,86 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**LikeResponse**](LikeResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **postsControllerUnlikeComment**
+> postsControllerUnlikeComment(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getPublicationsApi();
+final String id = id_example; // String | 
+
+try {
+    api.postsControllerUnlikeComment(id);
+} on DioException catch (e) {
+    print('Exception when calling PublicationsApi->postsControllerUnlikeComment: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **postsControllerUnpinComment**
+> postsControllerUnpinComment(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getPublicationsApi();
+final String id = id_example; // String | 
+
+try {
+    api.postsControllerUnpinComment(id);
+} on DioException catch (e) {
+    print('Exception when calling PublicationsApi->postsControllerUnpinComment: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
 
 ### Authorization
 

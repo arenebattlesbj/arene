@@ -135,6 +135,30 @@ export class MediaService {
     return result;
   }
 
+  async requireOwned(ownerId: string, ids: string[]): Promise<void> {
+    const assets = await this.repository.findMany(ids);
+    if (assets.length !== ids.length || assets.some((asset) => asset.ownerId !== ownerId)) {
+      throw new BadRequestException("Chaque média doit appartenir à l’auteur.");
+    }
+  }
+
+  async ownedVariants(ownerId: string, ids: string[]) {
+    const found = await this.repository.findMany(ids);
+    const byId = new Map(found.map((asset) => [asset.id, asset]));
+    const assets = ids.map((id) => byId.get(id));
+    return Promise.all(assets.map(async (asset) => {
+      if (!asset || asset.ownerId !== ownerId || asset.status === "rejected" || asset.status === "failed" || asset.status === "expired") return null;
+      return {
+        mediaId: asset.id,
+        mediaType: asset.mediaType,
+        width: asset.width,
+        height: asset.height,
+        durationSeconds: asset.durationSeconds,
+        variants: await this.signedVariants(asset.variantKeys, asset.mediaType),
+      };
+    }));
+  }
+
   async requireApprovedOwned(ownerId: string, ids: string[]): Promise<void> {
     const assets = await this.repository.findMany(ids);
     if (assets.length !== ids.length || assets.some((asset) => asset.ownerId !== ownerId || asset.status !== "ready")) {

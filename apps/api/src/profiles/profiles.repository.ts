@@ -18,6 +18,10 @@ export interface ProfileSummary {
   verified: boolean;
   followers: number;
   following: number;
+  avatarMediaId: string | null;
+  coverMediaId: string | null;
+  avatarUrl: string | null;
+  coverUrl: string | null;
   isFollowing: boolean;
   tribe: { name: string } | null;
 }
@@ -76,9 +80,11 @@ export class ProfilesRepository {
       following: number;
       is_following: boolean;
       tribe_name: string | null;
+      avatar_media_id: string | null;
+      cover_media_id: string | null;
     }>(
       `select u.id, u.pseudo, u.created_at, p.category, p.presentation,
-              p.camp_name, p.camp_color_id, t.name as tribe_name,
+              p.camp_name, p.camp_color_id, p.avatar_media_id, p.cover_media_id, t.name as tribe_name,
               exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified,
               (select count(*)::int from follows f where f.followed_id = u.id) as followers,
               (select count(*)::int from follows f where f.follower_id = u.id) as following,
@@ -102,6 +108,10 @@ export class ProfilesRepository {
       verified: row.verified,
       followers: row.followers,
       following: row.following,
+      avatarMediaId: row.avatar_media_id,
+      coverMediaId: row.cover_media_id,
+      avatarUrl: null,
+      coverUrl: null,
       isFollowing: row.is_following,
       tribe: row.tribe_name ? { name: row.tribe_name } : null,
     };
@@ -193,13 +203,15 @@ export class ProfilesRepository {
 
   async updateProfile(userId: string, update: ProfileFieldsUpdate): Promise<void> {
     await this.pool.query(
-      `insert into profiles (user_id, category, presentation, camp_name, camp_color_id)
-       values ($1, $2, $3, $6, $7)
+      `insert into profiles (user_id, category, presentation, camp_name, camp_color_id, avatar_media_id, cover_media_id)
+       values ($1, $2, $3, $6, $7, $10, $11)
        on conflict (user_id) do update set
          category = case when $4 then $2 else profiles.category end,
          presentation = case when $5 then $3 else profiles.presentation end,
          camp_name = case when $8 then $6 else profiles.camp_name end,
          camp_color_id = case when $9 then $7 else profiles.camp_color_id end,
+         avatar_media_id = case when $12 then $10 else profiles.avatar_media_id end,
+         cover_media_id = case when $13 then $11 else profiles.cover_media_id end,
          updated_at = now()`,
       [
         userId,
@@ -211,6 +223,10 @@ export class ProfilesRepository {
         update.campColorId ?? null,
         update.campName !== undefined,
         update.campColorId !== undefined,
+        update.avatarMediaId ?? null,
+        update.coverMediaId ?? null,
+        update.avatarMediaId !== undefined,
+        update.coverMediaId !== undefined,
       ],
     );
   }

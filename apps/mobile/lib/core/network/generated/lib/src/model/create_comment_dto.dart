@@ -21,6 +21,8 @@ class CreateCommentDto {
   CreateCommentDto({
 
     required  this.body,
+
+     this.parentId,
   });
 
   @JsonKey(
@@ -35,15 +37,29 @@ class CreateCommentDto {
 
 
 
+  @JsonKey(
+    
+    name: r'parentId',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final Object? parentId;
+
+
+
 
 
     @override
     bool operator ==(Object other) => identical(this, other) || other is CreateCommentDto &&
-      other.body == body;
+      other.body == body &&
+      other.parentId == parentId;
 
     @override
     int get hashCode =>
-        body.hashCode;
+        body.hashCode +
+        (parentId == null ? 0 : parentId.hashCode);
 
   factory CreateCommentDto.fromJson(Map<String, dynamic> json) => _$CreateCommentDtoFromJson(json);
 

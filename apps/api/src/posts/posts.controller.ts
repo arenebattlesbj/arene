@@ -66,6 +66,11 @@ class CreateCommentDto {
   @IsString()
   @MaxLength(500)
   body!: string;
+
+  @ApiPropertyOptional({ format: "uuid", nullable: true })
+  @IsOptional()
+  @IsUUID()
+  parentId?: string | null;
 }
 
 class ModerateContentDto {
@@ -128,6 +133,12 @@ class CommentResponse {
   @ApiProperty() isMine!: boolean;
   @ApiProperty({ maxLength: 500 }) body!: string;
   @ApiProperty({ enum: ["pending_moderation", "published", "rejected", "withdrawn"] }) status!: string;
+  @ApiProperty({ type: "string", nullable: true }) avatarUrl!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0 }) replyCount!: number;
+  @ApiProperty({ type: "integer", minimum: 0 }) likeCount!: number;
+  @ApiProperty() likedByMe!: boolean;
+  @ApiProperty() likedByPostAuthor!: boolean;
+  @ApiProperty() pinned!: boolean;
   @ApiProperty({ format: "date-time" }) createdAt!: Date;
 }
 
@@ -235,6 +246,41 @@ export class PostsController {
     return this.posts.withdrawComment(identity.userId, id);
   }
 
+  @Get("comments/:id/replies")
+  @ApiOkResponse({ type: CommentPageResponse })
+  async commentReplies(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query("cursor") cursor: string | undefined,
+    @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit: number,
+  ) {
+    return this.posts.commentReplies(identity.userId, id, cursor, limit);
+  }
+
+  @Post("comments/:id/like")
+  @HttpCode(200)
+  async likeComment(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
+    return this.posts.likeComment(identity.userId, id, true);
+  }
+
+  @Delete("comments/:id/like")
+  @HttpCode(200)
+  async unlikeComment(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
+    return this.posts.likeComment(identity.userId, id, false);
+  }
+
+  @Post("comments/:id/pin")
+  @HttpCode(200)
+  async pinComment(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
+    return this.posts.pinComment(identity.userId, id, true);
+  }
+
+  @Delete("comments/:id/pin")
+  @HttpCode(200)
+  async unpinComment(@CurrentIdentity() identity: AuthenticatedIdentity, @Param("id", ParseUUIDPipe) id: string) {
+    return this.posts.pinComment(identity.userId, id, false);
+  }
+
   @Delete(":id")
   @HttpCode(200)
   @ApiOkResponse({ description: "Publication masquée par son auteur." })
@@ -290,7 +336,7 @@ export class PostsController {
     @Headers("idempotency-key") key: string | undefined,
     @Body() body: CreateCommentDto,
   ) {
-    return this.posts.createComment(identity.userId, id, key, body.body);
+    return this.posts.createComment(identity.userId, id, key, body.body, body.parentId ?? null);
   }
 }
 

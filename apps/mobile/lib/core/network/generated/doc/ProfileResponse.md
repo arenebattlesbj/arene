@@ -18,6 +18,8 @@ Name | Type | Description | Notes
 **verified** | **bool** |  | 
 **followers** | **int** |  | 
 **following** | **int** |  | 
+**avatarUrl** | **String** |  | 
+**coverUrl** | **String** |  | 
 **isFollowing** | **bool** |  | 
 **tribe** | [**ProfileResponseTribe**](ProfileResponseTribe.md) |  | 
 

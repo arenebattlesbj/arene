@@ -34,6 +34,18 @@ class CommentResponse {
 
     required  this.status,
 
+    required  this.avatarUrl,
+
+    required  this.replyCount,
+
+    required  this.likeCount,
+
+    required  this.likedByMe,
+
+    required  this.likedByPostAuthor,
+
+    required  this.pinned,
+
     required  this.createdAt,
   });
 
@@ -123,6 +135,80 @@ class CommentResponse {
 
   @JsonKey(
     
+    name: r'avatarUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? avatarUrl;
+
+
+
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'replyCount',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final int replyCount;
+
+
+
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'likeCount',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final int likeCount;
+
+
+
+  @JsonKey(
+    
+    name: r'likedByMe',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool likedByMe;
+
+
+
+  @JsonKey(
+    
+    name: r'likedByPostAuthor',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool likedByPostAuthor;
+
+
+
+  @JsonKey(
+    
+    name: r'pinned',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool pinned;
+
+
+
+  @JsonKey(
+    
     name: r'createdAt',
     required: true,
     includeIfNull: false,
@@ -144,6 +230,12 @@ class CommentResponse {
       other.isMine == isMine &&
       other.body == body &&
       other.status == status &&
+      other.avatarUrl == avatarUrl &&
+      other.replyCount == replyCount &&
+      other.likeCount == likeCount &&
+      other.likedByMe == likedByMe &&
+      other.likedByPostAuthor == likedByPostAuthor &&
+      other.pinned == pinned &&
       other.createdAt == createdAt;
 
     @override
@@ -155,6 +247,12 @@ class CommentResponse {
         isMine.hashCode +
         body.hashCode +
         status.hashCode +
+        (avatarUrl == null ? 0 : avatarUrl.hashCode) +
+        replyCount.hashCode +
+        likeCount.hashCode +
+        likedByMe.hashCode +
+        likedByPostAuthor.hashCode +
+        pinned.hashCode +
         createdAt.hashCode;
 
   factory CommentResponse.fromJson(Map<String, dynamic> json) => _$CommentResponseFromJson(json);

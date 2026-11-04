@@ -12,6 +12,7 @@ import { ProfilesRepository } from "./profiles.repository.ts";
 import type { DatabaseTransaction } from "../db/database.ts";
 import { BlocksService } from "../moderation/blocks.service.ts";
 import { NotificationsService } from "../notifications/push-sender.ts";
+import { MediaService } from "../media/media.service.ts";
 
 const MAX_CONNECTIONS_PAGE = 50;
 
@@ -20,11 +21,13 @@ export class ProfilesService {
   private readonly repository: ProfilesRepository;
   private readonly blocks: BlocksService;
   private readonly notifications: NotificationsService;
+  private readonly media: MediaService;
 
-  constructor(repository: ProfilesRepository, blocks: BlocksService, notifications: NotificationsService) {
+  constructor(repository: ProfilesRepository, blocks: BlocksService, notifications: NotificationsService, media: MediaService) {
     this.repository = repository;
     this.blocks = blocks;
     this.notifications = notifications;
+    this.media = media;
   }
 
   async regieCreators(q: string | undefined, cursorInput: string | undefined, limitInput = 20) {
@@ -55,7 +58,7 @@ export class ProfilesService {
       profile = await this.repository.profile(userId, viewerId);
       if (!profile) throw new NotFoundException("Ce profil est introuvable.");
     }
-    return profile;
+    return this.withProfileMedia(profile, viewerId);
   }
 
   async ensureCreatorTribes(userIds: readonly string[]) {
@@ -106,7 +109,9 @@ export class ProfilesService {
       update.category === undefined &&
       update.presentation === undefined &&
       update.campName === undefined &&
-      update.campColorId === undefined
+      update.campColorId === undefined &&
+      update.avatarMediaId === undefined &&
+      update.coverMediaId === undefined
     ) {
       throw new BadRequestException("Modifie au moins un champ du profil.");
     }
@@ -134,6 +139,11 @@ export class ProfilesService {
       const profile = await this.repository.profile(userId, userId);
       if (!profile?.verified) {
         throw new ConflictException("Seuls les créateurs vérifiés peuvent personnaliser leur camp.");
+      }
+    }
+    for (const mediaId of [update.avatarMediaId, update.coverMediaId]) {
+      if (mediaId !== undefined && mediaId !== null) {
+        await this.media.requireOwned(userId, [mediaId]);
       }
     }
     await this.repository.updateProfile(userId, update);
@@ -193,6 +203,27 @@ export class ProfilesService {
     return {
       items: page.items,
       nextCursor: page.nextCursor ? encodeProfileCursor(page.nextCursor) : null,
+    };
+  }
+
+  private async withProfileMedia(profile: Awaited<ReturnType<ProfilesRepository["profile"]>> & object, viewerId: string) {
+    const ids = [profile.avatarMediaId, profile.coverMediaId].filter((id): id is string => id !== null);
+    let variants: Array<{ mediaId: string; variants: Record<string, string> } | null> = [];
+    if (ids.length > 0) {
+      try {
+        const found = viewerId === profile.id
+          ? await this.media.ownedVariants(viewerId, ids)
+          : await this.media.approvedVariants(ids);
+        variants = found;
+      } catch {
+        variants = [];
+      }
+    }
+    const byId = new Map(variants.filter((item): item is { mediaId: string; variants: Record<string, string> } => item !== null).map((item) => [item.mediaId, item.variants]));
+    return {
+      ...profile,
+      avatarUrl: profile.avatarMediaId ? byId.get(profile.avatarMediaId)?.image ?? null : null,
+      coverUrl: profile.coverMediaId ? byId.get(profile.coverMediaId)?.image ?? null : null,
     };
   }
 }

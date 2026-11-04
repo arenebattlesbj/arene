@@ -145,7 +145,7 @@ export class PostsService {
     return { postId, saved: post.saved };
   }
 
-  async createComment(viewerId: string, postId: string, keyInput: string | undefined, bodyInput: string) {
+  async createComment(viewerId: string, postId: string, keyInput: string | undefined, bodyInput: string, parentInput: string | null = null) {
     const key = requireIdempotencyKey(keyInput);
     const body = bodyInput.trim();
     if (body.length < 1 || body.length > MAX_COMMENT_LENGTH) {
@@ -153,19 +153,32 @@ export class PostsService {
     }
     const post = await this.getPost(viewerId, postId);
     if (!post) throw new NotFoundException("Cette publication est introuvable.");
-    const status = contientMotInterdit(body) ? "pending_moderation" : "published";
-    const comment = await this.repository.createComment({ postId, userId: viewerId, key, body, status });
-    if (comment.status === "published" && post.ownerId !== viewerId) {
-      await this.notifications.notify({
-        recipientId: post.ownerId,
-        sourceUserId: viewerId,
-        eventKey: `comment:${comment.id}`,
-        category: "comment",
-        title: "Nouveau commentaire",
-        body: "Quelqu’un a commenté ta publication.",
-        routeType: "post",
-        routeId: postId,
-      });
+    let parentId: string | null = null;
+    let parentAuthorId: string | null = null;
+    let finalBody = body;
+    if (parentInput) {
+      const parent = await this.repository.resolveCommentParent(postId, parentInput);
+      if (!parent) throw new NotFoundException("Ce commentaire est introuvable.");
+      parentId = parent.originId;
+      parentAuthorId = parent.authorId;
+      if (!body.startsWith("@")) finalBody = `@${parent.authorName} ${body}`;
+    }
+    const status = contientMotInterdit(finalBody) ? "pending_moderation" : "published";
+    const comment = await this.repository.createComment({ postId, userId: viewerId, key, body: finalBody, status, parentId });
+    if (comment.status === "published") {
+      const recipientId = parentAuthorId ?? (post.ownerId !== viewerId ? post.ownerId : null);
+      if (recipientId && recipientId !== viewerId) {
+        await this.notifications.notify({
+          recipientId,
+          sourceUserId: viewerId,
+          eventKey: `comment:${comment.id}`,
+          category: "comment",
+          title: parentAuthorId ? "Réponse à ton commentaire" : "Nouveau commentaire",
+          body: parentAuthorId ? "Quelqu’un a répondu à ton commentaire." : "Quelqu’un a commenté ta publication.",
+          routeType: "post",
+          routeId: postId,
+        });
+      }
     }
     return { ...comment, status: comment.status };
   }
@@ -189,6 +202,42 @@ export class PostsService {
       items,
       nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null,
     };
+  }
+
+  async commentReplies(viewerId: string, parentId: string, cursorInput: string | undefined, limitInput: number) {
+    const context = await this.repository.commentContext(parentId);
+    if (!context) throw new NotFoundException("Ce commentaire est introuvable.");
+    await this.getPost(viewerId, context.postId);
+    const cursor = decodeContentCursor(cursorInput);
+    if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
+    const limit = pageSize(limitInput);
+    const rows = await this.repository.commentReplies(context.postId, viewerId, parentId, await this.blocks.blockedIds(viewerId), cursor, limit);
+    const last = rows.slice(0, limit).at(-1);
+    return { items: rows.slice(0, limit), nextCursor: rows.length > limit && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+  }
+
+  async likeComment(userId: string, commentId: string, liked: boolean) {
+    const result = await this.repository.likeComment(commentId, userId, liked);
+    if (liked) {
+      const context = await this.repository.commentContext(commentId);
+      if (context && context.authorId !== userId) {
+        await this.notifications.notify({
+          recipientId: context.authorId,
+          sourceUserId: userId,
+          eventKey: `comment-like:${commentId}:${userId}`,
+          category: "comment",
+          title: "Ton commentaire a été aimé",
+          body: "Quelqu’un a aimé ton commentaire.",
+          routeType: "post",
+          routeId: context.postId,
+        });
+      }
+    }
+    return result;
+  }
+
+  async pinComment(userId: string, commentId: string, pinned: boolean) {
+    return this.repository.pinComment(userId, commentId, pinned);
   }
 
   async withdrawComment(userId: string, commentId: string) {
@@ -283,6 +332,16 @@ export class PostsService {
       if (!post) throw new ConflictException("Cette publication n’attend pas une décision.");
       await this.media.requireApprovedOwned(post.ownerId, post.mediaIds);
       await this.repository.moderatePost(id, approved, reason, moderatorId);
+      await this.notifications.notify({
+        recipientId: post.ownerId,
+        sourceUserId: moderatorId,
+        eventKey: `moderation:post:${id}`,
+        category: "moderation",
+        title: approved ? "Publication approuvée" : "Publication refusée",
+        body: approved ? "Ta publication est en ligne." : `Ta publication n'a pas été acceptée : ${reason ?? "Motif non précisé."}`,
+        routeType: approved ? "post" : "moderation",
+        routeId: approved ? id : `post:${id}`,
+      });
       return { id, status: approved ? "published" : "rejected" };
     }
     if (kind === "stories") {
@@ -290,6 +349,16 @@ export class PostsService {
       if (!story) throw new ConflictException("Cette story n’attend pas une décision.");
       await this.media.requireApprovedOwned(story.ownerId, story.mediaIds);
       await this.repository.moderateStory(id, approved, reason, moderatorId);
+      await this.notifications.notify({
+        recipientId: story.ownerId,
+        sourceUserId: moderatorId,
+        eventKey: `moderation:story:${id}`,
+        category: "moderation",
+        title: approved ? "Story approuvée" : "Story refusée",
+        body: approved ? "Ta story est en ligne." : `Ta story n'a pas été acceptée : ${reason ?? "Motif non précisé."}`,
+        routeType: approved ? "story" : "moderation",
+        routeId: approved ? id : `story:${id}`,
+      });
       return { id, status: approved ? "published" : "rejected" };
     }
     await this.repository.transaction(async (tx) => {

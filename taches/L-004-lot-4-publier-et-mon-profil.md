@@ -1,6 +1,6 @@
 # L-004 — Lot 4 : publier et mon profil
 
-- **Statut :** En cours, par étapes : faire seulement l'étape A-bis (relecture de Claude, 4 novembre 2026)
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 4 de [docs/plan-par-lots.md](../docs/plan-par-lots.md), avec l'ajout 4.6 du fondateur (des commentaires vivants).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -194,8 +194,26 @@ Quand le fondateur dit « lot 4 validé », suis la partie « Fin du lot » de l
 - Aucun golden lot 4 n’a été ajouté ni ouvert avec sa maquette, donc je ne peux pas déclarer ces écrans conformes.
 - Le client et les écrans existants nécessitent encore le branchement complet des photos de profil/couverture, de la validation des médias, des stories, des commentaires vivants et de leurs interactions.
 
+### Étape A-bis reprise (4 novembre 2026)
+- Correction du 500 des stories et de la migration de route `story`.
+- Le test du profil expose désormais les quatre champs de média et le test photo vérifie les objets prêts et en attente.
+- Suite serveur complète : verte, sans échec.
+- Suite Flutter complète : verte, 298 tests passent et 5 sont ignorés.
+
+Deux dernières lignes serveur :
+```text
+ℹ todo 0
+ℹ duration_ms 14423.859705
+```
+
+Deux dernières lignes Flutter :
+```text
+02:30 +298 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
+02:30 +298 ~5: All tests passed!
+```
+
 ### Questions
-- Reprise ou Claude doit-il terminer l’étape B et les goldens avant validation finale.
+- Claude doit-il reprendre l’étape B1 après ta relecture, sans commencer B1 maintenant.
 
 ## Relecture de Claude et reprise par étapes (4 novembre 2026)
 

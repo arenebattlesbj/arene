@@ -27,6 +27,10 @@ abstract class _$ProfileResponseCWProxy {
 
   ProfileResponse following(int following);
 
+  ProfileResponse avatarUrl(String? avatarUrl);
+
+  ProfileResponse coverUrl(String? coverUrl);
+
   ProfileResponse isFollowing(bool isFollowing);
 
   ProfileResponse tribe(ProfileResponseTribe? tribe);
@@ -48,6 +52,8 @@ abstract class _$ProfileResponseCWProxy {
     bool verified,
     int followers,
     int following,
+    String? avatarUrl,
+    String? coverUrl,
     bool isFollowing,
     ProfileResponseTribe? tribe,
   });
@@ -92,6 +98,12 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
   ProfileResponse following(int following) => this(following: following);
 
   @override
+  ProfileResponse avatarUrl(String? avatarUrl) => this(avatarUrl: avatarUrl);
+
+  @override
+  ProfileResponse coverUrl(String? coverUrl) => this(coverUrl: coverUrl);
+
+  @override
   ProfileResponse isFollowing(bool isFollowing) =>
       this(isFollowing: isFollowing);
 
@@ -116,6 +128,8 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
     Object? verified = const $CopyWithPlaceholder(),
     Object? followers = const $CopyWithPlaceholder(),
     Object? following = const $CopyWithPlaceholder(),
+    Object? avatarUrl = const $CopyWithPlaceholder(),
+    Object? coverUrl = const $CopyWithPlaceholder(),
     Object? isFollowing = const $CopyWithPlaceholder(),
     Object? tribe = const $CopyWithPlaceholder(),
   }) {
@@ -160,6 +174,14 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
           ? _value.following
           // ignore: cast_nullable_to_non_nullable
           : following as int,
+      avatarUrl: avatarUrl == const $CopyWithPlaceholder()
+          ? _value.avatarUrl
+          // ignore: cast_nullable_to_non_nullable
+          : avatarUrl as String?,
+      coverUrl: coverUrl == const $CopyWithPlaceholder()
+          ? _value.coverUrl
+          // ignore: cast_nullable_to_non_nullable
+          : coverUrl as String?,
       isFollowing: isFollowing == const $CopyWithPlaceholder()
           ? _value.isFollowing
           // ignore: cast_nullable_to_non_nullable
@@ -197,6 +219,8 @@ ProfileResponse _$ProfileResponseFromJson(Map<String, dynamic> json) =>
           'verified',
           'followers',
           'following',
+          'avatarUrl',
+          'coverUrl',
           'isFollowing',
           'tribe',
         ],
@@ -219,6 +243,8 @@ ProfileResponse _$ProfileResponseFromJson(Map<String, dynamic> json) =>
         verified: $checkedConvert('verified', (v) => v as bool),
         followers: $checkedConvert('followers', (v) => (v as num).toInt()),
         following: $checkedConvert('following', (v) => (v as num).toInt()),
+        avatarUrl: $checkedConvert('avatarUrl', (v) => v as String?),
+        coverUrl: $checkedConvert('coverUrl', (v) => v as String?),
         isFollowing: $checkedConvert('isFollowing', (v) => v as bool),
         tribe: $checkedConvert(
           'tribe',
@@ -243,6 +269,8 @@ Map<String, dynamic> _$ProfileResponseToJson(
   'verified': instance.verified,
   'followers': instance.followers,
   'following': instance.following,
+  'avatarUrl': instance.avatarUrl,
+  'coverUrl': instance.coverUrl,
   'isFollowing': instance.isFollowing,
   'tribe': instance.tribe?.toJson(),
 };

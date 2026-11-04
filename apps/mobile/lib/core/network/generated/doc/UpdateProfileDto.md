@@ -12,6 +12,8 @@ Name | Type | Description | Notes
 **presentation** | **Object** |  | [optional] 
 **campName** | **Object** |  | [optional] 
 **campColorId** | **String** |  | [optional] 
+**avatarMediaId** | **Object** |  | [optional] 
+**coverMediaId** | **Object** |  | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

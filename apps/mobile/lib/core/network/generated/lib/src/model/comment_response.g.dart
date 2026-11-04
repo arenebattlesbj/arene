@@ -21,6 +21,18 @@ abstract class _$CommentResponseCWProxy {
 
   CommentResponse status(CommentResponseStatusEnum status);
 
+  CommentResponse avatarUrl(String? avatarUrl);
+
+  CommentResponse replyCount(int replyCount);
+
+  CommentResponse likeCount(int likeCount);
+
+  CommentResponse likedByMe(bool likedByMe);
+
+  CommentResponse likedByPostAuthor(bool likedByPostAuthor);
+
+  CommentResponse pinned(bool pinned);
+
   CommentResponse createdAt(DateTime createdAt);
 
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `CommentResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
@@ -37,6 +49,12 @@ abstract class _$CommentResponseCWProxy {
     bool isMine,
     String body,
     CommentResponseStatusEnum status,
+    String? avatarUrl,
+    int replyCount,
+    int likeCount,
+    bool likedByMe,
+    bool likedByPostAuthor,
+    bool pinned,
     DateTime createdAt,
   });
 }
@@ -70,6 +88,25 @@ class _$CommentResponseCWProxyImpl implements _$CommentResponseCWProxy {
       this(status: status);
 
   @override
+  CommentResponse avatarUrl(String? avatarUrl) => this(avatarUrl: avatarUrl);
+
+  @override
+  CommentResponse replyCount(int replyCount) => this(replyCount: replyCount);
+
+  @override
+  CommentResponse likeCount(int likeCount) => this(likeCount: likeCount);
+
+  @override
+  CommentResponse likedByMe(bool likedByMe) => this(likedByMe: likedByMe);
+
+  @override
+  CommentResponse likedByPostAuthor(bool likedByPostAuthor) =>
+      this(likedByPostAuthor: likedByPostAuthor);
+
+  @override
+  CommentResponse pinned(bool pinned) => this(pinned: pinned);
+
+  @override
   CommentResponse createdAt(DateTime createdAt) => this(createdAt: createdAt);
 
   @override
@@ -87,6 +124,12 @@ class _$CommentResponseCWProxyImpl implements _$CommentResponseCWProxy {
     Object? isMine = const $CopyWithPlaceholder(),
     Object? body = const $CopyWithPlaceholder(),
     Object? status = const $CopyWithPlaceholder(),
+    Object? avatarUrl = const $CopyWithPlaceholder(),
+    Object? replyCount = const $CopyWithPlaceholder(),
+    Object? likeCount = const $CopyWithPlaceholder(),
+    Object? likedByMe = const $CopyWithPlaceholder(),
+    Object? likedByPostAuthor = const $CopyWithPlaceholder(),
+    Object? pinned = const $CopyWithPlaceholder(),
     Object? createdAt = const $CopyWithPlaceholder(),
   }) {
     return CommentResponse(
@@ -118,6 +161,30 @@ class _$CommentResponseCWProxyImpl implements _$CommentResponseCWProxy {
           ? _value.status
           // ignore: cast_nullable_to_non_nullable
           : status as CommentResponseStatusEnum,
+      avatarUrl: avatarUrl == const $CopyWithPlaceholder()
+          ? _value.avatarUrl
+          // ignore: cast_nullable_to_non_nullable
+          : avatarUrl as String?,
+      replyCount: replyCount == const $CopyWithPlaceholder()
+          ? _value.replyCount
+          // ignore: cast_nullable_to_non_nullable
+          : replyCount as int,
+      likeCount: likeCount == const $CopyWithPlaceholder()
+          ? _value.likeCount
+          // ignore: cast_nullable_to_non_nullable
+          : likeCount as int,
+      likedByMe: likedByMe == const $CopyWithPlaceholder()
+          ? _value.likedByMe
+          // ignore: cast_nullable_to_non_nullable
+          : likedByMe as bool,
+      likedByPostAuthor: likedByPostAuthor == const $CopyWithPlaceholder()
+          ? _value.likedByPostAuthor
+          // ignore: cast_nullable_to_non_nullable
+          : likedByPostAuthor as bool,
+      pinned: pinned == const $CopyWithPlaceholder()
+          ? _value.pinned
+          // ignore: cast_nullable_to_non_nullable
+          : pinned as bool,
       createdAt: createdAt == const $CopyWithPlaceholder()
           ? _value.createdAt
           // ignore: cast_nullable_to_non_nullable
@@ -136,39 +203,49 @@ extension $CommentResponseCopyWith on CommentResponse {
 // JsonSerializableGenerator
 // **************************************************************************
 
-CommentResponse _$CommentResponseFromJson(Map<String, dynamic> json) =>
-    $checkedCreate('CommentResponse', json, ($checkedConvert) {
-      $checkKeys(
-        json,
-        requiredKeys: const [
-          'id',
-          'postId',
-          'userId',
-          'authorName',
-          'isMine',
-          'body',
-          'status',
-          'createdAt',
-        ],
-      );
-      final val = CommentResponse(
-        id: $checkedConvert('id', (v) => v as String),
-        postId: $checkedConvert('postId', (v) => v as String),
-        userId: $checkedConvert('userId', (v) => v as String),
-        authorName: $checkedConvert('authorName', (v) => v as String),
-        isMine: $checkedConvert('isMine', (v) => v as bool),
-        body: $checkedConvert('body', (v) => v as String),
-        status: $checkedConvert(
-          'status',
-          (v) => $enumDecode(_$CommentResponseStatusEnumEnumMap, v),
-        ),
-        createdAt: $checkedConvert(
-          'createdAt',
-          (v) => DateTime.parse(v as String),
-        ),
-      );
-      return val;
-    });
+CommentResponse _$CommentResponseFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate('CommentResponse', json, ($checkedConvert) {
+  $checkKeys(
+    json,
+    requiredKeys: const [
+      'id',
+      'postId',
+      'userId',
+      'authorName',
+      'isMine',
+      'body',
+      'status',
+      'avatarUrl',
+      'replyCount',
+      'likeCount',
+      'likedByMe',
+      'likedByPostAuthor',
+      'pinned',
+      'createdAt',
+    ],
+  );
+  final val = CommentResponse(
+    id: $checkedConvert('id', (v) => v as String),
+    postId: $checkedConvert('postId', (v) => v as String),
+    userId: $checkedConvert('userId', (v) => v as String),
+    authorName: $checkedConvert('authorName', (v) => v as String),
+    isMine: $checkedConvert('isMine', (v) => v as bool),
+    body: $checkedConvert('body', (v) => v as String),
+    status: $checkedConvert(
+      'status',
+      (v) => $enumDecode(_$CommentResponseStatusEnumEnumMap, v),
+    ),
+    avatarUrl: $checkedConvert('avatarUrl', (v) => v as String?),
+    replyCount: $checkedConvert('replyCount', (v) => (v as num).toInt()),
+    likeCount: $checkedConvert('likeCount', (v) => (v as num).toInt()),
+    likedByMe: $checkedConvert('likedByMe', (v) => v as bool),
+    likedByPostAuthor: $checkedConvert('likedByPostAuthor', (v) => v as bool),
+    pinned: $checkedConvert('pinned', (v) => v as bool),
+    createdAt: $checkedConvert('createdAt', (v) => DateTime.parse(v as String)),
+  );
+  return val;
+});
 
 Map<String, dynamic> _$CommentResponseToJson(CommentResponse instance) =>
     <String, dynamic>{
@@ -179,6 +256,12 @@ Map<String, dynamic> _$CommentResponseToJson(CommentResponse instance) =>
       'isMine': instance.isMine,
       'body': instance.body,
       'status': _$CommentResponseStatusEnumEnumMap[instance.status]!,
+      'avatarUrl': instance.avatarUrl,
+      'replyCount': instance.replyCount,
+      'likeCount': instance.likeCount,
+      'likedByMe': instance.likedByMe,
+      'likedByPostAuthor': instance.likedByPostAuthor,
+      'pinned': instance.pinned,
       'createdAt': instance.createdAt.toIso8601String(),
     };
 

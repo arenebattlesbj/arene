@@ -41,6 +41,10 @@ class ProfileResponse {
 
     required  this.following,
 
+    required  this.avatarUrl,
+
+    required  this.coverUrl,
+
     required  this.isFollowing,
 
     required  this.tribe,
@@ -170,6 +174,30 @@ class ProfileResponse {
 
   @JsonKey(
     
+    name: r'avatarUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? avatarUrl;
+
+
+
+  @JsonKey(
+    
+    name: r'coverUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? coverUrl;
+
+
+
+  @JsonKey(
+    
     name: r'isFollowing',
     required: true,
     includeIfNull: false,
@@ -206,6 +234,8 @@ class ProfileResponse {
       other.verified == verified &&
       other.followers == followers &&
       other.following == following &&
+      other.avatarUrl == avatarUrl &&
+      other.coverUrl == coverUrl &&
       other.isFollowing == isFollowing &&
       other.tribe == tribe;
 
@@ -221,6 +251,8 @@ class ProfileResponse {
         verified.hashCode +
         followers.hashCode +
         following.hashCode +
+        (avatarUrl == null ? 0 : avatarUrl.hashCode) +
+        (coverUrl == null ? 0 : coverUrl.hashCode) +
         isFollowing.hashCode +
         (tribe == null ? 0 : tribe.hashCode);
 

@@ -15,6 +15,10 @@ abstract class _$UpdateProfileDtoCWProxy {
 
   UpdateProfileDto campColorId(UpdateProfileDtoCampColorIdEnum? campColorId);
 
+  UpdateProfileDto avatarMediaId(Object? avatarMediaId);
+
+  UpdateProfileDto coverMediaId(Object? coverMediaId);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `UpdateProfileDto(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -26,6 +30,8 @@ abstract class _$UpdateProfileDtoCWProxy {
     Object? presentation,
     Object? campName,
     UpdateProfileDtoCampColorIdEnum? campColorId,
+    Object? avatarMediaId,
+    Object? coverMediaId,
   });
 }
 
@@ -50,6 +56,14 @@ class _$UpdateProfileDtoCWProxyImpl implements _$UpdateProfileDtoCWProxy {
       this(campColorId: campColorId);
 
   @override
+  UpdateProfileDto avatarMediaId(Object? avatarMediaId) =>
+      this(avatarMediaId: avatarMediaId);
+
+  @override
+  UpdateProfileDto coverMediaId(Object? coverMediaId) =>
+      this(coverMediaId: coverMediaId);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `UpdateProfileDto(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -61,6 +75,8 @@ class _$UpdateProfileDtoCWProxyImpl implements _$UpdateProfileDtoCWProxy {
     Object? presentation = const $CopyWithPlaceholder(),
     Object? campName = const $CopyWithPlaceholder(),
     Object? campColorId = const $CopyWithPlaceholder(),
+    Object? avatarMediaId = const $CopyWithPlaceholder(),
+    Object? coverMediaId = const $CopyWithPlaceholder(),
   }) {
     return UpdateProfileDto(
       category: category == const $CopyWithPlaceholder()
@@ -79,6 +95,14 @@ class _$UpdateProfileDtoCWProxyImpl implements _$UpdateProfileDtoCWProxy {
           ? _value.campColorId
           // ignore: cast_nullable_to_non_nullable
           : campColorId as UpdateProfileDtoCampColorIdEnum?,
+      avatarMediaId: avatarMediaId == const $CopyWithPlaceholder()
+          ? _value.avatarMediaId
+          // ignore: cast_nullable_to_non_nullable
+          : avatarMediaId as Object?,
+      coverMediaId: coverMediaId == const $CopyWithPlaceholder()
+          ? _value.coverMediaId
+          // ignore: cast_nullable_to_non_nullable
+          : coverMediaId as Object?,
     );
   }
 }
@@ -104,6 +128,8 @@ UpdateProfileDto _$UpdateProfileDtoFromJson(Map<String, dynamic> json) =>
           (v) =>
               $enumDecodeNullable(_$UpdateProfileDtoCampColorIdEnumEnumMap, v),
         ),
+        avatarMediaId: $checkedConvert('avatarMediaId', (v) => v),
+        coverMediaId: $checkedConvert('coverMediaId', (v) => v),
       );
       return val;
     });
@@ -115,6 +141,8 @@ Map<String, dynamic> _$UpdateProfileDtoToJson(UpdateProfileDto instance) =>
       'campName': ?instance.campName,
       'campColorId':
           ?_$UpdateProfileDtoCampColorIdEnumEnumMap[instance.campColorId],
+      'avatarMediaId': ?instance.avatarMediaId,
+      'coverMediaId': ?instance.coverMediaId,
     };
 
 const _$UpdateProfileDtoCampColorIdEnumEnumMap = {

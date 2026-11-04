@@ -224,7 +224,7 @@ void main() {
         videoUrl: 'https://example.invalid/orion.mp4',
       ),
       voterCount: 8204,
-      votingClosesAt: DateTime.now().add(const Duration(hours: 2, minutes: 34)),
+      votingClosesAt: DateTime(2026, 11, 4, 20, 34),
     );
     await _pumpGolden(tester, DuelScreen(duel: videoDuel));
     await expectLater(
@@ -446,7 +446,7 @@ Future<void> _pumpGolden(
   await tester.pump();
   await tester.pumpWidget(
     ProviderScope(
-      overrides: mondeEssai(),
+      overrides: mondeEssai(clock: () => DateTime(2026, 11, 4, 18, 0)),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: effectiveTheme,

@@ -1116,15 +1116,15 @@ class _DuelTopBar extends StatelessWidget {
   }
 }
 
-class _VoteCountdown extends StatefulWidget {
+class _VoteCountdown extends ConsumerStatefulWidget {
   const _VoteCountdown({required this.closesAt});
   final DateTime? closesAt;
 
   @override
-  State<_VoteCountdown> createState() => _VoteCountdownState();
+  ConsumerState<_VoteCountdown> createState() => _VoteCountdownState();
 }
 
-class _VoteCountdownState extends State<_VoteCountdown> {
+class _VoteCountdownState extends ConsumerState<_VoteCountdown> {
   Timer? _timer;
 
   @override
@@ -1145,7 +1145,8 @@ class _VoteCountdownState extends State<_VoteCountdown> {
   Widget build(BuildContext context) {
     final closesAt = widget.closesAt;
     if (closesAt == null) return const SizedBox.shrink();
-    final remaining = closesAt.difference(DateTime.now());
+    final now = ref.watch(duelClockProvider)();
+    final remaining = closesAt.difference(now);
     if (remaining.isNegative) {
       return const Text(
         'Vote fermé · résultat à 21 h',

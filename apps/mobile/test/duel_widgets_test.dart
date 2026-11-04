@@ -15,6 +15,40 @@ import 'package:go_router/go_router.dart';
 void main() {
   final duel = FakeDuelRepository.sampleDuels.first;
 
+  testWidgets('le compte à rebours utilise une heure fixe injectée', (
+    tester,
+  ) async {
+    final timedDuel = Duel(
+      id: duel.id,
+      question: duel.question,
+      category: duel.category,
+      campA: duel.campA,
+      campB: duel.campB,
+      voterCount: duel.voterCount,
+      votingClosesAt: DateTime(2026, 11, 4, 18, 1),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          duelRepositoryProvider.overrideWithValue(
+            FakeDuelRepository(delay: Duration.zero),
+          ),
+          duelClockProvider.overrideWithValue(
+            () => DateTime(2026, 11, 4, 18, 0),
+          ),
+        ],
+        child: MaterialApp(
+          theme: areneTheme(),
+          home: DuelScreen(duel: timedDuel),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fin du vote dans 00:01:00'), findsOneWidget);
+  });
+
   testWidgets('la tendance reste cachée et le choix nomme le camp choisi', (
     tester,
   ) async {
@@ -217,7 +251,10 @@ Future<void> _pumpCard(
 ) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [duelRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        duelRepositoryProvider.overrideWithValue(repository),
+        duelClockProvider.overrideWithValue(() => DateTime(2026, 11, 4, 18, 0)),
+      ],
       child: MaterialApp(
         theme: areneTheme(),
         home: Scaffold(

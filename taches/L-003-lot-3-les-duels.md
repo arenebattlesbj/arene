@@ -1,6 +1,6 @@
 # L-003 — Lot 3 : les duels
 
-- **Statut :** En cours (Copilot — goldens de la deuxième relecture)
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 3 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Remarque 4 du fondateur : « une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel ».
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -283,3 +283,13 @@ Commande : `node scripts/essai/donnees.mjs --sans-publications --demain`.
 1. Un vrai test de l'onglet Duels : avec deux duels, glisser jusqu'au bout et voir « Tu as vu tous les duels du jour. Verdict à 21 h. » ; avec aucun duel, voir « Pas de duel en cours. Reviens demain matin ! ». Ajoute le golden `duels-fin` du **vrai** écran.
 2. Un test du routeur : en thème clair, `/duels` s'affiche en sombre.
 3. Le compte à rebours lit `DateTime.now()` : le golden `duel-video` peut échouer si le test met plus d'une seconde. Passe par une horloge injectable (un provider, avec une heure fixe dans les tests).
+
+## Compte rendu — troisième relecture Copilot (4 novembre 2026)
+
+- Ajout dans les tests de pagination d'un parcours réel avec deux duels jusqu'à l'écran « Tu as vu tous les duels du jour. Verdict à 21 h. », d'un état réel sans duel, et du golden `duels-fin.png` capturé depuis `DuelsPage`.
+- Ajout du test du routeur : `/duels` reste en palette Nuit et en luminosité sombre lorsque le thème général est Clair.
+- Ajout de `duelClockProvider`, fondé sur `DateTime.now()` en production et sur une heure fixe dans les tests. Aucun changement de l'apparence des écrans.
+- Vérifications lancées : parcours de pagination et état vide verts ; route `/duels` claire/sombre verte ; compte à rebours injecté vert ; golden des états du duel vert sans modification d'écran après stabilisation à l'heure fixe.
+- `flutter analyze` lance et ne remonte que l'avertissement existant `getToken` déprécié dans `push_notifications.dart`.
+
+- Étape MVP : aucune étape de `docs/mvp-v1-etapes.txt` n'est cochée automatiquement.

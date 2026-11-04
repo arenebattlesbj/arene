@@ -56,7 +56,9 @@ List<Override> mondeEssai({
   TokenStore? tokens,
   PushMessagingGateway? push,
   ThemePreferenceStore? themePreference,
+  DateTime Function()? clock,
 }) => [
+  duelClockProvider.overrideWithValue(clock ?? DateTime.now),
   duelRepositoryProvider.overrideWithValue(
     duels ?? FakeDuelRepository(delay: Duration.zero),
   ),

@@ -13,6 +13,13 @@ final duelRepositoryProvider = Provider<DuelRepository>(
   (ref) => ApiDuelRepository(ref.watch(areneNetworkClientProvider.future)),
 );
 
+typedef DuelClock = DateTime Function();
+
+final duelClockProvider = Provider<DuelClock>(
+  (ref) =>
+      () => DateTime.now(),
+);
+
 final duelPredictionRepositoryProvider = Provider<DuelPredictionRepository>(
   (ref) => ApiDuelRepository(ref.watch(areneNetworkClientProvider.future)),
 );

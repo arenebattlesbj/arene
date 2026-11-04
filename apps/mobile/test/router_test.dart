@@ -154,6 +154,31 @@ void main() {
     expect(overlay.value.statusBarIconBrightness, Brightness.light);
   });
 
+  testWidgets('la route /duels reste sombre avec le thème clair général', (
+    tester,
+  ) async {
+    final router = createAreneRouter(initialLocation: '/duels');
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(
+          themePreference: MemoryThemePreferenceStore(
+            preference: AreneThemePreference.clair,
+          ),
+        ),
+        child: AreneApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final page = find.byType(DuelsPage);
+    expect(page, findsOneWidget);
+    final pageContext = tester.element(page);
+    expect(Theme.of(pageContext).brightness, Brightness.dark);
+    expect(Theme.of(pageContext).extension<ArenePalette>(), ArenePalette.nuit);
+  });
+
   testWidgets('le choix Apparence applique le thème immédiatement', (
     tester,
   ) async {

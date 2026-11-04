@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/polices.dart';
+
 void main() {
   test('accumule les pages sans doublon et termine au curseur nul', () async {
     final repository = _PagedRepository();
@@ -74,6 +76,76 @@ void main() {
     expect(find.text('Qui livre la meilleure danse ?'), findsNothing);
     expect(find.text('Qui livre le meilleur remix ?'), findsOneWidget);
   });
+
+  testWidgets('fin après le dernier duel et golden du vrai écran', (
+    tester,
+  ) async {
+    await chargerPolicesArene();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final repository = _PagedRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [duelRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: areneTheme(),
+          home: const DuelsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.drag(
+      find.byKey(const ValueKey('duels-page-view')),
+      const Offset(0, -844),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('duels-page-view')),
+      const Offset(0, -844),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Tu as vu tous les duels du jour. Verdict à 21 h.'),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../../goldens/duels-fin.png'),
+    );
+  });
+
+  testWidgets('aucun duel affiche son état vide réel', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          duelRepositoryProvider.overrideWithValue(_EmptyRepository()),
+        ],
+        child: MaterialApp(theme: areneTheme(), home: const DuelsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Pas de duel en cours. Reviens demain matin !'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('duels-page-view')), findsNothing);
+  });
+}
+
+class _EmptyRepository implements DuelRepository {
+  @override
+  Future<List<Duel>> fetchDuels() async => const [];
+
+  @override
+  Future<VoteReceipt> submitVote(String duelId, String candidateId) =>
+      throw UnimplementedError();
 }
 
 class _PagedRepository implements PaginatedDuelRepository {

@@ -72,7 +72,14 @@ class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
                 message: 'Impossible de charger la suite',
               )
             : state.items.isEmpty
-            ? const Center(child: CircularProgressIndicator())
+            ? Center(
+                child: state.isLoading
+                    ? const CircularProgressIndicator()
+                    : const Text(
+                        'Pas de duel en cours. Reviens demain matin !',
+                        textAlign: TextAlign.center,
+                      ),
+              )
             : Stack(
                 children: [
                   RefreshIndicator(
@@ -89,14 +96,18 @@ class _DuelFeedScreenState extends ConsumerState<DuelFeedScreen> {
                       onPageChanged: _onPageChanged,
                       itemBuilder: (context, index) {
                         if (index >= state.items.length) {
-                          return state.error != null
-                              ? _FeedFailure(
-                                  onRetry: controller.loadNext,
-                                  message: 'Impossible de charger la suite',
-                                )
-                              : const Center(
-                                  child: CircularProgressIndicator(),
-                                );
+                          if (state.error != null) {
+                            return _FeedFailure(
+                              onRetry: controller.loadNext,
+                              message: 'Impossible de charger la suite',
+                            );
+                          }
+                          return const Center(
+                            child: Text(
+                              'Tu as vu tous les duels du jour. Verdict à 21 h.',
+                              textAlign: TextAlign.center,
+                            ),
+                          );
                         }
                         if (state.items.length - index <= 3 &&
                             state.hasMore &&

@@ -149,7 +149,10 @@ class ApiDuelRepository
         '/posts/nouveautes',
         queryParameters: {'apres': after.toUtc().toIso8601String()},
       );
-      final data = _requiredMap(response.data, 'La réponse du compteur de nouveautés');
+      final data = _requiredMap(
+        response.data,
+        'La réponse du compteur de nouveautés',
+      );
       final count = data['count'];
       if (count is! int || count < 0 || count > 99) {
         throw const FormatException('Le nombre de nouveautés est invalide.');
@@ -187,7 +190,10 @@ class ApiDuelRepository
       for (final item in rawItems) {
         final entry = _requiredMap(item, 'Un élément du fil');
         final id = _requiredString(entry['id'], 'L’identifiant du fil');
-        final createdAt = _dateTime(entry['createdAt'], 'La date de l’élément du fil');
+        final createdAt = _dateTime(
+          entry['createdAt'],
+          'La date de l’élément du fil',
+        );
         final type = _requiredString(entry['type'], 'Le type du fil');
         final content = _requiredMap(entry['content'], 'Le contenu du fil');
         final sponsored = entry['sponsored'];
@@ -301,6 +307,25 @@ class ApiDuelRepository
     }
 
     _dateTime(data['verdictAt'], 'L’heure du verdict');
+    final votingClosesData = data['votingClosesAt'];
+    final votingClosesAt = votingClosesData == null
+        ? null
+        : _dateTime(votingClosesData, 'L’heure de fermeture du vote');
+    DuelLaunchedBy? launchedBy;
+    if (data['launchedBy'] != null) {
+      final launchedByData = _requiredMap(
+        data['launchedBy'],
+        'Le lanceur du duel',
+      );
+      final isArene = launchedByData['isArene'];
+      if (isArene is! bool) {
+        throw const FormatException('Le type du lanceur du duel est invalide.');
+      }
+      launchedBy = DuelLaunchedBy(
+        name: _requiredString(launchedByData['name'], 'Le nom du lanceur'),
+        isArene: isArene,
+      );
+    }
     final selected = data['selectedCandidateId'];
     if (selected != null && selected is! String) {
       throw const FormatException('Le vote enregistré est invalide.');
@@ -339,6 +364,8 @@ class ApiDuelRepository
       campB: second,
       voterCount: voterCount,
       verdictTime: '21 h',
+      votingClosesAt: votingClosesAt,
+      launchedBy: launchedBy,
       selectedCandidateId: selected as String?,
       pronosticCandidateId: pronosticCandidateId as String?,
       predictionAvailable: state == 'open',
@@ -411,6 +438,8 @@ class ApiDuelRepository
         }
       } else {
         videoUrl = _preferredVideoUrl(signedVariants);
+        final poster = signedVariants['poster'];
+        if (poster != null) imageUrl = poster;
       }
     }
     final firstRune = name.runes.first;
@@ -423,6 +452,7 @@ class ApiDuelRepository
       initial: String.fromCharCode(firstRune).toUpperCase(),
       mediaType: duelMediaType,
       imageUrl: imageUrl,
+      posterUrl: imageUrl,
       videoUrl: videoUrl,
     );
   }

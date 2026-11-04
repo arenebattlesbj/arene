@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('Duels').last);
     await tester.pumpAndSettle();
     expect(find.byType(DuelsPage), findsOneWidget);
-    expect(find.text('Duels en cours'), findsOneWidget);
+    expect(find.byKey(const ValueKey('duels-page-view')), findsOneWidget);
 
     await tester.tap(find.text('Défis').last);
     await tester.pumpAndSettle();

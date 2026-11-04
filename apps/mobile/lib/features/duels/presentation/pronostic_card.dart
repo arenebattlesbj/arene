@@ -154,7 +154,7 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
           const SizedBox(height: AreneTokens.space8),
           if (_recorded)
             Text(
-              'Pronostic enregistré · verdict à ${widget.duel.verdictTime}',
+              'Pronostic enregistré · Ton pronostic : ${widget.duel.candidate(_selectedCandidateId ?? '')?.name ?? ''}',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelLarge
                   ?.copyWith(color: AreneColors.success),
@@ -263,7 +263,7 @@ class _PronosticCardState extends ConsumerState<PronosticCard> {
                         const SizedBox(height: AreneTokens.space12),
                         if (_recorded)
                           Text(
-                            'Pronostic enregistré · verdict à ${widget.duel.verdictTime}',
+                            'Pronostic enregistré · Ton pronostic : ${widget.duel.candidate(_selectedCandidateId ?? '')?.name ?? ''}',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(color: AreneColors.success),

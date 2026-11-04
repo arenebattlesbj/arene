@@ -323,6 +323,24 @@ class _DuelMediaState extends State<DuelMedia> {
 
   Widget _buildVideo(BuildContext context) {
     final videoUrl = _secureVideoUri(widget.videoUrl);
+    if (!widget.allowVideoPlayback ||
+        widget.playbackGroup == null ||
+        widget.candidateId == null) {
+      final posterUrl = widget.imageUrl;
+      if (posterUrl != null) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
+          child: Image.network(
+            posterUrl,
+            width: double.infinity,
+            height: widget.expand ? double.infinity : widget.height,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                _message(context, 'Une erreur est survenue. Réessaie.'),
+          ),
+        );
+      }
+    }
     if (videoUrl == null || widget.videoUrl == null) {
       return _message(context, 'Une erreur est survenue. Réessaie.');
     }

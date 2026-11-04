@@ -50,7 +50,7 @@ void main() {
     },
   );
 
-  testWidgets('la liste charge la page suivante à la demande', (tester) async {
+  testWidgets('la page duels charge la suite en plein écran', (tester) async {
     final repository = _PagedRepository();
     await tester.pumpWidget(
       ProviderScope(
@@ -60,14 +60,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('duels-page-view')), findsOneWidget);
     expect(find.text('Qui livre la meilleure danse ?'), findsOneWidget);
-    expect(find.text('Charger la suite'), findsOneWidget);
-    await tester.tap(find.text('Charger la suite'));
+    expect(find.text('Charger la suite'), findsNothing);
+
+    await tester.drag(
+      find.byKey(const ValueKey('duels-page-view')),
+      const Offset(0, -600),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Qui livre la meilleure danse ?'), findsOneWidget);
+    expect(repository.cursors, contains('page-2'));
+    expect(find.text('Qui livre la meilleure danse ?'), findsNothing);
     expect(find.text('Qui livre le meilleur remix ?'), findsOneWidget);
-    expect(find.text('Charger la suite'), findsNothing);
   });
 }
 

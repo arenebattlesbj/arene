@@ -35,38 +35,49 @@ class _DuelsPageState extends ConsumerState<DuelsPage> {
             : state.items.isEmpty && state.error != null
             ? _initialError(context)
             : state.items.isEmpty
-            ? Center(
+            ? const Center(
                 child: Text(
-                  'Aucun duel disponible pour le moment.',
-                  style: Theme.of(context).textTheme.bodyLarge,
+                  'Pas de duel en cours. Reviens demain matin !',
+                  textAlign: TextAlign.center,
                 ),
               )
-            : ListView(
-                padding: const EdgeInsets.all(AreneTokens.space12),
+            : Column(
                 children: [
-                  const SeasonSubtabs(selected: 'En cours'),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AreneTokens.space12),
-                    child: Text(
-                      'Duels en cours',
-                      style: Theme.of(context).textTheme.titleLarge,
+                  const Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AreneTokens.space12,
+                      vertical: AreneTokens.space8,
+                    ),
+                    child: SeasonSubtabs(selected: 'En cours'),
+                  ),
+                  Expanded(
+                    child: PageView.builder(
+                      key: const ValueKey('duels-page-view'),
+                      scrollDirection: Axis.vertical,
+                      itemCount: state.items.length + 1,
+                      onPageChanged: (index) {
+                        final remaining = state.items.length - index;
+                        if (remaining <= 3 && state.hasMore) {
+                          ref.read(duelsControllerProvider).loadNext();
+                        }
+                      },
+                      itemBuilder: (context, index) {
+                        if (index >= state.items.length) {
+                          return const Center(
+                            child: Text(
+                              'Tu as vu tous les duels du jour. Verdict à 21 h.',
+                              textAlign: TextAlign.center,
+                            ),
+                          );
+                        }
+                        return DuelScreen(
+                          key: ValueKey('duel-page-${state.items[index].id}'),
+                          duel: state.items[index],
+                          isActive: true,
+                        );
+                      },
                     ),
                   ),
-                  for (final duel in state.items) ...[
-                    DuelCard(duel: duel, compact: true),
-                    const SizedBox(height: AreneTokens.space12),
-                  ],
-                  if (state.error != null) _paginationError(context),
-                  if (state.isLoading)
-                    const Center(child: CircularProgressIndicator())
-                  else if (state.hasMore)
-                    Center(
-                      child: TextButton(
-                        onPressed: () =>
-                            ref.read(duelsControllerProvider).loadNext(),
-                        child: const Text('Charger la suite'),
-                      ),
-                    ),
                 ],
               ),
       ),
@@ -80,22 +91,6 @@ class _DuelsPageState extends ConsumerState<DuelsPage> {
         Text(
           'Impossible de charger les duels.',
           style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: AreneColors.error),
-        ),
-        TextButton(
-          onPressed: () => ref.read(duelsControllerProvider).loadNext(),
-          child: const Text('Réessayer'),
-        ),
-      ],
-    ),
-  );
-
-  Widget _paginationError(BuildContext context) => Center(
-    child: Column(
-      children: [
-        Text(
-          'Impossible de charger la suite.',
-          style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: AreneColors.error),
         ),
         TextButton(

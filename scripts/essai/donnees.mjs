@@ -5,6 +5,7 @@
 // node scripts/essai/comptes.mjs puis scripts/essai/medias.sh.
 // Usage : node scripts/essai/donnees.mjs [--publications 25] [--sans-duels] [--sans-publications] [--videos]
 //   --videos : trois publications vidéo (vidéos modernes de scripts/essai/medias.sh).
+//   --demain : les duels ouvrent demain à 7 h et ferment à 20 h 55 (utile le soir).
 //   --photos-reelles : six publications avec les photos réalistes de .local/medias-essai/ (orion-*, nova-*, votant-*).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -18,6 +19,7 @@ const avecDuels = !args.includes("--sans-duels");
 const avecPublications = !args.includes("--sans-publications");
 const avecVideos = args.includes("--videos");
 const avecPhotosReelles = args.includes("--photos-reelles");
+const pourDemain = args.includes("--demain");
 
 // pseudo → { email, motDePasse }, lu dans la fiche écrite par comptes.mjs.
 const comptes = Object.fromEntries(
@@ -89,22 +91,25 @@ const idNova = await moi(nova);
 
 if (avecDuels) {
   const maintenant = Date.now();
-  const jour = benin(maintenant).slice(0, 10);
+  const jour = benin(pourDemain ? maintenant + 86_400_000 : maintenant).slice(0, 10);
   const fermeture = `${jour}T20:55:00+01:00`;
-  if (new Date(fermeture).getTime() - maintenant < 30 * 60_000) {
+  if (!pourDemain && new Date(fermeture).getTime() - maintenant < 30 * 60_000) {
     console.log("Il est trop tard pour ouvrir un duel aujourd'hui (fermeture à 20 h 55) : duels ignorés.");
   } else {
-    const ouverture = benin(Math.ceil((maintenant + 2 * 60_000) / 60_000) * 60_000);
+    const ouverture = pourDemain
+      ? `${jour}T07:00:00+01:00`
+      : benin(Math.ceil((maintenant + 2 * 60_000) / 60_000) * 60_000);
     console.log("Envoi des photos et vidéos des duels…");
     // Photos réalistes (générées par le fondateur) si elles existent, sinon les dégradés.
     const photoDuel = (nom) => existsSync(`${medias}/${nom}-duel.jpg`) ? `${nom}-duel.jpg` : `${nom}-portrait.jpg`;
     const photoOrion = await envoyerMedia(orion, regie, photoDuel("orion"));
     const photoNova = await envoyerMedia(nova, regie, photoDuel("nova"));
-    const videoOrion = await envoyerMedia(orion, regie, "orion-danse.mp4");
-    const videoNova = await envoyerMedia(nova, regie, "nova-danse.mp4");
+    const videoDuel = (nom) => existsSync(`${medias}/${nom}-clip.mp4`) ? `${nom}-clip.mp4` : `${nom}-danse.mp4`;
+    const videoOrion = await envoyerMedia(orion, regie, videoDuel("orion"));
+    const videoNova = await envoyerMedia(nova, regie, videoDuel("nova"));
     for (const [question, categorie, a, b] of [
-      ["Quelle affiche donne le plus envie de venir ?", "Affiche (essai)", photoOrion, photoNova],
-      ["Qui a le meilleur pas de danse ?", "Danse (essai)", videoOrion, videoNova],
+      ["Qui a livré la meilleure danse ?", "Danse", photoOrion, photoNova],
+      ["Qui a le meilleur freestyle ?", "Vidéo", videoOrion, videoNova],
     ]) {
       await appel("/duels", {
         jeton: regie, methode: "POST",

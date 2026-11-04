@@ -225,6 +225,7 @@ void main() {
         'height': 480,
         'durationSeconds': 12,
         'variants': {
+          'poster': 'https://media.arene.test/signed/video-poster.jpg',
           '720p': 'https://media.arene.test/signed/video-720',
           '360p': 'https://media.arene.test/signed/video-360',
         },
@@ -250,7 +251,10 @@ void main() {
       result.single.campA.videoUrl,
       'https://media.arene.test/signed/video-360',
     );
-    expect(result.single.campA.imageUrl, isNull);
+    expect(
+      result.single.campA.posterUrl,
+      'https://media.arene.test/signed/video-poster.jpg',
+    );
   });
 
   test('rejette une URL vidéo qui n’est pas HTTPS', () async {
@@ -459,6 +463,7 @@ Map<String, Object?> _duelJson({
   'votingClosesAt': '2026-10-30T19:55:00.000Z',
   'verdictAt': '2026-10-30T20:00:00.000Z',
   'voterCount': 10,
+  'launchedBy': {'name': 'Arène', 'isArene': true},
   'selectedCandidateId': selectedCandidateId,
   'trend': null,
   'pronosticCandidateId': pronosticCandidateId,

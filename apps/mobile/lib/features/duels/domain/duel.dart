@@ -25,6 +25,7 @@ class DuelCandidate {
     required this.initial,
     this.mediaType,
     this.imageUrl,
+    this.posterUrl,
     this.videoUrl,
   });
 
@@ -37,7 +38,15 @@ class DuelCandidate {
   final String initial;
   final DuelMediaType? mediaType;
   final String? imageUrl;
+  final String? posterUrl;
   final String? videoUrl;
+}
+
+class DuelLaunchedBy {
+  const DuelLaunchedBy({required this.name, required this.isArene});
+
+  final String name;
+  final bool isArene;
 }
 
 class Duel {
@@ -49,6 +58,8 @@ class Duel {
     required this.campB,
     required this.voterCount,
     this.verdictTime = '21 h',
+    this.votingClosesAt,
+    this.launchedBy,
     this.selectedCandidateId,
     this.pronosticCandidateId,
     this.predictionAvailable = true,
@@ -62,6 +73,8 @@ class Duel {
   final DuelCandidate campB;
   final int voterCount;
   final String verdictTime;
+  final DateTime? votingClosesAt;
+  final DuelLaunchedBy? launchedBy;
   final String? selectedCandidateId;
   final String? pronosticCandidateId;
   final bool predictionAvailable;

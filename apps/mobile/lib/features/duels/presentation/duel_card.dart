@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
@@ -71,16 +72,56 @@ class _DuelCardState extends ConsumerState<DuelCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            duel.category.toUpperCase(),
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: context.palette.actionText),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: AreneColors.action,
+                child: Text(
+                  _launcherInitial(duel),
+                  style: const TextStyle(
+                    color: AreneColors.ivory,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AreneTokens.space8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${duel.launchedBy?.name ?? 'Arène'} · Duel du jour'),
+                    Text(
+                      duel.category,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: context.palette.secondaryText),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Plus d’options',
+                onSelected: (value) {
+                  if (value == 'share') {
+                    SharePlus.instance.share(
+                      ShareParams(text: _shareText(duel)),
+                    );
+                  } else if (value == 'rules') {
+                    _showRules(context);
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'share', child: Text('Partager')),
+                  PopupMenuItem(value: 'rules', child: Text('Règles du duel')),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: AreneTokens.space4),
+          const SizedBox(height: AreneTokens.space8),
           Text(duel.question, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: AreneTokens.space12),
           SizedBox(
-            height: compact ? 196 : 280,
+            height: compact ? 236 : 280,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -90,6 +131,7 @@ class _DuelCardState extends ConsumerState<DuelCard> {
                       child: _CandidatePanel(
                         candidate: duel.campA,
                         playbackGroup: compact ? null : _playbackGroup,
+                        compact: compact,
                         selected: selectedId == duel.campA.id,
                         dimmed:
                             selectedId != null && selectedId != duel.campA.id,
@@ -104,11 +146,14 @@ class _DuelCardState extends ConsumerState<DuelCard> {
                             : () => controller.select(duel, duel.campA.id),
                       ),
                     ),
-                    const SizedBox(width: AreneTokens.space8),
+                    SizedBox(
+                      width: compact ? AreneTokens.space4 : AreneTokens.space8,
+                    ),
                     Expanded(
                       child: _CandidatePanel(
                         candidate: duel.campB,
                         playbackGroup: compact ? null : _playbackGroup,
+                        compact: compact,
                         selected: selectedId == duel.campB.id,
                         dimmed:
                             selectedId != null && selectedId != duel.campB.id,
@@ -135,13 +180,6 @@ class _DuelCardState extends ConsumerState<DuelCard> {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelMedium,
           ),
-          const SizedBox(height: AreneTokens.space4),
-          Text(
-            'Gratuit · 1 voix · le résultat ne s’achète pas',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: context.palette.secondaryText),
-          ),
           const SizedBox(height: AreneTokens.space12),
           _VoteAction(
             duel: duel,
@@ -150,7 +188,7 @@ class _DuelCardState extends ConsumerState<DuelCard> {
             onSubmit: () => controller.submit(duel),
             onOpen: openDuel,
           ),
-          if (vote.status == DuelVoteStatus.recorded)
+          if (!compact && vote.status == DuelVoteStatus.recorded)
             _RecordedVote(
               receipt: vote.receipt,
               trend: vote.trend,
@@ -212,6 +250,49 @@ class _RecordedReceipt extends StatelessWidget {
   }
 }
 
+String _launcherInitial(Duel duel) {
+  final name = duel.launchedBy?.name ?? 'Arène';
+  if (duel.launchedBy?.isArene == true) return 'A';
+  final runes = name.runes;
+  return runes.isEmpty ? 'C' : String.fromCharCode(runes.first).toUpperCase();
+}
+
+String _shareText(Duel duel) =>
+    '${duel.campA.name} contre ${duel.campB.name} : ${duel.question} Vote avant 20 h 55 sur Arène.';
+
+void _showRules(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: context.palette.card,
+    showDragHandle: true,
+    builder: (sheetContext) => ToujoursNuit(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: const [
+            Text(
+              'Règles du duel',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+            SizedBox(height: 12),
+            Text('1. Vote gratuit, une voix par personne'),
+            SizedBox(height: 8),
+            Text('2. Le résultat est officiel et basé sur les votes du public'),
+            SizedBox(height: 8),
+            Text(
+              '3. Les cadeaux soutiennent les créateurs mais ne changent pas le score',
+            ),
+            SizedBox(height: 16),
+            Text('Résultat officiel à 21 h', textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _CandidatePanel extends StatelessWidget {
   const _CandidatePanel({
     required this.candidate,
@@ -220,6 +301,7 @@ class _CandidatePanel extends StatelessWidget {
     required this.dimmed,
     required this.voted,
     required this.locked,
+    required this.compact,
     required this.onTap,
   });
 
@@ -229,6 +311,7 @@ class _CandidatePanel extends StatelessWidget {
   final bool dimmed;
   final bool voted;
   final bool locked;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
@@ -241,9 +324,13 @@ class _CandidatePanel extends StatelessWidget {
       opacity: dimmed ? .48 : 1,
       child: AnimatedContainer(
         duration: AreneTokens.motionFast,
-        padding: const EdgeInsets.all(AreneTokens.space6),
+        // Dans le fil, les photos vont bord à bord, sans cadre (p1-03).
+        padding: compact
+            ? EdgeInsets.zero
+            : const EdgeInsets.all(AreneTokens.space6),
+        clipBehavior: compact ? Clip.antiAlias : Clip.none,
         decoration: BoxDecoration(
-          color: context.palette.cardRelief,
+          color: compact ? Colors.transparent : context.palette.cardRelief,
           borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
           border: Border.all(
             color: selected || voted ? campColor : Colors.transparent,
@@ -280,7 +367,7 @@ class _CandidatePanel extends StatelessWidget {
                           camp: candidate.camp,
                           height: 120,
                           mediaType: candidate.mediaType,
-                          imageUrl: candidate.imageUrl,
+                          imageUrl: candidate.posterUrl ?? candidate.imageUrl,
                           videoUrl: candidate.videoUrl,
                           campColor: campColor,
                           candidateId: candidate.id,
@@ -288,95 +375,146 @@ class _CandidatePanel extends StatelessWidget {
                           allowVideoPlayback: false,
                         ),
                       ),
-                      Positioned(
-                        right: AreneTokens.space4,
-                        bottom: AreneTokens.space4,
-                        child: Container(
-                          padding: const EdgeInsets.all(AreneTokens.space4),
-                          decoration: BoxDecoration(
-                            color: context.palette.background.withValues(
-                              alpha: .75,
+                      if (compact)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Colors.black87],
+                              ),
                             ),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            candidate.mediaType == DuelMediaType.video
-                                ? Icons.play_arrow_rounded
-                                : Icons.open_in_full_rounded,
-                            size: AreneTokens.space16,
-                            color: AreneColors.ivory,
+                            child: Column(
+                              children: [
+                                Text(
+                                  candidate.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: AreneColors.ivory,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
+                                Text(
+                                  _campLabel(candidate),
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: _campColor(candidate),
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
+                      if (compact && candidate.mediaType == DuelMediaType.video)
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(AreneTokens.space8),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .45),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 32,
+                              color: Colors.white,
+                            ),
+                          ),
+                        )
+                      else if (!compact)
+                        Positioned(
+                          right: AreneTokens.space4,
+                          bottom: AreneTokens.space4,
+                          child: Container(
+                            padding: const EdgeInsets.all(AreneTokens.space4),
+                            decoration: BoxDecoration(
+                              color: context.palette.background.withValues(
+                                alpha: .75,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              candidate.mediaType == DuelMediaType.video
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.open_in_full_rounded,
+                              size: AreneTokens.space16,
+                              color: AreneColors.ivory,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: AreneTokens.space4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    candidate.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                ),
-                const SizedBox(width: AreneTokens.space4),
-                CreatorEmblem(
-                  rank: candidate.emblem == DuelEmblem.champion
-                      ? CreatorRank.champion
-                      : CreatorRank.creator,
-                  size: AreneTokens.space12,
-                ),
-              ],
-            ),
-            _DuelCampLabel(candidate: candidate, color: campColor),
-            const SizedBox(height: AreneTokens.space4),
-            if (voted)
-              Text(
-                'Tu as voté',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: AreneColors.success),
-              )
-            else if (locked)
-              // Après le vote, l'autre camp n'a plus de bouton : rien à choisir.
-              const SizedBox(height: 40)
-            else
-              Semantics(
-                button: true,
-                selected: selected,
-                label: selected
-                    ? '${_campLabel(candidate)} choisi'
-                    : 'Choisir ${_campLabel(candidate)}',
-                child: OutlinedButton(
-                  onPressed: onTap,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(40),
-                    padding: EdgeInsets.zero,
-                    backgroundColor: selected ? campColor : null,
-                    foregroundColor: selected
-                        ? context.palette.campForeground
-                        : context.palette.text,
-                    disabledForegroundColor: selected
-                        ? context.palette.campForeground
-                        : context.palette.text,
-                    disabledBackgroundColor: selected
-                        ? campColor
-                        : Colors.transparent,
-                    side: BorderSide(
-                      color: selected
-                          ? campColor
-                          : context.palette.secondaryButtonBorder,
+            if (compact)
+              const SizedBox.shrink()
+            else ...[
+              const SizedBox(height: AreneTokens.space4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      candidate.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelLarge,
                     ),
-                    shape: const StadiumBorder(),
                   ),
-                  child: Text(selected ? 'Choisi' : 'Choisir'),
-                ),
+                  const SizedBox(width: AreneTokens.space4),
+                  CreatorEmblem(
+                    rank: candidate.emblem == DuelEmblem.champion
+                        ? CreatorRank.champion
+                        : CreatorRank.creator,
+                    size: AreneTokens.space12,
+                  ),
+                ],
               ),
+              _DuelCampLabel(candidate: candidate, color: campColor),
+              const SizedBox(height: AreneTokens.space4),
+              if (voted)
+                Text(
+                  'Tu as voté',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: AreneColors.success),
+                )
+              else if (locked)
+                const SizedBox(height: 40)
+              else
+                Semantics(
+                  button: true,
+                  selected: selected,
+                  label: selected
+                      ? '${_campLabel(candidate)} choisi'
+                      : 'Choisir ${_campLabel(candidate)}',
+                  child: OutlinedButton(
+                    onPressed: onTap,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(40),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: selected ? campColor : null,
+                      foregroundColor: selected
+                          ? context.palette.campForeground
+                          : context.palette.text,
+                      side: BorderSide(
+                        color: selected
+                            ? campColor
+                            : context.palette.secondaryButtonBorder,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(selected ? 'Choisi' : 'Choisir'),
+                  ),
+                ),
+            ],
           ],
         ),
       ),
@@ -437,7 +575,7 @@ class _CandidateMediaViewerState extends State<_CandidateMediaViewer> {
                   camp: candidate.camp,
                   expand: true,
                   mediaType: candidate.mediaType,
-                  imageUrl: candidate.imageUrl,
+                  imageUrl: candidate.posterUrl ?? candidate.imageUrl,
                   videoUrl: candidate.videoUrl,
                   campColor: widget.campColor,
                   candidateId: '${candidate.id}-plein-ecran',
@@ -485,6 +623,26 @@ class _VoteAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (compact) {
+      final votedId = vote.status == DuelVoteStatus.recorded
+          ? vote.selectedCandidateId
+          : null;
+      final voted = votedId == null ? null : duel.candidate(votedId);
+      if (voted != null) {
+        // Après le vote, le fil dit pour qui on a voté, dans la couleur du camp.
+        return SizedBox(
+          height: AreneTokens.buttonHeight,
+          child: FilledButton(
+            onPressed: onOpen,
+            style: FilledButton.styleFrom(
+              backgroundColor: _campColor(voted),
+              foregroundColor: context.palette.campForeground,
+              shape: const StadiumBorder(),
+              textStyle: Theme.of(context).textTheme.labelLarge,
+            ),
+            child: Text('Tu as voté pour ${voted.name}'),
+          ),
+        );
+      }
       return OutlineNeonButton(label: 'Choisis ton favori', onPressed: onOpen);
     }
     if (vote.status == DuelVoteStatus.recorded) {
@@ -718,7 +876,7 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              _DuelTopBar(duelId: duel.id),
+              _DuelTopBar(duel: duel),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -741,6 +899,12 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
                             const SizedBox(height: AreneTokens.space8),
                             _RecordedReceipt(receipt: vote.receipt!),
                           ],
+                          const SizedBox(height: AreneTokens.space12),
+                          Text(
+                            duel.question,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
                           const SizedBox(height: AreneTokens.space12),
                           SizedBox(
                             height: mediaHeight,
@@ -905,9 +1069,9 @@ class _CandidateSwipeRegionState extends State<_CandidateSwipeRegion> {
 }
 
 class _DuelTopBar extends StatelessWidget {
-  const _DuelTopBar({required this.duelId});
+  const _DuelTopBar({required this.duel});
 
-  final String duelId;
+  final Duel duel;
 
   @override
   Widget build(BuildContext context) {
@@ -929,7 +1093,11 @@ class _DuelTopBar extends StatelessWidget {
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
               if (value == 'pronostic') {
-                context.push('/pronostic/$duelId');
+                context.push('/pronostic/${duel.id}');
+              } else if (value == 'share') {
+                SharePlus.instance.share(ShareParams(text: _shareText(duel)));
+              } else if (value == 'rules') {
+                _showRules(context);
               }
             },
             itemBuilder: (context) => const [
@@ -937,11 +1105,59 @@ class _DuelTopBar extends StatelessWidget {
                 value: 'pronostic',
                 child: Text('Faire un pronostic'),
               ),
+              PopupMenuItem(value: 'share', child: Text('Partager')),
+              PopupMenuItem(value: 'rules', child: Text('Règles du duel')),
               PopupMenuItem(value: 'report', child: Text('Signaler le duel')),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _VoteCountdown extends StatefulWidget {
+  const _VoteCountdown({required this.closesAt});
+  final DateTime? closesAt;
+
+  @override
+  State<_VoteCountdown> createState() => _VoteCountdownState();
+}
+
+class _VoteCountdownState extends State<_VoteCountdown> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final closesAt = widget.closesAt;
+    if (closesAt == null) return const SizedBox.shrink();
+    final remaining = closesAt.difference(DateTime.now());
+    if (remaining.isNegative) {
+      return const Text(
+        'Vote fermé · résultat à 21 h',
+        textAlign: TextAlign.center,
+      );
+    }
+    final hours = remaining.inHours.toString().padLeft(2, '0');
+    final minutes = (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
+    return Text(
+      'Fin du vote dans $hours:$minutes:$seconds',
+      textAlign: TextAlign.center,
     );
   }
 }
@@ -986,6 +1202,8 @@ class _DuelStatus extends StatelessWidget {
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
               ),
+              const SizedBox(height: AreneTokens.space4),
+              _VoteCountdown(closesAt: duel.votingClosesAt),
             ],
           ),
         ),
@@ -1059,7 +1277,7 @@ class _DuelScreenCandidate extends StatelessWidget {
                     camp: candidate.camp,
                     expand: true,
                     mediaType: candidate.mediaType,
-                    imageUrl: candidate.imageUrl,
+                    imageUrl: candidate.posterUrl ?? candidate.imageUrl,
                     videoUrl: candidate.videoUrl,
                     campColor: campColor,
                     candidateId: candidate.id,

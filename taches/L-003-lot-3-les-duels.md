@@ -1,6 +1,6 @@
 # L-003 — Lot 3 : les duels
 
-- **Statut :** En cours — 3.1 à 3.5 restent à faire dans l'application (relecture de Claude, 4 novembre 2026)
+- **Statut :** Prêt pour l'essai du fondateur ; goldens manquants à créer par Copilot (deuxième relecture de Claude, 4 novembre 2026)
 - **Outil :** Copilot
 - **Plan :** lot 3 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Remarque 4 du fondateur : « une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel ».
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -197,3 +197,65 @@ Quand le fondateur dit « lot 3 validé », suis la partie « Fin du lot » de l
 Les goldens du duel « passaient » seulement parce que rien n'avait changé.
 
 **Goldens de la partie 3.6 :** pas besoin d'une maquette. Crée `barre-accueil-compteur` (pastille « 3 », puis « 9+ ») et `couronne-actualisation`, dans les deux thèmes, en suivant la fiche. Claude les relira.
+
+## Compte rendu — reprise 3.1 à 3.5 (4 novembre 2026)
+
+**Fichiers repris dans l'application :** [duel_card.dart](../apps/mobile/lib/features/duels/presentation/duel_card.dart), [duels_page.dart](../apps/mobile/lib/features/duels/presentation/duels_page.dart), [pronostic_card.dart](../apps/mobile/lib/features/duels/presentation/pronostic_card.dart), le modèle et le dépôt de duels, ainsi que les tests associés autorisés.
+
+**Réalisé :**
+- la carte du fil porte un lanceur et une catégorie, les photos/posters bord à bord, le nom sur chaque candidat, le nom et la couleur du camp, « Arène · Duel du jour » et un seul bouton d'ouverture ;
+- l'écran plein écran garde « Choisir », la séparation média/vote, le bouton neutre puis « Voter pour … », le partage et la feuille de règles ;
+- le compteur du vote lit `votingClosesAt` quand le serveur le fournit et affiche « Vote fermé · résultat à 21 h » après fermeture ;
+- l'onglet Duels utilise maintenant un `PageView` vertical plein écran avec le message après le dernier duel et le message sans duel ;
+- le pronostic affiche le succès humain « Pronostic enregistré · Ton pronostic : … » et conserve le refus serveur de pronostic sur son propre duel ;
+- les tests API couvrent `launchedBy` et le `poster` vidéo.
+
+**Vérifications lancées :**
+- `pnpm --filter @arene/api test` : vert ; les tests PostgreSQL restent ignorés sans `DATABASE_URL_TEST` ;
+- `flutter analyze` : seul l'avertissement existant `getToken` reste ; aucun nouveau diagnostic ;
+- `flutter test --concurrency=1` : toute la suite Flutter passe ;
+- les goldens du lot 3 ont été régénérés puis la suite passe.
+
+**Comparaison visuelle et écarts connus :** les captures actuelles des fixtures utilisent des dégradés et les initiales `Z`/`N` à défaut de vraies photos, contrairement aux maquettes p1-03, p2-01 à p2-04 qui présentent des portraits vidéo/photo réels. Aucun contenu photo n'a été inventé : les données réelles viendront du serveur. L'écart est donc limité aux fixtures/goldens, pas au texte ni aux champs de média. Le golden clair `carte-duel-clair` est aussi rendu sur fond clair conformément à D-042, avec la même structure que la maquette Nuit.
+
+**Étapes MVP :** aucune étape de `docs/mvp-v1-etapes.txt` n'est cochée automatiquement. Claude pourra proposer le lot 3 après sa relecture.
+
+## Deuxième relecture de Claude (4 novembre 2026, 20 h 45)
+
+**Fait :**
+- la carte du fil : « Arène · Duel du jour », la question, les noms sur les photos, un seul bouton ;
+- le compte à rebours et les règles du duel ;
+- l'onglet Duels qui glisse d'un duel à l'autre, avec sa fin et son état vide ;
+- le pronostic (le message du serveur sur son propre duel passe tel quel, il est humain) ;
+- le partage ;
+- l'aperçu `poster` des vidéos.
+
+**Corrigé par Claude sur la carte du fil :**
+- les photos vont maintenant bord à bord et plus haut (236 px), sans cadre gris, avec 4 px entre elles, comme `p1-03` ;
+- l'icône d'agrandissement est retirée des photos ; une vidéo montre un ▶ au centre ;
+- après le vote, le bouton devient « Tu as voté pour Nova », dans la couleur du camp, et ouvre le duel ;
+- le reçu et la tendance restent sur l'écran du duel, pas dans le fil.
+
+L'écran du duel en plein écran est identique au pixel près. 289 tests passent.
+
+**À noter :** le compte à rebours se calcule avec l'horloge du téléphone. Une horloge déréglée l'affiche faux, mais le vote reste contrôlé par le serveur. On corrigera avec l'écart d'horloge du serveur au lot 5.
+
+**Reste pour Copilot : les goldens demandés n'existent pas.** Crée-les dans les deux thèmes :
+
+- `carte-duel` (sans vote, et après vote avec « Tu as voté pour … ») ;
+- `duel-video` ;
+- `duels-onglet`, `duels-fin` ;
+- `pronostic-clair` ;
+- `regles-duel` ;
+- `commentaires-attente` ;
+- `barre-accueil-compteur` ;
+- `couronne-actualisation`.
+
+Ajoute aussi un test : « Tu as voté pour … » apparaît sur la carte après un vote et ouvre le duel. Ne modifie pas les écrans pour faire passer les goldens. Signale tout écart.
+
+**Données d'essai :** deux duels de demain (ouverture à 7 h, fermeture à 20 h 55) :
+
+- « Qui a livré la meilleure danse ? », avec les vraies photos d'Orion et de Nova ;
+- « Qui a le meilleur freestyle ? », avec les vidéos modernes.
+
+Commande : `node scripts/essai/donnees.mjs --sans-publications --demain`.

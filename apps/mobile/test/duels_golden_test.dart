@@ -475,6 +475,13 @@ Future<void> _pumpGolden(
       ),
     ),
   );
+  // Précharge les images (logo, trophée…) : sinon la capture dépend de l'ordre
+  // des tests, selon qu'un test précédent les a déjà décodées ou non.
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
   if (settle) {
     await tester.pumpAndSettle();
   } else {

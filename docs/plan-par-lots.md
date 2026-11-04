@@ -53,7 +53,7 @@ Tes remarques 1 et 2 : l'interface doit ressembler aux maquettes, plus aérée. 
 | 1.4 | Continuer avec Google (Facebook reporté : la création de l'application Facebook demande un code WhatsApp qui n'arrive pas ; le bouton reste caché) | p1-02 | ✅ Google |
 | 1.5 | Rester connecté ; Paramètres et Se déconnecter | o2-11 | ✅ |
 
-## Lot 2 — Le fil
+## Lot 2 — Le fil · fiche [L-002](../taches/L-002-lot-2-le-fil.md)
 
 Ta remarque 3 : une publication se présente comme sur la maquette.
 

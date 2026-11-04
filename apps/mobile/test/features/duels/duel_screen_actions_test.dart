@@ -33,6 +33,29 @@ void main() {
     expect(repository.votes, isEmpty);
   });
 
+  testWidgets('en thème clair, le média en grand reste sombre et lisible', (
+    tester,
+  ) async {
+    await _pumpScreen(
+      tester,
+      _CountingRepository(),
+      duel,
+      theme: areneThemeClair(),
+    );
+
+    await tester.tap(
+      find.bySemanticsLabel(RegExp('Voir la (photo|vidéo) de Nova en grand')),
+    );
+    await tester.pumpAndSettle();
+
+    final title = find.textContaining('Nova ·');
+    expect(Theme.of(tester.element(title)).brightness, Brightness.dark);
+    expect(
+      Theme.of(tester.element(find.byType(CloseButton))).brightness,
+      Brightness.dark,
+    );
+  });
+
   testWidgets(
     '« Choisir » choisit seulement ; le vote part avec « Voter pour »',
     (tester) async {
@@ -101,8 +124,9 @@ Duel _withVoters(Duel duel, int count) => Duel(
 Future<void> _pumpScreen(
   WidgetTester tester,
   DuelRepository repository,
-  Duel duel,
-) async {
+  Duel duel, {
+  ThemeData? theme,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -111,7 +135,7 @@ Future<void> _pumpScreen(
     ProviderScope(
       overrides: [duelRepositoryProvider.overrideWithValue(repository)],
       child: MaterialApp(
-        theme: areneTheme(),
+        theme: theme ?? areneTheme(),
         home: DuelScreen(duel: duel),
       ),
     ),

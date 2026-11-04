@@ -1,9 +1,6 @@
 import 'package:go_router/go_router.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../core/design/arene_palette.dart';
-import '../core/design/arene_theme.dart';
+import '../core/widgets/toujours_nuit.dart';
 import '../features/challenges/presentation/challenges_page.dart';
 import '../features/duels/presentation/duels_page.dart';
 import '../features/duels/presentation/duel_card.dart';
@@ -246,23 +243,5 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
         ),
       ),
     ],
-  );
-}
-
-class ToujoursNuit extends StatelessWidget {
-  const ToujoursNuit({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: ArenePalette.nuit.background,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-    child: Theme(data: areneThemeNuit(), child: child),
   );
 }

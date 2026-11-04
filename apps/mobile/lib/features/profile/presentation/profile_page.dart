@@ -10,6 +10,7 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/widgets/toujours_nuit.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/badge_earned_overlay.dart';
 import '../../../core/widgets/camp_identity_pill.dart';
@@ -285,8 +286,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       Navigator.of(context).push<void>(
         MaterialPageRoute(
           fullscreenDialog: true,
-          builder: (context) =>
-              BadgeEarnedOverlay(image: badge.image, name: badge.name),
+          builder: (context) => ToujoursNuit(
+            child: BadgeEarnedOverlay(image: badge.image, name: badge.name),
+          ),
         ),
       ),
     );

@@ -10,6 +10,7 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/widgets/toujours_nuit.dart';
 import '../../../core/widgets/arene_bottom_bar.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/arene_logo.dart';
@@ -391,8 +392,12 @@ void _openCandidateMedia(
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (context) =>
-          _CandidateMediaViewer(candidate: candidate, campColor: campColor),
+      builder: (context) => ToujoursNuit(
+        child: _CandidateMediaViewer(
+          candidate: candidate,
+          campColor: campColor,
+        ),
+      ),
     ),
   );
 }

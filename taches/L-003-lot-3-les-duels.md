@@ -1,6 +1,6 @@
 # L-003 — Lot 3 : les duels
 
-- **Statut :** À faire
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Plan :** lot 3 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Remarque 4 du fondateur : « une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel ».
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -89,6 +89,18 @@ De haut en bas :
 - Le traitement des vidéos crée déjà `preview.jpg`, mais `signedVariants` la retire. Pour une vidéo approuvée, renvoie-la sous le nom **`poster`**. Ne touche pas aux autres variantes. Test : un média vidéo approuvé a un `poster`.
 - Régénère le client Dart.
 
+## 3.6 — Ajout du fondateur : le bouton Accueil qui actualise
+
+Demandé par le fondateur le 4 novembre 2026, pendant le lot. Il ne touche que l'application.
+
+- **Toucher « Accueil » quand on y est déjà :** le fil remonte en haut en douceur, puis s'actualise. Si on est sur un autre onglet, le toucher ramène simplement à l'accueil, à l'endroit où on l'avait laissé.
+- **Notre signe pendant l'actualisation :** à la place de la roue habituelle, **la couronne d'Arène** s'illumine en orange et pulse doucement, que ce soit par le bouton ou en tirant le fil vers le bas. Un petit widget réutilisable dans `lib/core/widgets/`.
+- **Compteur sur le bouton Accueil :** quand de nouvelles publications existent, une pastille orange avec le nombre (« 3 », puis « 9+ » au-delà de 9) s'affiche sur l'icône Accueil, dans les deux thèmes.
+  - Pour le savoir : l'application relit la première page du fil au retour dans l'application, puis toutes les 2 minutes tant qu'elle est ouverte. Elle compte les publications plus récentes que la première du fil affiché. Pas de nouvelle route serveur ; rien à charger en mode léger hors Wi-Fi.
+  - La pastille disparaît quand on actualise.
+- **Pastille « ↑ 3 nouveautés »** en haut du fil, quand on fait défiler et que des nouveautés existent. La toucher ramène en haut et actualise. La pilule des nouveautés existe déjà dans le fil des duels : réutilise-la.
+- **Lecteurs d'écran :** le bouton Accueil annonce « Accueil, 3 nouvelles publications ».
+
 ## Critères d'acceptation
 
 - Tests du serveur au vert (commande d'AGENTS.md) ; `flutter analyze` sans nouveau diagnostic ; `flutter test --concurrency=1` tout vert.
@@ -99,13 +111,17 @@ De haut en bas :
   - les règles du duel ;
   - le glissement d'un duel à l'autre ;
   - le pronostic sur son propre duel est refusé avec un message humain.
+  - toucher « Accueil » sur l'accueil remonte en haut et actualise ;
+  - le compteur affiche le bon nombre, puis « 9+ », et disparaît après l'actualisation.
 - Goldens **dans les deux thèmes** :
   - `carte-duel` (sans vote, et après vote) ;
   - `duel-avant`, `duel-video` ;
   - `duels-onglet`, `duels-fin` ;
   - `pronostic` ;
   - `regles-duel` ;
-  - `commentaires-attente`.
+  - `commentaires-attente` ;
+  - `barre-accueil-compteur` ;
+  - `couronne-actualisation`.
 
   Compare-les toi-même aux maquettes et dis ce qui diffère encore.
 - Les goldens du duel en plein écran ne changent pas, sauf l'ajout du compte à rebours.
@@ -122,7 +138,8 @@ Claude prépare les données : un duel photo et un duel vidéo entre Orion et No
 6. **L'onglet Duels :** glisser d'un duel à l'autre jusqu'à « Tu as vu tous les duels du jour ».
 7. **Le pronostic :** le faire sur un duel, puis le voir enregistré.
 8. **Partager un duel :** la feuille d'Android s'ouvre.
-9. Refaire 3 à 5 en thème clair.
+9. **Le bouton Accueil :** depuis un autre compte, publier une photo (ou demander à Claude d'en publier). Sur l'accueil, la pastille « 1 » apparaît sur le bouton Accueil dans les 2 minutes. Toucher Accueil : le fil remonte, la couronne s'illumine, la nouvelle publication est en haut, et le compteur disparaît.
+10. Refaire 3 à 5 en thème clair.
 
 ## Fin du lot : le PDF
 

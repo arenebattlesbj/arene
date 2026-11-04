@@ -120,6 +120,7 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 | 6.3 | Recherche : créateurs, publications, communautés | p1-12, o3-03 | ⬜ résultats écrits en dur |
 | 6.4 | Onglet Tendances (« Ça buzz », créateurs populaires) | o3-01 | ⬜ |
 | 6.5 | Onglet Suivis (seulement les personnes suivies) | p1-03 | ⬜ |
+| 6.6 | **Ajout du fondateur :** un fil « Pour toi » composé, et non plus rangé par date. À chaque actualisation : 2 ou 3 nouveautés pas encore vues, puis un mélange (personnes suivies, publications qui plaisent, créateurs à découvrir). Ce qui a été vu descend ; jamais deux fois la même publication d'affilée. Le fil suit la journée d'Arène : avant 20 h 55, les duels pas encore votés remontent (« Il te reste 2 duels à voter ») ; après 21 h, les verdicts passent en premier | p1-03 | ⬜ |
 
 ### Lot 7 — Les défis
 

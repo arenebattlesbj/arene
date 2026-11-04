@@ -338,3 +338,13 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - **Le choix :** Paramètres → Apparence : Sombre, Clair ou Comme le téléphone. Gardé sur le téléphone. Sombre par défaut.
 - **Les moments de spectacle restent toujours sombres**, quel que soit le thème : lancement et écrans de connexion (fond du stade), cérémonie du verdict, Heure du Verdict, voix décisive, grand direct, écran plein écran d'un duel et du pronostic. C'est l'ambiance « arène la nuit » (recommandation de Claude, à confirmer par le fondateur à l'essai).
 - **Règles qui ne changent pas :** contraste du texte d'au moins 4,5:1 dans les deux thèmes ; une couleur de camp n'est jamais un texte sur fond blanc (trop pâle) : en thème clair, elle sert de pastille ou de liseré, avec le texte nuit dessus ; l'or reste rare ; une couleur n'est jamais seule.
+
+## D-043 — Les commentaires apparaissent tout de suite
+**Statut :** Prise — 4 novembre 2026 (le fondateur, après son essai du lot 2 : « les commentaires ne fonctionnent pas encore » ; chaque commentaire attendait la validation de la régie et restait invisible, même pour son auteur)
+
+- **Un commentaire est publié dès l'envoi**, visible par tous, et compté aussitôt.
+- **Filtre automatique :** un commentaire qui contient un mot de la liste interdite (insultes, attaques sur l'ethnie, la religion ou le pays, D-013) n'est pas publié. Il part en modération à la régie, et son auteur voit « En attente de validation ».
+- **Signalement :** tout le monde peut signaler un commentaire (`POST /moderation/reports`). La régie traite les signalements.
+- **Chez soi :** l'auteur d'une publication peut supprimer n'importe quel commentaire sous sa publication. Chacun peut supprimer les siens.
+- **Les publications ne changent pas :** elles restent validées par la régie avant d'apparaître.
+- Pourquoi : une conversation qui attend un modérateur meurt. La protection passe par le filtre, le signalement et la suppression, comme sur les grands réseaux.

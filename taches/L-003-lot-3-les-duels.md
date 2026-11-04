@@ -1,0 +1,133 @@
+# L-003 — Lot 3 : les duels
+
+- **Statut :** À faire
+- **Outil :** Copilot
+- **Plan :** lot 3 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Remarque 4 du fondateur : « une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel ».
+- **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
+  - `p1-03-accueil.png` : la carte de duel du fil ;
+  - `p2-01-avant-vote.png`, `p2-02-candidat-choisi.png`, `p2-03-voix-enregistree.png` : l'écran du duel ;
+  - `p1-06-detail-duel.png` : les règles du duel ;
+  - `p1-04-duel-en-cours.png`, `p1-07-duel-mode.png` : l'onglet Duels ;
+  - `p2-04-pronostic.png` : le pronostic.
+
+  Couleurs : les deux thèmes du lot 0 (D-042). La carte de publication du lot 2 sert de modèle pour l'en-tête.
+- **Fichiers autorisés :**
+  - `apps/mobile/lib/` (sauf `*.g.dart`) et `apps/mobile/test/` ;
+  - `apps/mobile/lib/core/network/generated/` **seulement** par `pnpm --filter @arene/api openapi:generate` ;
+  - `apps/api/src/posts/`, `apps/api/src/duels/`, `apps/api/src/media/` et leurs tests ; une migration SQL seulement si elle est indispensable (dis-le).
+  - Interdit : la régie, `packages/contracts`, les règles du produit, Git en écriture, les constructions Android.
+- **À lire :** [AGENTS.md](../AGENTS.md), la charte de [CLAUDE.md](../CLAUDE.md), D-040, D-041, D-042 et **D-043** (nouvelle).
+
+## Règles décidées qui l'emportent sur les maquettes
+
+- **D-040 :** sur l'écran du duel, toucher la photo ou la vidéo d'un candidat l'ouvre en grand ; le bouton **« Choisir »** sous chaque candidat sélectionne son camp ; le vote ne part qu'avec « Voter pour … ». Les maquettes p2-01 et p2-02 n'ont pas « Choisir » : on le garde quand même, sans en changer l'apparence.
+- **Tendance cachée avant le vote :** elle n'apparaît qu'après sa propre voix (p2-03).
+- **Flair jamais promis :** pas de « +20 flair si tu as raison » (p2-04). On garde « Le flair éventuel sera confirmé après le verdict » et « Aucun argent n'est en jeu ».
+- **Pas de cadeau sur un duel** (« Envoyer un cadeau » de p1-04) : les cadeaux sont pour les grands directs (lot 10).
+- **Équité au moment du vote :** les deux candidats ont le même poids visuel. Le bouton reste neutre (« Choisis ton favori ») tant qu'on n'a pas choisi.
+
+## Étape 0 — Retouche du lot 2 : les commentaires (D-043)
+
+Aujourd'hui, chaque commentaire attend la validation de la régie et reste invisible, même pour son auteur. Le fondateur a décidé (D-043) qu'ils apparaissent tout de suite.
+
+1. **Serveur :** un commentaire est créé avec le statut `published`, et `commentCount` augmente aussitôt.
+   - **Exception, le filtre :** si le texte contient un mot de la liste interdite, le commentaire part en `pending_moderation`. Mets la liste dans un fichier à part (`apps/api/src/posts/mots-interdits.ts`), avec une dizaine d'insultes françaises courantes et les attaques sur l'ethnie, la religion ou le pays (D-013). La comparaison ignore les accents et les majuscules. Claude et le fondateur compléteront la liste.
+   - **L'auteur d'un commentaire en attente le voit encore** dans `GET /posts/:id/comments` (avec son statut), même après actualisation ; les autres ne le voient pas.
+   - **L'auteur de la publication peut supprimer** n'importe quel commentaire sous sa publication (`DELETE /posts/comments/:id`). Chacun peut toujours supprimer les siens.
+   - Tests : un commentaire normal est publié tout de suite ; un commentaire filtré est en attente, visible seulement de son auteur ; l'auteur de la publication supprime le commentaire d'un autre ; un tiers ne le peut pas.
+2. **Application :**
+   - le commentaire envoyé apparaît tout de suite pour tous ;
+   - « En attente de validation » seulement s'il est filtré ;
+   - le menu ⋮ d'un commentaire propose « Supprimer » (le sien, ou n'importe lequel sous sa propre publication) et « Signaler » (celui des autres).
+
+## 3.1 — La carte de duel dans le fil (p1-03)
+
+De haut en bas :
+
+- **En-tête, comme une publication :** à gauche, le rond de celui qui a lancé le duel. Pour l'instant, seule la régie crée des duels : le rond orange porte « A », avec le texte **« Arène · Duel du jour »**. Ensuite la catégorie (« Danse »), puis le menu ⋮ à droite (« Partager », « Règles du duel »).
+- **La question** en titre (« Qui a livré la meilleure danse ? »).
+- **Deux grandes photos bord à bord**, de même taille, avec le rond **VS** au centre. Sur chaque photo, en bas, sur un dégradé sombre : le nom en blanc et en gras, son emblème, puis le nom du camp dans la couleur du camp. Le texte posé sur une photo reste lisible dans les deux thèmes (lot 0).
+- **Vidéo :** l'image d'aperçu (`poster`, voir le serveur ci-dessous) avec un ▶ au centre. Jamais un fond vide.
+- **« 8 204 votants · Verdict à 21 h »** sur une seule ligne.
+- **Un seul bouton : « Choisis ton favori »**, qui ouvre l'écran du duel (`/duel/:id`). Une fois que la personne a voté : « Tu as voté pour Nova », dans la couleur du camp, qui ouvre aussi le duel.
+- **À retirer de la carte :** les deux boutons « Choisir », les pastilles de camp en dessous des photos et la ligne « Gratuit · 1 voix · le résultat ne s'achète pas » (elle reste sur l'écran du duel).
+- Toucher une photo l'ouvre en grand (D-040), comme sur l'écran du duel.
+
+## 3.2 — L'écran du duel (p2-01, p2-02, p2-03, p1-06)
+
+- On garde l'écran actuel (D-040), qui fonctionne en photo. **Vérifie la vidéo :** l'aperçu sur le panneau du candidat, et la lecture quand on le touche.
+- **Compte à rebours :** sous « Duel en cours », « Fin du vote dans 02:34:17 » (p1-04), calculé avec l'heure de fermeture du serveur. Après la fermeture : « Vote fermé · résultat à 21 h ».
+- **Règles du duel (p1-06) :** dans le menu ⋮, une feuille avec les trois règles de la maquette :
+  1. « Vote gratuit, une voix par personne » ;
+  2. « Le résultat est officiel et basé sur les votes du public » ;
+  3. « Les cadeaux soutiennent les créateurs mais ne changent pas le score ».
+
+  Puis « Résultat officiel à 21 h ».
+- Après le vote : le bandeau « Voix enregistrée · 20 h 41 · reçu n° 48 213 », puis la tendance, comme aujourd'hui.
+
+## 3.3 — L'onglet Duels (p1-04, p1-07)
+
+- Les duels du jour en **plein écran, l'un après l'autre** : on glisse vers le haut pour passer au suivant, comme `p1-07`. Chaque page reprend l'écran du duel : question, deux candidats, compteur, « Choisis ton favori » ou « Voter pour … ».
+- Les sous-onglets actuels (« En cours », etc.) restent en haut.
+- **Après le dernier duel :** « Tu as vu tous les duels du jour. Verdict à 21 h. »
+- **Aucun duel :** « Pas de duel en cours. Reviens demain matin ! »
+
+## 3.4 — Le pronostic (p2-04)
+
+- « Qui va gagner ? », les deux candidats en grand, « Faire mon pronostic ». Garde les règles ci-dessus (flair jamais promis, aucun argent).
+- Le serveur refuse le pronostic sur son propre duel : message humain « Tu ne peux pas pronostiquer sur ton propre duel. »
+- Le pronostic enregistré s'affiche ensuite (« Ton pronostic : Nova »).
+
+## 3.5 — Qui a lancé le duel, et le partage
+
+- **Serveur :** ajoute à la réponse d'un duel `launchedBy: { name, isArene }`. `isArene` vaut vrai quand le duel a été créé par la régie ou un administrateur ; sinon, c'est le pseudo du créateur. C'est prêt pour le jour où les créateurs lanceront leurs propres défis.
+- **Partager** (menu ⋮ de la carte et de l'écran du duel) : la feuille de partage d'Android, avec « Orion contre Nova : qui a livré la meilleure danse ? Vote avant 20 h 55 sur Arène. ».
+- **Pas dans ce lot :** le partage dans le fil de sa tribu (lot 8).
+
+## Serveur : l'image d'aperçu des vidéos
+
+- Le traitement des vidéos crée déjà `preview.jpg`, mais `signedVariants` la retire. Pour une vidéo approuvée, renvoie-la sous le nom **`poster`**. Ne touche pas aux autres variantes. Test : un média vidéo approuvé a un `poster`.
+- Régénère le client Dart.
+
+## Critères d'acceptation
+
+- Tests du serveur au vert (commande d'AGENTS.md) ; `flutter analyze` sans nouveau diagnostic ; `flutter test --concurrency=1` tout vert.
+- Tests Flutter :
+  - commentaire publié tout de suite, et commentaire filtré en attente ;
+  - la carte n'a qu'un bouton ;
+  - le compte à rebours ;
+  - les règles du duel ;
+  - le glissement d'un duel à l'autre ;
+  - le pronostic sur son propre duel est refusé avec un message humain.
+- Goldens **dans les deux thèmes** :
+  - `carte-duel` (sans vote, et après vote) ;
+  - `duel-avant`, `duel-video` ;
+  - `duels-onglet`, `duels-fin` ;
+  - `pronostic` ;
+  - `regles-duel` ;
+  - `commentaires-attente`.
+
+  Compare-les toi-même aux maquettes et dis ce qui diffère encore.
+- Les goldens du duel en plein écran ne changent pas, sauf l'ajout du compte à rebours.
+
+## Essai du fondateur
+
+Claude prépare les données : un duel photo et un duel vidéo entre Orion et Nova (`node scripts/essai/donnees.mjs --sans-publications`). Il publie aussi les 4 commentaires d'essai restés en attente.
+
+1. Construire et installer : `scripts/construire-apk.sh emulateur --installer`.
+2. **Commentaires :** commenter une publication. Le commentaire apparaît tout de suite. Il est aussi visible depuis un autre compte.
+3. **Le fil :** la carte de duel a deux grandes photos, les noms sur les photos, « Arène · Duel du jour » et un seul bouton.
+4. **Le duel vidéo :** l'aperçu s'affiche ; toucher le candidat lit la vidéo.
+5. **L'écran du duel :** le compte à rebours, les règles dans ⋮ ; choisir, puis « Voter pour … », puis le reçu et la tendance.
+6. **L'onglet Duels :** glisser d'un duel à l'autre jusqu'à « Tu as vu tous les duels du jour ».
+7. **Le pronostic :** le faire sur un duel, puis le voir enregistré.
+8. **Partager un duel :** la feuille d'Android s'ouvre.
+9. Refaire 3 à 5 en thème clair.
+
+## Fin du lot : le PDF
+
+Quand le fondateur dit « lot 3 validé », suis la partie « Fin du lot » de la fiche L-001, avec les numéros `3-1` à `3-5`. Ajoute aussi le lot 2 s'il n'y est pas encore : `2-1` à `2-5`, avec `captureClair` pour les écrans parlants.
+
+## Compte rendu
+
+_À remplir par Copilot : étapes réalisées, fichiers, migration éventuelle, vérifications, écarts restants avec les maquettes, questions._

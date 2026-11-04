@@ -67,7 +67,7 @@ Ta remarque 3 : une publication se présente comme sur la maquette.
 | 2.4 | Détail d'une publication, plusieurs photos (1/3), enregistrer | o2-09 | 🟠 pas testé |
 | 2.5 | Fil sans fin : chargement continu, tirer pour actualiser, « Tu as tout vu », fil vide expliqué | p1-03 | 🟠 pas de fin ni de fil vide |
 
-## Lot 3 — Les duels
+## Lot 3 — Les duels · fiche [L-003](../taches/L-003-lot-3-les-duels.md)
 
 Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lancé le duel.
 

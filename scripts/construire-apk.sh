@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Construit l'application Android et l'installe.
-# Usage : scripts/construire-apk.sh            (émulateur, serveur du PC par le tunnel)
-#         scripts/construire-apk.sh telephone  (téléphone branché en USB)
+# Usage : scripts/construire-apk.sh                       (émulateur, serveur du PC par le tunnel)
+#         scripts/construire-apk.sh telephone             (téléphone branché en USB)
+#         scripts/construire-apk.sh emulateur --installer (installe la dernière version, sans reconstruire)
 # Facebook s'active seul si .local/facebook.env existe (jamais versionné), avec :
 #   ARENE_FACEBOOK_APP_ID=…
 #   ARENE_FACEBOOK_CLIENT_TOKEN=…
@@ -13,6 +14,23 @@ case "$cible" in
   telephone) plateforme=android-arm64; appareil=-d ;;
   *) echo "Cible inconnue : $cible (emulateur ou telephone)"; exit 1 ;;
 esac
+
+if ! adb "$appareil" get-state >/dev/null 2>&1; then
+  if [[ "$cible" == emulateur ]]; then
+    echo "Aucun émulateur allumé. Lance-le, déverrouille-le, puis relance cette commande :"
+    echo "  ~/Android/Sdk/emulator/emulator -avd phone -no-snapshot-save -gpu host &"
+  else
+    echo "Aucun téléphone branché en USB (débogage USB autorisé ?)."
+  fi
+  exit 1
+fi
+
+apk="$racine/apps/mobile/build/app/outputs/flutter-apk/app-release.apk"
+if [[ "${2:-}" == "--installer" ]]; then
+  adb "$appareil" install -r "$apk"
+  echo "Application installée sur : $cible"
+  exit 0
+fi
 
 definitions=(--dart-define-from-file=config/tunnel.json)
 if [[ -f "$racine/.local/facebook.env" ]]; then
@@ -31,5 +49,5 @@ fi
 
 cd "$racine/apps/mobile"
 flutter build apk --release --target-platform "$plateforme" "${definitions[@]}"
-adb "$appareil" install -r build/app/outputs/flutter-apk/app-release.apk
+adb "$appareil" install -r "$apk"
 echo "Application installée sur : $cible"

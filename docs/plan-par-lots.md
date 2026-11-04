@@ -41,17 +41,17 @@ Tes remarques 1 et 2 : l'interface doit ressembler aux maquettes, plus aérée, 
 | 0.4 | Écrans vides, chargement et erreurs : une phrase simple et un bouton, jamais de jargon | — | 🟠 textes techniques |
 | 0.5 | Bouton Paramètres visible depuis le profil (roue en haut à droite) | p3-06, o2-11 | 🟠 ajouté par Copilot, à vérifier |
 
-## Lot 1 — Entrer dans Arène
+## Lot 1 — Entrer dans Arène · ✅ validé par le fondateur le 4 novembre 2026
 
 <img src="../__Maquette__/ecrans/p1-01-lancement.png" width="110"> <img src="../__Maquette__/ecrans/p1-02-connexion.png" width="110"> <img src="../__Maquette__/ecrans/o1-02-connexion.png" width="110"> <img src="../__Maquette__/ecrans/o2-11-parametres.png" width="110">
 
 | # | Fonctionnalité | Maquettes | Aujourd'hui |
 |---|---|---|---|
 | 1.1 | Écran de lancement : Commencer, Se connecter | p1-01 | ✅ |
-| 1.2 | Inscription avec une vraie adresse e-mail et son code ; reprendre une inscription non terminée (fiche B-028) | o1-02 | 🟠 pas testée avec une vraie adresse |
-| 1.3 | Connexion par e-mail ou téléphone, mot de passe oublié | p1-02 | 🟠 e-mail ✅, téléphone et mot de passe oublié pas testés |
+| 1.2 | Inscription avec une vraie adresse e-mail et son code ; reprendre une inscription non terminée (fiche B-028) | o1-02 | ✅ |
+| 1.3 | Connexion par e-mail ou téléphone, mot de passe oublié | p1-02 | ✅ |
 | 1.4 | Continuer avec Google (Facebook reporté : la création de l'application Facebook demande un code WhatsApp qui n'arrive pas ; le bouton reste caché) | p1-02 | ✅ Google |
-| 1.5 | Rester connecté ; Paramètres et Se déconnecter | o2-11 | 🟠 session ✅, déconnexion à vérifier |
+| 1.5 | Rester connecté ; Paramètres et Se déconnecter | o2-11 | ✅ |
 
 ## Lot 2 — Le fil
 

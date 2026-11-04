@@ -1,6 +1,6 @@
 # L-001 — Lot 1 : Entrer dans Arène
 
-- **Statut :** À relire
+- **Statut :** Validée par le fondateur (4 novembre 2026) — les 8 essais réussis ; Facebook reporté au lot 12
 - **Outil :** Copilot
 - **Plan :** lot 1 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Reprend la fiche B-028 (« inscription jamais bloquée »).
 - **Maquettes à suivre à la lettre :** `__Maquette__/ecrans/p1-01-lancement.png`, `p1-02-connexion.png`, `o2-11-parametres.png`. Pour l'inscription, la série p n'a pas d'écran : garde les champs et l'ordre de `o1-02-connexion.png` (onglet Inscription), avec le style de p1-02.

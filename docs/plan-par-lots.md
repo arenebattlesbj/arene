@@ -94,7 +94,7 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 | 4.5 | Profil d'un créateur, s'abonner, abonnés et abonnements | p1-08, o3-06 | 🟠 pas testé |
 | 4.6 | **Ajout du fondateur :** des commentaires vivants. « Répondre » (réponses rangées sous le commentaire, « Voir 3 réponses », une réponse à une réponse commence par « @pseudo », pas d'escalier infini) ; cœur sur les commentaires avec son nombre ; « ❤ par Orion » quand l'auteur de la publication aime un commentaire ; épingler un commentaire ; notifications « a répondu à ton commentaire » et « a aimé ton commentaire ». Les règles de D-043 s'appliquent aux réponses | o3-04 | ⬜ le serveur ne connaît ni les réponses ni les cœurs |
 
-## Lot 5 — Le soir du verdict
+## Lot 5 — Le soir du verdict · fiche [L-005](../taches/L-005-lot-5-le-soir-du-verdict.md)
 
 <img src="../__Maquette__/ecrans/p2-07-heure-du-verdict.png" width="110"> <img src="../__Maquette__/ecrans/p3-03-ceremonie-nomines.png" width="110"> <img src="../__Maquette__/ecrans/p3-04-ceremonie-ombre.png" width="110"> <img src="../__Maquette__/ecrans/p3-05-ceremonie-verdict.png" width="110"> <img src="../__Maquette__/ecrans/p2-08-voix-decisive.png" width="110"> <img src="../__Maquette__/ecrans/p3-08-badge-gagne.png" width="110">
 

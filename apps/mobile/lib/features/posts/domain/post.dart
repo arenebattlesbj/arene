@@ -38,6 +38,7 @@ class Post {
     this.visibility = PostVisibility.everyone,
     this.mediaAssets = const [],
     this.status = 'published',
+    this.ownerAvatarUrl,
   });
 
   final String id;
@@ -58,6 +59,7 @@ class Post {
   final PostVisibility visibility;
   final List<PostMedia> mediaAssets;
   final String status;
+  final String? ownerAvatarUrl;
 
   int get mediaCount => mediaAssets.isEmpty ? media.length : mediaAssets.length;
 
@@ -73,6 +75,7 @@ class Post {
     PostVisibility? visibility,
     List<PostMedia>? mediaAssets,
     String? status,
+    String? ownerAvatarUrl,
   }) => Post(
     id: id,
     creatorId: creatorId,
@@ -92,6 +95,7 @@ class Post {
     visibility: visibility ?? this.visibility,
     mediaAssets: mediaAssets ?? this.mediaAssets,
     status: status ?? this.status,
+    ownerAvatarUrl: ownerAvatarUrl ?? this.ownerAvatarUrl,
   );
 }
 
@@ -104,6 +108,7 @@ class PostComment {
     required this.createdAt,
     this.isMine = false,
     this.status = 'published',
+    this.avatarUrl,
   });
 
   final String id;
@@ -113,6 +118,7 @@ class PostComment {
   final String createdAt;
   final bool isMine;
   final String status;
+  final String? avatarUrl;
 }
 
 class CreatorStory {
@@ -126,6 +132,7 @@ class CreatorStory {
     this.isMine = false,
     this.mediaAssets = const [],
     this.status = 'published',
+    this.avatarUrl,
   });
 
   final String id;
@@ -137,6 +144,7 @@ class CreatorStory {
   final bool isMine;
   final List<PostMedia> mediaAssets;
   final String status;
+  final String? avatarUrl;
 
   CreatorStory copyWith({bool? isViewed}) => CreatorStory(
     id: id,
@@ -148,5 +156,6 @@ class CreatorStory {
     isMine: isMine,
     mediaAssets: mediaAssets,
     status: status,
+    avatarUrl: avatarUrl,
   );
 }

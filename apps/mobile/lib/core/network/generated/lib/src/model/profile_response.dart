@@ -41,6 +41,10 @@ class ProfileResponse {
 
     required  this.following,
 
+    required  this.publicationCount,
+
+    required  this.duelCount,
+
     required  this.avatarUrl,
 
     required  this.coverUrl,
@@ -172,6 +176,32 @@ class ProfileResponse {
 
 
 
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'publicationCount',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final int publicationCount;
+
+
+
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'duelCount',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final int duelCount;
+
+
+
   @JsonKey(
     
     name: r'avatarUrl',
@@ -234,6 +264,8 @@ class ProfileResponse {
       other.verified == verified &&
       other.followers == followers &&
       other.following == following &&
+      other.publicationCount == publicationCount &&
+      other.duelCount == duelCount &&
       other.avatarUrl == avatarUrl &&
       other.coverUrl == coverUrl &&
       other.isFollowing == isFollowing &&
@@ -251,6 +283,8 @@ class ProfileResponse {
         verified.hashCode +
         followers.hashCode +
         following.hashCode +
+        publicationCount.hashCode +
+        duelCount.hashCode +
         (avatarUrl == null ? 0 : avatarUrl.hashCode) +
         (coverUrl == null ? 0 : coverUrl.hashCode) +
         isFollowing.hashCode +

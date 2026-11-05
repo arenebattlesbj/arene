@@ -18,6 +18,8 @@ Name | Type | Description | Notes
 **verified** | **bool** |  | 
 **followers** | **int** |  | 
 **following** | **int** |  | 
+**publicationCount** | **int** |  | 
+**duelCount** | **int** |  | 
 **avatarUrl** | **String** |  | 
 **coverUrl** | **String** |  | 
 **isFollowing** | **bool** |  | 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/format/nombres.dart';
 import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
@@ -342,9 +343,8 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
                                 isBusy: _busyIds.contains(member.id),
                                 onOpen: () =>
                                     context.push('/createur/${member.id}'),
-                                onUnfollow: member.isFollowing == true
-                                    ? () => _unfollow(member)
-                                    : null,
+                                onToggleFollowing: () =>
+                                    _toggleFollowing(member),
                               );
                             },
                           ),
@@ -405,10 +405,13 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
     });
   }
 
-  Future<void> _unfollow(FollowMember member) async {
+  Future<void> _toggleFollowing(FollowMember member) async {
+    final isFollowing = member.isFollowing == true;
     setState(() => _busyIds.add(member.id));
     try {
-      await ref.read(followRepositoryProvider).setFollowing(member, false);
+      await ref
+          .read(followRepositoryProvider)
+          .setFollowing(member, !isFollowing);
       ref.invalidate(connectionsProvider);
     } on CommunityRepositoryException catch (error, stackTrace) {
       debugPrint('Échec du désabonnement : $error\n$stackTrace');
@@ -428,13 +431,13 @@ class _FollowRow extends StatelessWidget {
     required this.member,
     required this.isBusy,
     required this.onOpen,
-    required this.onUnfollow,
+    required this.onToggleFollowing,
   });
 
   final FollowMember member;
   final bool isBusy;
   final VoidCallback onOpen;
-  final VoidCallback? onUnfollow;
+  final VoidCallback onToggleFollowing;
 
   @override
   Widget build(BuildContext context) {
@@ -445,10 +448,15 @@ class _FollowRow extends StatelessWidget {
           CircleAvatar(
             radius: 26,
             backgroundColor: context.palette.cardRelief,
-            child: Text(
-              member.name.isEmpty ? '?' : member.name.substring(0, 1),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            backgroundImage: member.avatarUrl == null
+                ? null
+                : NetworkImage(member.avatarUrl!),
+            child: member.avatarUrl == null
+                ? Text(
+                    member.name.isEmpty ? '?' : member.name.substring(0, 1),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  )
+                : null,
           ),
           const SizedBox(width: AreneTokens.space12),
           Expanded(
@@ -477,7 +485,9 @@ class _FollowRow extends StatelessWidget {
                   ),
                   const SizedBox(height: AreneTokens.space4),
                   Text(
-                    member.verified ? 'Créateur vérifié' : 'Profil public',
+                    member.followers == null
+                        ? 'Nombre d’abonnés indisponible'
+                        : '${_compactFollowerCount(member.followers!)} abonnés',
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: context.palette.secondaryText),
                   ),
@@ -486,10 +496,19 @@ class _FollowRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AreneTokens.space8),
-          if (onUnfollow != null)
+          if (member.isFollowing == true)
             OutlinedButton(
-              onPressed: isBusy ? null : onUnfollow,
-              child: Text(isBusy ? '…' : 'Se désabonner'),
+              onPressed: isBusy ? null : onToggleFollowing,
+              child: Text(isBusy ? '…' : 'Suivi'),
+            )
+          else
+            FilledButton(
+              onPressed: isBusy ? null : onToggleFollowing,
+              style: FilledButton.styleFrom(
+                backgroundColor: AreneColors.action,
+                foregroundColor: context.palette.followButtonForeground,
+              ),
+              child: Text(isBusy ? '…' : 'Suivre'),
             ),
         ],
       ),
@@ -499,3 +518,6 @@ class _FollowRow extends StatelessWidget {
 
 TextStyle? _sectionStyle(BuildContext context) =>
     Theme.of(context).textTheme.titleMedium;
+
+// Nombres abrégés à la française (« 2,4 k ») : une seule règle pour toute l'application.
+String _compactFollowerCount(int count) => formatCompact(count);

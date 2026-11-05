@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -136,7 +137,7 @@ void main() {
     _expectFontSize(tester, 'MayaStyle', 22);
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/profil-votes.png'),
+      matchesGoldenFile('goldens/mes-votes.png'),
     );
 
     await _pumpCreator(tester);
@@ -161,6 +162,23 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/mon-profil-clair.png'),
+    );
+  });
+
+  testWidgets('golden clair de Mes votes à 390 × 844', (tester) async {
+    _setViewport(tester);
+    await _pumpProfile(
+      tester,
+      FakeProfileRepository(),
+      theme: areneThemeClair(),
+    );
+    await _precacheProfileImages(tester);
+    await tester.tap(find.text('Mes votes'));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/mes-votes-clair.png'),
     );
   });
 
@@ -433,6 +451,10 @@ class _ServerProfileRepository implements ProfileRepository {
       'Le choix du titre n’est pas disponible.',
     );
   }
+
+  @override
+  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover}) async =>
+      fetchMyProfile();
 
   @override
   Future<UserProfile> updateCampIdentity({

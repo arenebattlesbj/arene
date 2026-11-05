@@ -108,10 +108,35 @@ void main() {
     await tester.tap(find.text('Précédent'));
     await tester.pumpAndSettle();
     expect(find.text('Nova'), findsOneWidget);
-    await tester.tap(find.text('Se désabonner'));
+    await tester.tap(find.text('Suivi'));
     await tester.pumpAndSettle();
     expect(repository.isFollowing, isFalse);
     expect(find.text('Aucun membre dans cette liste.'), findsOneWidget);
+  });
+
+  testWidgets('goldens des abonnés en Nuit et Clair à 390 × 844', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const FollowersPage(),
+      followRepository: _GoldenFollowRepository(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/abonnes.png'),
+    );
+
+    await _pump(
+      tester,
+      const FollowersPage(),
+      followRepository: _GoldenFollowRepository(),
+      theme: areneThemeClair(),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/abonnes-clair.png'),
+    );
   });
 
   testWidgets('un signalement indique clairement qu’il n’est pas envoyé', (
@@ -434,6 +459,7 @@ class _TestFollowRepository implements FollowRepository {
               id: 'nova-id',
               name: 'Nova',
               verified: true,
+              followers: 12300,
               isFollowing: true,
             ),
           ],
@@ -446,6 +472,7 @@ class _TestFollowRepository implements FollowRepository {
             id: 'afi-id',
             name: 'Afi',
             verified: false,
+            followers: 0,
             isFollowing: true,
           ),
         ],
@@ -457,7 +484,8 @@ class _TestFollowRepository implements FollowRepository {
           id: 'maya-id',
           name: 'Maya',
           verified: false,
-          isFollowing: null,
+          followers: 245000,
+          isFollowing: false,
         ),
       ],
     );
@@ -467,6 +495,55 @@ class _TestFollowRepository implements FollowRepository {
   Future<void> setFollowing(FollowMember member, bool isFollowing) async {
     this.isFollowing = isFollowing;
   }
+}
+
+class _GoldenFollowRepository implements FollowRepository {
+  @override
+  Future<FollowConnectionsPage> fetchConnections({
+    required bool following,
+    String? cursor,
+  }) async => FollowConnectionsPage(
+    items: [
+      const FollowMember(
+        id: 'koffi',
+        name: 'Koffi_Style',
+        verified: true,
+        followers: 1200,
+        isFollowing: true,
+      ),
+      const FollowMember(
+        id: 'lina',
+        name: 'Lina_Off',
+        verified: false,
+        followers: 892,
+        isFollowing: false,
+      ),
+      const FollowMember(
+        id: 'zenith',
+        name: 'Zenith_Officiel',
+        verified: true,
+        followers: 765,
+        isFollowing: false,
+      ),
+      const FollowMember(
+        id: 'aicha',
+        name: 'Aicha_Danse',
+        verified: false,
+        followers: 654,
+        isFollowing: false,
+      ),
+      const FollowMember(
+        id: 'solo',
+        name: 'Solo_Talent',
+        verified: false,
+        followers: 521,
+        isFollowing: false,
+      ),
+    ],
+  );
+
+  @override
+  Future<void> setFollowing(FollowMember member, bool isFollowing) async {}
 }
 
 class _TestNotificationApiService implements NotificationApiService {
@@ -574,6 +651,7 @@ Future<void> _pump(
   Widget page, {
   CommunityRepository? communityRepository,
   FollowRepository? followRepository,
+  ThemeData? theme,
 }) async {
   await _setViewport(tester);
   await tester.pumpWidget(
@@ -590,7 +668,11 @@ Future<void> _pump(
           _MemoryGiftSoundsPreferenceStore(),
         ),
       ],
-      child: MaterialApp(theme: areneTheme(), home: page),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme ?? areneTheme(),
+        home: page,
+      ),
     ),
   );
   await tester.pumpAndSettle();

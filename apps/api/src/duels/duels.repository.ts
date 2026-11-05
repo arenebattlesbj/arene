@@ -28,6 +28,7 @@ export interface DuelCandidateRecord {
   mediaId: string;
   campName: string;
   campColorId: string;
+  avatarMediaId?: string | null;
 }
 
 export interface DuelRecord {
@@ -71,11 +72,13 @@ interface DuelRow {
   creator_a_camp_name: string;
   creator_a_camp_color_id: string;
   media_a_id: string;
+  avatar_a_media_id: string | null;
   creator_b_id: string;
   creator_b_name: string;
   creator_b_camp_name: string;
   creator_b_camp_color_id: string;
   media_b_id: string;
+  avatar_b_media_id: string | null;
   voter_count: number;
   vote_candidate_id: string | null;
   votes_a: number;
@@ -642,10 +645,12 @@ const DUEL_SELECT = `
          coalesce(a.camp_name, 'Camp ' || ua.pseudo) as creator_a_camp_name,
          coalesce(a.camp_color_id, 'lagoon') as creator_a_camp_color_id,
          a.media_id as media_a_id,
+         (select p.avatar_media_id from profiles p where p.user_id = a.creator_id) as avatar_a_media_id,
          b.creator_id as creator_b_id, ub.pseudo as creator_b_name,
          coalesce(b.camp_name, 'Camp ' || ub.pseudo) as creator_b_camp_name,
          coalesce(b.camp_color_id, 'electric_blue') as creator_b_camp_color_id,
          b.media_id as media_b_id,
+         (select p.avatar_media_id from profiles p where p.user_id = b.creator_id) as avatar_b_media_id,
          (select count(*)::int from duel_votes v where v.duel_id = d.id) as voter_count,
          (select v.candidate_id from duel_votes v where v.duel_id = d.id and v.voter_id = $1) as vote_candidate_id,
          (select count(*)::int from duel_votes v where v.duel_id = d.id and v.candidate_id = a.creator_id) as votes_a,
@@ -677,6 +682,7 @@ function toDuelRecord(row: DuelRow): DuelRecord {
         mediaId: row.media_a_id,
         campName: row.creator_a_camp_name,
         campColorId: row.creator_a_camp_color_id,
+        avatarMediaId: row.avatar_a_media_id,
       },
       {
         id: row.creator_b_id,
@@ -685,6 +691,7 @@ function toDuelRecord(row: DuelRow): DuelRecord {
         mediaId: row.media_b_id,
         campName: row.creator_b_camp_name,
         campColorId: row.creator_b_camp_color_id,
+        avatarMediaId: row.avatar_b_media_id,
       },
     ],
     voterCount: row.voter_count,

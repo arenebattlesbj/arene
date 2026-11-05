@@ -26,6 +26,12 @@ class ProfileConnectionResponse {
 
     required  this.verified,
 
+    required  this.avatarUrl,
+
+    required  this.followers,
+
+    required  this.isFollowing,
+
     required  this.createdAt,
   });
 
@@ -67,6 +73,43 @@ class ProfileConnectionResponse {
 
   @JsonKey(
     
+    name: r'avatarUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? avatarUrl;
+
+
+
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'followers',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final int followers;
+
+
+
+  @JsonKey(
+    
+    name: r'isFollowing',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final bool isFollowing;
+
+
+
+  @JsonKey(
+    
     name: r'createdAt',
     required: true,
     includeIfNull: false,
@@ -84,6 +127,9 @@ class ProfileConnectionResponse {
       other.id == id &&
       other.name == name &&
       other.verified == verified &&
+      other.avatarUrl == avatarUrl &&
+      other.followers == followers &&
+      other.isFollowing == isFollowing &&
       other.createdAt == createdAt;
 
     @override
@@ -91,6 +137,9 @@ class ProfileConnectionResponse {
         id.hashCode +
         name.hashCode +
         verified.hashCode +
+        (avatarUrl == null ? 0 : avatarUrl.hashCode) +
+        followers.hashCode +
+        isFollowing.hashCode +
         createdAt.hashCode;
 
   factory ProfileConnectionResponse.fromJson(Map<String, dynamic> json) => _$ProfileConnectionResponseFromJson(json);

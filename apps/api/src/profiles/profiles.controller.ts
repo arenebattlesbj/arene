@@ -80,6 +80,8 @@ class ProfileResponse {
   @ApiProperty() verified!: boolean;
   @ApiProperty({ type: "integer", minimum: 0 }) followers!: number;
   @ApiProperty({ type: "integer", minimum: 0 }) following!: number;
+  @ApiProperty({ type: "integer", minimum: 0 }) publicationCount!: number;
+  @ApiProperty({ type: "integer", minimum: 0 }) duelCount!: number;
   @ApiProperty({ type: "string", nullable: true }) avatarUrl!: string | null;
   @ApiProperty({ type: "string", nullable: true }) coverUrl!: string | null;
   @ApiProperty() isFollowing!: boolean;
@@ -91,6 +93,9 @@ class ProfileConnectionResponse {
   @ApiProperty({ format: "uuid" }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty() verified!: boolean;
+  @ApiProperty({ type: "string", nullable: true }) avatarUrl!: string | null;
+  @ApiProperty({ type: "integer", minimum: 0 }) followers!: number;
+  @ApiProperty() isFollowing!: boolean;
   @ApiProperty({ format: "date-time" }) createdAt!: Date;
 }
 

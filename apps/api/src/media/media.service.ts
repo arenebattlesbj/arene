@@ -167,21 +167,28 @@ export class MediaService {
   }
 
   async approvedVariants(ids: string[]) {
+    const variants = await this.displayVariants(ids);
+    if (variants.some((asset) => asset === null)) {
+      throw new ServiceUnavailableException("Un média approuvé n’est plus disponible.");
+    }
+    return variants.filter((asset): asset is NonNullable<typeof asset> => asset !== null);
+  }
+
+  async displayVariants(ids: string[]) {
     const found = await this.repository.findMany(ids);
     const byId = new Map(found.map((asset) => [asset.id, asset]));
     const assets = ids.map((id) => byId.get(id));
-    if (assets.some((asset) => !asset || asset.status !== "ready")) {
-      throw new ServiceUnavailableException("Un média approuvé n’est plus disponible.");
-    }
-    const ready = assets.filter((asset): asset is MediaAsset => asset !== undefined);
-    return Promise.all(ready.map(async (asset) => ({
-      mediaId: asset.id,
-      mediaType: asset.mediaType,
-      width: asset.width,
-      height: asset.height,
-      durationSeconds: asset.durationSeconds,
-      variants: await this.signedVariants(asset.variantKeys, asset.mediaType),
-    })));
+    return Promise.all(assets.map(async (asset) => {
+      if (!asset || asset.status !== "ready") return null;
+      return {
+        mediaId: asset.id,
+        mediaType: asset.mediaType,
+        width: asset.width,
+        height: asset.height,
+        durationSeconds: asset.durationSeconds,
+        variants: await this.signedVariants(asset.variantKeys, asset.mediaType),
+      };
+    }));
   }
 
   async moderationQueue(cursorInput: string | undefined, limitInput = 20) {

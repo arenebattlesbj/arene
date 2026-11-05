@@ -1,3 +1,4 @@
+import '../../../core/format/nombres.dart';
 import '../../../core/design/arene_palette.dart';
 
 import 'dart:async';
@@ -94,9 +95,9 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
               id: story.id,
               name: story.creatorName,
               initial: story.initial,
+              avatarUrl: story.avatarUrl,
               isMine: false,
               isViewed: story.isViewed,
-              media: story.mediaAssets.isEmpty ? null : story.mediaAssets.first,
               onTap: () async {
                 await context.push('/stories/${story.id}');
                 if (mounted) await _loadStories();
@@ -155,7 +156,7 @@ class _StoryTile extends StatelessWidget {
     required this.isMine,
     required this.isViewed,
     required this.onTap,
-    this.media,
+    this.avatarUrl,
   });
 
   final String id;
@@ -164,7 +165,7 @@ class _StoryTile extends StatelessWidget {
   final bool isMine;
   final bool isViewed;
   final VoidCallback onTap;
-  final PostMedia? media;
+  final String? avatarUrl;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -197,10 +198,10 @@ class _StoryTile extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 27,
                   backgroundColor: context.palette.cardRelief,
-                  backgroundImage: media?.imageUrl == null
+                  backgroundImage: avatarUrl == null
                       ? null
-                      : NetworkImage(media!.imageUrl!),
-                  child: media?.imageUrl == null
+                      : NetworkImage(avatarUrl!),
+                  child: avatarUrl == null
                       ? Text(
                           initial,
                           style: Theme.of(context).textTheme.titleMedium
@@ -802,6 +803,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                           _PostAvatar(
                             initial: post.initial,
                             size: 36,
+                            imageUrl: post.ownerAvatarUrl,
                             backgroundColor:
                                 context.palette.followButtonBackground,
                             foregroundColor:
@@ -1615,7 +1617,11 @@ class _CommentTile extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _PostAvatar(initial: comment.initial, size: 36),
+          _PostAvatar(
+            initial: comment.initial,
+            size: 36,
+            imageUrl: comment.avatarUrl,
+          ),
           const SizedBox(width: AreneTokens.space8),
           Expanded(
             child: Column(
@@ -2000,12 +2006,14 @@ class _PostAvatar extends StatelessWidget {
   const _PostAvatar({
     required this.initial,
     required this.size,
+    this.imageUrl,
     this.backgroundColor,
     this.foregroundColor,
   });
 
   final String initial;
   final double size;
+  final String? imageUrl;
   final Color? backgroundColor;
   final Color? foregroundColor;
 
@@ -2013,10 +2021,27 @@ class _PostAvatar extends StatelessWidget {
   Widget build(BuildContext context) => CircleAvatar(
     radius: size / 2,
     backgroundColor: backgroundColor ?? context.palette.cardRelief,
-    child: Text(
-      initial,
-      style: TextStyle(color: foregroundColor ?? context.palette.text),
-    ),
+    child: imageUrl == null
+        ? Text(
+            initial,
+            style: TextStyle(color: foregroundColor ?? context.palette.text),
+          )
+        : ClipOval(
+            child: Image.network(
+              imageUrl!,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Center(
+                child: Text(
+                  initial,
+                  style: TextStyle(
+                    color: foregroundColor ?? context.palette.text,
+                  ),
+                ),
+              ),
+            ),
+          ),
   );
 }
 
@@ -2193,11 +2218,8 @@ String _timeAgo(DateTime value) {
   return '${value.day} ${months[value.month - 1]}.';
 }
 
-String _compact(int value) {
-  if (value < 1000) return value.toString();
-  final compact = (value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1);
-  return '${compact.replaceFirst('.', ',')} k';
-}
+// Nombres abrégés à la française (« 2,4 k ») : une seule règle pour toute l'application.
+String _compact(int value) => formatCompact(value);
 
 String buildPostShareText(Post post) {
   final body = post.description.trim();

@@ -137,6 +137,8 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
       verified: true,
       followers: 0,
       following: 0,
+      publicationCount: 0,
+      duelCount: 0,
       avatarMediaId: null,
       avatarUrl: null,
       coverMediaId: null,
@@ -231,16 +233,26 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
   it("pagine les abonnés de façon stable et refuse l’auto-abonnement", async () => {
     const firstPageResponse = await request(`/profiles/${creatorId}/followers?limit=1`, "GET", creatorToken);
     assert.equal(firstPageResponse.status, 200);
-    const firstPage = await firstPageResponse.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+    const firstPage = await firstPageResponse.json() as {
+      items: Array<{ id: string; avatarUrl: string | null; followers: number; isFollowing: boolean }>;
+      nextCursor: string | null;
+    };
     assert.equal(firstPage.items.length, 1);
+    assert.equal(typeof firstPage.items[0]?.followers, "number");
+    assert.equal(firstPage.items[0]?.isFollowing, false);
     assert.ok(firstPage.nextCursor);
     const nextPageResponse = await request(
       `/profiles/${creatorId}/followers?limit=1&cursor=${encodeURIComponent(firstPage.nextCursor!)}`,
       "GET",
       creatorToken,
     );
-    const nextPage = await nextPageResponse.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+    const nextPage = await nextPageResponse.json() as {
+      items: Array<{ id: string; avatarUrl: string | null; followers: number; isFollowing: boolean }>;
+      nextCursor: string | null;
+    };
     assert.equal(nextPage.items.length, 1);
+    assert.equal(typeof nextPage.items[0]?.followers, "number");
+    assert.equal(nextPage.items[0]?.isFollowing, false);
     assert.notEqual(nextPage.items[0]!.id, firstPage.items[0]!.id);
     assert.equal(nextPage.nextCursor, null);
 

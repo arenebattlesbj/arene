@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../core/format/nombres.dart';
 import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
@@ -104,7 +104,9 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
                             onPressed: () {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Bientôt : tu pourras défier ce créateur en duel.'),
+                                  content: Text(
+                                    'Bientôt : tu pourras défier ce créateur en duel.',
+                                  ),
                                 ),
                               );
                             },
@@ -330,7 +332,17 @@ class _CreatorHeader extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    DuelMedia(initial: '', camp: DuelCamp.a, height: 160),
+                    profile.coverUrl == null
+                        ? DuelMedia(initial: '', camp: DuelCamp.a, height: 160)
+                        : Image.network(
+                            profile.coverUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stack) => DuelMedia(
+                              initial: '',
+                              camp: DuelCamp.a,
+                              height: 160,
+                            ),
+                          ),
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -357,11 +369,16 @@ class _CreatorHeader extends StatelessWidget {
                   child: CircleAvatar(
                     radius: 48,
                     backgroundColor: context.palette.cardRelief,
-                    child: Text(
-                      profile.initial,
-                      style: Theme.of(context).textTheme.headlineLarge
-                          ?.copyWith(color: context.palette.text),
-                    ),
+                    backgroundImage: profile.avatarUrl == null
+                        ? null
+                        : NetworkImage(profile.avatarUrl!),
+                    child: profile.avatarUrl == null
+                        ? Text(
+                            profile.initial,
+                            style: Theme.of(context).textTheme.headlineLarge
+                                ?.copyWith(color: context.palette.text),
+                          )
+                        : null,
                   ),
                 ),
               ),
@@ -441,17 +458,10 @@ class _CreatorHeader extends StatelessWidget {
             children: [
               _CreatorStat(value: profile.followers, label: 'Abonnés'),
               _CreatorStat(
-                value: profile.isServerData
-                    ? 'Indisponible'
-                    : _compact(profile.duelCount),
-                label: 'Duels',
+                value: _compact(profile.publicationCount),
+                label: 'Publications',
               ),
-              _CreatorStat(
-                value: profile.isServerData
-                    ? 'Indisponible'
-                    : profile.seasons.toString(),
-                label: 'Saisons',
-              ),
+              _CreatorStat(value: _compact(profile.duelCount), label: 'Duels'),
             ],
           ),
         ),
@@ -586,16 +596,8 @@ class _CreatorTabs extends StatelessWidget {
   }
 }
 
-String _compact(int value) {
-  if (value >= 1000) {
-    final tenths = value / 1000;
-    final formatted = tenths == tenths.roundToDouble()
-        ? tenths.toStringAsFixed(0)
-        : tenths.toStringAsFixed(1);
-    return '${formatted}K';
-  }
-  return value.toString();
-}
+// Nombres abrégés à la française (« 2,4 k ») : une seule règle pour toute l'application.
+String _compact(int value) => formatCompact(value);
 
 String _grouped(int value) => value.toString().replaceAllMapped(
   RegExp(r'\B(?=(\d{3})+(?!\d))'),

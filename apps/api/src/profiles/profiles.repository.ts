@@ -18,6 +18,8 @@ export interface ProfileSummary {
   verified: boolean;
   followers: number;
   following: number;
+  publicationCount: number;
+  duelCount: number;
   avatarMediaId: string | null;
   coverMediaId: string | null;
   avatarUrl: string | null;
@@ -50,7 +52,11 @@ export interface ProfileConnection {
   id: string;
   name: string;
   verified: boolean;
+  avatarUrl: string | null;
   createdAt: Date;
+  avatarMediaId: string | null;
+  followers: number;
+  isFollowing: boolean;
 }
 
 export interface ProfileConnectionsPage {
@@ -78,6 +84,8 @@ export class ProfilesRepository {
       verified: boolean;
       followers: number;
       following: number;
+      publication_count: number;
+      duel_count: number;
       is_following: boolean;
       tribe_name: string | null;
       avatar_media_id: string | null;
@@ -88,6 +96,8 @@ export class ProfilesRepository {
               exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified,
               (select count(*)::int from follows f where f.followed_id = u.id) as followers,
               (select count(*)::int from follows f where f.follower_id = u.id) as following,
+              (select count(*)::int from posts p where p.owner_id = u.id and p.status = 'published' and not p.moderation_hidden) as publication_count,
+              (select count(*)::int from duel_candidates dc join duels d on d.id = dc.duel_id where dc.creator_id = u.id and d.status = 'published') as duel_count,
               exists (select 1 from follows f where f.follower_id = $2 and f.followed_id = u.id) as is_following
        from users u
        left join profiles p on p.user_id = u.id
@@ -108,6 +118,8 @@ export class ProfilesRepository {
       verified: row.verified,
       followers: row.followers,
       following: row.following,
+      publicationCount: row.publication_count,
+      duelCount: row.duel_count,
       avatarMediaId: row.avatar_media_id,
       coverMediaId: row.cover_media_id,
       avatarUrl: null,
@@ -301,6 +313,7 @@ export class ProfilesRepository {
 
   async connections(
     userId: string,
+    viewerId: string,
     direction: "followers" | "following",
     excludedUserIds: string[],
     cursor: ProfileCursor | null,
@@ -314,17 +327,23 @@ export class ProfilesRepository {
       pseudo: string;
       created_at: Date;
       verified: boolean;
+      avatar_media_id: string | null;
+      followers: number;
+      is_following: boolean;
     }>(
-      `select u.id, u.pseudo, f.created_at,
-              exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified
+      `select u.id, u.pseudo, f.created_at, p.avatar_media_id,
+              exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie') as verified,
+              (select count(*)::int from follows ff where ff.followed_id = u.id) as followers,
+              exists (select 1 from follows vf where vf.follower_id = $6 and vf.followed_id = u.id) as is_following
        from follows f
        join users u on u.id = ${connectedUserColumn}
+       left join profiles p on p.user_id = u.id
        where ${relationColumn} = $1 and u.status = 'active' and u.email_verified_at is not null
          and not (u.id = any($4::uuid[]))
          and ($2::timestamptz is null or (f.created_at, u.id) < ($2::timestamptz, $3::uuid))
        order by f.created_at desc, u.id desc
        limit $5`,
-      [userId, cursor?.createdAt ?? null, cursor?.userId ?? null, excludedUserIds, limit + 1],
+      [userId, cursor?.createdAt ?? null, cursor?.userId ?? null, excludedUserIds, limit + 1, viewerId],
     );
     const hasMore = result.rows.length > limit;
     const rows = hasMore ? result.rows.slice(0, limit) : result.rows;
@@ -334,7 +353,11 @@ export class ProfilesRepository {
         id: row.id,
         name: row.pseudo,
         verified: row.verified,
+        avatarUrl: null,
+        avatarMediaId: row.avatar_media_id,
         createdAt: row.created_at,
+        followers: row.followers,
+        isFollowing: row.is_following,
       })),
       nextCursor: hasMore && last ? { createdAt: last.created_at, userId: last.id } : null,
     };

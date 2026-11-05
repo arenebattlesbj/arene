@@ -391,15 +391,44 @@ class _CandidatePanel extends StatelessWidget {
                             ),
                             child: Column(
                               children: [
-                                Text(
-                                  candidate.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        color: AreneColors.ivory,
-                                        fontWeight: FontWeight.w800,
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 11,
+                                      backgroundColor:
+                                          context.palette.cardRelief,
+                                      backgroundImage:
+                                          candidate.profilePictureUrl == null
+                                          ? null
+                                          : NetworkImage(
+                                              candidate.profilePictureUrl!,
+                                            ),
+                                      child: candidate.profilePictureUrl == null
+                                          ? Text(
+                                              candidate.initial,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelSmall,
+                                            )
+                                          : null,
+                                    ),
+                                    const SizedBox(width: AreneTokens.space4),
+                                    Flexible(
+                                      child: Text(
+                                        candidate.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              color: AreneColors.ivory,
+                                              fontWeight: FontWeight.w800,
+                                            ),
                                       ),
+                                    ),
+                                  ],
                                 ),
                                 Text(
                                   _campLabel(candidate),
@@ -461,6 +490,20 @@ class _CandidatePanel extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: context.palette.card,
+                    backgroundImage: candidate.profilePictureUrl == null
+                        ? null
+                        : NetworkImage(candidate.profilePictureUrl!),
+                    child: candidate.profilePictureUrl == null
+                        ? Text(
+                            candidate.initial,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: AreneTokens.space4),
                   Flexible(
                     child: Text(
                       candidate.name,

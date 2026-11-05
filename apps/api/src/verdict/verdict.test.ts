@@ -264,6 +264,7 @@ test("PostgreSQL trie les verdicts par jour béninois, curseur et blocage", {
         camp_color_id text
       );
       create temporary table users (id uuid primary key, pseudo text not null);
+      create temporary table profiles (user_id uuid primary key, avatar_media_id uuid);
       create temporary table duel_votes (
         duel_id uuid not null,
         voter_id uuid not null,

@@ -27,6 +27,7 @@ class DuelCandidate {
     this.imageUrl,
     this.posterUrl,
     this.videoUrl,
+    this.profilePictureUrl,
   });
 
   final String id;
@@ -40,6 +41,7 @@ class DuelCandidate {
   final String? imageUrl;
   final String? posterUrl;
   final String? videoUrl;
+  final String? profilePictureUrl;
 }
 
 class DuelLaunchedBy {

@@ -11772,6 +11772,14 @@
             "type": "integer",
             "minimum": 0
           },
+          "publicationCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duelCount": {
+            "type": "integer",
+            "minimum": 0
+          },
           "avatarUrl": {
             "type": "string",
             "nullable": true
@@ -11804,6 +11812,8 @@
           "verified",
           "followers",
           "following",
+          "publicationCount",
+          "duelCount",
           "avatarUrl",
           "coverUrl",
           "isFollowing",
@@ -11823,6 +11833,17 @@
           "verified": {
             "type": "boolean"
           },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "followers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isFollowing": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -11832,6 +11853,9 @@
           "id",
           "name",
           "verified",
+          "avatarUrl",
+          "followers",
+          "isFollowing",
           "createdAt"
         ]
       },

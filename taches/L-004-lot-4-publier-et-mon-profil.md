@@ -213,7 +213,46 @@ Deux dernières lignes Flutter :
 ```
 
 ### Questions
-- Claude doit-il reprendre l’étape B1 après ta relecture, sans commencer B1 maintenant.
+- Relire B1 avant de commencer B2.
+
+### Étape B1 — Photos et profils
+
+#### Étapes réalisées
+- Les URL des photos validées sont branchées dans le fil, les commentaires, les stories, les profils, les listes d’abonnés et les candidats des duels ; les initiales restent le recours quand aucune photo n’est disponible.
+- L’auteur voit ses propres médias en attente, tandis que les autres ne reçoivent que les photos approuvées.
+- Mon profil permet de choisir une image dans la galerie, de la recadrer au carré pour l’avatar ou au format large pour la couverture, puis de l’envoyer au serveur. L’écran affiche « En attente de validation » après confirmation.
+- Le profil créateur affiche les compteurs réels et l’état réel du suivi ; les abonnés et abonnements affichent les compteurs et boutons fournis par le serveur.
+- Le test du recadrage vérifie les sorties PNG carrée (512 × 512) et large (1280 × 720).
+- Les huit goldens demandés ont été générés et ouverts dans les deux thèmes ; les cinq maquettes p3-06, p2-09, p1-08, o2-07 et o3-06 ont aussi été ouvertes pour comparaison.
+
+#### Vérifications
+- `pnpm --filter @arene/api build` : vert.
+- Suite serveur complète (`DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test`) : 191 tests réussis, aucun échec.
+- `cd apps/mobile && flutter test --concurrency=1` : 302 tests réussis, 5 ignorés.
+- `cd apps/mobile && flutter test --concurrency=1 test/profile_image_crop_page_test.dart` : les deux tests carrés et larges réussissent.
+- `cd apps/mobile && flutter analyze` : aucun diagnostic d’erreur ; une information préexistante signale l’usage déprécié de `getToken()` dans `lib/features/notifications/push_notifications.dart:90` (la commande retourne 1 à cause de cette information).
+
+Deux dernières lignes serveur :
+```text
+ℹ todo 0
+ℹ duration_ms 13165.634741
+```
+
+Deux dernières lignes Flutter :
+```text
+02:33 +302 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
+02:33 +302 ~5: All tests passed!
+```
+
+#### Écarts visuels constatés
+- Dans les goldens de profil, l’avatar est une initiale et la couverture un dégradé de secours : les fixtures ne fournissent pas de vraies photos, contrairement aux portraits et couvertures des maquettes.
+- `mon-profil` et `mes-votes` n’ont pas la composition illustrée des maquettes ; notamment l’historique des votes utilise des vignettes de duel à initiale plutôt que des photos.
+- `profil-createur` conserve des initiales et des vignettes à initiale, et diffère de la mise en page de p1-08/o2-07 (éléments de camp et trophées supplémentaires).
+- `abonnes` commence directement par les onglets et la liste : l’en-tête du profil créateur montré dans o3-06 manque ; les lignes utilisent aussi des initiales à la place des photos.
+- Les variantes claires reprennent ces mêmes écarts de contenu et de composition. Les goldens ne sont donc pas déclarés conformes aux maquettes.
+
+#### Limite de validation
+- Le choix de fichier via la galerie dépend du plugin natif `image_picker` et n’a pas été exercé par un test widget automatisé ; la page de recadrage et ses dimensions de sortie sont testées.
 
 ## Relecture de Claude et reprise par étapes (4 novembre 2026)
 

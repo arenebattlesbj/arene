@@ -381,6 +381,18 @@ class ApiDuelRepository
       data['campColorId'],
       'La couleur du camp',
     );
+    final profilePictureUrl = data['profilePictureUrl'];
+    final profilePictureUri = profilePictureUrl is String
+        ? Uri.tryParse(profilePictureUrl)
+        : null;
+    if (profilePictureUrl != null &&
+        (profilePictureUrl is! String ||
+            profilePictureUrl.isEmpty ||
+            profilePictureUri == null ||
+            profilePictureUri.scheme != 'https' ||
+            !profilePictureUri.hasAuthority)) {
+      throw const FormatException('La photo du profil est invalide.');
+    }
     if (!const {
       'lagoon',
       'electric_blue',
@@ -454,6 +466,7 @@ class ApiDuelRepository
       imageUrl: imageUrl,
       posterUrl: imageUrl,
       videoUrl: videoUrl,
+      profilePictureUrl: profilePictureUrl as String?,
     );
   }
 

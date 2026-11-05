@@ -9,6 +9,7 @@ export interface PostRecord {
   ownerId: string;
   ownerName: string;
   ownerAvatarUrl: string | null;
+  ownerAvatarMediaId: string | null;
   ownerFollowed: boolean;
   ownerVerified: boolean;
   isMine: boolean;
@@ -30,6 +31,7 @@ export interface CommentRecord {
   authorName: string;
   isMine: boolean;
   avatarUrl: string | null;
+  avatarMediaId: string | null;
   replyCount: number;
   likeCount: number;
   likedByMe: boolean;
@@ -46,6 +48,7 @@ export interface StoryRecord {
   ownerId: string;
   ownerName: string;
   ownerAvatarUrl: string | null;
+  ownerAvatarMediaId: string | null;
   isMine: boolean;
   visibility: PostVisibility;
   status: string;
@@ -296,6 +299,7 @@ export class PostsRepository {
     const result = await this.pool.query<CommentRow>(
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
               null::text as avatar_url,
+              (select pr.avatar_media_id from profiles pr where pr.user_id = c.user_id) as avatar_media_id,
               (select count(*)::int from post_comments r where coalesce(r.parent_id, r.id) = c.id and r.parent_id is not null and r.status = 'published' and not r.moderation_hidden) as reply_count,
               (select count(*)::int from post_comment_likes cl where cl.comment_id = c.id) as like_count,
               exists(select 1 from post_comment_likes ml where ml.comment_id = c.id and ml.user_id = $2) as liked_by_me,
@@ -317,7 +321,8 @@ export class PostsRepository {
   async moderationComments(cursor: ContentCursor | null, limit: number): Promise<CommentRecord[]> {
     const result = await this.pool.query<CommentRow>(
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, false as is_mine,
-              null::text as avatar_url, 0::int as reply_count, 0::int as like_count,
+              null::text as avatar_url, null::uuid as avatar_media_id,
+              0::int as reply_count, 0::int as like_count,
               false as liked_by_me, false as liked_by_post_author, false as pinned,
               c.body, c.status, c.created_at, c.parent_id
        from post_comments c join users u on u.id = c.user_id
@@ -416,6 +421,7 @@ export class PostsRepository {
     const result = await this.pool.query<CommentRow>(
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
               null::text as avatar_url,
+              (select pr.avatar_media_id from profiles pr where pr.user_id = c.user_id) as avatar_media_id,
               0::int as reply_count, count(cl.user_id)::int as like_count,
               exists(select 1 from post_comment_likes ml where ml.comment_id = c.id and ml.user_id = $2) as liked_by_me,
               exists(select 1 from post_comment_likes al join posts p on p.id = c.post_id
@@ -624,6 +630,7 @@ export class PostsRepository {
     const result = await this.pool.query<CommentRow>(
       `select c.id, c.post_id, c.user_id, u.pseudo as author_name, c.user_id = $2 as is_mine,
               null::text as avatar_url,
+              (select pr.avatar_media_id from profiles pr where pr.user_id = c.user_id) as avatar_media_id,
               (select count(*)::int from post_comments r where coalesce(r.parent_id, r.id) = c.id and r.parent_id is not null and r.status = 'published' and not r.moderation_hidden) as reply_count,
               (select count(*)::int from post_comment_likes cl where cl.comment_id = c.id) as like_count,
               exists(select 1 from post_comment_likes ml where ml.comment_id = c.id and ml.user_id = $2) as liked_by_me,
@@ -677,7 +684,7 @@ interface PostRow {
   id: string;
   owner_id: string;
   owner_name: string;
-  owner_avatar_url: string | null;
+  owner_avatar_media_id: string | null;
   owner_followed: boolean;
   owner_verified: boolean;
   is_mine: boolean;
@@ -699,6 +706,7 @@ interface CommentRow {
   author_name: string;
   is_mine: boolean;
   avatar_url: string | null;
+  avatar_media_id: string | null;
   reply_count: number;
   like_count: number;
   liked_by_me: boolean;
@@ -714,7 +722,7 @@ interface StoryRow {
   id: string;
   owner_id: string;
   owner_name: string;
-  owner_avatar_url: string | null;
+  owner_avatar_media_id: string | null;
   is_mine: boolean;
   visibility: PostVisibility;
   status: string;
@@ -724,7 +732,8 @@ interface StoryRow {
   viewed: boolean;
 }
 
-const POST_SELECT = `select p.id, p.owner_id, max(u.pseudo) as owner_name, null::text as owner_avatar_url,
+const POST_SELECT = `select p.id, p.owner_id, max(u.pseudo) as owner_name,
+  (select pr.avatar_media_id from profiles pr where pr.user_id = p.owner_id) as owner_avatar_media_id,
   exists(select 1 from follows f where f.follower_id = $1 and f.followed_id = p.owner_id) as owner_followed,
   exists(select 1 from user_roles r where r.user_id = p.owner_id and r.role = 'createur_verifie') as owner_verified,
   p.owner_id = $1 as is_mine, p.body, p.visibility, p.status, p.created_at,
@@ -738,7 +747,8 @@ const POST_SELECT = `select p.id, p.owner_id, max(u.pseudo) as owner_name, null:
   join users u on u.id = p.owner_id
   left join post_media pm on pm.post_id = p.id`;
 
-const STORY_SELECT = `select s.id, s.owner_id, max(u.pseudo) as owner_name, null::text as owner_avatar_url,
+const STORY_SELECT = `select s.id, s.owner_id, max(u.pseudo) as owner_name,
+  (select pr.avatar_media_id from profiles pr where pr.user_id = s.owner_id) as owner_avatar_media_id,
   s.owner_id = $1 as is_mine, s.visibility, s.status, s.created_at, s.expires_at,
   coalesce(array_agg(sm.media_id order by sm.position) filter (where sm.media_id is not null), '{}') as media_ids,
   exists(select 1 from story_views v where v.story_id = s.id and v.viewer_id = $1) as viewed
@@ -751,7 +761,8 @@ function toPost(row: PostRow): PostRecord {
     id: row.id,
     ownerId: row.owner_id,
     ownerName: row.owner_name,
-    ownerAvatarUrl: row.owner_avatar_url ?? null,
+    ownerAvatarUrl: null,
+    ownerAvatarMediaId: row.owner_avatar_media_id ?? null,
     ownerFollowed: row.owner_followed,
     ownerVerified: row.owner_verified,
     isMine: row.is_mine,
@@ -775,6 +786,7 @@ function toComment(row: CommentRow): CommentRecord {
     authorName: row.author_name,
     isMine: row.is_mine,
     avatarUrl: row.avatar_url ?? null,
+    avatarMediaId: row.avatar_media_id ?? null,
     replyCount: row.reply_count ?? 0,
     likeCount: row.like_count ?? 0,
     likedByMe: row.liked_by_me ?? false,
@@ -792,7 +804,8 @@ function toStory(row: StoryRow): StoryRecord {
     id: row.id,
     ownerId: row.owner_id,
     ownerName: row.owner_name,
-    ownerAvatarUrl: row.owner_avatar_url ?? null,
+    ownerAvatarUrl: null,
+    ownerAvatarMediaId: row.owner_avatar_media_id ?? null,
     isMine: row.is_mine,
     visibility: row.visibility,
     status: row.status,

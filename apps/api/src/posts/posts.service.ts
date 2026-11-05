@@ -66,7 +66,7 @@ export class PostsService {
     const visibility = requireVisibility(input.visibility);
     await this.media.requireApprovedOwned(ownerId, input.mediaIds);
     const post = await this.repository.createPost({ ownerId, key, body, visibility, mediaIds: input.mediaIds });
-    return (await this.withPostMedia([post]))[0];
+    return (await this.withPostMedia([post], ownerId))[0];
   }
 
   async feed(viewerId: string | null, cursorInput: string | undefined, limitInput: number, ownerId: string | undefined) {
@@ -78,7 +78,7 @@ export class PostsService {
       : [[], []];
     const rows = await this.repository.feed(viewerId, following, ownerId ?? null, excludedOwnerIds, cursor, limit);
     const hasMore = rows.length > limit;
-    const items = await this.withPostMedia(rows.slice(0, limit));
+    const items = await this.withPostMedia(rows.slice(0, limit), viewerId);
     const last = rows[Math.min(rows.length, limit) - 1];
     return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
   }
@@ -104,7 +104,7 @@ export class PostsService {
     ]);
     const rows = await this.repository.saved(viewerId, following, excludedOwnerIds, cursor, limit);
     const hasMore = rows.length > limit;
-    const items = await this.withPostMedia(rows.slice(0, limit));
+    const items = await this.withPostMedia(rows.slice(0, limit), viewerId);
     const last = rows[Math.min(rows.length, limit) - 1];
     return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
   }
@@ -119,7 +119,7 @@ export class PostsService {
     ) {
       throw new NotFoundException("Cette publication est introuvable.");
     }
-    return (await this.withPostMedia([post]))[0];
+    return (await this.withPostMedia([post], viewerId))[0];
   }
 
   async withdrawPost(ownerId: string, id: string) {
@@ -180,7 +180,8 @@ export class PostsService {
         });
       }
     }
-    return { ...comment, status: comment.status };
+    const [item] = await this.withCommentAvatars([comment], viewerId);
+    return item;
   }
 
   async comments(viewerId: string, postId: string, cursorInput: string | undefined, limitInput: number) {
@@ -196,7 +197,7 @@ export class PostsService {
       limit,
     );
     const hasMore = rows.length > limit;
-    const items = rows.slice(0, limit);
+    const items = await this.withCommentAvatars(rows.slice(0, limit), viewerId);
     const last = items.at(-1);
     return {
       items,
@@ -212,8 +213,9 @@ export class PostsService {
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
     const limit = pageSize(limitInput);
     const rows = await this.repository.commentReplies(context.postId, viewerId, parentId, await this.blocks.blockedIds(viewerId), cursor, limit);
-    const last = rows.slice(0, limit).at(-1);
-    return { items: rows.slice(0, limit), nextCursor: rows.length > limit && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+    const items = await this.withCommentAvatars(rows.slice(0, limit), viewerId);
+    const last = items.at(-1);
+    return { items, nextCursor: rows.length > limit && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
   }
 
   async likeComment(userId: string, commentId: string, liked: boolean) {
@@ -253,7 +255,7 @@ export class PostsService {
     }
     await this.media.requireApprovedOwned(ownerId, mediaIds);
     const story = await this.repository.createStory({ ownerId, key, visibility, mediaIds });
-    return (await this.withStoryMedia([story]))[0];
+    return (await this.withStoryMedia([story], ownerId))[0];
   }
 
   async stories(viewerId: string, cursorInput: string | undefined, limitInput: number) {
@@ -266,7 +268,7 @@ export class PostsService {
     ]);
     const rows = await this.repository.stories(viewerId, following, excludedOwnerIds, cursor, limit);
     const hasMore = rows.length > limit;
-    const items = await this.withStoryMedia(rows.slice(0, limit));
+    const items = await this.withStoryMedia(rows.slice(0, limit), viewerId);
     const last = rows[Math.min(rows.length, limit) - 1];
     return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
   }
@@ -281,7 +283,7 @@ export class PostsService {
     ) {
       throw new NotFoundException("Cette story est introuvable ou expirée.");
     }
-    return (await this.withStoryMedia([story]))[0];
+    return (await this.withStoryMedia([story], viewerId))[0];
   }
 
   async viewStory(viewerId: string, id: string) {
@@ -317,7 +319,11 @@ export class PostsService {
       return { ...result, items: await this.withStoryMedia(result.items) };
     }
     const rows = await this.repository.moderationComments(cursor, limit);
-    return pageResult(rows, limit);
+    const result = pageResult(rows, limit);
+    return {
+      ...result,
+      items: result.items.map(({ avatarMediaId: _avatarMediaId, ...comment }) => comment),
+    };
   }
 
   async moderate(kind: "posts" | "stories" | "comments", id: string, approved: boolean, reasonInput: string | undefined, moderatorId: string) {
@@ -405,24 +411,81 @@ export class PostsService {
     return isContentVisible("published", visibility, await this.profiles.isFollowing(viewerId, ownerId));
   }
 
-  private async withPostMedia(rows: PostRecord[]) {
+  private async withPostMedia(rows: PostRecord[], viewerId: string | null = null) {
     const mediaIds = [...new Set(rows.flatMap((row) => row.mediaIds))];
     const media = await this.media.approvedVariants(mediaIds);
     const byId = new Map(media.map((item) => [item.mediaId, item]));
-    return rows.map((row) => ({
+    const avatarByUser = await this.resolveAvatarUrls(
+      rows.map((row) => ({ userId: row.ownerId, mediaId: row.ownerAvatarMediaId })),
+      viewerId,
+    );
+    return rows.map(({ ownerAvatarMediaId: _ownerAvatarMediaId, ...row }) => ({
       ...row,
+      ownerAvatarUrl: avatarByUser.get(row.ownerId) ?? null,
       media: row.mediaIds.map((id) => requiredMedia(byId, id)),
     }));
   }
 
-  private async withStoryMedia(rows: StoryRecord[]) {
+  private async withStoryMedia(rows: StoryRecord[], viewerId: string | null = null) {
     const mediaIds = [...new Set(rows.flatMap((row) => row.mediaIds))];
     const media = await this.media.approvedVariants(mediaIds);
     const byId = new Map(media.map((item) => [item.mediaId, item]));
-    return rows.map((row) => ({
+    const avatarByUser = await this.resolveAvatarUrls(
+      rows.map((row) => ({ userId: row.ownerId, mediaId: row.ownerAvatarMediaId })),
+      viewerId,
+    );
+    return rows.map(({ ownerAvatarMediaId: _ownerAvatarMediaId, ...row }) => ({
       ...row,
+      ownerAvatarUrl: avatarByUser.get(row.ownerId) ?? null,
       media: row.mediaIds.map((id) => requiredMedia(byId, id)),
     }));
+  }
+
+  private async withCommentAvatars(rows: CommentRecord[], viewerId: string) {
+    const avatarByUser = await this.resolveAvatarUrls(
+      rows.map((row) => ({ userId: row.userId, mediaId: row.avatarMediaId })),
+      viewerId,
+    );
+    return rows.map(({ avatarMediaId: _avatarMediaId, ...row }) => ({
+      ...row,
+      avatarUrl: avatarByUser.get(row.userId) ?? null,
+    }));
+  }
+
+  private async resolveAvatarUrls(
+    entries: { userId: string; mediaId: string | null }[],
+    viewerId: string | null,
+  ) {
+    const approvedIds = [...new Set(
+      entries
+        .filter((entry): entry is { userId: string; mediaId: string } =>
+          entry.mediaId !== null && entry.userId !== viewerId,
+        )
+        .map((entry) => entry.mediaId),
+    )];
+    const ownedIds = [...new Set(
+      entries
+        .filter((entry): entry is { userId: string; mediaId: string } =>
+          entry.mediaId !== null && entry.userId === viewerId,
+        )
+        .map((entry) => entry.mediaId),
+    )];
+    const [approved, owned] = await Promise.all([
+      approvedIds.length ? this.media.displayVariants(approvedIds) : [],
+      viewerId && ownedIds.length
+        ? this.media.ownedVariants(viewerId, ownedIds)
+        : [],
+    ]);
+    const variantsById = new Map<string, string>();
+    for (const variant of [...approved, ...owned]) {
+      if (variant?.variants.image) variantsById.set(variant.mediaId, variant.variants.image);
+    }
+    return new Map(
+      entries.map((entry) => [
+        entry.userId,
+        entry.mediaId ? variantsById.get(entry.mediaId) ?? null : null,
+      ]),
+    );
   }
 }
 

@@ -77,6 +77,8 @@ class UserProfile {
     this.tribeSupporters,
     this.campName,
     this.campColorId,
+    this.avatarUrl,
+    this.coverUrl,
     this.isServerData = false,
   });
 
@@ -98,6 +100,8 @@ class UserProfile {
   final int? tribeSupporters;
   final String? campName;
   final String? campColorId;
+  final String? avatarUrl;
+  final String? coverUrl;
   final bool isServerData;
 }
 
@@ -119,6 +123,8 @@ class CreatorProfile {
     this.tribeSupporters,
     this.campName,
     this.campColorId,
+    this.avatarUrl,
+    this.coverUrl,
     this.duelCount = 0,
     this.seasons = 0,
     this.isFollowing = false,
@@ -141,6 +147,8 @@ class CreatorProfile {
   final int? tribeSupporters;
   final String? campName;
   final String? campColorId;
+  final String? avatarUrl;
+  final String? coverUrl;
   final int duelCount;
   final int seasons;
   final bool isFollowing;

@@ -443,8 +443,20 @@ export class DuelsService {
   }
 
   private async toResponse(duel: DuelRecord, viewerId: string | null) {
-    const media = await this.media.approvedVariants(duel.candidates.map((candidate) => candidate.mediaId));
+    const avatarMediaIds = [...new Set(
+      duel.candidates
+        .map((candidate) => candidate.avatarMediaId)
+        .filter((id): id is string => typeof id === "string"),
+    )];
+    const [media, avatars] = await Promise.all([
+      this.media.approvedVariants(duel.candidates.map((candidate) => candidate.mediaId)),
+      avatarMediaIds.length ? this.media.displayVariants(avatarMediaIds) : [],
+    ]);
     const mediaById = new Map(media.map((item) => [item.mediaId, item]));
+    const avatarById = new Map<string, string>();
+    for (const item of avatars) {
+      if (item?.variants.image) avatarById.set(item.mediaId, item.variants.image);
+    }
     const now = this.clock.now();
     const state = now < duel.opensAt ? "scheduled" : now < duel.closesAt ? "open" : "closed";
     const hasVoted = duel.voteCandidateId !== null;
@@ -476,14 +488,29 @@ export class DuelsService {
         camp: candidate.side,
         campName: candidate.campName,
         campColorId: candidate.campColorId,
+        profilePictureUrl: candidate.avatarMediaId
+          ? avatarById.get(candidate.avatarMediaId) ?? null
+          : null,
         media: mediaById.get(candidate.mediaId),
       })),
     };
   }
 
   private async toVerdictResponse(duel: DuelRecord) {
-    const media = await this.media.approvedVariants(duel.candidates.map((candidate) => candidate.mediaId));
+    const avatarMediaIds = [...new Set(
+      duel.candidates
+        .map((candidate) => candidate.avatarMediaId)
+        .filter((id): id is string => typeof id === "string"),
+    )];
+    const [media, avatars] = await Promise.all([
+      this.media.approvedVariants(duel.candidates.map((candidate) => candidate.mediaId)),
+      avatarMediaIds.length ? this.media.displayVariants(avatarMediaIds) : [],
+    ]);
     const mediaById = new Map(media.map((item) => [item.mediaId, item]));
+    const avatarById = new Map<string, string>();
+    for (const item of avatars) {
+      if (item?.variants.image) avatarById.set(item.mediaId, item.variants.image);
+    }
     const response = {
       id: duel.id,
       question: duel.question,
@@ -495,7 +522,9 @@ export class DuelsService {
         camp: candidate.side,
         campName: candidate.campName,
         campColorId: candidate.campColorId,
-        profilePictureUrl: null,
+        profilePictureUrl: candidate.avatarMediaId
+          ? avatarById.get(candidate.avatarMediaId) ?? null
+          : null,
         media: mediaById.get(candidate.mediaId) ?? null,
       })),
     };

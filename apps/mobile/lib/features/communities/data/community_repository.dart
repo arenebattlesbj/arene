@@ -148,12 +148,16 @@ class FollowMember {
     required this.name,
     required this.verified,
     required this.isFollowing,
+    this.followers,
+    this.avatarUrl,
   });
 
   final String id;
   final String name;
   final bool verified;
-  final bool? isFollowing;
+  final int? followers;
+  final String? avatarUrl;
+  final bool isFollowing;
 }
 
 abstract interface class FollowRepository {
@@ -220,7 +224,19 @@ class ApiFollowRepository implements FollowRepository {
               id: item['id'] as String,
               name: item['name'] as String,
               verified: item['verified'] as bool,
-              isFollowing: following ? true : null,
+              followers: item['followers'] is int
+                  ? item['followers'] as int
+                  : throw const FormatException(
+                      'Le nombre d’abonnés est invalide.',
+                    ),
+              avatarUrl: item['avatarUrl'] is String
+                  ? item['avatarUrl'] as String
+                  : null,
+              isFollowing: item['isFollowing'] is bool
+                  ? item['isFollowing'] as bool
+                  : throw const FormatException(
+                      'L’état de suivi est invalide.',
+                    ),
             );
           }),
         ),

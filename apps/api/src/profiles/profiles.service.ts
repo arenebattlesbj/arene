@@ -199,27 +199,35 @@ export class ProfilesService {
     const cursor = decodeProfileCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
     const limit = Math.min(Math.max(limitInput, 1), MAX_CONNECTIONS_PAGE);
-    const page = await this.repository.connections(userId, direction, excludedUserIds, cursor, limit);
+    const page = await this.repository.connections(userId, viewerId, direction, excludedUserIds, cursor, limit);
+    const mediaIds = page.items.map((item) => item.avatarMediaId).filter((id): id is string => id !== null);
+    const ownedIds = new Set(page.items.filter((item) => item.id === viewerId).map((item) => item.avatarMediaId).filter((id): id is string => id !== null));
+    const approved = mediaIds.length > 0 ? await this.media.displayVariants(mediaIds) : [];
+    const approvedById = new Map(approved.filter((item): item is NonNullable<typeof item> => item !== null).map((item) => [item.mediaId, item.variants.image ?? null]));
+    const owned = ownedIds.size > 0 ? await this.media.ownedVariants(viewerId, [...ownedIds]).catch(() => []) : [];
+    const ownedById = new Map(owned.filter((item): item is NonNullable<typeof item> => item !== null).map((item) => [item.mediaId, item.variants.image ?? null]));
     return {
-      items: page.items,
+      items: page.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        verified: item.verified,
+        avatarUrl: item.avatarMediaId ? (item.id === viewerId ? ownedById : approvedById).get(item.avatarMediaId) ?? null : null,
+        followers: item.followers,
+        isFollowing: item.isFollowing,
+        createdAt: item.createdAt,
+      })),
       nextCursor: page.nextCursor ? encodeProfileCursor(page.nextCursor) : null,
     };
   }
 
   private async withProfileMedia(profile: Awaited<ReturnType<ProfilesRepository["profile"]>> & object, viewerId: string) {
     const ids = [profile.avatarMediaId, profile.coverMediaId].filter((id): id is string => id !== null);
-    let variants: Array<{ mediaId: string; variants: Record<string, string> } | null> = [];
-    if (ids.length > 0) {
-      try {
-        const found = viewerId === profile.id
-          ? await this.media.ownedVariants(viewerId, ids)
-          : await this.media.approvedVariants(ids);
-        variants = found;
-      } catch {
-        variants = [];
-      }
-    }
-    const byId = new Map(variants.filter((item): item is { mediaId: string; variants: Record<string, string> } => item !== null).map((item) => [item.mediaId, item.variants]));
+    const variants = ids.length === 0
+      ? []
+      : viewerId === profile.id
+      ? await this.media.ownedVariants(viewerId, ids)
+      : await this.media.displayVariants(ids);
+    const byId = new Map(variants.filter((item): item is NonNullable<typeof item> => item !== null).map((item) => [item.mediaId, item.variants]));
     return {
       ...profile,
       avatarUrl: profile.avatarMediaId ? byId.get(profile.avatarMediaId)?.image ?? null : null,

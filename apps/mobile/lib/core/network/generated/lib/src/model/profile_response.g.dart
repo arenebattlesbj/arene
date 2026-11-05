@@ -27,6 +27,10 @@ abstract class _$ProfileResponseCWProxy {
 
   ProfileResponse following(int following);
 
+  ProfileResponse publicationCount(int publicationCount);
+
+  ProfileResponse duelCount(int duelCount);
+
   ProfileResponse avatarUrl(String? avatarUrl);
 
   ProfileResponse coverUrl(String? coverUrl);
@@ -52,6 +56,8 @@ abstract class _$ProfileResponseCWProxy {
     bool verified,
     int followers,
     int following,
+    int publicationCount,
+    int duelCount,
     String? avatarUrl,
     String? coverUrl,
     bool isFollowing,
@@ -98,6 +104,13 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
   ProfileResponse following(int following) => this(following: following);
 
   @override
+  ProfileResponse publicationCount(int publicationCount) =>
+      this(publicationCount: publicationCount);
+
+  @override
+  ProfileResponse duelCount(int duelCount) => this(duelCount: duelCount);
+
+  @override
   ProfileResponse avatarUrl(String? avatarUrl) => this(avatarUrl: avatarUrl);
 
   @override
@@ -128,6 +141,8 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
     Object? verified = const $CopyWithPlaceholder(),
     Object? followers = const $CopyWithPlaceholder(),
     Object? following = const $CopyWithPlaceholder(),
+    Object? publicationCount = const $CopyWithPlaceholder(),
+    Object? duelCount = const $CopyWithPlaceholder(),
     Object? avatarUrl = const $CopyWithPlaceholder(),
     Object? coverUrl = const $CopyWithPlaceholder(),
     Object? isFollowing = const $CopyWithPlaceholder(),
@@ -174,6 +189,14 @@ class _$ProfileResponseCWProxyImpl implements _$ProfileResponseCWProxy {
           ? _value.following
           // ignore: cast_nullable_to_non_nullable
           : following as int,
+      publicationCount: publicationCount == const $CopyWithPlaceholder()
+          ? _value.publicationCount
+          // ignore: cast_nullable_to_non_nullable
+          : publicationCount as int,
+      duelCount: duelCount == const $CopyWithPlaceholder()
+          ? _value.duelCount
+          // ignore: cast_nullable_to_non_nullable
+          : duelCount as int,
       avatarUrl: avatarUrl == const $CopyWithPlaceholder()
           ? _value.avatarUrl
           // ignore: cast_nullable_to_non_nullable
@@ -219,6 +242,8 @@ ProfileResponse _$ProfileResponseFromJson(Map<String, dynamic> json) =>
           'verified',
           'followers',
           'following',
+          'publicationCount',
+          'duelCount',
           'avatarUrl',
           'coverUrl',
           'isFollowing',
@@ -243,6 +268,11 @@ ProfileResponse _$ProfileResponseFromJson(Map<String, dynamic> json) =>
         verified: $checkedConvert('verified', (v) => v as bool),
         followers: $checkedConvert('followers', (v) => (v as num).toInt()),
         following: $checkedConvert('following', (v) => (v as num).toInt()),
+        publicationCount: $checkedConvert(
+          'publicationCount',
+          (v) => (v as num).toInt(),
+        ),
+        duelCount: $checkedConvert('duelCount', (v) => (v as num).toInt()),
         avatarUrl: $checkedConvert('avatarUrl', (v) => v as String?),
         coverUrl: $checkedConvert('coverUrl', (v) => v as String?),
         isFollowing: $checkedConvert('isFollowing', (v) => v as bool),
@@ -269,6 +299,8 @@ Map<String, dynamic> _$ProfileResponseToJson(
   'verified': instance.verified,
   'followers': instance.followers,
   'following': instance.following,
+  'publicationCount': instance.publicationCount,
+  'duelCount': instance.duelCount,
   'avatarUrl': instance.avatarUrl,
   'coverUrl': instance.coverUrl,
   'isFollowing': instance.isFollowing,

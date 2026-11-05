@@ -1,3 +1,4 @@
+import '../../../core/format/nombres.dart';
 import '../../../core/design/arene_palette.dart';
 
 import 'dart:async';
@@ -5,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
@@ -20,6 +22,7 @@ import '../../duels/duels.dart';
 import '../../posts/posts.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile.dart';
+import 'profile_image_crop_page.dart';
 import 'profile_providers.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
@@ -110,6 +113,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         _ProfileHeader(
           profile: profile,
           onChooseTitle: () => _chooseTitle(profile),
+          onEditAvatar: () => _pickProfileMedia(profile, avatar: true),
+          onEditCover: () => _pickProfileMedia(profile, cover: true),
         ),
         _ProfileTabs(
           selected: _selectedTab,
@@ -132,6 +137,44 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ),
       ],
     );
+  }
+
+  Future<void> _pickProfileMedia(
+    UserProfile profile, {
+    bool avatar = false,
+    bool cover = false,
+  }) async {
+    try {
+      final picker = ImagePicker();
+      final selected = await picker.pickImage(source: ImageSource.gallery);
+      if (selected == null || !mounted) return;
+      final image = await Navigator.of(context).push<XFile>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) =>
+              ProfileImageCropPage(source: selected, square: avatar),
+        ),
+      );
+      if (image == null || !mounted) return;
+      await ref
+          .read(profileRepositoryProvider)
+          .updateProfileMedia(
+            avatar: avatar ? image : null,
+            cover: cover ? image : null,
+          );
+      ref.invalidate(myProfileProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('En attente de validation')),
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Échec de la modification de la photo : $error\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(areneErrorMessage(error))));
+      }
+    }
   }
 
   Future<void> _chooseTitle(UserProfile profile) async {
@@ -295,10 +338,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.profile, required this.onChooseTitle});
+  const _ProfileHeader({
+    required this.profile,
+    required this.onChooseTitle,
+    required this.onEditAvatar,
+    required this.onEditCover,
+  });
 
   final UserProfile profile;
   final VoidCallback onChooseTitle;
+  final VoidCallback onEditAvatar;
+  final VoidCallback onEditCover;
 
   @override
   Widget build(BuildContext context) {
@@ -326,7 +376,22 @@ class _ProfileHeader extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        DuelMedia(initial: '', camp: DuelCamp.a, height: 160),
+                        profile.coverUrl == null
+                            ? DuelMedia(
+                                initial: '',
+                                camp: DuelCamp.a,
+                                height: 160,
+                              )
+                            : Image.network(
+                                profile.coverUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stack) =>
+                                    DuelMedia(
+                                      initial: '',
+                                      camp: DuelCamp.a,
+                                      height: 160,
+                                    ),
+                              ),
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -340,14 +405,7 @@ class _ProfileHeader extends StatelessWidget {
                           right: AreneTokens.space8,
                           top: AreneTokens.space8,
                           child: TextButton.icon(
-                            onPressed: () => ScaffoldMessenger.of(context)
-                                .showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'La modification de la couverture sera bientôt disponible.',
-                                    ),
-                                  ),
-                                ),
+                            onPressed: onEditCover,
                             icon: const Icon(Icons.edit_outlined),
                             label: const Text('Modifier'),
                           ),
@@ -359,21 +417,29 @@ class _ProfileHeader extends StatelessWidget {
                 Positioned(
                   left: AreneTokens.space16,
                   top: 108,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [AreneColors.gold, AreneColors.action],
+                  child: GestureDetector(
+                    onTap: onEditAvatar,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [AreneColors.gold, AreneColors.action],
+                        ),
                       ),
-                    ),
-                    child: CircleAvatar(
-                      radius: 48,
-                      backgroundColor: context.palette.cardRelief,
-                      child: Text(
-                        profile.initial,
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(color: context.palette.text),
+                      child: CircleAvatar(
+                        radius: 48,
+                        backgroundColor: context.palette.cardRelief,
+                        backgroundImage: profile.avatarUrl == null
+                            ? null
+                            : NetworkImage(profile.avatarUrl!),
+                        child: profile.avatarUrl == null
+                            ? Text(
+                                profile.initial,
+                                style: Theme.of(context).textTheme.headlineSmall
+                                    ?.copyWith(color: context.palette.text),
+                              )
+                            : null,
                       ),
                     ),
                   ),
@@ -1004,16 +1070,8 @@ class _SavedPostsTab extends ConsumerWidget {
   }
 }
 
-String _compact(int value) {
-  if (value >= 1000) {
-    final tenths = value / 1000;
-    final formatted = tenths == tenths.roundToDouble()
-        ? tenths.toStringAsFixed(0)
-        : tenths.toStringAsFixed(1);
-    return '${formatted}K';
-  }
-  return value.toString();
-}
+// Nombres abrégés à la française (« 2,4 k ») : une seule règle pour toute l'application.
+String _compact(int value) => formatCompact(value);
 
 String _grouped(int value) => value.toString().replaceAllMapped(
   RegExp(r'\B(?=(\d{3})+(?!\d))'),

@@ -1,5 +1,6 @@
 import 'package:arene_api_client/arene_api_client.dart';
 import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/arene_network_client.dart';
@@ -18,6 +19,8 @@ abstract interface class ProfileRepository {
     required String campName,
     required String campColorId,
   });
+
+  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover});
 }
 
 class ProfileRepositoryException implements Exception {
@@ -108,18 +111,92 @@ class ApiProfileRepository implements ProfileRepository {
   }
 
   @override
+  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover}) async {
+    if (avatar == null && cover == null) {
+      throw const ProfileRepositoryException('Aucune image sélectionnée.');
+    }
+    final client = await _clientFuture;
+    String? avatarMediaId;
+    String? coverMediaId;
+    try {
+      for (final entry in <({XFile file, bool avatar})>[
+        if (avatar != null) (file: avatar, avatar: true),
+        if (cover != null) (file: cover, avatar: false),
+      ]) {
+        final size = await entry.file.length();
+        if (size == 0 || size > 10 * 1024 * 1024) {
+          throw const ProfileRepositoryException(
+            'Une photo doit peser au maximum 10 Mo.',
+          );
+        }
+        final opened = await client.dio.post<Map<String, dynamic>>(
+          '/media/uploads',
+          data: {
+            'mediaType': 'image',
+            'contentType': entry.file.mimeType ?? 'image/jpeg',
+            'sizeBytes': size,
+          },
+        );
+        final data = opened.data;
+        final mediaId = data?['mediaId'];
+        final uploadUrl = data?['uploadUrl'];
+        if (mediaId is! String || uploadUrl is! String) {
+          throw const FormatException('Le lien de téléversement est invalide.');
+        }
+        await Dio().put<void>(
+          uploadUrl,
+          data: entry.file.openRead(),
+          options: Options(
+            headers: {Headers.contentLengthHeader: size},
+            contentType: entry.file.mimeType ?? 'image/jpeg',
+          ),
+        );
+        await client.dio.post<Map<String, dynamic>>('/media/$mediaId/complete');
+        if (entry.avatar) {
+          avatarMediaId = mediaId;
+        } else {
+          coverMediaId = mediaId;
+        }
+      }
+      final response = await client.api
+          .getProfilsApi()
+          .profilesControllerUpdate(
+            updateProfileDto: UpdateProfileDto(
+              avatarMediaId: avatarMediaId,
+              coverMediaId: coverMediaId,
+            ),
+          );
+      final profile = response.data;
+      if (profile == null) {
+        throw const FormatException(
+          'Le serveur n’a pas confirmé la modification des médias.',
+        );
+      }
+      return _userProfile(profile);
+    } on DioException catch (error) {
+      throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw ProfileRepositoryException(error.message);
+    } on FormatException catch (error) {
+      throw ProfileRepositoryException(error.message);
+    }
+  }
+
+  @override
   Future<UserProfile> updateCampIdentity({
     required String campName,
     required String campColorId,
   }) async {
     try {
       final client = await _clientFuture;
-      final response = await client.api.getProfilsApi().profilesControllerUpdate(
-        updateProfileDto: UpdateProfileDto(
-          campName: campName,
-          campColorId: _campColorEnum(campColorId),
-        ),
-      );
+      final response = await client.api
+          .getProfilsApi()
+          .profilesControllerUpdate(
+            updateProfileDto: UpdateProfileDto(
+              campName: campName,
+              campColorId: _campColorEnum(campColorId),
+            ),
+          );
       final profile = response.data;
       if (profile == null ||
           profile.campName != campName ||
@@ -154,6 +231,8 @@ UserProfile _userProfile(ProfileResponse profile) => UserProfile(
   tribeName: profile.tribe?.name,
   campName: profile.campName,
   campColorId: profile.campColorId?.value,
+  avatarUrl: profile.avatarUrl,
+  coverUrl: profile.coverUrl,
   isServerData: true,
 );
 
@@ -163,7 +242,7 @@ CreatorProfile _creatorProfile(ProfileResponse profile) => CreatorProfile(
   initial: _initial(profile.name),
   category: profile.category ?? 'Catégorie non renseignée',
   followers: _count(profile.followers),
-  publicationCount: 0,
+  publicationCount: profile.publicationCount,
   likes: '',
   presentation: profile.presentation ?? 'Aucune présentation renseignée.',
   publications: const [],
@@ -172,6 +251,9 @@ CreatorProfile _creatorProfile(ProfileResponse profile) => CreatorProfile(
   tribeSupporters: null,
   campName: profile.campName,
   campColorId: profile.campColorId?.value,
+  avatarUrl: profile.avatarUrl,
+  coverUrl: profile.coverUrl,
+  duelCount: profile.duelCount,
   isFollowing: profile.isFollowing,
   isServerData: true,
 );

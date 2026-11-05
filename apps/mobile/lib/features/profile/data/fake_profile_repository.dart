@@ -1,5 +1,8 @@
 import '../../../core/design/arene_images.dart';
 import '../domain/profile.dart';
+
+import 'package:image_picker/image_picker.dart';
+
 import 'profile_repository.dart';
 
 class FakeProfileRepository implements ProfileRepository {
@@ -140,6 +143,8 @@ class FakeProfileRepository implements ProfileRepository {
     tribeSupporters: 12418,
     campName: 'Les Éclairs',
     campColorId: 'violet',
+    avatarUrl: null,
+    coverUrl: null,
   );
 
   static final _creators = <String, CreatorProfile>{
@@ -260,12 +265,22 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
+  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover}) async {
+    if (avatar == null && cover == null) {
+      throw StateError('Aucune image sélectionnée.');
+    }
+    return _profile;
+  }
+
+  @override
   Future<UserProfile> updateCampIdentity({
     required String campName,
     required String campColorId,
   }) async {
     if (!_profile.verified) {
-      throw StateError('Seuls les créateurs vérifiés peuvent personnaliser leur camp.');
+      throw StateError(
+        'Seuls les créateurs vérifiés peuvent personnaliser leur camp.',
+      );
     }
     _profile = UserProfile(
       id: _profile.id,

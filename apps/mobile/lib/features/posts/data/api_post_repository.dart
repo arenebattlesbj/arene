@@ -41,6 +41,15 @@ class ApiPostRepository extends PostRepository {
     return _posts.putIfAbsent(post.id, () => post);
   }
 
+  static String? _optionalImageUrl(Object? value, String label) {
+    if (value == null) return null;
+    if (value is! String || value.trim().isEmpty) {
+      throw PostRepositoryException('$label est invalide.');
+    }
+    _secureUrl(value, label);
+    return value;
+  }
+
   @override
   Future<void> loadPosts() async {
     final response = await _request(
@@ -167,6 +176,10 @@ class ApiPostRepository extends PostRepository {
           createdAt: _timeAgo(createdAt),
           isMine: isMine,
           status: status as String,
+          avatarUrl: _optionalImageUrl(
+            data['avatarUrl'],
+            'L’avatar du commentaire',
+          ),
         );
       }),
     );
@@ -401,6 +414,10 @@ class ApiPostRepository extends PostRepository {
       createdAt: _timeAgo(createdAt),
       isMine: true,
       status: data['status'] as String,
+      avatarUrl: _optionalImageUrl(
+        data['avatarUrl'],
+        'L’avatar du commentaire',
+      ),
     );
     _comments[postId] = List.unmodifiable([comment, ...commentsFor(postId)]);
     final post = _posts[postId];
@@ -694,6 +711,10 @@ class ApiPostRepository extends PostRepository {
       isFollowing: data['ownerFollowed'] as bool,
       visibility: visibility,
       status: status,
+      ownerAvatarUrl: _optionalImageUrl(
+        ownerAvatarUrl,
+        'L’avatar de l’auteur de la publication',
+      ),
     );
   }
 
@@ -733,6 +754,10 @@ class ApiPostRepository extends PostRepository {
       isViewed: data['viewed'] as bool,
       isMine: data['isMine'] as bool,
       status: status,
+      avatarUrl: _optionalImageUrl(
+        data['ownerAvatarUrl'],
+        'L’avatar de l’auteur de la story',
+      ),
     );
   }
 

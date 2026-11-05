@@ -13,6 +13,12 @@ abstract class _$ProfileConnectionResponseCWProxy {
 
   ProfileConnectionResponse verified(bool verified);
 
+  ProfileConnectionResponse avatarUrl(String? avatarUrl);
+
+  ProfileConnectionResponse followers(int followers);
+
+  ProfileConnectionResponse isFollowing(bool isFollowing);
+
   ProfileConnectionResponse createdAt(DateTime createdAt);
 
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `ProfileConnectionResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
@@ -25,6 +31,9 @@ abstract class _$ProfileConnectionResponseCWProxy {
     String id,
     String name,
     bool verified,
+    String? avatarUrl,
+    int followers,
+    bool isFollowing,
     DateTime createdAt,
   });
 }
@@ -46,6 +55,18 @@ class _$ProfileConnectionResponseCWProxyImpl
   ProfileConnectionResponse verified(bool verified) => this(verified: verified);
 
   @override
+  ProfileConnectionResponse avatarUrl(String? avatarUrl) =>
+      this(avatarUrl: avatarUrl);
+
+  @override
+  ProfileConnectionResponse followers(int followers) =>
+      this(followers: followers);
+
+  @override
+  ProfileConnectionResponse isFollowing(bool isFollowing) =>
+      this(isFollowing: isFollowing);
+
+  @override
   ProfileConnectionResponse createdAt(DateTime createdAt) =>
       this(createdAt: createdAt);
 
@@ -60,6 +81,9 @@ class _$ProfileConnectionResponseCWProxyImpl
     Object? id = const $CopyWithPlaceholder(),
     Object? name = const $CopyWithPlaceholder(),
     Object? verified = const $CopyWithPlaceholder(),
+    Object? avatarUrl = const $CopyWithPlaceholder(),
+    Object? followers = const $CopyWithPlaceholder(),
+    Object? isFollowing = const $CopyWithPlaceholder(),
     Object? createdAt = const $CopyWithPlaceholder(),
   }) {
     return ProfileConnectionResponse(
@@ -75,6 +99,18 @@ class _$ProfileConnectionResponseCWProxyImpl
           ? _value.verified
           // ignore: cast_nullable_to_non_nullable
           : verified as bool,
+      avatarUrl: avatarUrl == const $CopyWithPlaceholder()
+          ? _value.avatarUrl
+          // ignore: cast_nullable_to_non_nullable
+          : avatarUrl as String?,
+      followers: followers == const $CopyWithPlaceholder()
+          ? _value.followers
+          // ignore: cast_nullable_to_non_nullable
+          : followers as int,
+      isFollowing: isFollowing == const $CopyWithPlaceholder()
+          ? _value.isFollowing
+          // ignore: cast_nullable_to_non_nullable
+          : isFollowing as bool,
       createdAt: createdAt == const $CopyWithPlaceholder()
           ? _value.createdAt
           // ignore: cast_nullable_to_non_nullable
@@ -97,11 +133,25 @@ extension $ProfileConnectionResponseCopyWith on ProfileConnectionResponse {
 ProfileConnectionResponse _$ProfileConnectionResponseFromJson(
   Map<String, dynamic> json,
 ) => $checkedCreate('ProfileConnectionResponse', json, ($checkedConvert) {
-  $checkKeys(json, requiredKeys: const ['id', 'name', 'verified', 'createdAt']);
+  $checkKeys(
+    json,
+    requiredKeys: const [
+      'id',
+      'name',
+      'verified',
+      'avatarUrl',
+      'followers',
+      'isFollowing',
+      'createdAt',
+    ],
+  );
   final val = ProfileConnectionResponse(
     id: $checkedConvert('id', (v) => v as String),
     name: $checkedConvert('name', (v) => v as String),
     verified: $checkedConvert('verified', (v) => v as bool),
+    avatarUrl: $checkedConvert('avatarUrl', (v) => v as String?),
+    followers: $checkedConvert('followers', (v) => (v as num).toInt()),
+    isFollowing: $checkedConvert('isFollowing', (v) => v as bool),
     createdAt: $checkedConvert('createdAt', (v) => DateTime.parse(v as String)),
   );
   return val;
@@ -113,5 +163,8 @@ Map<String, dynamic> _$ProfileConnectionResponseToJson(
   'id': instance.id,
   'name': instance.name,
   'verified': instance.verified,
+  'avatarUrl': instance.avatarUrl,
+  'followers': instance.followers,
+  'isFollowing': instance.isFollowing,
   'createdAt': instance.createdAt.toIso8601String(),
 };

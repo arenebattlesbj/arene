@@ -811,7 +811,10 @@ class ApiPostRepository extends PostRepository {
   }
 
   @override
-  Future<UploadedMedia> uploadMedia(XFile file) async {
+  Future<UploadedMedia> uploadMedia(
+    XFile file, {
+    MediaUploadProgress? onProgress,
+  }) async {
     final details = _mediaDetails(file.name);
     final size = await file.length();
     final maxSize = details.kind == PostMediaKind.photo
@@ -860,6 +863,7 @@ class ApiPostRepository extends PostRepository {
           headers: {...headers, Headers.contentLengthHeader: size},
           contentType: details.contentType,
         ),
+        onSendProgress: onProgress,
       );
     } on DioException catch (error) {
       throw PostRepositoryException(ApiFailure.fromDio(error).message);

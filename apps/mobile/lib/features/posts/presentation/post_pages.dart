@@ -2,6 +2,7 @@ import '../../../core/format/nombres.dart';
 import '../../../core/design/arene_palette.dart';
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,18 +13,22 @@ import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/design/arene_colors.dart';
+import '../../../core/design/arene_text.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/my_profile_avatar_provider.dart';
 import '../../../core/state/home_refresh.dart';
 import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/neon_button.dart';
+import '../../../core/widgets/toujours_nuit.dart';
 import '../data/post_repository.dart';
 import '../domain/post.dart';
 import 'post_providers.dart';
 
 class StoriesStrip extends ConsumerStatefulWidget {
-  const StoriesStrip({super.key});
+  const StoriesStrip({super.key, this.pickMedia});
+
+  final Future<XFile?> Function()? pickMedia;
 
   @override
   ConsumerState<StoriesStrip> createState() => _StoriesStripState();
@@ -31,6 +36,9 @@ class StoriesStrip extends ConsumerStatefulWidget {
 
 class _StoriesStripState extends ConsumerState<StoriesStrip> {
   var _loading = true;
+  var _publishing = false;
+  var _uploadProgress = 0.0;
+  String? _pendingMediaId;
   String? _error;
 
   @override
@@ -76,74 +84,144 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       );
     }
     if (_error != null) {
-      return _UnavailablePostMedia(message: 'Stories indisponibles : $_error');
+      return SizedBox(
+        height: 110,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Impossible de charger les stories. Réessaie.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              TextButton(
+                onPressed: _loadStories,
+                child: const Text('Réessayer'),
+              ),
+            ],
+          ),
+        ),
+      );
     }
     return SizedBox(
-      height: 110,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space8),
-        scrollDirection: Axis.horizontal,
-        itemCount: stories.length + 1,
-        separatorBuilder: (_, _) => const SizedBox(width: AreneTokens.space8),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return _StoryTile(
-              id: 'my-story',
-              name: 'Mon story',
-              initial:
-                  myAvatar?.initial ??
-                  ref
-                      .read(postRepositoryProvider)
-                      .stories
-                      .where((story) => story.isMine)
-                      .firstOrNull
-                      ?.initial ??
-                  '?',
-              avatarUrl:
-                  myAvatar?.url ?? ref.read(postRepositoryProvider).myAvatarUrl,
-              isMine: true,
-              isViewed: true,
-              onTap: _createStory,
-            );
-          }
-          final story = stories[index - 1];
-          return SizedBox(
-            child: _StoryTile(
-              id: story.id,
-              name: story.creatorName,
-              initial: story.initial,
-              avatarUrl: story.avatarUrl,
-              isMine: false,
-              isViewed: story.isViewed,
-              onTap: () async {
-                await context.push('/stories/${story.id}');
-                if (mounted) await _loadStories();
+      height: _publishing ? 140 : 110,
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AreneTokens.space8,
+              ),
+              scrollDirection: Axis.horizontal,
+              itemCount: stories.length + 1,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(width: AreneTokens.space8),
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return _StoryTile(
+                    id: 'my-story',
+                    name: 'Mon story',
+                    initial:
+                        myAvatar?.initial ??
+                        ref
+                            .read(postRepositoryProvider)
+                            .stories
+                            .where((story) => story.isMine)
+                            .firstOrNull
+                            ?.initial ??
+                        '?',
+                    avatarUrl:
+                        myAvatar?.url ??
+                        ref.read(postRepositoryProvider).myAvatarUrl,
+                    isMine: true,
+                    isViewed: true,
+                    onTap: _publishing ? () {} : _createStory,
+                  );
+                }
+                final story = stories[index - 1];
+                return _StoryTile(
+                  id: story.id,
+                  name: story.creatorName,
+                  initial: story.initial,
+                  avatarUrl: story.avatarUrl,
+                  isMine: false,
+                  isViewed: story.isViewed,
+                  onTap: () async {
+                    await context.push('/stories/${story.id}');
+                    if (mounted) await _loadStories();
+                  },
+                );
               },
             ),
-          );
-        },
+          ),
+          if (_publishing)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AreneTokens.space16,
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'Envoi de ta story',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                  const SizedBox(height: AreneTokens.space4),
+                  LinearProgressIndicator(value: _uploadProgress),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
 
   Future<void> _createStory() async {
+    if (_publishing) return;
     try {
-      final file = await ImagePicker().pickMedia();
-      if (file == null || !mounted) return;
       final repository = ref.read(postRepositoryProvider);
-      final uploaded = await repository.uploadMedia(file);
+      if (_pendingMediaId == null) {
+        final file = widget.pickMedia == null
+            ? await ImagePicker().pickMedia()
+            : await widget.pickMedia!();
+        if (file == null || !mounted) return;
+        setState(() {
+          _publishing = true;
+          _uploadProgress = 0;
+        });
+        final uploaded = await repository.uploadMedia(
+          file,
+          onProgress: (sent, total) {
+            if (!mounted || total <= 0) return;
+            setState(() {
+              _uploadProgress = (sent / total).clamp(0, 1).toDouble();
+            });
+          },
+        );
+        _pendingMediaId = uploaded.id;
+      } else {
+        setState(() {
+          _publishing = true;
+          _uploadProgress = 1;
+        });
+      }
+      if (!mounted) return;
+      final mediaId = _pendingMediaId!;
+      final uploaded = await repository.refreshMedia(mediaId);
       if (!mounted) return;
       if (uploaded.status != 'ready') {
-        _showMessage(
-          context,
-          'Média envoyé au traitement (${uploaded.status}). La story n’a pas encore été publiée.',
-        );
+        if (uploaded.status == 'failed' ||
+            uploaded.status == 'rejected' ||
+            uploaded.status == 'expired') {
+          _pendingMediaId = null;
+        }
+        _showMessage(context, _storyMediaStatusMessage(uploaded));
         return;
       }
       final story = await repository.createStory(
-        mediaIds: [uploaded.id],
+        mediaIds: [mediaId],
         visibility: PostVisibility.everyone,
       );
+      _pendingMediaId = null;
       if (!mounted) return;
       _showMessage(
         context,
@@ -160,12 +238,35 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       if (mounted) {
         _showMessage(
           context,
-          areneErrorMessage(error.message ?? 'Impossible d’ouvrir les médias.'),
+          error.code == 'camera_access_denied' ||
+                  error.code == 'photo_access_denied'
+              ? 'Autorise l’accès à tes photos et vidéos pour publier une story.'
+              : 'Impossible d’ouvrir tes photos et vidéos. Réessaie.',
         );
+      }
+    } on FileSystemException {
+      if (mounted) {
+        _showMessage(context, 'Impossible de lire ce média. Réessaie.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _publishing = false;
+          _uploadProgress = 0;
+        });
       }
     }
   }
 }
+
+String _storyMediaStatusMessage(UploadedMedia media) => switch (media.status) {
+  'pending_moderation' => 'Ton média est en cours de validation. Tu pourras publier ta story après son approbation.',
+  'queued' || 'processing' => 'Ton média est en préparation. Reviens dans un instant pour publier ta story.',
+  'rejected' => 'Ce média n’a pas été accepté. Choisis-en un autre.',
+  'failed' || 'expired' =>
+    'Ce média n’a pas pu être préparé. Vérifie le fichier et réessaie.',
+  _ => 'Ton média n’est pas encore prêt. Réessaie dans un instant.',
+};
 
 class _StoryTile extends StatelessWidget {
   const _StoryTile({
@@ -1067,7 +1168,6 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
   var _frameIndex = 0;
   var _paused = false;
   var _loading = true;
-  String? _error;
 
   CreatorStory get _story => _stories[_storyIndex];
 
@@ -1084,18 +1184,28 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ToujoursNuit(child: Builder(builder: _buildPage));
+
+  Widget _buildPage(BuildContext context) {
     if (_loading || _stories.isEmpty) {
       return Scaffold(
-        backgroundColor: context.palette.background,
+        backgroundColor: ArenePalette.nuit.background,
         body: Center(
           child: _loading
               ? const CircularProgressIndicator()
-              : Text(
-                  areneErrorMessage(
-                    _error ?? 'Cette story est introuvable ou expirée.',
-                  ),
-                  style: Theme.of(context).textTheme.bodyMedium,
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Cette story n’a pas pu être chargée. Réessaie.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    TextButton(
+                      onPressed: _retryLoadStory,
+                      child: const Text('Réessayer'),
+                    ),
+                  ],
                 ),
         ),
       );
@@ -1105,8 +1215,9 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
         ? null
         : _story.mediaAssets[_frameIndex];
     return Scaffold(
-      backgroundColor: context.palette.background,
+      backgroundColor: ArenePalette.nuit.background,
       body: GestureDetector(
+        key: const ValueKey('story-viewer-gestures'),
         onTapUp: (details) {
           if (details.localPosition.dx > MediaQuery.sizeOf(context).width / 2) {
             _nextFrame();
@@ -1246,6 +1357,11 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
   }
 
   Future<void> _loadStory() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+      });
+    }
     try {
       final repository = ref.read(postRepositoryProvider);
       await repository.loadStories();
@@ -1258,6 +1374,7 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
             .where((story) => !story.isMine)
             .toList(growable: false);
       }
+
       final index = stories.indexWhere((story) => story.id == widget.storyId);
       if (index < 0) {
         throw const PostRepositoryException(
@@ -1273,14 +1390,16 @@ class _StoryViewerPageState extends ConsumerState<StoryViewerPage>
       }
       await _markViewed();
       if (mounted) _progress.forward();
-    } on PostRepositoryException catch (error) {
+    } on PostRepositoryException {
       if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = areneErrorMessage(error.message);
-        });
+        setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _retryLoadStory() async {
+    if (!mounted) return;
+    await _loadStory();
   }
 
   Future<void> _markViewed() async {
@@ -1408,7 +1527,16 @@ class _SavedPostsPageState extends ConsumerState<SavedPostsPage> {
 }
 
 class PostComposerPage extends ConsumerStatefulWidget {
-  const PostComposerPage({super.key});
+  const PostComposerPage({
+    super.key,
+    this.initialMedia = const [],
+    this.initialMediaKind = PostMediaKind.photo,
+    this.initialDescription = '',
+  });
+
+  final List<XFile> initialMedia;
+  final PostMediaKind initialMediaKind;
+  final String initialDescription;
 
   @override
   ConsumerState<PostComposerPage> createState() => _PostComposerPageState();
@@ -1419,11 +1547,25 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
   final _picker = ImagePicker();
   final _selectedFiles = <XFile>[];
   final _uploadedIds = <String>[];
+  final _previewBytes = <Uint8List?>[];
   var _kind = PostMediaKind.photo;
   var _visibility = PostVisibility.everyone;
   var _multiple = false;
   var _publishing = false;
+  var _uploadProgress = 0.0;
+  var _uploadingIndex = 0;
+  var _checkingMedia = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _kind = widget.initialMediaKind;
+    _multiple = widget.initialMedia.length > 1;
+    _selectedFiles.addAll(widget.initialMedia.take(10));
+    _description.text = widget.initialDescription;
+    unawaited(_loadPreviews());
+  }
 
   @override
   void dispose() {
@@ -1443,110 +1585,43 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
           onPressed: () => context.pop(),
           icon: const Icon(Icons.close),
         ),
-        title: const Text('Créer une publication'),
+        title: const Text(
+          'Créer une publication',
+          style: TextStyle(fontFamily: AreneText.family),
+        ),
       ),
       body: SafeArea(
         top: false,
         child: Column(
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AreneTokens.space8,
-                vertical: AreneTokens.space4,
-              ),
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('Publication'),
-                    selected: true,
-                    onSelected: (_) {},
-                    selectedColor: context.palette.activeTabBackground,
-                    backgroundColor: context.palette.card,
-                    labelStyle: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: context.palette.activeTabForeground),
-                    side: BorderSide(
-                      color: context.palette.activeTabBackground,
-                    ),
-                  ),
-                  const SizedBox(width: AreneTokens.space6),
-                  ChoiceChip(
-                    label: const Text('Duel'),
-                    selected: false,
-                    onSelected: (_) => context.go('/duels'),
-                    selectedColor: context.palette.activeTabBackground,
-                    backgroundColor: context.palette.card,
-                    labelStyle: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: context.palette.secondaryText),
-                    side: BorderSide(color: context.palette.line),
-                  ),
-                  const SizedBox(width: AreneTokens.space6),
-                  ChoiceChip(
-                    label: const Text('Répondre à un défi'),
-                    selected: false,
-                    onSelected: (_) => context.go('/defis'),
-                    selectedColor: context.palette.activeTabBackground,
-                    backgroundColor: context.palette.card,
-                    labelStyle: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: context.palette.secondaryText),
-                    side: BorderSide(color: context.palette.line),
-                  ),
-                ],
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.all(AreneTokens.space12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AreneTokens.space12,
+                vertical: AreneTokens.space8,
+              ),
               child: Row(
                 children: [
-                  for (final kind in PostMediaKind.values)
-                    Expanded(
-                      child: ChoiceChip(
-                        label: Text(_mediaKindLabel(kind)),
-                        selected: _kind == kind,
-                        selectedColor: context.palette.activeTabBackground,
-                        backgroundColor: context.palette.card,
-                        labelStyle: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: _kind == kind
-                                  ? context.palette.activeTabForeground
-                                  : context.palette.secondaryText,
-                            ),
-                        side: BorderSide(
-                          color: _kind == kind
-                              ? context.palette.activeTabBackground
-                              : context.palette.line,
-                        ),
-                        onSelected: (_) => setState(() {
-                          _kind = kind;
-                          _multiple = false;
-                          _selectedFiles.clear();
-                          _uploadedIds.clear();
-                        }),
-                      ),
-                    ),
                   Expanded(
-                    child: ChoiceChip(
-                      label: const Text('Plusieurs'),
+                    child: _MediaModeChip(
+                      label: 'Photo',
+                      selected: !_multiple && _kind == PostMediaKind.photo,
+                      onSelected: () => _selectMode(PostMediaKind.photo),
+                    ),
+                  ),
+                  const SizedBox(width: AreneTokens.space6),
+                  Expanded(
+                    child: _MediaModeChip(
+                      label: 'Vidéo',
+                      selected: !_multiple && _kind == PostMediaKind.video,
+                      onSelected: () => _selectMode(PostMediaKind.video),
+                    ),
+                  ),
+                  const SizedBox(width: AreneTokens.space6),
+                  Expanded(
+                    child: _MediaModeChip(
+                      label: 'Plusieurs',
                       selected: _multiple,
-                      selectedColor: context.palette.activeTabBackground,
-                      backgroundColor: context.palette.card,
-                      labelStyle: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(
-                            color: _multiple
-                                ? context.palette.activeTabForeground
-                                : context.palette.secondaryText,
-                          ),
-                      side: BorderSide(
-                        color: _multiple
-                            ? context.palette.activeTabBackground
-                            : context.palette.line,
-                      ),
-                      onSelected: (_) => setState(() {
-                        _kind = PostMediaKind.photo;
-                        _multiple = true;
-                        _selectedFiles.clear();
-                        _uploadedIds.clear();
-                      }),
+                      onSelected: _selectMultiple,
                     ),
                   ),
                 ],
@@ -1554,90 +1629,203 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AreneTokens.space16,
+                padding: const EdgeInsets.fromLTRB(
+                  AreneTokens.space16,
+                  AreneTokens.space4,
+                  AreneTokens.space16,
+                  AreneTokens.space12,
                 ),
                 children: [
-                  TextField(
-                    key: const ValueKey('post-composer-text'),
-                    controller: _description,
-                    maxLength: 500,
-                    maxLines: 4,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      hintText: 'Qu’est-ce que tu veux partager ?',
+                  Container(
+                    padding: const EdgeInsets.all(AreneTokens.space12),
+                    decoration: BoxDecoration(
+                      color: context.palette.card,
+                      borderRadius: BorderRadius.circular(
+                        AreneTokens.radiusSmall,
+                      ),
+                      border: Border.all(color: context.palette.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          key: const ValueKey('post-composer-text'),
+                          controller: _description,
+                          maxLength: 500,
+                          minLines: 3,
+                          maxLines: 4,
+                          onChanged: (_) => setState(() {}),
+                          buildCounter:
+                              (
+                                context, {
+                                required currentLength,
+                                required isFocused,
+                                required maxLength,
+                              }) => Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  '$currentLength/$maxLength',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: context.palette.secondaryText,
+                                      ),
+                                ),
+                              ),
+                          decoration: const InputDecoration(
+                            hintText: 'Qu’est-ce que tu veux partager ?',
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        if (hasMedia)
+                          _ComposerMediaList(
+                            files: _selectedFiles,
+                            previews: _previewBytes,
+                            multiple: _multiple,
+                            onRemove: _removeMedia,
+                            onAdd: _multiple ? _pickMedia : null,
+                            onReplace: _multiple ? null : _pickMedia,
+                          )
+                        else
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: _publishing ? null : _pickMedia,
+                              icon: const Icon(
+                                Icons.add_photo_alternate_outlined,
+                              ),
+                              label: Text(
+                                _multiple
+                                    ? 'Ajouter des photos'
+                                    : _kind == PostMediaKind.photo
+                                    ? 'Ajouter une photo'
+                                    : 'Ajouter une vidéo',
+                              ),
+                            ),
+                          ),
+                        if (_hashtags.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: AreneTokens.space8,
+                            ),
+                            child: Wrap(
+                              spacing: AreneTokens.space8,
+                              runSpacing: AreneTokens.space4,
+                              children: [
+                                for (final hashtag in _hashtags)
+                                  Chip(
+                                    label: Text(hashtag),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (hasMedia)
+                  const SizedBox(height: AreneTokens.space16),
+                  if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(
-                        top: AreneTokens.space8,
-                        bottom: AreneTokens.space8,
+                        bottom: AreneTokens.space12,
                       ),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(AreneTokens.space12),
-                        decoration: BoxDecoration(
-                          color: context.palette.card,
-                          borderRadius: BorderRadius.circular(
-                            AreneTokens.radiusSmall,
-                          ),
-                          border: Border.all(color: context.palette.line),
+                      child: Text(
+                        areneErrorMessage(_error!),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: AreneColors.error),
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.all(AreneTokens.space12),
+                    decoration: BoxDecoration(
+                      color: context.palette.card,
+                      borderRadius: BorderRadius.circular(
+                        AreneTokens.radiusSmall,
+                      ),
+                      border: Border.all(color: context.palette.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Qui peut voir cette publication ?',
+                          style: Theme.of(context).textTheme.labelLarge,
                         ),
-                        child: Text(
-                          '${_selectedFiles.length} média${_selectedFiles.length > 1 ? 's' : ''} sélectionné${_selectedFiles.length > 1 ? 's' : ''}',
+                        const SizedBox(height: AreneTokens.space4),
+                        Row(
+                          children: [
+                            Icon(
+                              _visibility == PostVisibility.everyone
+                                  ? Icons.public
+                                  : Icons.people_outline,
+                              color: context.palette.secondaryText,
+                              size: AreneTokens.iconSize,
+                            ),
+                            const SizedBox(width: AreneTokens.space8),
+                            Expanded(
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<PostVisibility>(
+                                  key: const ValueKey(
+                                    'post-composer-visibility',
+                                  ),
+                                  value: _visibility,
+                                  isExpanded: true,
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: PostVisibility.everyone,
+                                      child: Text('Tout le monde'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: PostVisibility.followers,
+                                      child: Text('Mes abonnés'),
+                                    ),
+                                  ],
+                                  onChanged: _publishing
+                                      ? null
+                                      : (value) {
+                                          if (value != null) {
+                                            setState(() => _visibility = value);
+                                          }
+                                        },
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
+                      ],
                     ),
-                  OutlinedButton.icon(
-                    onPressed: _publishing ? null : _pickMedia,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: Text(
-                      hasMedia ? 'Changer le média' : 'Choisir un média',
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'L’ajout de position n’est pas encore disponible.',
-                      style: TextStyle(color: context.palette.secondaryText),
-                    ),
-                  ),
-                  const SizedBox(height: AreneTokens.space12),
-                  if (_error != null)
-                    Text(
-                      areneErrorMessage(_error!),
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AreneColors.error),
-                    ),
-                  Text(
-                    'Qui peut voir cette publication ?',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  DropdownButtonFormField<PostVisibility>(
-                    initialValue: _visibility,
-                    items: const [
-                      DropdownMenuItem(
-                        value: PostVisibility.everyone,
-                        child: Text('Tout le monde'),
-                      ),
-                      DropdownMenuItem(
-                        value: PostVisibility.followers,
-                        child: Text('Mes abonnés'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _visibility = value);
-                    },
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(AreneTokens.space16),
-              child: NeonButton(
-                label: _publishing ? 'Envoi en cours…' : 'Publier',
-                onPressed: canPublish && !_publishing ? _publish : null,
+              padding: const EdgeInsets.fromLTRB(
+                AreneTokens.space16,
+                AreneTokens.space8,
+                AreneTokens.space16,
+                AreneTokens.space16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_publishing) ...[
+                    Text(
+                      _checkingMedia
+                          ? 'Vérification du média ${_uploadingIndex + 1}/${_selectedFiles.length}'
+                          : 'Envoi du média ${_uploadingIndex + 1}/${_selectedFiles.length}',
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: context.palette.secondaryText),
+                    ),
+                    const SizedBox(height: AreneTokens.space4),
+                    LinearProgressIndicator(value: _uploadProgress),
+                    const SizedBox(height: AreneTokens.space8),
+                  ],
+                  NeonButton(
+                    label: _publishing ? 'Envoi en cours…' : 'Publier',
+                    onPressed: canPublish && !_publishing ? _publish : null,
+                  ),
+                ],
               ),
             ),
           ],
@@ -1657,10 +1845,16 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                 await _picker.pickVideo(source: ImageSource.gallery),
             ].whereType<XFile>().toList(growable: false);
       if (selected.isEmpty || !mounted) return;
+      final limited = selected.take(_multiple ? 10 : 1).toList();
+      final previews = await _readPreviews(limited);
+      if (!mounted) return;
       setState(() {
         _selectedFiles
           ..clear()
-          ..addAll(selected.take(10));
+          ..addAll(limited);
+        _previewBytes
+          ..clear()
+          ..addAll(previews);
         _uploadedIds.clear();
         _error = null;
       });
@@ -1672,7 +1866,73 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
           ),
         );
       }
+    } on FileSystemException {
+      if (mounted) {
+        setState(() => _error = 'Impossible de lire ce média. Réessaie.');
+      }
     }
+  }
+
+  Future<void> _loadPreviews() async {
+    if (_selectedFiles.isEmpty) return;
+    try {
+      final previews = await _readPreviews(_selectedFiles);
+      if (mounted) {
+        setState(() {
+          _previewBytes
+            ..clear()
+            ..addAll(previews);
+        });
+      }
+    } on FileSystemException {
+      if (mounted) {
+        setState(() => _error = 'Impossible de lire ce média. Réessaie.');
+      }
+    }
+  }
+
+  Future<List<Uint8List?>> _readPreviews(List<XFile> files) async =>
+      Future.wait(
+        files.map(
+          (file) => _kind == PostMediaKind.photo
+              ? file.readAsBytes()
+              : Future<Uint8List?>.value(null),
+        ),
+      );
+
+  List<String> get _hashtags => RegExp(
+    r'#[\p{L}\p{N}_]+',
+    unicode: true,
+  ).allMatches(_description.text).map((match) => match.group(0)!).toList();
+
+  void _selectMode(PostMediaKind kind) {
+    setState(() {
+      _kind = kind;
+      _multiple = false;
+      _selectedFiles.clear();
+      _previewBytes.clear();
+      _uploadedIds.clear();
+      _error = null;
+    });
+  }
+
+  void _selectMultiple() {
+    setState(() {
+      _kind = PostMediaKind.photo;
+      _multiple = true;
+      _selectedFiles.clear();
+      _previewBytes.clear();
+      _uploadedIds.clear();
+      _error = null;
+    });
+  }
+
+  void _removeMedia(int index) {
+    setState(() {
+      _selectedFiles.removeAt(index);
+      if (index < _previewBytes.length) _previewBytes.removeAt(index);
+      _uploadedIds.clear();
+    });
   }
 
   Future<void> _publish() async {
@@ -1684,24 +1944,37 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
     try {
       final repository = ref.read(postRepositoryProvider);
       while (_uploadedIds.length < _selectedFiles.length) {
+        _uploadingIndex = _uploadedIds.length;
+        _checkingMedia = false;
+        _uploadProgress = 0;
+        if (mounted) setState(() {});
         final uploaded = await repository.uploadMedia(
           _selectedFiles[_uploadedIds.length],
+          onProgress: (sent, total) {
+            if (!mounted || total <= 0) return;
+            setState(() {
+              _uploadProgress =
+                  ((_uploadingIndex + sent / total) / _selectedFiles.length)
+                      .clamp(0, 1);
+            });
+          },
         );
         _uploadedIds.add(uploaded.id);
-        if (uploaded.status != 'ready') {
-          throw PostRepositoryException(
-            'Média transmis au traitement (${uploaded.status}). La publication n’a pas été envoyée. Réessaie pour vérifier son état.',
-          );
-        }
       }
-      for (final mediaId in _uploadedIds) {
+      for (var index = 0; index < _uploadedIds.length; index++) {
+        final mediaId = _uploadedIds[index];
+        _uploadingIndex = index;
+        _checkingMedia = true;
+        _uploadProgress = (index + 1) / _selectedFiles.length;
+        if (mounted) setState(() {});
         final uploaded = await repository.refreshMedia(mediaId);
         if (uploaded.status != 'ready') {
-          final reason = uploaded.rejectionReason;
           throw PostRepositoryException(
-            uploaded.status == 'rejected'
-                ? 'Média refusé${reason == null ? '.' : ' : $reason'}'
-                : 'Média en cours de traitement (${uploaded.status}). La publication n’a pas été envoyée.',
+            _mediaStatusMessage(
+              uploaded,
+              _selectedFiles[index],
+              multiple: _multiple,
+            ),
           );
         }
       }
@@ -1714,8 +1987,8 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
       _showMessage(
         context,
         post.status == 'published'
-            ? 'Publication publiée.'
-            : 'Publication reçue et en attente de modération.',
+            ? 'Ta publication est en ligne.'
+            : 'Ta publication est envoyée. Elle apparaîtra après validation.',
       );
       context.pop();
     } on PostRepositoryException catch (error) {
@@ -1724,6 +1997,207 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
       if (mounted) setState(() => _publishing = false);
     }
   }
+
+  String _mediaStatusMessage(
+    UploadedMedia media,
+    XFile file, {
+    required bool multiple,
+  }) {
+    if (media.status == 'rejected') {
+      return 'Ce média n’a pas été accepté${media.rejectionReason == null ? '.' : ' : ${media.rejectionReason}'}';
+    }
+    if (media.status == 'pending_moderation') {
+      return 'Ton média attend sa validation. Tu pourras publier après son approbation.';
+    }
+    if (media.status == 'queued' || media.status == 'processing') {
+      return 'Ton média est en cours de préparation. Réessaie dans un instant.';
+    }
+    if (media.status == 'failed' && !multiple && _isVideoFile(file)) {
+      return 'Cette vidéo n’a pas pu être traitée. Vérifie qu’elle dure 60 secondes maximum et que son format est MP4 ou MOV.';
+    }
+    if (media.status == 'failed') {
+      return 'Ce média n’a pas pu être traité. Vérifie son format et réessaie.';
+    }
+    return 'Le média n’est pas encore prêt. Réessaie dans un instant.';
+  }
+}
+
+class _MediaModeChip extends StatelessWidget {
+  const _MediaModeChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    key: ValueKey('post-composer-mode-$label'),
+    label: Center(child: Text(label)),
+    selected: selected,
+    onSelected: (_) => onSelected(),
+    selectedColor: context.palette.activeTabBackground,
+    backgroundColor: context.palette.card,
+    labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: selected
+          ? context.palette.activeTabForeground
+          : context.palette.secondaryText,
+    ),
+    side: BorderSide(
+      color: selected
+          ? context.palette.activeTabBackground
+          : context.palette.line,
+    ),
+    showCheckmark: false,
+  );
+}
+
+class _ComposerMediaList extends StatelessWidget {
+  const _ComposerMediaList({
+    required this.files,
+    required this.previews,
+    required this.multiple,
+    required this.onRemove,
+    this.onAdd,
+    this.onReplace,
+  });
+
+  final List<XFile> files;
+  final List<Uint8List?> previews;
+  final bool multiple;
+  final ValueChanged<int> onRemove;
+  final VoidCallback? onAdd;
+  final VoidCallback? onReplace;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AreneTokens.space8),
+    child: SizedBox(
+      height: multiple ? 132 : 156,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: files.length + (onAdd == null ? 0 : 1),
+        separatorBuilder: (_, _) => const SizedBox(width: AreneTokens.space8),
+        itemBuilder: (context, index) {
+          if (index == files.length) {
+            return SizedBox(
+              width: 76,
+              child: OutlinedButton(
+                key: const ValueKey('post-composer-add-media'),
+                onPressed: onAdd,
+                child: const Icon(Icons.add),
+              ),
+            );
+          }
+          return _ComposerMediaPreview(
+            key: ValueKey('post-composer-media-$index'),
+            file: files[index],
+            preview: index < previews.length ? previews[index] : null,
+            isVideo: !multiple && _isVideoFile(files[index]),
+            width: multiple ? 116 : 156,
+            removeKey: ValueKey('post-composer-remove-media-$index'),
+            onTap: onReplace,
+            onRemove: () => onRemove(index),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class _ComposerMediaPreview extends StatelessWidget {
+  const _ComposerMediaPreview({
+    super.key,
+    required this.file,
+    required this.preview,
+    required this.isVideo,
+    required this.width,
+    required this.removeKey,
+    required this.onTap,
+    required this.onRemove,
+  });
+
+  final XFile file;
+  final Uint8List? preview;
+  final bool isVideo;
+  final double width;
+  final Key removeKey;
+  final VoidCallback? onTap;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Material(
+          color: context.palette.cardRelief,
+          borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: isVideo
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.play_circle_outline,
+                        size: 44,
+                        color: context.palette.text,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(AreneTokens.space8),
+                        child: Text(
+                          file.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ),
+                    ],
+                  )
+                : preview == null
+                ? Center(
+                    child: Icon(
+                      Icons.image_outlined,
+                      color: context.palette.secondaryText,
+                    ),
+                  )
+                : Image.memory(
+                    preview!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Center(
+                      child: Icon(
+                        Icons.image_not_supported_outlined,
+                        color: context.palette.secondaryText,
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+        Positioned(
+          top: AreneTokens.space4,
+          right: AreneTokens.space4,
+          child: IconButton.filledTonal(
+            key: removeKey,
+            tooltip: 'Retirer ${file.name}',
+            onPressed: onRemove,
+            icon: const Icon(Icons.close, size: AreneTokens.iconSize),
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+bool _isVideoFile(XFile file) {
+  final name = file.name.toLowerCase();
+  return const ['.mp4', '.mov', '.m4v', '.webm'].any(name.endsWith);
 }
 
 class _CommentTile extends ConsumerStatefulWidget {
@@ -2552,9 +3026,6 @@ void _showMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(areneErrorMessage(message))));
 }
-
-String _mediaKindLabel(PostMediaKind kind) =>
-    kind == PostMediaKind.photo ? 'Photo' : 'Vidéo';
 
 String _timeAgo(DateTime value) {
   final difference = DateTime.now().difference(value);

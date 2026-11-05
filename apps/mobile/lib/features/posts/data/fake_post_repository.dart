@@ -554,7 +554,10 @@ class FakePostRepository extends PostRepository {
   }
 
   @override
-  Future<UploadedMedia> uploadMedia(XFile file) async {
+  Future<UploadedMedia> uploadMedia(
+    XFile file, {
+    MediaUploadProgress? onProgress,
+  }) async {
     throw const PostRepositoryException(
       'Le téléversement média est indisponible dans ce dépôt de test.',
     );

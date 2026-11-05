@@ -5,6 +5,8 @@
 // node scripts/essai/comptes.mjs puis scripts/essai/medias.sh.
 // Usage : node scripts/essai/donnees.mjs [--publications 25] [--sans-duels] [--sans-publications] [--videos]
 //   --videos : trois publications vidéo (vidéos modernes de scripts/essai/medias.sh).
+//   --stories : trois stories validées (deux d'Orion, dont une vidéo, et une de Nova).
+//   --photos-profil : photos de profil et de couverture d'Orion, Nova et Votant_Essai (validées par la régie).
 //   --demain : les duels ouvrent demain à 7 h et ferment à 20 h 55 (utile le soir).
 //   --photos-reelles : six publications avec les photos réalistes de .local/medias-essai/ (orion-*, nova-*, votant-*).
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -20,6 +22,8 @@ const avecPublications = !args.includes("--sans-publications");
 const avecVideos = args.includes("--videos");
 const avecPhotosReelles = args.includes("--photos-reelles");
 const pourDemain = args.includes("--demain");
+const avecPhotosProfil = args.includes("--photos-profil");
+const avecStories = args.includes("--stories");
 
 // pseudo → { email, motDePasse }, lu dans la fiche écrite par comptes.mjs.
 const comptes = Object.fromEntries(
@@ -179,6 +183,28 @@ if (avecPhotosReelles) {
     const post = await appel("/posts", { jeton, methode: "POST", corps: { body: texte, mediaIds, visibility: "public" } });
     await appel(`/posts/moderation/posts/${post.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
     console.log(`  ${nom} : ${fichiers.length} photo${fichiers.length > 1 ? "s" : ""}`);
+  }
+}
+if (avecPhotosProfil) {
+  console.log("Photos de profil et de couverture…");
+  for (const [nom, jeton, prefixe] of [["Orion", orion, "orion"], ["Nova", nova, "nova"], ["Votant_Essai", votant, "votant"]]) {
+    const avatar = `${prefixe}-profil.jpg`;
+    const couverture = `${prefixe}-couverture.jpg`;
+    if (!existsSync(`${medias}/${avatar}`) || !existsSync(`${medias}/${couverture}`)) { console.log(`  ${nom} : photos absentes`); continue; }
+    const avatarMediaId = await envoyerMedia(jeton, regie, avatar);
+    const coverMediaId = await envoyerMedia(jeton, regie, couverture);
+    await appel("/profiles/me", { jeton, methode: "PATCH", corps: { avatarMediaId, coverMediaId } });
+    console.log(`  ${nom} : photo de profil et couverture posées`);
+  }
+}
+if (avecStories) {
+  console.log("Stories…");
+  for (const [nom, jeton, fichier] of [["Orion", orion, "orion-duel.jpg"], ["Orion", orion, "orion-clip.mp4"], ["Nova", nova, "nova-couverture.jpg"]]) {
+    if (!existsSync(`${medias}/${fichier}`)) { console.log(`  ${nom} : ${fichier} absent`); continue; }
+    const mediaIds = [await envoyerMedia(jeton, regie, fichier)];
+    const story = await appel("/stories", { jeton, methode: "POST", corps: { mediaIds, visibility: "public" } });
+    await appel(`/posts/moderation/stories/${story.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
+    console.log(`  story de ${nom} (${fichier}) publiée`);
   }
 }
 console.log("Données d'essai prêtes.");

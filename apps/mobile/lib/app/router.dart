@@ -23,6 +23,8 @@ import '../features/publishing/presentation/publishing_page.dart';
 import '../features/communities/presentation/community_pages.dart';
 import '../features/help/presentation/help_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
+import '../features/notifications/presentation/moderation_rejection_page.dart';
+import '../features/notifications/presentation/notification_destination.dart';
 import '../features/search/presentation/search_page.dart';
 import '../features/settings/presentation/settings_pages.dart';
 import '../features/settings/presentation/security_pages.dart';
@@ -196,6 +198,14 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
         builder: (context, state) => PostDetailPage(
           postId: state.pathParameters['id']!,
           initialPost: state.extra is Post ? state.extra! as Post : null,
+        ),
+      ),
+      GoRoute(
+        path: '/publication-refusee/:id',
+        builder: (context, state) => ModerationRejectionPage(
+          reason: state.extra is ModerationRejectionNotice
+              ? (state.extra! as ModerationRejectionNotice).reason
+              : null,
         ),
       ),
       GoRoute(

@@ -447,6 +447,19 @@ void main() {
         notificationDestination(routeType: 'moderation', routeId: 'case-1'),
         isNull,
       );
+      expect(
+        notificationDestination(
+          routeType: 'moderation',
+          routeId: 'post:post-1',
+        ),
+        '/publication-refusee/post-1',
+      );
+      final rejection = ModerationRejectionNotice.fromNotification(
+        routeId: 'post:post-1',
+        body: "Ta publication n'a pas été acceptée : Texte non conforme.",
+      );
+      expect(rejection?.postId, 'post-1');
+      expect(rejection?.reason, 'Texte non conforme.');
       expect(notificationDestination(routeType: 'duel', routeId: ''), isNull);
     },
   );

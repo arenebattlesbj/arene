@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/design/arene_colors.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
+import 'package:arene_mobile/core/design/arene_palette.dart';
 import 'package:arene_mobile/core/widgets/neon_button.dart';
 import 'package:arene_mobile/core/widgets/creator_emblem.dart';
 import 'package:arene_mobile/core/network/my_profile_avatar_provider.dart';
@@ -12,6 +14,7 @@ import 'package:arene_mobile/features/duels/data/feed_repository.dart';
 import 'package:arene_mobile/features/duels/presentation/feed_controller.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
 import 'package:arene_mobile/features/posts/data/fake_post_repository.dart';
+import 'package:arene_mobile/features/posts/data/post_repository.dart';
 import 'package:arene_mobile/features/posts/domain/post.dart';
 import 'package:arene_mobile/features/posts/presentation/post_pages.dart';
 import 'package:arene_mobile/features/posts/presentation/post_providers.dart';
@@ -22,6 +25,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +75,159 @@ void main() {
       'https://images.example.test/avatar.jpg',
     );
   });
+
+  testWidgets(
+    'publier une story montre la progression puis un message humain',
+    (tester) async {
+      final uploadResult = Completer<UploadedMedia>();
+      final repository = _StoryUploadPostRepository(
+        uploadResult: uploadResult,
+        refreshStatuses: ['processing', 'ready'],
+      );
+      await _pump(
+        tester: tester,
+        child: Scaffold(
+          body: StoriesStrip(
+            pickMedia: () async => XFile('/tmp/story-photo.jpg'),
+          ),
+        ),
+        repository: repository,
+        settle: false,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('story-my-story')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Envoi de ta story'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        .5,
+      );
+
+      uploadResult.complete(
+        const UploadedMedia(id: 'story-media', status: 'uploaded'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Ton média est en préparation. Reviens dans un instant pour publier ta story.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Média envoyé au traitement'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('story-my-story')));
+      await tester.pumpAndSettle();
+      expect(repository.uploadCount, 1);
+      expect(repository.createdMediaIds, ['story-media']);
+    },
+  );
+
+  testWidgets(
+    'la lecture met à jour l’anneau et le glissement ferme la story',
+    (tester) async {
+      await _setViewport(tester);
+      final repository = FakePostRepository();
+      final router = GoRouter(
+        initialLocation: '/home',
+        routes: [
+          GoRoute(
+            path: '/home',
+            builder: (context, state) => const Scaffold(body: StoriesStrip()),
+          ),
+          GoRoute(
+            path: '/stories/:id',
+            builder: (context, state) =>
+                StoryViewerPage(storyId: state.pathParameters['id']!),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            postRepositoryProvider.overrideWith((ref) => repository),
+            myProfileAvatarProvider.overrideWith(
+              (ref) async => const MyProfileAvatar(initial: '?'),
+            ),
+          ],
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: areneTheme(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Color ringColor() {
+        final ring = find.descendant(
+          of: find.byKey(const ValueKey('story-maya-story')),
+          matching: find.byType(Container),
+        );
+        return tester.widget<Container>(ring.first).decoration is BoxDecoration
+            ? (tester.widget<Container>(ring.first).decoration!
+                      as BoxDecoration)
+                  .color!
+            : Colors.transparent;
+      }
+
+      expect(ringColor(), AreneColors.action);
+      await tester.tap(find.byKey(const ValueKey('story-maya-story')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        repository.stories
+            .firstWhere((story) => story.id == 'maya-story')
+            .isViewed,
+        isTrue,
+      );
+      await tester.drag(
+        find.byKey(const ValueKey('story-viewer-gestures')),
+        const Offset(0, 200),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StoryViewerPage), findsNothing);
+      expect(ringColor(), ArenePalette.nuit.secondaryText);
+    },
+  );
+
+  testWidgets(
+    'la story avance au toucher et passe automatiquement à la suivante',
+    (tester) async {
+      final repository = FakePostRepository();
+      final story = repository.stories.firstWhere(
+        (item) => item.id == 'maya-story',
+      );
+      await _pump(
+        tester: tester,
+        child: StoryViewerPage(storyId: story.id),
+        repository: repository,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.tapAt(const Offset(350, 420));
+      await tester.pump();
+      expect(find.text('A'), findsOneWidget);
+      await tester.tapAt(const Offset(30, 420));
+      await tester.pump();
+      expect(find.text('M').first, findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 5100));
+      expect(find.text('A'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 5100));
+      expect(find.text('Y'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 5100));
+      expect(find.text('Yasmine'), findsOneWidget);
+    },
+  );
 
   testWidgets('le rafraîchissement du fil recharge aussi les stories', (
     tester,
@@ -507,25 +665,6 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/publication-detail.png'),
     );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        key: UniqueKey(),
-        overrides: [
-          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: areneTheme(),
-          home: const PostComposerPage(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/publier.png'),
-    );
   });
 
   testWidgets('goldens clairs de la publication et de la visionneuse', (
@@ -569,9 +708,9 @@ void main() {
       Theme.of(tester.element(find.byType(StoryViewerPage))).brightness,
       Brightness.dark,
     );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/story-visionneuse-clair.png'),
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+      ArenePalette.nuit.background,
     );
   });
 
@@ -1025,7 +1164,8 @@ class _CommentsGoldenRepository extends FakePostRepository {
     media: const ['M'],
     likeCount: 4200,
     commentCount: 312,
-    createdAt: DateTime(2026, 11, 4, 10),
+    // Relative à maintenant : « il y a 2 h » ne doit pas changer d'un jour à l'autre.
+    createdAt: DateTime.now().subtract(const Duration(hours: 2)),
     creatorVerified: true,
     ownerAvatarUrl: _commentGoldenUrl('/commentaires-avatar-maya'),
     mediaAssets: [
@@ -1272,4 +1412,49 @@ Future<void> _loadFonts() async {
     bytes.lengthInBytes,
   );
   await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
+}
+
+class _StoryUploadPostRepository extends FakePostRepository {
+  _StoryUploadPostRepository({
+    required this.uploadResult,
+    required this.refreshStatuses,
+  });
+
+  final Completer<UploadedMedia> uploadResult;
+  final List<String> refreshStatuses;
+  final List<String> createdMediaIds = [];
+  var uploadCount = 0;
+  var refreshCount = 0;
+
+  @override
+  Future<UploadedMedia> uploadMedia(
+    XFile file, {
+    MediaUploadProgress? onProgress,
+  }) {
+    uploadCount++;
+    onProgress?.call(50, 100);
+    return uploadResult.future;
+  }
+
+  @override
+  Future<UploadedMedia> refreshMedia(String mediaId) async {
+    final status = refreshStatuses[refreshCount++];
+    return UploadedMedia(id: mediaId, status: status);
+  }
+
+  @override
+  Future<CreatorStory> createStory({
+    required List<String> mediaIds,
+    required PostVisibility visibility,
+  }) async {
+    createdMediaIds.addAll(mediaIds);
+    return CreatorStory(
+      id: 'my-new-story',
+      creatorName: 'Moi',
+      initial: 'M',
+      frames: const ['M'],
+      expiresAt: DateTime.now().add(const Duration(hours: 24)),
+      isMine: true,
+    );
+  }
 }

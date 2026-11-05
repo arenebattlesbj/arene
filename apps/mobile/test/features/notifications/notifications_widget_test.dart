@@ -94,6 +94,27 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('ouvre le motif reçu pour une publication refusée', (
+    tester,
+  ) async {
+    final service = _FakeNotificationApiService(
+      routeType: 'moderation',
+      routeId: 'post:post-1',
+      notificationBody: "Ta publication n'a pas été acceptée : Le texte ne respecte pas les règles.",
+    );
+    await _pumpNotifications(tester, service);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Notification de test'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pourquoi ma publication a été refusée'), findsOneWidget);
+    expect(find.text('Le texte ne respecte pas les règles.'), findsOneWidget);
+    await tester.tap(find.text('Publier autre chose'));
+    await tester.pumpAndSettle();
+    expect(find.text('Créer une publication'), findsOneWidget);
+  });
 }
 
 Future<void> _pumpNotifications(
@@ -121,11 +142,15 @@ class _FakeNotificationApiService implements NotificationApiService {
     this.items,
     this.failFirstInboxRequest = false,
     this.routeType = 'duel',
+    this.routeId = 'target-1',
+    this.notificationBody = 'Contenu reçu du serveur.',
   });
 
   final List<NotificationResponse>? items;
   final bool failFirstInboxRequest;
   final String routeType;
+  final String routeId;
+  final String notificationBody;
   var _inboxRequestCount = 0;
   var _pushEnabled = false;
   var preferenceUpdates = 0;
@@ -149,9 +174,9 @@ class _FakeNotificationApiService implements NotificationApiService {
               id: 'notice-1',
               category: NotificationResponseCategoryEnum.duelVerdict,
               title: 'Notification de test',
-              body: 'Contenu reçu du serveur.',
+              body: notificationBody,
               routeType: routeType,
-              routeId: 'target-1',
+              routeId: routeId,
               createdAt: DateTime.now(),
               readAt: null,
             ),

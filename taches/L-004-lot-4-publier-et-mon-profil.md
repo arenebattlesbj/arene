@@ -1,6 +1,6 @@
 # L-004 — Lot 4 : publier et mon profil
 
-- **Statut :** À relire
+- **Statut :** Prêt pour l'essai du fondateur
 - **Outil :** Copilot
 - **Plan :** lot 4 de [docs/plan-par-lots.md](../docs/plan-par-lots.md), avec l'ajout 4.6 du fondateur (des commentaires vivants).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -353,7 +353,6 @@ Tests :
 - Suite Flutter complète (`flutter test --concurrency=1`) : 317 réussites, 5 tests ignorés.
 - `flutter analyze` a été lancé : une information préexistante reste (`getToken` déprécié dans `push_notifications.dart:90`), et fait retourner 1 à la commande.
 - Aucune construction Android lancée.
-- B3 n'a pas commencé.
 
 Deux dernières lignes serveur :
 ```text
@@ -366,3 +365,83 @@ Deux dernières lignes Flutter :
 01:45 +317 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
 01:45 +317 ~5: All tests passed!
 ```
+
+## Compte rendu — étape B3
+
+### Publication et modération
+- Le compositeur permet de publier une photo, une vidéo ou jusqu'à 10 photos, de retirer ou remplacer un média, d'afficher les hashtags du texte et de choisir la visibilité. Le téléversement expose sa progression réelle.
+- Les médias déjà envoyés sont conservés si leur traitement n'est pas terminé. Les statuts d'attente et de refus s'affichent en français ; pour une vidéo refusée au traitement, le message rappelle la limite de 60 secondes et les formats acceptés.
+- Les notifications de publication refusée ouvrent « Pourquoi ma publication a été refusée », avec le motif reçu et le bouton « Publier autre chose ». Les approbations continuent d'ouvrir la publication.
+- Aucun changement serveur B3 : le serveur émettait déjà les notifications nécessaires.
+
+### Goldens
+- Goldens `publier`, `publier-plusieurs` et `publication-refusee` régénérés avec le fichier complet `test/publishing_test.dart`, dans les deux thèmes ; les six images ont été ouvertes.
+- Écarts visuels persistants face à `o2-03` : le golden ne reprend pas la barre d'état ni le cadre du téléphone de la maquette, et l'icône de menu en haut à droite manque. La ligne « Ajouter une position » est absente conformément à la règle. Le golden `publier` contient une légende et ses hashtags, là où la maquette montre un champ vide. La page de refus n'a pas de maquette dédiée ; son rendu est cohérent avec les deux thèmes, mais n'est pas déclaré conforme à o2-03.
+
+### Vérifications B3
+- Suite serveur complète : 192 tests passés, 0 échec.
+- Suite Flutter complète finale (`flutter test --concurrency=1`) : 322 tests passés, 5 ignorés.
+- `flutter analyze` : une information préexistante demeure sur `getToken()` déprécié dans `push_notifications.dart:90` ; la commande retourne 1 à cause de cette information.
+- Aucune construction Android lancée. B4 n'a pas commencé.
+
+Deux dernières lignes serveur :
+```text
+ℹ todo 0
+ℹ duration_ms 12250.753459
+```
+
+Deux dernières lignes Flutter :
+```text
+01:47 +322 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
+01:47 +322 ~5: All tests passed!
+```
+
+## Compte rendu — étape B4
+
+### Stories
+- « Mon story » accepte une photo ou une vidéo, affiche la progression réelle du téléversement et conserve le média en attente pour vérifier son état avant de créer la story.
+- Les états en préparation, en validation ou refusés affichent un message compréhensible ; les détails techniques du traitement ne sont pas montrés.
+- La visionneuse est forcée en thème Nuit. Les tests couvrent les touchers gauche/droite, l'avancement automatique jusqu'à la personne suivante, la fermeture par glissement vers le bas et le passage de l'anneau orange au gris après visionnage.
+- Les erreurs de chargement des stories proposent un message humain et une action « Réessayer ».
+
+### Goldens et comparaison visuelle du lot 4
+- Le golden existant `story-visionneuse.png` a été régénéré en lançant le fichier complet `test/posts_test.dart`, puis ouvert. Aucun golden clair de visionneuse n'est maintenant référencé par le test ; le fichier clair déjà présent est conservé sans être utilisé.
+- Tous les goldens du lot 4, dans les thèmes prévus, et les maquettes citées en tête de fiche ont été ouverts.
+- Écarts B1 : `mon-profil` et `profil-createur` utilisent une initiale et une couverture en dégradé au lieu des portraits de p3-06 et p1-08 ; `mes-votes` montre des vignettes à initiales plutôt que les photos de p2-09 ; `abonnes` ne montre pas l'en-tête ni le compteur global « 245 k abonnés » d'o3-06, et les photos sont remplacées par des initiales. L'absence d'« abonnés en commun » reste conforme à D-041. Le golden `stories.png` montre aussi une initiale pour « Mon story » et des médias de repli au lieu des photos de la rangée de o2-01. Ces captures n'incluent pas le cadre du téléphone et les barres d'état des maquettes.
+- Écarts B2 face à o3-04 : cadre du téléphone et barre d'état absents ; badge « Camp Orange » manquant faute de donnée ; glyphe manquant pour certains emojis ; le commentaire suivant est partiellement coupé avec les réponses ouvertes et la ligne de liaison n'est pas dessinée.
+- Écarts B3 face à o2-03 : cadre du téléphone, barre d'état et icône de menu absents ; `publier` contient une légende et des hashtags alors que la maquette montre un champ vide. « Ajouter une position » est omis conformément à D-041. La page de refus n'a pas de maquette dédiée.
+- Aucune maquette distincte de la visionneuse de story n'est fournie dans la fiche. Le golden sombre affiche le vrai écran avec le média de repli (dégradé et initial « M »), pas une photo ou une vidéo d'exemple ; sa conformité visuelle ne peut donc pas être déclarée.
+
+### Vérifications finales
+- `cd apps/mobile && flutter test --concurrency=1` : 325 tests réussis, 5 ignorés.
+- `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` : 192 tests réussis, 0 échec.
+- `cd apps/mobile && flutter analyze` : aucun nouveau diagnostic ; une information préexistante signale `getToken()` déprécié dans `push_notifications.dart:90` et fait retourner 1 à la commande.
+- Aucun build Android/Gradle lancé.
+
+Deux dernières lignes serveur :
+```text
+ℹ todo 0
+ℹ duration_ms 12583.888892
+```
+
+Deux dernières lignes Flutter :
+```text
+01:48 +325 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
+01:48 +325 ~5: All tests passed!
+```
+
+## Relecture finale de Claude (5 novembre 2026)
+
+B3 et B4 sont conformes :
+- la création d'une publication, comme `o2-03`, sans « Ajouter une position » ;
+- la page « Pourquoi ma publication a été refusée » ;
+- les notifications de modération ;
+- les stories : publier, regarder, cercles vu et pas vu ;
+- la visionneuse toujours sombre ;
+- plus aucun texte de développeur.
+
+**Corrigé par Claude :** le golden `commentaires-reponses` dépendait de l'heure réelle (« il y a 18 h », puis « il y a 22 h »). La publication du test date maintenant de 2 heures avant le lancement du test. 325 tests Flutter et 192 tests serveur passent.
+
+**Petit écart restant :** la croix qui retire une photo, sur l'écran Publier, est sur un rond bleu. Le bleu est une couleur de camp : à passer en noir translucide avec une croix blanche, lors d'une prochaine retouche.
+
+**Données d'essai :** trois stories validées (deux d'Orion, dont une vidéo, et une de Nova), avec `node scripts/essai/donnees.mjs --sans-duels --sans-publications --stories`.

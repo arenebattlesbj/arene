@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../domain/post.dart';
 
+typedef MediaUploadProgress = void Function(int sent, int total);
+
 abstract class PostRepository extends ChangeNotifier {
   PostRepository();
 
@@ -46,7 +48,10 @@ abstract class PostRepository extends ChangeNotifier {
     required List<String> mediaIds,
     required PostVisibility visibility,
   });
-  Future<UploadedMedia> uploadMedia(XFile file);
+  Future<UploadedMedia> uploadMedia(
+    XFile file, {
+    MediaUploadProgress? onProgress,
+  });
   Future<UploadedMedia> refreshMedia(String mediaId);
   Future<void> reportContent({
     required String targetType,

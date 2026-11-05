@@ -203,7 +203,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       );
       return;
     }
-    context.push(destination);
+    final rejection = notification.routeType == 'moderation'
+        ? ModerationRejectionNotice.fromNotification(
+            routeId: notification.routeId,
+            body: notification.body,
+          )
+        : null;
+    context.push(destination, extra: rejection);
   }
 
   Future<void> _markAllRead() async {

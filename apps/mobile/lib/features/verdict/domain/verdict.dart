@@ -63,47 +63,22 @@ class Verdict {
 }
 
 Verdict? displayVerdictFromOfficial(OfficialVerdict official) {
-  final candidateAId = official.candidateAId;
-  final candidateBId = official.candidateBId;
+  final duel = official.duel;
   final winnerId = official.winnerId;
   final votesA = official.votesA;
   final votesB = official.votesB;
   if (official.status != OfficialVerdictStatus.revealed ||
-      candidateAId == null ||
-      candidateBId == null ||
+      duel == null ||
       winnerId == null ||
       votesA == null ||
       votesB == null) {
     return null;
   }
-  final campA = DuelCandidate(
-    id: candidateAId,
-    name: 'Camp A',
-    camp: DuelCamp.a,
-    initial: 'A',
-  );
-  final campB = DuelCandidate(
-    id: candidateBId,
-    name: 'Camp B',
-    camp: DuelCamp.b,
-    initial: 'B',
-  );
-  final winner = winnerId == candidateAId
-      ? campA
-      : winnerId == candidateBId
-      ? campB
-      : null;
+  final winner = duel.candidate(winnerId);
   if (winner == null) return null;
-  final loser = winner == campA ? campB : campA;
+  final loser = winner.camp == DuelCamp.a ? duel.campB : duel.campA;
   return Verdict(
-    duel: Duel(
-      id: official.sourceId,
-      question: 'Verdict officiel',
-      category: 'Duel',
-      campA: campA,
-      campB: campB,
-      voterCount: votesA + votesB,
-    ),
+    duel: duel,
     winner: winner,
     loser: loser,
     voteMargin: (votesA - votesB).abs(),

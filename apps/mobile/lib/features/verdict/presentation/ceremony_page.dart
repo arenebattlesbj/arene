@@ -11,9 +11,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/arene_text.dart';
+import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
+import '../../duels/domain/duel.dart';
+import '../data/verdict_repository.dart';
 import '../domain/ceremony_timeline.dart';
 import '../domain/official_verdict.dart';
 import '../domain/verdict.dart';
@@ -21,14 +24,10 @@ import '../tokens.dart';
 import 'verdict_providers.dart';
 
 class CeremonyPage extends ConsumerWidget {
-  const CeremonyPage({
-    super.key,
-    required this.duelId,
-    this.startDelay = CeremonyTokens.startDelay,
-  });
+  const CeremonyPage({super.key, required this.duelId, this.startDelay});
 
   final String duelId;
-  final Duration startDelay;
+  final Duration? startDelay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,73 +47,46 @@ class CeremonyPage extends ConsumerWidget {
         ),
       ),
       data: (verdict) {
-        if (verdict.status == OfficialVerdictStatus.sealed) {
-          return _SealedVerdictPage(
-            verdict: verdict,
-            onRefresh: () =>
-                ref.invalidate(officialDuelVerdictProvider(duelId)),
+        final duel = verdict.duel;
+        if (duel == null) {
+          return Scaffold(
+            backgroundColor: AreneColors.abyss,
+            body: _VerdictStatusMessage(
+              message:
+                  'Les candidats de cette cérémonie ne sont pas disponibles.',
+              onRetry: () =>
+                  ref.invalidate(officialDuelVerdictProvider(duelId)),
+            ),
           );
         }
-        if (verdict.winnerId == null) {
+        final displayVerdict = displayVerdictFromOfficial(verdict);
+        if (verdict.status == OfficialVerdictStatus.revealed &&
+            verdict.winnerId == null) {
           return _TiedVerdictPage(
             verdict: verdict,
             onRefresh: () =>
                 ref.invalidate(officialDuelVerdictProvider(duelId)),
           );
         }
-        final displayVerdict = displayVerdictFromOfficial(verdict);
-        if (displayVerdict == null) {
+        if (verdict.status == OfficialVerdictStatus.revealed &&
+            displayVerdict == null) {
           return Scaffold(
             backgroundColor: AreneColors.abyss,
             body: _VerdictStatusMessage(
-              message:
-                  'Le résultat n’est pas encore prêt. Reviens dans un instant.',
+              message: 'Le résultat de cette cérémonie est invalide.',
               onRetry: () =>
                   ref.invalidate(officialDuelVerdictProvider(duelId)),
             ),
           );
         }
         return _CeremonyExperience(
+          official: verdict,
           verdict: displayVerdict,
           startDelay: startDelay,
         );
       },
     );
   }
-}
-
-class _SealedVerdictPage extends StatelessWidget {
-  const _SealedVerdictPage({required this.verdict, required this.onRefresh});
-
-  final OfficialVerdict verdict;
-  final VoidCallback onRefresh;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AreneColors.abyss,
-    appBar: AppBar(
-      backgroundColor: AreneColors.abyss,
-      title: const Text('Cérémonie du verdict'),
-      actions: [
-        IconButton(
-          tooltip: 'Actualiser',
-          onPressed: onRefresh,
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-    ),
-    body: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AreneTokens.space24),
-        child: Text(
-          'Le verdict est scellé. Le résultat reste caché jusqu’à '
-          '${_formatTime(verdict.revealAt)}.',
-          textAlign: TextAlign.center,
-          style: AreneText.titleMedium.copyWith(color: AreneColors.ivory),
-        ),
-      ),
-    ),
-  );
 }
 
 class _TiedVerdictPage extends StatelessWidget {
@@ -125,6 +97,7 @@ class _TiedVerdictPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duel = verdict.duel!;
     final votesA = verdict.votesA;
     final votesB = verdict.votesB;
     if (votesA == null || votesB == null) {
@@ -137,6 +110,14 @@ class _TiedVerdictPage extends StatelessWidget {
         ),
       );
     }
+    final campAColor = CampPalette.colorFor(
+      duel.campA.campColorId,
+      fallback: AreneColors.campA,
+    );
+    final campBColor = CampPalette.colorFor(
+      duel.campB.campColorId,
+      fallback: AreneColors.campB,
+    );
     return Scaffold(
       backgroundColor: AreneColors.abyss,
       appBar: AppBar(
@@ -162,12 +143,34 @@ class _TiedVerdictPage extends StatelessWidget {
                 style: AreneText.titleMedium.copyWith(color: AreneColors.ivory),
               ),
               const SizedBox(height: AreneTokens.space12),
-              Text(
-                'Camp A : $votesA voix · Camp B : $votesB voix',
-                textAlign: TextAlign.center,
-                style: AreneText.bodyMedium.copyWith(
-                  color: context.palette.secondaryText,
-                ),
+              Column(
+                children: [
+                  Text(
+                    '${duel.campA.name} · ${duel.campA.campName ?? 'Camp'}',
+                    textAlign: TextAlign.center,
+                    style: AreneText.labelLarge.copyWith(color: campAColor),
+                  ),
+                  Text(
+                    '$votesA voix',
+                    textAlign: TextAlign.center,
+                    style: AreneText.bodyMedium.copyWith(
+                      color: context.palette.secondaryText,
+                    ),
+                  ),
+                  const SizedBox(height: AreneTokens.space8),
+                  Text(
+                    '${duel.campB.name} · ${duel.campB.campName ?? 'Camp'}',
+                    textAlign: TextAlign.center,
+                    style: AreneText.labelLarge.copyWith(color: campBColor),
+                  ),
+                  Text(
+                    '$votesB voix',
+                    textAlign: TextAlign.center,
+                    style: AreneText.bodyMedium.copyWith(
+                      color: context.palette.secondaryText,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -199,21 +202,23 @@ class _VerdictStatusMessage extends StatelessWidget {
   );
 }
 
-String _formatTime(DateTime value) =>
-    '${value.hour.toString().padLeft(2, '0')} h '
-    '${value.minute.toString().padLeft(2, '0')}';
+class _CeremonyExperience extends ConsumerStatefulWidget {
+  const _CeremonyExperience({
+    required this.official,
+    required this.verdict,
+    required this.startDelay,
+  });
 
-class _CeremonyExperience extends StatefulWidget {
-  const _CeremonyExperience({required this.verdict, required this.startDelay});
-
-  final Verdict verdict;
-  final Duration startDelay;
+  final OfficialVerdict official;
+  final Verdict? verdict;
+  final Duration? startDelay;
 
   @override
-  State<_CeremonyExperience> createState() => _CeremonyExperienceState();
+  ConsumerState<_CeremonyExperience> createState() =>
+      _CeremonyExperienceState();
 }
 
-class _CeremonyExperienceState extends State<_CeremonyExperience>
+class _CeremonyExperienceState extends ConsumerState<_CeremonyExperience>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -221,19 +226,30 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   )..addListener(_onAnimationTick);
 
   Timer? _startTimer;
+  Timer? _fallbackTimer;
+  StreamSubscription<OfficialVerdict>? _revealSubscription;
+  late OfficialVerdict _official;
+  Verdict? _verdict;
+  String? _connectionMessage;
+  var _fallbackInProgress = false;
+  var _continuing = false;
   var _motionPreferenceLoaded = false;
   var _reducedMotion = false;
   var _reducedMotionOpacity = 0.0;
   var _holding = false;
   var _heldCamp = DuelCamp.a;
+  int? _holdingPointer;
   Offset? _fingerPosition;
   int? _lastLightSide;
+  int? _lastHapticElapsedMilliseconds;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_motionPreferenceLoaded) return;
     _motionPreferenceLoaded = true;
+    _official = widget.official;
+    _verdict = widget.verdict;
     _reducedMotion = MediaQuery.disableAnimationsOf(context);
     if (_reducedMotion) {
       _controller.value = 1;
@@ -241,24 +257,199 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
         if (mounted) setState(() => _reducedMotionOpacity = 1);
       });
     } else {
-      _startTimer = Timer(widget.startDelay, _controller.forward);
+      _startTimer = Timer(_animationStartDelay, _controller.forward);
+    }
+    if (_official.status == OfficialVerdictStatus.sealed) {
+      _watchReveal();
+      _scheduleFallback(_official.revealAt.difference(_readClock()));
+    }
+  }
+
+  DateTime _readClock() => ref.read(verdictClockProvider)();
+
+  Duration get _animationStartDelay {
+    final requestedDelay = widget.startDelay;
+    if (requestedDelay != null) return requestedDelay;
+    if (_official.status != OfficialVerdictStatus.sealed) {
+      return CeremonyTokens.startDelay;
+    }
+    final revealLead =
+        CeremonyTokens.nomineesDuration +
+        CeremonyTokens.shadowDuration +
+        CeremonyTokens.silenceDuration;
+    final delay = _official.revealAt
+        .subtract(revealLead)
+        .difference(_readClock());
+    return delay.isNegative ? Duration.zero : delay;
+  }
+
+  void _watchReveal() {
+    _revealSubscription = ref
+        .read(verdictRepositoryProvider)
+        .watchDuelReveal(widget.official.sourceId)
+        .listen(
+          _acceptRealtimeReveal,
+          onError: (Object error, StackTrace stackTrace) {
+            if (!mounted) return;
+            setState(() {
+              _connectionMessage =
+                  'Connexion interrompue. Le verdict sera vérifié.';
+            });
+          },
+        );
+  }
+
+  void _acceptRealtimeReveal(OfficialVerdict revealed) {
+    if (!mounted) return;
+    final duel = _official.duel;
+    if (duel == null ||
+        revealed.status != OfficialVerdictStatus.revealed ||
+        revealed.candidateAId != duel.campA.id ||
+        revealed.candidateBId != duel.campB.id) {
+      setState(() {
+        _connectionMessage =
+            'Le verdict reçu ne correspond pas à cette cérémonie.';
+      });
+      return;
+    }
+    _acceptOfficialVerdict(revealed.withDuel(duel));
+    unawaited(_refreshFromServer());
+  }
+
+  void _acceptOfficialVerdict(OfficialVerdict revealed) {
+    final displayVerdict = displayVerdictFromOfficial(revealed);
+    if (displayVerdict == null) {
+      setState(() {
+        _connectionMessage = 'Le résultat reçu est incomplet.';
+      });
+      return;
+    }
+    final revealElapsed =
+        CeremonyTokens.nomineesDuration +
+        CeremonyTokens.shadowDuration +
+        CeremonyTokens.silenceDuration;
+    final boomValue =
+        revealElapsed.inMilliseconds /
+        CeremonyTokens.fullDuration.inMilliseconds;
+    if (!_reducedMotion && _controller.value < boomValue) {
+      _controller.value = boomValue;
+    }
+    _fallbackTimer?.cancel();
+    setState(() {
+      _official = revealed;
+      _verdict = displayVerdict;
+      _connectionMessage = null;
+    });
+  }
+
+  Future<void> _continueToNext() async {
+    if (_continuing) return;
+    var official = _official;
+    if (official.isDecisiveVoter == null) {
+      setState(() {
+        _continuing = true;
+        _connectionMessage = null;
+      });
+      try {
+        official = await ref
+            .read(verdictRepositoryProvider)
+            .fetchDuelVerdict(widget.official.sourceId);
+        final duel = official.duel ?? _official.duel;
+        if (official.status != OfficialVerdictStatus.revealed ||
+            official.isDecisiveVoter == null ||
+            duel == null ||
+            official.candidateAId != duel.campA.id ||
+            official.candidateBId != duel.campB.id) {
+          throw const VerdictRepositoryException(
+            'La suite du verdict n’est pas encore confirmée.',
+          );
+        }
+        official = official.withDuel(duel);
+        _acceptOfficialVerdict(official);
+      } on Exception {
+        if (mounted) {
+          setState(() {
+            _connectionMessage =
+                'Impossible de confirmer la suite du verdict. Réessaie.';
+          });
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _continuing = false);
+      }
+    }
+    if (!mounted) return;
+    context.go(
+      official.isDecisiveVoter == true
+          ? '/voix-decisive/${widget.official.sourceId}'
+          : '/verdict',
+    );
+  }
+
+  void _scheduleFallback(Duration delay) {
+    _fallbackTimer?.cancel();
+    _fallbackTimer = Timer(
+      delay.isNegative ? Duration.zero : delay,
+      () => unawaited(_refreshFromServer()),
+    );
+  }
+
+  Future<void> _refreshFromServer() async {
+    if (_fallbackInProgress || !mounted) return;
+    _fallbackInProgress = true;
+    try {
+      final latest = await ref
+          .read(verdictRepositoryProvider)
+          .fetchDuelVerdict(widget.official.sourceId);
+      if (!mounted) return;
+      if (latest.status == OfficialVerdictStatus.revealed) {
+        final initialDuel = _official.duel;
+        if (latest.duel == null && initialDuel == null) {
+          throw const VerdictRepositoryException(
+            'Les candidats du verdict sont indisponibles.',
+          );
+        }
+        final enriched = latest.duel == null
+            ? latest.withDuel(initialDuel!)
+            : latest;
+        if (enriched.candidateAId != enriched.duel!.campA.id ||
+            enriched.candidateBId != enriched.duel!.campB.id) {
+          throw const VerdictRepositoryException(
+            'Le verdict reçu ne correspond pas aux candidats.',
+          );
+        }
+        _acceptOfficialVerdict(enriched);
+      } else {
+        _scheduleFallback(const Duration(seconds: 1));
+      }
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _connectionMessage = 'Connexion interrompue. Le verdict sera vérifié.';
+      });
+      _scheduleFallback(const Duration(seconds: 2));
+    } finally {
+      _fallbackInProgress = false;
     }
   }
 
   @override
   void dispose() {
     _startTimer?.cancel();
+    _fallbackTimer?.cancel();
+    unawaited(_revealSubscription?.cancel());
     _controller.dispose();
     super.dispose();
   }
 
   void _onAnimationTick() {
     if (_reducedMotion) return;
-    final frame = ceremonyTimeline(_elapsedMilliseconds, widget.verdict);
+    final frame = ceremonyTimeline(_elapsedMilliseconds, _verdict);
     final position = frame.lightPosition;
     if (frame.phase == CeremonyPhase.shadow && position != null) {
       final side = position < .5 ? 0 : 1;
       if (_lastLightSide != null && side != _lastLightSide) {
+        _lastHapticElapsedMilliseconds = _elapsedMilliseconds;
         unawaited(HapticFeedback.selectionClick());
       }
       _lastLightSide = side;
@@ -272,31 +463,34 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
       : (_controller.value * CeremonyTokens.fullDuration.inMilliseconds)
             .round();
 
-  void _hold(DuelCamp camp, Offset position) {
-    final frame = ceremonyTimeline(_elapsedMilliseconds, widget.verdict);
-    if (_reducedMotion ||
-        frame.phase == CeremonyPhase.silence ||
-        frame.phase == CeremonyPhase.boom ||
-        frame.phase == CeremonyPhase.finish) {
+  void _holdAt(Offset position, int pointer) {
+    final frame = ceremonyTimeline(_elapsedMilliseconds, _verdict);
+    if (_reducedMotion || frame.phase != CeremonyPhase.shadow) {
       return;
     }
+    final camp = position.dx < MediaQuery.sizeOf(context).width / 2
+        ? DuelCamp.a
+        : DuelCamp.b;
     setState(() {
       _holding = true;
       _heldCamp = camp;
+      _holdingPointer = pointer;
       _fingerPosition = position;
     });
   }
 
-  void _moveFinger(DuelCamp camp, Offset position) {
-    if (!_holding || _heldCamp != camp) return;
+  void _moveFinger(Offset position, int pointer) {
+    if (!_holding || _holdingPointer != pointer) return;
     setState(() => _fingerPosition = position);
   }
 
-  void _release() {
-    if (!_holding) return;
+  void _release(int pointer) {
+    if (!_holding || _holdingPointer != pointer) return;
     setState(() {
       _holding = false;
+      _holdingPointer = null;
       _fingerPosition = null;
+      _lastHapticElapsedMilliseconds = null;
     });
   }
 
@@ -309,22 +503,36 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
         children: [
           Image.asset(AreneImages.fonds.ceremonie, fit: BoxFit.cover),
           ColoredBox(color: AreneColors.abyss.withValues(alpha: .52)),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              final currentFrame = ceremonyTimeline(
-                _elapsedMilliseconds,
-                widget.verdict,
-              );
-              if (currentFrame.phase == CeremonyPhase.silence) {
-                return const ColoredBox(color: AreneColors.abyss);
-              }
-              if (currentFrame.phase == CeremonyPhase.boom ||
-                  currentFrame.phase == CeremonyPhase.finish) {
-                return _buildResult(context, currentFrame);
-              }
-              return _buildNominees(context, currentFrame);
-            },
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) =>
+                  _holdAt(event.localPosition, event.pointer),
+              onPointerMove: (event) =>
+                  _moveFinger(event.localPosition, event.pointer),
+              onPointerUp: (event) => _release(event.pointer),
+              onPointerCancel: (event) => _release(event.pointer),
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  final currentFrame = ceremonyTimeline(
+                    _elapsedMilliseconds,
+                    _verdict,
+                  );
+                  if (currentFrame.phase == CeremonyPhase.silence ||
+                      ((currentFrame.phase == CeremonyPhase.boom ||
+                              currentFrame.phase == CeremonyPhase.finish) &&
+                          _verdict == null)) {
+                    return _buildWaitingForReveal(currentFrame);
+                  }
+                  if (currentFrame.phase == CeremonyPhase.boom ||
+                      currentFrame.phase == CeremonyPhase.finish) {
+                    return _buildResult(context, currentFrame);
+                  }
+                  return _buildNominees(context, currentFrame);
+                },
+              ),
+            ),
           ),
         ],
       ),
@@ -332,6 +540,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   }
 
   Widget _buildNominees(BuildContext context, CeremonyFrame frame) {
+    final duel = _official.duel!;
     if (frame.phase == CeremonyPhase.shadow) {
       return _buildShadow(frame);
     }
@@ -359,7 +568,8 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                 ),
                 const SizedBox(height: AreneTokens.space8),
                 Text(
-                  'Résultat officiel',
+                  duel.question,
+                  textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: AreneTokens.space20),
@@ -367,16 +577,15 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                   height: MediaQuery.sizeOf(context).height * .5,
                   child: Row(
                     children: [
-                      _nomineeCard(widget.verdict.duel.campA),
+                      _nomineeCard(duel.campA),
                       const SizedBox(width: AreneTokens.space8),
-                      _nomineeCard(widget.verdict.duel.campB),
+                      _nomineeCard(duel.campB),
                     ],
                   ),
                 ),
                 const SizedBox(height: AreneTokens.space12),
                 Text(
-                  'Les noms et les médias des candidats ne sont pas fournis '
-                  'par la route actuelle.',
+                  'Le verdict officiel tombe à ${duel.verdictTime}.',
                   textAlign: TextAlign.center,
                   style: AreneText.bodyMedium.copyWith(
                     color: context.palette.secondaryText,
@@ -391,6 +600,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   }
 
   Widget _buildShadow(CeremonyFrame frame) {
+    final duel = _official.duel!;
     final position = frame.lightPosition ?? .5;
     return Stack(
       fit: StackFit.expand,
@@ -399,8 +609,8 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
           color: AreneColors.abyss,
           child: Row(
             children: [
-              _shadowCandidate(widget.verdict.duel.campA),
-              _shadowCandidate(widget.verdict.duel.campB),
+              _shadowCandidate(duel.campA),
+              _shadowCandidate(duel.campB),
             ],
           ),
         ),
@@ -432,121 +642,144 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   }
 
   Widget _shadowCandidate(DuelCandidate candidate) {
-    final campColor = candidate.camp == DuelCamp.a
-        ? AreneColors.campA
-        : AreneColors.campB;
+    final campColor = CampPalette.colorFor(
+      candidate.campColorId,
+      fallback: candidate.camp == DuelCamp.a
+          ? AreneColors.campA
+          : AreneColors.campB,
+    );
     final isHeld = _holding && _heldCamp == candidate.camp;
-    final fingerPosition = isHeld ? _fingerPosition : null;
-    final pulse = .8 + (math.sin(_elapsedMilliseconds / 240) + 1) * .18;
+    final fingerPosition = isHeld ? _positionInCamp(candidate.camp) : null;
     return Expanded(
-      child: Listener(
-        key: ValueKey('candidate-${candidate.camp.name}'),
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (event) => _hold(candidate.camp, event.localPosition),
-        onPointerMove: (event) =>
-            _moveFinger(candidate.camp, event.localPosition),
-        onPointerUp: (_) => _release(),
-        onPointerCancel: (_) => _release(),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColorFiltered(
-              colorFilter: const ColorFilter.matrix([
-                .06,
-                0,
-                0,
-                0,
-                0,
-                0,
-                .06,
-                0,
-                0,
-                0,
-                0,
-                0,
-                .06,
-                0,
-                0,
-                0,
-                0,
-                0,
-                1,
-                0,
-              ]),
-              child: DuelMedia(
-                initial: candidate.initial,
-                camp: candidate.camp,
-                expand: true,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              .06,
+              0,
+              0,
+              0,
+              0,
+              0,
+              .06,
+              0,
+              0,
+              0,
+              0,
+              0,
+              .06,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+            ]),
+            child: _candidateMedia(candidate, campColor),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: candidate.camp == DuelCamp.a
+                    ? Alignment.centerLeft
+                    : Alignment.centerRight,
+                end: candidate.camp == DuelCamp.a
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                colors: [campColor.withValues(alpha: .18), Colors.transparent],
               ),
             ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: candidate.camp == DuelCamp.a
-                      ? Alignment.centerLeft
-                      : Alignment.centerRight,
-                  end: candidate.camp == DuelCamp.a
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  colors: [
-                    campColor.withValues(alpha: .18),
-                    Colors.transparent,
-                  ],
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _NomineeSilhouettePainter(
+                  campColor: campColor,
+                  facesCenter: candidate.camp == DuelCamp.a,
                 ),
               ),
             ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _NomineeSilhouettePainter(
-                    campColor: campColor,
-                    facesCenter: candidate.camp == DuelCamp.a,
-                  ),
-                ),
-              ),
+          ),
+          if (fingerPosition != null)
+            _buildFingerHalo(
+              position: fingerPosition,
+              color: campColor,
+              pulseScale: _haloPulseScale,
+              key: const ValueKey('ceremony-finger-halo'),
             ),
-            if (fingerPosition != null)
-              Positioned(
-                left: fingerPosition.dx - 28,
-                top: fingerPosition.dy - 28,
-                child: IgnorePointer(
-                  child: Transform.scale(
-                    scale: pulse,
-                    child: Container(
-                      key: const ValueKey('ceremony-finger-light'),
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            AreneColors.gold.withValues(alpha: .9),
-                            AreneColors.gold.withValues(alpha: .4),
-                            AreneColors.gold.withValues(alpha: 0),
-                          ],
-                          stops: const [0, .24, 1],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AreneColors.gold.withValues(alpha: .75),
-                            blurRadius: AreneTokens.space20,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
+  Offset? _positionInCamp(DuelCamp camp) {
+    final position = _fingerPosition;
+    if (position == null) return null;
+    if (camp == DuelCamp.b) {
+      return position.translate(-MediaQuery.sizeOf(context).width / 2, 0);
+    }
+    return position;
+  }
+
+  double get _haloPulseScale {
+    final pulseAt = _lastHapticElapsedMilliseconds;
+    if (pulseAt == null) return 1;
+    const pulseDuration = 420;
+    final progress = ((_elapsedMilliseconds - pulseAt) / pulseDuration).clamp(
+      0.0,
+      1.0,
+    );
+    return 1 + .2 * math.sin(progress * math.pi);
+  }
+
+  Widget _buildFingerHalo({
+    required Offset position,
+    required Color color,
+    required double pulseScale,
+    required Key key,
+  }) => Positioned(
+    left: position.dx - 48,
+    top: position.dy - 48,
+    child: IgnorePointer(
+      child: AnimatedScale(
+        key: key,
+        scale: pulseScale,
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOut,
+        child: Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [
+                color.withValues(alpha: .48),
+                color.withValues(alpha: .24),
+                color.withValues(alpha: 0),
+              ],
+              stops: const [0, .38, 1],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: .36),
+                blurRadius: AreneTokens.space24,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _nomineeCard(DuelCandidate candidate) {
-    final campColor = candidate.camp == DuelCamp.a
-        ? AreneColors.campA
-        : AreneColors.campB;
+    final campColor = CampPalette.colorFor(
+      candidate.campColorId,
+      fallback: candidate.camp == DuelCamp.a
+          ? AreneColors.campA
+          : AreneColors.campB,
+    );
     return Expanded(
       child: Container(
         decoration: BoxDecoration(
@@ -558,11 +791,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            DuelMedia(
-              initial: candidate.initial,
-              camp: candidate.camp,
-              expand: true,
-            ),
+            _candidateMedia(candidate, campColor),
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -594,8 +823,11 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                     ],
                   ),
                   Text(
-                    candidate.camp == DuelCamp.a ? 'Camp Orange' : 'Camp Bleu',
-                    style: AreneText.labelMedium.copyWith(color: campColor),
+                    candidate.campName ?? 'Camp',
+                    style: AreneText.labelMedium.copyWith(
+                      color: campColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -607,7 +839,19 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
   }
 
   Widget _buildResult(BuildContext context, CeremonyFrame frame) {
-    final winner = widget.verdict.winner;
+    final verdict = _verdict!;
+    final winner = verdict.winner;
+    final winnerColor = CampPalette.colorFor(
+      winner.campColorId,
+      fallback: winner.camp == DuelCamp.a
+          ? AreneColors.campA
+          : AreneColors.campB,
+    );
+    final isHeldFavorite = _holding && _fingerPosition != null;
+    final favoriteWon = isHeldFavorite && _heldCamp == winner.camp;
+    final heldCandidate = _heldCamp == DuelCamp.a
+        ? _official.duel!.campA
+        : _official.duel!.campB;
     final flash =
         frame.phase == CeremonyPhase.boom &&
         _elapsedMilliseconds -
@@ -621,7 +865,7 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          DuelMedia(initial: winner.initial, camp: winner.camp, expand: true),
+          _candidateMedia(winner, winnerColor),
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -636,6 +880,18 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
               ),
             ),
           ),
+          if (isHeldFavorite)
+            _buildRevealHalo(
+              color: favoriteWon
+                  ? AreneColors.gold
+                  : CampPalette.colorFor(
+                      heldCandidate.campColorId,
+                      fallback: _heldCamp == DuelCamp.a
+                          ? AreneColors.campA
+                          : AreneColors.campB,
+                    ),
+              fades: !favoriteWon,
+            ),
           Align(
             alignment: const Alignment(0, .28),
             child: Column(
@@ -657,6 +913,24 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                         blurRadius: AreneTokens.space12,
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: AreneTokens.space8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AreneTokens.space16,
+                    vertical: AreneTokens.space8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: winnerColor,
+                    borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+                  ),
+                  child: Text(
+                    winner.campName ?? 'Camp',
+                    style: AreneText.labelLarge.copyWith(
+                      color: AreneColors.abyss,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: AreneTokens.space16),
@@ -682,12 +956,22 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
                     horizontal: AreneTokens.space24,
                   ),
                   child: Text(
-                    'Il a manqué ${widget.verdict.voteMargin} voix '
-                    'à ${widget.verdict.loser.name}',
+                    'Il a manqué ${verdict.voteMargin} voix '
+                    'à ${verdict.loser.name}',
                     textAlign: TextAlign.center,
                     style: AreneText.resultMargin,
                   ),
                 ),
+                if (isHeldFavorite && !favoriteWon) ...[
+                  const SizedBox(height: AreneTokens.space12),
+                  Text(
+                    'Merci d’avoir fait vibrer l’arène',
+                    textAlign: TextAlign.center,
+                    style: AreneText.bodyMedium.copyWith(
+                      color: AreneColors.ivory,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AreneTokens.space8),
                 const _CurrentFlair(),
               ],
@@ -708,9 +992,29 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
               bottom: AreneTokens.space16,
               child: SafeArea(
                 top: false,
-                child: NeonButton(
-                  label: 'Continuer',
-                  onPressed: () => context.go('/verdict'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_connectionMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AreneTokens.space8,
+                        ),
+                        child: Text(
+                          _connectionMessage!,
+                          textAlign: TextAlign.center,
+                          style: AreneText.labelMedium.copyWith(
+                            color: AreneColors.ivory,
+                          ),
+                        ),
+                      ),
+                    NeonButton(
+                      label: _continuing ? 'Vérification…' : 'Continuer',
+                      onPressed: _continuing
+                          ? null
+                          : () => unawaited(_continueToNext()),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -721,6 +1025,110 @@ class _CeremonyExperienceState extends State<_CeremonyExperience>
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRevealHalo({required Color color, required bool fades}) {
+    final position = _fingerPosition!;
+    final revealStart =
+        CeremonyTokens.nomineesDuration.inMilliseconds +
+        CeremonyTokens.shadowDuration.inMilliseconds +
+        CeremonyTokens.silenceDuration.inMilliseconds;
+    final progress =
+        ((_elapsedMilliseconds - revealStart) / (fades ? 1000 : 850)).clamp(
+          0.0,
+          1.0,
+        );
+    final opacity = 1 - progress;
+    final scale = fades ? 1 + .6 * progress : .8 + 2.8 * progress;
+    return Positioned(
+      left: position.dx - 64,
+      top: position.dy - 64,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: opacity,
+          child: Transform.scale(
+            scale: scale,
+            child: Container(
+              key: ValueKey(
+                fades
+                    ? 'ceremony-finger-halo-fade'
+                    : 'ceremony-finger-halo-burst',
+              ),
+              width: 128,
+              height: 128,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    color.withValues(alpha: .72),
+                    color.withValues(alpha: .32),
+                    color.withValues(alpha: 0),
+                  ],
+                  stops: const [0, .35, 1],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withValues(alpha: .55 * opacity),
+                    blurRadius: AreneTokens.space24,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _candidateMedia(DuelCandidate candidate, Color campColor) {
+    final imageUrl =
+        candidate.posterUrl ??
+        candidate.imageUrl ??
+        candidate.profilePictureUrl;
+    final mediaType =
+        candidate.mediaType ?? (imageUrl == null ? null : DuelMediaType.image);
+    return DuelMedia(
+      initial: candidate.initial,
+      camp: candidate.camp,
+      expand: true,
+      mediaType: mediaType,
+      imageUrl: imageUrl,
+      campColor: campColor,
+      allowVideoPlayback: false,
+    );
+  }
+
+  Widget _buildWaitingForReveal(CeremonyFrame frame) {
+    if (frame.phase == CeremonyPhase.silence) {
+      return const ColoredBox(color: AreneColors.abyss);
+    }
+    return ColoredBox(
+      color: AreneColors.abyss,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AreneTokens.space24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: AreneColors.gold),
+              const SizedBox(height: AreneTokens.space16),
+              Text(
+                _connectionMessage ?? 'Le verdict est en cours de révélation.',
+                textAlign: TextAlign.center,
+                style: AreneText.bodyLarge.copyWith(color: AreneColors.ivory),
+              ),
+              if (_connectionMessage != null) ...[
+                const SizedBox(height: AreneTokens.space12),
+                TextButton(
+                  onPressed: () => unawaited(_refreshFromServer()),
+                  child: const Text('Vérifier le verdict'),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

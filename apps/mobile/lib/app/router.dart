@@ -16,6 +16,7 @@ import '../features/auth/presentation/login_challenge_screen.dart';
 import '../features/auth/presentation/signup_screen.dart';
 import '../features/auth/domain/auth_session.dart';
 import '../features/profile/presentation/profile_page.dart';
+import '../features/profile/domain/profile.dart';
 import '../features/profile/presentation/creator_profile_page.dart';
 import '../features/posts/posts.dart';
 import '../features/shop/shop.dart';
@@ -153,7 +154,13 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
             routes: [
               GoRoute(
                 path: '/profil',
-                builder: (context, state) => const ProfilePage(),
+                builder: (context, state) {
+                  final initialTab =
+                      state.uri.queryParameters['tab'] == 'badges'
+                      ? ProfileTab.badges
+                      : ProfileTab.showcase;
+                  return ProfilePage(initialTab: initialTab);
+                },
               ),
               GoRoute(
                 path: '/portefeuille',

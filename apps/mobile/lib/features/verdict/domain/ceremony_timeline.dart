@@ -30,7 +30,7 @@ const _lightKeyframes = <(double, double)>[
   (.80, .75),
 ];
 
-CeremonyFrame ceremonyTimeline(int elapsedMilliseconds, Verdict verdict) {
+CeremonyFrame ceremonyTimeline(int elapsedMilliseconds, [Verdict? verdict]) {
   final elapsed = elapsedMilliseconds.clamp(
     0,
     CeremonyTokens.fullDuration.inMilliseconds,
@@ -48,7 +48,7 @@ CeremonyFrame ceremonyTimeline(int elapsedMilliseconds, Verdict verdict) {
         (elapsed - nomineesEnd) / CeremonyTokens.shadowDuration.inMilliseconds;
     return CeremonyFrame(
       phase: CeremonyPhase.shadow,
-      lightPosition: _lightPosition(progress, verdict),
+      lightPosition: _lightPosition(progress, verdict?.winnerCamp),
     );
   }
   if (elapsed < silenceEnd) {
@@ -60,8 +60,12 @@ CeremonyFrame ceremonyTimeline(int elapsedMilliseconds, Verdict verdict) {
   return const CeremonyFrame(phase: CeremonyPhase.finish);
 }
 
-double _lightPosition(double progress, Verdict verdict) {
-  final winnerPosition = verdict.winnerCamp == DuelCamp.a ? 0.0 : 1.0;
+double _lightPosition(double progress, DuelCamp? winnerCamp) {
+  final winnerPosition = switch (winnerCamp) {
+    DuelCamp.a => 0.0,
+    DuelCamp.b => 1.0,
+    null => .5,
+  };
   final loserPosition = 1 - winnerPosition;
   final points = [
     ..._lightKeyframes,

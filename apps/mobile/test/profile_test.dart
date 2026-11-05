@@ -19,8 +19,10 @@ import 'package:arene_mobile/features/profile/presentation/profile_providers.dar
 import 'package:arene_mobile/features/posts/data/fake_post_repository.dart';
 import 'package:arene_mobile/features/posts/domain/post.dart';
 import 'package:arene_mobile/features/posts/data/post_repository.dart';
+
+import 'support/polices.dart';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -28,7 +30,7 @@ import 'package:image_picker/image_picker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
+  setUpAll(chargerPolicesArene);
 
   testWidgets('ouvre les paramètres depuis le profil', (tester) async {
     _setViewport(tester);
@@ -110,7 +112,7 @@ void main() {
       matchesGoldenFile('goldens/profil-badges.png'),
     );
 
-    await tester.tap(find.text('Voix décisive'));
+    await tester.tap(find.byKey(const ValueKey('badge-Voix décisive')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     final overlayContext = tester.element(find.byType(BadgeEarnedOverlay));
@@ -127,13 +129,13 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 1300));
     expect(find.byType(BadgeEarnedOverlay), findsOneWidget);
     _expectOverlayFontSize(tester, '+1 badge', 40);
     _expectOverlayFontSize(tester, 'Voix décisive', 26);
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/badge-gagne.png'),
+      matchesGoldenFile('goldens/badge-gagne-profil.png'),
     );
     await tester.tap(find.byType(BadgeEarnedOverlay));
     await tester.pumpAndSettle();
@@ -207,7 +209,7 @@ void main() {
     await tester.tap(find.text('Mes badges'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Invaincu'));
+    await tester.tap(find.byKey(const ValueKey('badge-Invaincu')));
     await tester.pumpAndSettle();
 
     expect(find.text('Comment gagner « Invaincu »'), findsOneWidget);
@@ -760,26 +762,4 @@ Future<void> _precacheCreatorTrophies(WidgetTester tester) async {
     );
   }
   await tester.pump();
-}
-
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
-
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
 }

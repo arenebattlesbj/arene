@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/network/arene_network_client.dart';
 import 'package:arene_mobile/core/network/token_store.dart';
+import 'package:arene_mobile/features/duels/domain/duel.dart';
 import 'package:arene_mobile/features/verdict/data/api_verdict_repository.dart';
 import 'package:arene_mobile/features/verdict/data/verdict_repository.dart';
 import 'package:arene_mobile/features/verdict/domain/official_verdict.dart';
@@ -111,6 +112,46 @@ void main() {
               'revealAt': '2026-10-30T20:00:00.000Z',
               'revealedAt': '2026-10-30T20:00:01.000Z',
               'key': 'server-key',
+              'myVoteCandidateId': 'candidate-b',
+              'isDecisiveVoter': true,
+              'predictionCorrect': true,
+              'flairEarned': 20,
+              'badgesEarned': [
+                {
+                  'code': 'voter-decisive-voice',
+                  'family': 'voter',
+                  'name': 'Voix décisive',
+                },
+              ],
+              'duel': {
+                'id': 'duel-1',
+                'question': 'Quel talent fera vibrer l’arène ?',
+                'category': 'Danse',
+                'votingClosesAt': '2026-10-30T19:55:00.000Z',
+                'verdictAt': '2026-10-30T20:00:00.000Z',
+                'candidates': [
+                  {
+                    'id': 'candidate-a',
+                    'name': 'Zenith',
+                    'camp': 'A',
+                    'campName': 'Les Lions',
+                    'campColorId': 'electric_blue',
+                    'profilePictureUrl': 'https://media.test/zenith',
+                  },
+                  {
+                    'id': 'candidate-b',
+                    'name': 'Nova',
+                    'camp': 'B',
+                    'campName': 'Les Étoiles',
+                    'campColorId': 'lagoon',
+                    'profilePictureUrl': 'https://media.test/nova',
+                    'media': {
+                      'mediaType': 'image',
+                      'variants': {'image': 'https://media.test/nova-image'},
+                    },
+                  },
+                ],
+              },
               'result': {
                 'sourceType': 'duel',
                 'sourceId': 'duel-1',
@@ -133,6 +174,17 @@ void main() {
     expect(verdict.winnerId, 'candidate-b');
     expect(verdict.votesA, 20);
     expect(verdict.votesB, 21);
+    expect(verdict.duel?.campA.name, 'Zenith');
+    expect(verdict.duel?.campA.campName, 'Les Lions');
+    expect(verdict.duel?.campB.campColorId, 'lagoon');
+    expect(verdict.duel?.campB.profilePictureUrl, 'https://media.test/nova');
+    expect(verdict.duel?.campB.mediaType, DuelMediaType.image);
+    expect(verdict.duel?.campB.imageUrl, 'https://media.test/nova-image');
+    expect(verdict.myVoteCandidateId, 'candidate-b');
+    expect(verdict.isDecisiveVoter, isTrue);
+    expect(verdict.predictionCorrect, isTrue);
+    expect(verdict.flairEarned, 20);
+    expect(verdict.badgesEarned.single.code, 'voter-decisive-voice');
   });
 
   test('conserve l’égalité officielle sans inventer de vainqueur', () async {

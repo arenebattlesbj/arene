@@ -26,6 +26,8 @@ class GloryProfileResponse {
 
     required  this.flair,
 
+    required  this.decisiveVotes,
+
     required  this.streak,
 
     required  this.freezes,
@@ -49,6 +51,19 @@ class GloryProfileResponse {
 
 
   final num flair;
+
+
+
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'decisiveVotes',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final num decisiveVotes;
 
 
 
@@ -131,6 +146,7 @@ class GloryProfileResponse {
     @override
     bool operator ==(Object other) => identical(this, other) || other is GloryProfileResponse &&
       other.flair == flair &&
+      other.decisiveVotes == decisiveVotes &&
       other.streak == streak &&
       other.freezes == freezes &&
       other.awards == awards &&
@@ -141,6 +157,7 @@ class GloryProfileResponse {
     @override
     int get hashCode =>
         flair.hashCode +
+        decisiveVotes.hashCode +
         streak.hashCode +
         freezes.hashCode +
         awards.hashCode +

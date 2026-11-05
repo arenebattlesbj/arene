@@ -4,6 +4,7 @@ import 'package:arene_api_client/arene_api_client.dart';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/design/arene_images.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/arene_network_client.dart';
 import '../domain/profile.dart';
@@ -60,7 +61,14 @@ class ApiProfileRepository implements ProfileRepository {
       if (profile == null) {
         throw const FormatException('Le serveur n’a pas renvoyé le profil.');
       }
-      return _userProfile(profile);
+      final glory = await client.api
+          .getGloireEtFlairApi()
+          .gloryControllerProfile();
+      final gloryProfile = glory.data;
+      if (gloryProfile == null) {
+        throw const FormatException('Le serveur n’a pas renvoyé la gloire.');
+      }
+      return _userProfile(profile, gloryProfile);
     } on DioException catch (error) {
       throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
     } on ApiFailure catch (error) {
@@ -239,7 +247,10 @@ class ApiProfileRepository implements ProfileRepository {
   }
 }
 
-UserProfile _userProfile(ProfileResponse profile) => UserProfile(
+UserProfile _userProfile(
+  ProfileResponse profile, [
+  GloryProfileResponse? glory,
+]) => UserProfile(
   id: profile.id,
   name: profile.name,
   initial: _initial(profile.name),
@@ -247,8 +258,24 @@ UserProfile _userProfile(ProfileResponse profile) => UserProfile(
   earnedTitles: const [],
   followers: profile.followers,
   following: profile.following,
+  flair: glory?.flair.toInt(),
+  decidingVotes: glory?.decisiveVotes.toInt(),
   trophies: const [],
-  badges: const [],
+  badges: [
+    for (final badge in glory?.badges ?? const <GloryBadgeResponse>[])
+      ProfileBadge(
+        name: badge.name,
+        image: _badgeImage(badge.code),
+        family: switch (badge.family) {
+          GloryBadgeResponseFamilyEnum.creator => BadgeFamily.creator,
+          GloryBadgeResponseFamilyEnum.voter => BadgeFamily.voter,
+          GloryBadgeResponseFamilyEnum.tribe => BadgeFamily.tribe,
+        },
+        rarity: _badgeRarity(badge.rarityPercent, badge.family),
+        condition: badge.condition,
+        earned: badge.earned,
+      ),
+  ],
   votes: const [],
   verified: profile.verified,
   tribeName: profile.tribe?.name,
@@ -258,6 +285,30 @@ UserProfile _userProfile(ProfileResponse profile) => UserProfile(
   coverUrl: profile.coverUrl,
   isServerData: true,
 );
+
+String _badgeImage(String code) => switch (code) {
+  'creator-first-victory' => AreneImages.badges.createurPremiereVictoire,
+  'creator-comeback' => AreneImages.badges.createurRemontee,
+  'creator-unbeaten' => AreneImages.badges.createurInvaincu,
+  'voter-decisive-voice' => AreneImages.badges.votantVoixDecisive,
+  'voter-streak' => AreneImages.badges.votantSerie,
+  'voter-oracle' => AreneImages.badges.votantOracle,
+  'tribe-loudest-cry' => AreneImages.badges.tribuPlusGrandCri,
+  'tribe-champion' => AreneImages.badges.tribuChampionne,
+  'tribe-loyal' => AreneImages.badges.tribuFidele,
+  _ => throw FormatException('Le badge « $code » n’est pas reconnu.'),
+};
+
+String _badgeRarity(num? rarityPercent, GloryBadgeResponseFamilyEnum family) {
+  if (rarityPercent == null) return 'Rareté indisponible';
+  final rarity = rarityPercent.toString().replaceAll('.', ',');
+  final familyName = switch (family) {
+    GloryBadgeResponseFamilyEnum.creator => 'créateurs',
+    GloryBadgeResponseFamilyEnum.voter => 'votants',
+    GloryBadgeResponseFamilyEnum.tribe => 'tribus',
+  };
+  return '$rarity % des $familyName';
+}
 
 CreatorProfile _creatorProfile(ProfileResponse profile) => CreatorProfile(
   id: profile.id,

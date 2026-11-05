@@ -69,6 +69,7 @@ class JuryInvitationResponse {
 
 class GloryProfileResponse {
   @ApiProperty({ minimum: 0 }) flair!: number;
+  @ApiProperty({ minimum: 0 }) decisiveVotes!: number;
   @ApiProperty({ type: GloryStreakResponse }) streak!: GloryStreakResponse;
   @ApiProperty({ minimum: 0, maximum: 2 }) freezes!: number;
   @ApiProperty({ type: [GloryAwardResponse] }) awards!: GloryAwardResponse[];

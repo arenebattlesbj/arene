@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
+import '../../../core/design/arene_text.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/my_profile_avatar_provider.dart';
@@ -30,14 +31,16 @@ import 'profile_photo_viewer_page.dart';
 import 'profile_providers.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.initialTab = ProfileTab.showcase});
+
+  final ProfileTab initialTab;
 
   @override
   ConsumerState<ProfilePage> createState() => _ProfilePageState();
 }
 
 class _ProfilePageState extends ConsumerState<ProfilePage> {
-  ProfileTab _selectedTab = ProfileTab.showcase;
+  late ProfileTab _selectedTab = widget.initialTab;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +50,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       appBar: AppBar(
         title: Text(
           _selectedTab == ProfileTab.badges ? 'Mes badges' : 'Mon profil',
+          style: AreneText.titleLarge.copyWith(
+            color: context.palette.text,
+            fontFamily: AreneText.family,
+          ),
         ),
         leading: _selectedTab == ProfileTab.badges
             ? IconButton(
@@ -368,7 +375,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   void _showEarnedBadge(ProfileBadge badge) {
     unawaited(
-      Navigator.of(context).push<void>(
+      Navigator.of(context, rootNavigator: true).push<void>(
         MaterialPageRoute(
           fullscreenDialog: true,
           builder: (context) => ToujoursNuit(
@@ -916,12 +923,6 @@ class _BadgesTab extends StatelessWidget {
   final ValueChanged<ProfileBadge> onShowEarned;
   final bool available;
 
-  static const _families = {
-    BadgeFamily.creator: 'Créateur',
-    BadgeFamily.voter: 'Votant',
-    BadgeFamily.tribe: 'Tribu',
-  };
-
   @override
   Widget build(BuildContext context) {
     if (!available) {
@@ -935,31 +936,18 @@ class _BadgesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AreneTokens.space12),
       children: [
-        for (final family in BadgeFamily.values) ...[
-          Padding(
-            padding: const EdgeInsets.only(
-              top: AreneTokens.space4,
-              bottom: AreneTokens.space8,
-            ),
-            child: Text(
-              _families[family]!,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: AreneTokens.space8,
-            crossAxisSpacing: AreneTokens.space8,
-            childAspectRatio: .75,
-            children: [
-              for (final badge in badges.where((item) => item.family == family))
-                _BadgeTile(badge: badge, onShowEarned: onShowEarned),
-            ],
-          ),
-          const SizedBox(height: AreneTokens.space12),
-        ],
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: AreneTokens.space8,
+          crossAxisSpacing: AreneTokens.space8,
+          childAspectRatio: .83,
+          children: [
+            for (final badge in badges)
+              _BadgeTile(badge: badge, onShowEarned: onShowEarned),
+          ],
+        ),
       ],
     );
   }
@@ -974,6 +962,7 @@ class _BadgeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      key: ValueKey('badge-${badge.name}'),
       button: true,
       label: badge.earned
           ? '${badge.name}, ${badge.rarity}'
@@ -982,8 +971,13 @@ class _BadgeTile extends StatelessWidget {
         onTap: badge.earned
             ? () => onShowEarned(badge)
             : () => _showCondition(context),
-        child: AreneCard(
-          padding: const EdgeInsets.all(AreneTokens.space4),
+        child: Container(
+          padding: const EdgeInsets.all(AreneTokens.space8),
+          decoration: BoxDecoration(
+            color: context.palette.card,
+            border: Border.all(color: context.palette.line),
+            borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1018,14 +1012,7 @@ class _BadgeTile extends StatelessWidget {
                 ],
               ),
               Text(
-                badge.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-              Text(
-                badge.rarity,
+                badge.rarity.split(' ').take(2).join(' '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

@@ -6,6 +6,8 @@ abstract interface class VerdictRepository {
 
   Future<OfficialVerdict> fetchDuelVerdict(String duelId);
 
+  Stream<OfficialVerdict> watchDuelReveal(String duelId);
+
   Future<int> fetchCurrentFlair();
 }
 

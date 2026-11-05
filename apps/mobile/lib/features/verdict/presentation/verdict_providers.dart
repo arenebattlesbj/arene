@@ -7,7 +7,10 @@ import '../domain/official_verdict.dart';
 import '../domain/verdict.dart';
 
 final verdictRepositoryProvider = Provider<VerdictRepository>(
-  (ref) => ApiVerdictRepository(ref.watch(areneNetworkClientProvider.future)),
+  (ref) => ApiVerdictRepository(
+    ref.watch(areneNetworkClientProvider.future),
+    tokenStore: ref.watch(networkTokenStoreProvider),
+  ),
 );
 
 final dayVerdictsProvider = FutureProvider<VerdictDay>(

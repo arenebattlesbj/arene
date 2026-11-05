@@ -9,6 +9,8 @@ part of 'glory_profile_response.dart';
 abstract class _$GloryProfileResponseCWProxy {
   GloryProfileResponse flair(num flair);
 
+  GloryProfileResponse decisiveVotes(num decisiveVotes);
+
   GloryProfileResponse streak(GloryStreakResponse streak);
 
   GloryProfileResponse freezes(num freezes);
@@ -31,6 +33,7 @@ abstract class _$GloryProfileResponseCWProxy {
   /// ````
   GloryProfileResponse call({
     num flair,
+    num decisiveVotes,
     GloryStreakResponse streak,
     num freezes,
     List<GloryAwardResponse> awards,
@@ -49,6 +52,10 @@ class _$GloryProfileResponseCWProxyImpl
 
   @override
   GloryProfileResponse flair(num flair) => this(flair: flair);
+
+  @override
+  GloryProfileResponse decisiveVotes(num decisiveVotes) =>
+      this(decisiveVotes: decisiveVotes);
 
   @override
   GloryProfileResponse streak(GloryStreakResponse streak) =>
@@ -83,6 +90,7 @@ class _$GloryProfileResponseCWProxyImpl
   /// ````
   GloryProfileResponse call({
     Object? flair = const $CopyWithPlaceholder(),
+    Object? decisiveVotes = const $CopyWithPlaceholder(),
     Object? streak = const $CopyWithPlaceholder(),
     Object? freezes = const $CopyWithPlaceholder(),
     Object? awards = const $CopyWithPlaceholder(),
@@ -95,6 +103,10 @@ class _$GloryProfileResponseCWProxyImpl
           ? _value.flair
           // ignore: cast_nullable_to_non_nullable
           : flair as num,
+      decisiveVotes: decisiveVotes == const $CopyWithPlaceholder()
+          ? _value.decisiveVotes
+          // ignore: cast_nullable_to_non_nullable
+          : decisiveVotes as num,
       streak: streak == const $CopyWithPlaceholder()
           ? _value.streak
           // ignore: cast_nullable_to_non_nullable
@@ -142,6 +154,7 @@ GloryProfileResponse _$GloryProfileResponseFromJson(
     json,
     requiredKeys: const [
       'flair',
+      'decisiveVotes',
       'streak',
       'freezes',
       'awards',
@@ -152,6 +165,7 @@ GloryProfileResponse _$GloryProfileResponseFromJson(
   );
   final val = GloryProfileResponse(
     flair: $checkedConvert('flair', (v) => v as num),
+    decisiveVotes: $checkedConvert('decisiveVotes', (v) => v as num),
     streak: $checkedConvert(
       'streak',
       (v) => GloryStreakResponse.fromJson(v as Map<String, dynamic>),
@@ -186,6 +200,7 @@ Map<String, dynamic> _$GloryProfileResponseToJson(
   GloryProfileResponse instance,
 ) => <String, dynamic>{
   'flair': instance.flair,
+  'decisiveVotes': instance.decisiveVotes,
   'streak': instance.streak.toJson(),
   'freezes': instance.freezes,
   'awards': instance.awards.map((e) => e.toJson()).toList(),

@@ -1,6 +1,6 @@
 # L-005 — Lot 5 : le soir du verdict
 
-- **Statut :** En cours (Copilot), étape B2 uniquement
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 5 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). C'est le cœur d'Arène : le moment que tout le monde vit ensemble à 21 h. Après ce lot, on peut lancer le pilote fermé de 100 personnes.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -142,3 +142,37 @@ Quand le fondateur dit « lot 5 validé », suis la partie « Fin du lot » de l
 - Suite Flutter complète : `02:51 +328 ~5: All tests passed!`
 - `flutter analyze` : aucun diagnostic sur les changements B1 ; un avis existant de dépréciation de `getToken` subsiste dans `lib/features/notifications/push_notifications.dart:90`.
 - Arrêt avant l’étape B2, pour relecture de Claude.
+
+### Étape B2
+
+- La cérémonie reprend les noms, photos/médias, noms de camp et couleurs transmis avec le verdict ; les égalités affichent également les vrais candidats. Aucun vainqueur n’est déduit du paquet scellé.
+- L’application s’abonne à `VERDICT_REVEALED` avec l’authentification de session. La scène attend la révélation serveur au boum ; si le socket est interrompu, elle relit le verdict puis réessaie jusqu’à sa disponibilité. Le bouton « Continuer » utilise la confirmation serveur de la voix décisive, puis ouvre la voix décisive ou l’Heure du Verdict.
+- Tests ajoutés : données de duel et média, résultat caché jusqu’à l’événement, relecture après événement manqué et routage des deux cas F4.
+- Goldens `ceremonie-nomines`, `ceremonie-ombre` et `ceremonie-boum` régénérés avec le fichier complet `test/verdict_golden_test.dart`, polices chargées et vraies photos de test ; les trois images ont été ouvertes et comparées à p3-03, p3-04 et p3-05.
+- Écarts visuels restants : aucune donnée de sponsor n’est fournie par la réponse actuelle, donc le nom de marque de p3-03 est absent ; l’ombre utilise les silhouettes et le faisceau générés par l’application plutôt que la photographie de la maquette ; les photos fixtures agrandies sont moins nettes que les photos serveur attendues. Aucune donnée de « Réaction en direct » n’étant disponible, ce libellé conditionnel n’apparaît pas.
+- Suite API complète : `ℹ tests 198` ; `ℹ suites 15` ; `ℹ pass 198` ; `ℹ fail 0` ; `ℹ cancelled 0` ; `ℹ skipped 0` ; `ℹ todo 0` ; `ℹ duration_ms 13466.131634`.
+- Suite Flutter complète : `02:42 +334 ~3: All tests passed!`
+- `flutter analyze` : aucun nouveau diagnostic ; un avis préexistant de dépréciation de `getToken` subsiste dans `lib/features/notifications/push_notifications.dart:90`.
+- Arrêt après B2, avant B3.
+
+### Retouche B2 — halo sous le doigt
+
+- Le contact reste suivi pendant la transition entre l’ombre et le boum. Le halo de l’ombre reprend la couleur du favori et pulse au rythme des vibrations ; au boum, il éclate en or si le favori gagne, ou s’éteint avec « Merci d’avoir fait vibrer l’arène » s’il perd. Sans contact maintenu, aucun halo ni message de fair-play.
+- Tests ciblés : `flutter test --concurrency=1 test/verdict_widgets_test.dart` et `flutter test --concurrency=1 --update-goldens test/verdict_golden_test.dart` passent. La golden complète de cérémonie a été régénérée ; les trois images ont été ouvertes. Le halo est visible sous le doigt dans `ceremonie-ombre`; le boum sans contact ne montre pas de halo.
+- Suite Flutter complète : `02:44 +337 ~3: All tests passed!`
+- `flutter analyze` : aucun nouveau diagnostic ; seul l’avis préexistant de dépréciation de `getToken` dans `lib/features/notifications/push_notifications.dart:90` subsiste.
+- Arrêt après la retouche B2, avant B3.
+
+### Étape B3
+
+- L’écran de voix décisive n’affiche son contenu qu’après confirmation serveur que la personne a voté pour le gagnant et que sa voix est décisive. Il montre la marge officielle, le nom et le média du gagnant, le flair réellement accordé, le compteur de voix décisives du profil et une feuille de partage Android avec le texte convenu. Le badge renvoyé par le serveur déclenche son animation et donne accès à « Mes badges ».
+- Le client Dart lit `predictionCorrect`, `flairEarned` et `badgesEarned` sur le verdict révélé. Le profil Gloire expose le compteur `decisiveVotes`, compté à partir des notifications décisives persistées, et fournit les badges serveur utilisés dans « Mes badges ».
+- Tests ciblés : `flutter test --concurrency=1 test/verdict_widgets_test.dart`, `flutter test --concurrency=1 test/features/verdict/api_verdict_repository_test.dart`, `flutter test --concurrency=1 --update-goldens test/verdict_golden_test.dart` et `flutter test --concurrency=1 --update-goldens test/profile_test.dart`.
+- Les captures du badge sont prises après la fin de l’animation et les tests du profil et de la voix décisive ont chacun leur golden, afin d’éviter que deux routes différentes écrasent le même fichier.
+- Les goldens des étapes B1 à B3 ont été régénérés avec les fichiers de test complets, polices partagées chargées et médias préchargés, puis ouverts et comparés aux maquettes p2-07, p3-03 à p3-05, p2-08, p3-08 et p3-07.
+- Écarts visuels restants : les cartes de l’Heure du Verdict n’ont pas les photos de gagnants de la maquette ; les nominés n’ont pas le bloc sponsor ni les portraits du Jury du Peuple (non fournis par les données disponibles) ; l’ombre animée utilise des silhouettes générées plutôt que l’illustration photographique de la maquette ; les photos de test sont moins nettes que les photos de production. La voix décisive utilise une carte photo et une pastille de camp différentes de la composition de la maquette. La maquette « Mes badges » contient 12 cartes, tandis que le catalogue serveur actuel ne fournit que 9 badges ; les 3 dernières cartes n’ont donc pas été inventées. Le badge de voix décisive utilise son illustration réelle (main) au lieu du médaillon étoilé illustré par la maquette.
+- La golden de la vitrine d’images a également été régénérée après un écart de rendu reproductible de 0,62 % (2 025 pixels) ; son test complet passe ensuite.
+- Suite API complète : `ℹ tests 199` ; `ℹ suites 15` ; `ℹ pass 199` ; `ℹ fail 0` ; `ℹ cancelled 0` ; `ℹ skipped 0` ; `ℹ todo 0` ; `ℹ duration_ms 13504.656189`.
+- Suite Flutter complète : `02:53 +343 ~3: All tests passed!`
+- `flutter analyze` : aucun nouveau diagnostic ; l’avis préexistant de dépréciation de `getToken` subsiste dans `lib/features/notifications/push_notifications.dart:90`.
+- `git diff --check` signale des espaces de fin dans deux fichiers du client généré OpenAPI (`GloryProfileResponse.md` et `glory_profile_response.dart`) ; ils ont été laissés intacts, le client généré ne se modifiant que par sa commande de génération.

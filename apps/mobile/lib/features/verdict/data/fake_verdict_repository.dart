@@ -19,6 +19,9 @@ class FakeVerdictRepository implements VerdictRepository {
       );
 
   @override
+  Stream<OfficialVerdict> watchDuelReveal(String duelId) => const Stream.empty();
+
+  @override
   Future<int> fetchCurrentFlair() => Future<int>.error(
     const VerdictRepositoryException(
       'Le flair officiel n’est pas disponible avec cette source.',

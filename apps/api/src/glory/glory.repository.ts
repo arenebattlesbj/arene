@@ -159,10 +159,24 @@ export class GloryRepository {
   }
 
   async getProfile(userId: string) {
-    const [flairResult, streakResult, freezeResult, awardsResult, titleResult, invitationResult] =
+    const [
+      flairResult,
+      decisiveVotesResult,
+      streakResult,
+      freezeResult,
+      awardsResult,
+      titleResult,
+      invitationResult,
+    ] =
       await Promise.all([
         this.pool.query<{ flair: number }>(
           "select coalesce(sum(delta), 0)::int as flair from flair_ledger where user_id = $1",
+          [userId],
+        ),
+        this.pool.query<{ decisive_votes: number }>(
+          `select count(*)::int as decisive_votes
+           from notifications
+           where recipient_id = $1 and category = 'decisive_vote'`,
           [userId],
         ),
         this.pool.query<{
@@ -231,6 +245,7 @@ export class GloryRepository {
     const streak = streakResult.rows[0];
     return {
       flair: flairResult.rows[0]?.flair ?? 0,
+      decisiveVotes: decisiveVotesResult.rows[0]?.decisive_votes ?? 0,
       streak: {
         lastActivityDay: streak?.last_activity_day ?? null,
         voteStreakDays: streak?.vote_streak_days ?? 0,

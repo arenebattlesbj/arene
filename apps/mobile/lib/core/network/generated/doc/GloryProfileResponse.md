@@ -9,6 +9,7 @@ import 'package:arene_api_client/api.dart';
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **flair** | **num** |  | 
+**decisiveVotes** | **num** |  | 
 **streak** | [**GloryStreakResponse**](GloryStreakResponse.md) |  | 
 **freezes** | **num** |  | 
 **awards** | [**List&lt;GloryAwardResponse&gt;**](GloryAwardResponse.md) |  | 

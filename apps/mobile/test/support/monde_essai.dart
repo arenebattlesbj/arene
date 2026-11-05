@@ -3,6 +3,8 @@
 // ni du stockage du téléphone. Un test remplace seulement ce qu'il éprouve :
 // mondeEssai(duels: monDepot).
 
+import 'dart:async';
+
 import 'package:arene_api_client/arene_api_client.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/core/network/token_store.dart';
@@ -13,6 +15,7 @@ import 'package:arene_mobile/features/challenges/data/challenge_repository.dart'
 import 'package:arene_mobile/features/challenges/data/fake_challenge_repository.dart';
 import 'package:arene_mobile/features/challenges/presentation/challenge_providers.dart';
 import 'package:arene_mobile/features/communities/data/community_repository.dart';
+import 'package:arene_mobile/features/duels/domain/duel.dart';
 import 'package:arene_mobile/features/duels/data/duel_repository.dart';
 import 'package:arene_mobile/features/duels/data/fake_duel_repository.dart';
 import 'package:arene_mobile/features/duels/data/feed_repository.dart';
@@ -266,10 +269,26 @@ class MemoryGiftSoundsPreferenceStore implements GiftSoundsPreferenceStore {
 
 /// Verdict officiel révélé du duel « dance » : Nova (camp B) gagne de 214 voix.
 class VerdictsEssai implements VerdictRepository {
-  VerdictsEssai({this.flair = 120, this.dayRevealed = true});
+  VerdictsEssai({
+    this.flair = 120,
+    this.dayRevealed = true,
+    this.isDecisiveVoter = true,
+    this.predictionCorrect,
+    this.flairEarned = 0,
+    this.badgesEarned = const [],
+    this.serverRevealed = true,
+    this.realtimeIsDecisiveVoter,
+  });
 
   final int flair;
   final bool dayRevealed;
+  final bool isDecisiveVoter;
+  final bool? predictionCorrect;
+  final int flairEarned;
+  final List<VerdictEarnedBadge> badgesEarned;
+  final bool? realtimeIsDecisiveVoter;
+  bool serverRevealed;
+  final revealEvents = StreamController<OfficialVerdict>.broadcast();
 
   @override
   Future<VerdictDay> fetchDayVerdicts() async {
@@ -301,20 +320,97 @@ class VerdictsEssai implements VerdictRepository {
 
   @override
   Future<OfficialVerdict> fetchDuelVerdict(String duelId) async {
-    final duel = FakeDuelRepository.sampleDuels.first;
+    final duel = _ceremonyDuel(duelId);
+    if (!serverRevealed) {
+      return OfficialVerdict(
+        status: OfficialVerdictStatus.sealed,
+        sourceId: duelId,
+        revealAt: DateTime.utc(2026, 11, 5, 21),
+        duel: duel,
+        sealedNonce: 'nonce',
+        sealedCiphertext: 'ciphertext',
+        sealedAuthTag: 'tag',
+      );
+    }
     return OfficialVerdict(
       status: OfficialVerdictStatus.revealed,
       sourceId: duelId,
-      revealAt: DateTime.utc(2026, 11, 3, 20),
-      revealedAt: DateTime.utc(2026, 11, 3, 20),
+      revealAt: DateTime.utc(2026, 11, 5, 21),
+      revealedAt: DateTime.utc(2026, 11, 5, 21),
+      duel: duel,
       candidateAId: duel.campA.id,
       candidateBId: duel.campB.id,
       winnerId: duel.campB.id,
       votesA: 6102,
       votesB: 6316,
+      myVoteCandidateId: duel.campB.id,
+      isDecisiveVoter: isDecisiveVoter,
+      predictionCorrect: predictionCorrect,
+      flairEarned: flairEarned,
+      badgesEarned: badgesEarned,
     );
   }
 
   @override
+  Stream<OfficialVerdict> watchDuelReveal(String duelId) =>
+      revealEvents.stream.where((verdict) => verdict.sourceId == duelId);
+
+  void revealForCeremony(String duelId) {
+    serverRevealed = true;
+    revealEvents.add(_revealedCeremonyVerdict(duelId));
+  }
+
+  @override
   Future<int> fetchCurrentFlair() async => flair;
+
+  OfficialVerdict _revealedCeremonyVerdict(String duelId) {
+    final duel = _ceremonyDuel(duelId);
+    return OfficialVerdict(
+      status: OfficialVerdictStatus.revealed,
+      sourceId: duelId,
+      revealAt: DateTime.utc(2026, 11, 5, 21),
+      revealedAt: DateTime.utc(2026, 11, 5, 21),
+      candidateAId: duel.campA.id,
+      candidateBId: duel.campB.id,
+      winnerId: duel.campB.id,
+      votesA: 6102,
+      votesB: 6316,
+      myVoteCandidateId: duel.campB.id,
+      isDecisiveVoter: realtimeIsDecisiveVoter,
+      predictionCorrect: predictionCorrect,
+      flairEarned: flairEarned,
+      badgesEarned: badgesEarned,
+    );
+  }
+
+  Duel _ceremonyDuel(String duelId) => Duel(
+    id: duelId,
+    question: 'Quel talent fera vibrer l’arène ?',
+    category: 'Danse',
+    campA: const DuelCandidate(
+      id: 'zenith',
+      name: 'Zenith',
+      camp: DuelCamp.a,
+      campName: 'Les Lions',
+      campColorId: 'electric_blue',
+      initial: 'Z',
+      mediaType: DuelMediaType.image,
+      imageUrl: 'https://images.example.test/publier-photo',
+      profilePictureUrl:
+          'https://images.example.test/commentaires-avatar-koffi',
+    ),
+    campB: const DuelCandidate(
+      id: 'nova',
+      name: 'Nova',
+      camp: DuelCamp.b,
+      campName: 'Les Étoiles',
+      campColorId: 'lagoon',
+      initial: 'N',
+      mediaType: DuelMediaType.image,
+      imageUrl: 'https://images.example.test/commentaires-media',
+      profilePictureUrl:
+          'https://images.example.test/commentaires-avatar-aicha',
+    ),
+    voterCount: 12418,
+  );
 }

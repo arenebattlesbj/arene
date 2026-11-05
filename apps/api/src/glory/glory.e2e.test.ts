@@ -105,6 +105,26 @@ describe(
       );
     });
 
+    it("compte les voix décisives enregistrées au profil", async () => {
+      const sourceId = randomUUID();
+      await db.query(
+        `insert into notifications
+          (recipient_id, event_key, category, title, body, route_type, route_id)
+         values
+          ($1, $2, 'decisive_vote', 'Ta voix a compté', 'Ta voix a compté.', 'duel', $3),
+          ($1, $4, 'decisive_vote', 'Ta voix a compté', 'Ta voix a compté.', 'duel', $5)`,
+        [
+          userId,
+          `decisive-vote:${sourceId}:${userId}`,
+          sourceId,
+          `decisive-vote:${randomUUID()}:${userId}`,
+          randomUUID(),
+        ],
+      );
+
+      assert.equal((await glory.getProfile(userId)).decisiveVotes, 2);
+    });
+
     it("applique les jours béninois, les gels plafonnés et refuse un titre non gagné", async () => {
       await assert.rejects(glory.selectTitle(userId, "battle-oracle"));
 

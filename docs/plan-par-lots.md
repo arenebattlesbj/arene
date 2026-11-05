@@ -146,7 +146,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 | 7.4 | Rendez-vous photo du dimanche | p3-02 | 🟠 pas testé |
 | 7.5 | Choisis ton camp de la semaine | p3-02 | 🟠 pas testé |
 
-### Lot 8 — Créateurs et communautés
+### Lot 8 — Créateurs et communautés · fiche [L-008](../taches/L-008-lot-8-createurs-et-communautes.md)
 
 <img src="../__Maquette__/ecrans/p1-08-profil-createur.png" width="110"> <img src="../__Maquette__/ecrans/o2-04-communautes.png" width="110">
 

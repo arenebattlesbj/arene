@@ -1,6 +1,6 @@
 # L-005 — Lot 5 : le soir du verdict
 
-- **Statut :** À relire
+- **Statut :** En cours (Copilot), étape B2 uniquement
 - **Outil :** Copilot
 - **Plan :** lot 5 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). C'est le cœur d'Arène : le moment que tout le monde vit ensemble à 21 h. Après ce lot, on peut lancer le pilote fermé de 100 personnes.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -74,6 +74,12 @@ Elle suit les trois maquettes, avec les **vrais noms et photos** (F2) :
 **Même seconde pour tous :**
 - l'application reçoit le verdict chiffré et attend la clé par le temps réel (`socket_io_client` est déjà utilisé par le grand direct) ;
 - si le temps réel est coupé, elle relit le verdict au serveur au moment prévu du boum.
+
+**Le halo sous le doigt (ajout du fondateur, 5 novembre 2026) :**
+- pendant l'ombre, sous le doigt posé sur son favori, un **halo doux dans la couleur du camp** de ce favori, qui pulse à chaque vibration ;
+- au boum, **si le favori gagne**, le halo éclate en or avec les confettis ;
+- **s'il perd**, le halo s'éteint doucement, avec « Merci d'avoir fait vibrer l'arène » ;
+- sans doigt posé, pas de halo. L'or reste réservé au gagnant, au boum.
 
 **« Continuer » (F4)** mène à la voix décisive si on en a une, sinon à l'Heure du Verdict.
 

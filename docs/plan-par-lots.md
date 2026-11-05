@@ -114,7 +114,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 
 | # | Fonctionnalité | Aujourd'hui |
 |---|---|---|
-| C.1 | Pour voter, un numéro de téléphone vérifié par SMS : une voix par personne | ⬜ vote dès que l'e-mail est vérifié (D-038) |
+| C.1 | Numéro de téléphone vérifié par SMS **une seule fois**, au premier vote (comme WhatsApp), puis plus jamais : un numéro = une personne. Regarder ne demande rien | ⬜ vote dès que l'e-mail est vérifié (D-038) |
 | C.2 | Jusqu'à deux comptes par téléphone, pour une famille qui partage un appareil, chacun avec sa propre voix | ⬜ une seule voix par appareil |
 | C.3 | Détection des groupes de comptes suspects (même réseau, mêmes horaires de vote, comptes tout neufs) : leurs voix sont mises de côté et vérifiées par la régie | ⬜ |
 | C.4 | Bilan de confiance après chaque verdict : nombre de voix comptées, nombre de voix écartées et pourquoi | ⬜ |

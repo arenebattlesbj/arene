@@ -31,6 +31,12 @@ CADRES = {
     "cadeaux-planche": {"grande-arene": (775, 880, 1240, 1175)},
     # La couronne du trophée de champion dépasse au-dessus de sa case (y ≈ 590 pour une case qui commence à 627).
     "coupes-planche": {"champion-saison": (150, 560, 520, 1170)},
+    # La pointe des étoiles du bas dépasse dans la case du dessus : cadre plus haut.
+    "badges-planche": {
+        "tribu-plus-grand-cri": (40, 770, 418, 1175),
+        "tribu-championne": (440, 770, 818, 1175),
+        "tribu-fidele": (836, 770, 1214, 1175),
+    },
 }
 # Seuil de transparence : plus haut quand le fond de la planche est granuleux.
 SEUILS = {"badges-planche": 0.16, "emblemes-planche": 0.12}

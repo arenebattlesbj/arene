@@ -134,7 +134,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 | 6.5 | Onglet Suivis (seulement les personnes suivies) | p1-03 | ⬜ |
 | 6.6 | **Ajout du fondateur :** un fil « Pour toi » composé, et non plus rangé par date. À chaque actualisation : 2 ou 3 nouveautés pas encore vues, puis un mélange (personnes suivies, publications qui plaisent, créateurs à découvrir). Ce qui a été vu descend ; jamais deux fois la même publication d'affilée. Le fil suit la journée d'Arène : avant 20 h 55, les duels pas encore votés remontent (« Il te reste 2 duels à voter ») ; après 21 h, les verdicts passent en premier | p1-03 | ⬜ |
 
-### Lot 7 — Les défis
+### Lot 7 — Les défis · fiche [L-007](../taches/L-007-lot-7-les-defis.md)
 
 <img src="../__Maquette__/ecrans/p3-01-defis.png" width="110"> <img src="../__Maquette__/ecrans/p3-02-defis-suite.png" width="110">
 

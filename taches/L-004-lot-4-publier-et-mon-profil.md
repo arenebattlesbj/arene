@@ -289,3 +289,17 @@ Le lot est trop gros pour être fait d'un seul coup. On le découpe en étapes. 
 - **B2 :** 4.6, les commentaires vivants. Golden : `commentaires-reponses`, dans les deux thèmes.
 - **B3 :** 4.1, publier, et 4.3, les notifications de modération avec la page de refus. Goldens : `publier`, `publier-plusieurs` et `publication-refusee`, dans les deux thèmes.
 - **B4 :** 4.2, les stories. Golden : `story-visionneuse`, toujours sombre.
+
+## Retouches de B1 demandées par le fondateur (5 novembre 2026)
+
+Le fondateur a constaté qu'après un changement de photo de profil, les avatars de l'accueil restent les mêmes. Le serveur renvoie pourtant toujours la photo actuelle (calculée à chaque demande). Les causes sont dans l'application :
+
+1. **La rangée des stories** n'est chargée qu'une fois (`initState` de la rangée dans `post_pages.dart`). L'actualisation de l'accueil (tirer vers le bas, bouton Accueil, `controller.refresh` dans `home_page.dart`) recharge le fil mais pas les stories. **À faire :** chaque actualisation de l'accueil recharge aussi les stories.
+2. **Après un changement de sa photo de profil ou de sa couverture,** seul `myProfileProvider` est invalidé. **À faire :** recharger aussi le fil et les stories, pour que ses propres publications, commentaires et sa story montrent la nouvelle photo tout de suite.
+3. **« Mon story »** affiche toujours « + ». **À faire :** afficher sa propre photo de profil (ou son initiale), avec la petite pastille orange « + » dans le coin, comme dans la maquette `o2-01`.
+4. **Abonnés et abonnements :** chargement continu en faisant défiler, comme le fil. Retire les boutons « Précédent · Page 1 · Suivant » (absents de `o3-06`).
+
+Tests :
+- après une actualisation, la rangée des stories est rechargée ;
+- après un changement de photo, le fil montre la nouvelle photo ;
+- « Mon story » montre la photo de la personne.

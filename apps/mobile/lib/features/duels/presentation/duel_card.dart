@@ -870,11 +870,16 @@ class DuelScreen extends ConsumerStatefulWidget {
     required this.duel,
     this.isActive = true,
     this.sponsored = false,
+    this.embedded = false,
   });
 
   final Duel duel;
   final bool isActive;
   final bool sponsored;
+
+  /// Affiché dans l'onglet Duels : la barre de navigation et le retour
+  /// appartiennent déjà à l'application, l'écran ne les dessine pas.
+  final bool embedded;
 
   @override
   ConsumerState<DuelScreen> createState() => _DuelScreenState();
@@ -919,7 +924,7 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              _DuelTopBar(duel: duel),
+              _DuelTopBar(duel: duel, showBack: !widget.embedded),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -1050,16 +1055,18 @@ class _DuelScreenState extends ConsumerState<DuelScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: AreneBottomBar(
-          currentIndex: 1,
-          onDestinationSelected: (index) => context.go(switch (index) {
-            0 => '/accueil',
-            1 => '/duels',
-            2 => '/defis',
-            _ => '/profil',
-          }),
-          onPublish: () => context.push('/publier'),
-        ),
+        bottomNavigationBar: widget.embedded
+            ? null
+            : AreneBottomBar(
+                currentIndex: 1,
+                onDestinationSelected: (index) => context.go(switch (index) {
+                  0 => '/accueil',
+                  1 => '/duels',
+                  2 => '/defis',
+                  _ => '/profil',
+                }),
+                onPublish: () => context.push('/publier'),
+              ),
       ),
     );
   }
@@ -1112,9 +1119,10 @@ class _CandidateSwipeRegionState extends State<_CandidateSwipeRegion> {
 }
 
 class _DuelTopBar extends StatelessWidget {
-  const _DuelTopBar({required this.duel});
+  const _DuelTopBar({required this.duel, this.showBack = true});
 
   final Duel duel;
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -1122,12 +1130,16 @@ class _DuelTopBar extends StatelessWidget {
       height: 56,
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Retour',
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go('/accueil'),
-            icon: const Icon(Icons.arrow_back),
-          ),
+          if (showBack)
+            IconButton(
+              tooltip: 'Retour',
+              onPressed: () =>
+                  context.canPop() ? context.pop() : context.go('/accueil'),
+              icon: const Icon(Icons.arrow_back),
+            )
+          else
+            // Même largeur que le retour, pour garder le logo centré.
+            const SizedBox(width: 48),
           const Expanded(
             child: Center(child: AreneLogo(size: AreneTokens.logoSize)),
           ),

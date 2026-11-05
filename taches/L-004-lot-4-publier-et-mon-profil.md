@@ -445,3 +445,25 @@ B3 et B4 sont conformes :
 **Petit écart restant :** la croix qui retire une photo, sur l'écran Publier, est sur un rond bleu. Le bleu est une couleur de camp : à passer en noir translucide avec une croix blanche, lors d'une prochaine retouche.
 
 **Données d'essai :** trois stories validées (deux d'Orion, dont une vidéo, et une de Nova), avec `node scripts/essai/donnees.mjs --sans-duels --sans-publications --stories`.
+
+## Retouches de l'essai du fondateur (5 novembre 2026)
+
+**Déjà corrigé par Claude :**
+- **Deux barres de navigation dans l'onglet Duels :** l'écran du duel dessinait sa propre barre et sa flèche de retour, en plus de celles de l'application. `DuelScreen(embedded: true)` dans l'onglet ; un test le vérifie.
+- **Avatars en initiales dans le fil :** `cacheFeedPost` gardait la première copie d'une publication (`putIfAbsent`), même quand le fil rechargé apportait la photo de profil. La copie est maintenant remplacée à chaque nouvelle réponse du serveur, et gardée entre deux affichages (« j'aime » en cours).
+- **Aperçu vidéo flou :** le `poster` était la miniature floue de 48 px (`preview`). C'est maintenant la vignette nette de 640 px (`thumbnail`, prise à 1 seconde). Test serveur mis à jour.
+
+**À faire par Copilot : afficher les photos en entier (demande du fondateur).** Aujourd'hui, les photos du fil sont dans un cadre de hauteur fixe (236 px, `BoxFit.cover`) : une photo en hauteur perd le haut et le bas, et la tête est coupée. Pas moyen non plus de voir la photo entière.
+
+1. **Le bon format :** le serveur envoie `width` et `height` pour chaque média. Le cadre d'une photo ou d'une vidéo prend le format réel du média, borné comme Instagram :
+   - au plus haut, 4:5 (portrait) ;
+   - au plus large, 1,91:1 (paysage).
+
+   Pour une publication à plusieurs photos, c'est le format de la première qui compte. Le cadre a sa taille finale avant le chargement : rien ne saute.
+2. **Ne jamais couper une tête :** quand une photo plus haute que 4:5 doit être recadrée, le recadrage garde le haut (`Alignment(0, -0.4)`) plutôt que le centre. Même règle pour les photos des candidats sur la carte de duel.
+3. **Voir la photo entière :** toucher une photo, dans le fil comme dans le détail, l'ouvre en plein écran (`ToujoursNuit`). Elle s'y affiche entière, sans recadrage ; on zoome à deux doigts, on glisse d'une photo à l'autre (« 2/3 ») et une croix ferme. Toucher le texte ou le reste de la carte ouvre toujours le détail.
+4. Tests :
+   - une photo en hauteur (1024 × 1536) a un cadre 4:5 ;
+   - une photo en largeur (1920 × 1080) a un cadre 1,91:1 ;
+   - toucher la photo ouvre la visionneuse.
+5. Goldens `publication-fil` et `publication-fil-clair`, avec une photo en hauteur.

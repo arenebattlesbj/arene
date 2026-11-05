@@ -342,13 +342,13 @@ export class MediaService {
   ) {
     const variants: Record<string, string> = {};
     for (const [name, key] of Object.entries(keys)) {
-      if (name === "preview") {
-        if (mediaType === "video") {
-          variants.poster = await this.storage.createReadUrl(key, expiresSeconds);
-        }
-      } else {
-        variants[name] = await this.storage.createReadUrl(key, expiresSeconds);
-      }
+      // « preview » est la miniature floue de 48 px (attente de chargement) : jamais exposée.
+      if (name !== "preview") variants[name] = await this.storage.createReadUrl(key, expiresSeconds);
+    }
+    // L'aperçu d'une vidéo est la vignette nette de 640 px, prise à 1 seconde.
+    const posterKey = keys.thumbnail ?? keys.preview;
+    if (mediaType === "video" && posterKey) {
+      variants.poster = await this.storage.createReadUrl(posterKey, expiresSeconds);
     }
     return variants;
   }

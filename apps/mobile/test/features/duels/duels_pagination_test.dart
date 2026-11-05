@@ -1,4 +1,5 @@
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/widgets/arene_bottom_bar.dart';
 import 'package:arene_mobile/features/duels/data/duel_repository.dart';
 import 'package:arene_mobile/features/duels/domain/duel.dart';
 import 'package:arene_mobile/features/duels/domain/vote_state.dart';
@@ -65,6 +66,10 @@ void main() {
     expect(find.byKey(const ValueKey('duels-page-view')), findsOneWidget);
     expect(find.text('Qui livre la meilleure danse ?'), findsOneWidget);
     expect(find.text('Charger la suite'), findsNothing);
+    // Dans l'onglet, la barre de navigation et le retour sont ceux de
+    // l'application : l'écran du duel n'en ajoute pas (anomalie du 5 novembre).
+    expect(find.byType(AreneBottomBar), findsNothing);
+    expect(find.byTooltip('Retour'), findsNothing);
 
     await tester.drag(
       find.byKey(const ValueKey('duels-page-view')),

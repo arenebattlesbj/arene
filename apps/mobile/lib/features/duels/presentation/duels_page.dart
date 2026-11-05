@@ -74,6 +74,7 @@ class _DuelsPageState extends ConsumerState<DuelsPage> {
                           key: ValueKey('duel-page-${state.items[index].id}'),
                           duel: state.items[index],
                           isActive: true,
+                          embedded: true,
                         );
                       },
                     ),

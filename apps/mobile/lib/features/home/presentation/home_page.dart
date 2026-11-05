@@ -297,9 +297,9 @@ class _HomeFeedCard extends ConsumerWidget {
     }
     try {
       final repository = ref.read(postRepositoryProvider);
-      final post =
-          repository.findPost(entry.id) ??
-          repository.cacheFeedPost(serverContent);
+      // Le dépôt remplace sa copie quand le fil a été rechargé (photo de profil
+      // à jour) et la garde entre deux affichages (« j'aime » en cours).
+      final post = repository.cacheFeedPost(serverContent);
       return PublicationCard(
         post: post,
         onPostDeleted: () =>

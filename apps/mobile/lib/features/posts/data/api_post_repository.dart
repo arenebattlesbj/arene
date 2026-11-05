@@ -62,10 +62,21 @@ class ApiPostRepository extends PostRepository {
   @override
   Post? findPost(String id) => _posts[id];
 
+  /// Réponse du serveur déjà appliquée pour chaque publication du fil.
+  final Map<String, Map<String, Object?>> _feedSnapshots = {};
+
   @override
   Post cacheFeedPost(Map<String, Object?> data) {
+    final id = data['id'];
+    final cached = id is String ? _posts[id] : null;
+    // Même réponse du serveur : on garde la copie locale (un « j'aime » en cours).
+    if (cached != null && identical(_feedSnapshots[id], data)) return cached;
+    // Nouvelle réponse (fil rechargé) : elle remplace la copie, pour que la photo
+    // de profil, les compteurs et les liens des médias soient à jour.
     final post = _post(data);
-    return _posts.putIfAbsent(post.id, () => post);
+    _posts[post.id] = post;
+    _feedSnapshots[post.id] = data;
+    return post;
   }
 
   static String? _optionalImageUrl(Object? value, String label) {

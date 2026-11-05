@@ -108,7 +108,7 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 
 ---
 
-## Avant le pilote : la confiance du vote
+## Plus tard : la confiance du vote (reportée par le fondateur le 5 novembre 2026)
 
 Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par appareil » ne veut pas dire « une voix par personne ». À traiter avant le pilote, en lot court.
 
@@ -121,7 +121,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 
 ## Après le pilote : les lots suivants
 
-### Lot 6 — Découvrir
+### Lot 6 — Découvrir · fiche [L-006](../taches/L-006-lot-6-decouvrir.md)
 
 <img src="../__Maquette__/ecrans/p1-11-notifications.png" width="110"> <img src="../__Maquette__/ecrans/p1-12-recherche.png" width="110"> <img src="../__Maquette__/ecrans/o3-01-decouverte.png" width="110">
 

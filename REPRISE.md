@@ -52,7 +52,7 @@ _Mis à jour le 5 novembre 2026._
 | 5 — Le soir du verdict | Code fini et relu (A, B1, B2, B3). Reste l'essai du fondateur un soir à 21 h |
 | 6 à 12 | Pas commencés ; idées ajoutées par le fondateur : 6.6 (fil composé) |
 
-**Prochaine action exacte :** essai du lot 5 à 21 h (duels d'essai fermant à 20 h 55), essai du lot 4 ; puis le lot « Avant le pilote : la confiance du vote ».
+**Prochaine action exacte :** essai du lot 5 à 21 h ; Copilot fait tout le lot 6 d'un coup (fiche L-006), puis relecture complète. La confiance du vote est reportée à plus tard.
 
 **Défauts connus encore ouverts :**
 - l'avertissement `getToken` déprécié (notifications) ;

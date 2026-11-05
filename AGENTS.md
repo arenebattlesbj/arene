@@ -1,5 +1,7 @@
 # Règles pour les assistants de code (GitHub Copilot)
 
+> **Avant tout : lis [REPRISE.md](REPRISE.md)** (état actuel, méthode, pièges déjà rencontrés). À la fin d'une étape, propose la mise à jour de sa section « État actuel » dans ton compte rendu.
+
 Lis ce fichier en entier avant toute action. Il complète [CLAUDE.md](CLAUDE.md), la mémoire du projet. En cas de contradiction, [docs/decisions.md](docs/decisions.md) l'emporte sur tout le reste.
 
 ## Le projet

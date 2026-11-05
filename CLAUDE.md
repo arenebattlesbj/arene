@@ -4,6 +4,8 @@ Le réseau social où le public décide : des défis et des votes qui comptent, 
 
 ## Comment on travaille
 
+- **Pour reprendre le projet (nouvelle IA, nouvelle conversation) : lire d'abord [REPRISE.md](REPRISE.md).** À chaque fin d'étape, mettre à jour sa section « État actuel » dans le même enregistrement.
+
 - Équipe : le fondateur (dev Next.js / Flutter / NestJS) + Claude Code. Pas de recrutement : Claude couvre le dev, la 3D par script, l'UI, la doc et les brouillons juridiques.
 - Une session = une tâche de [docs/roadmap.md](docs/roadmap.md). En fin de tâche : cocher la roadmap, noter toute décision dans [docs/decisions.md](docs/decisions.md).
 - Claude code et écrit les tests ; le fondateur valide sur un vrai téléphone et décide.

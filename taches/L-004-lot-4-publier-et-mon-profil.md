@@ -114,6 +114,7 @@
 - « ❤ par Orion », petite mention sous un commentaire aimé par l'auteur de la publication.
 - Le commentaire épinglé est en tête, avec « Épinglé » ; l'auteur de la publication épingle ou désépingle depuis ⋮.
 - Le cœur s'allume tout de suite, puis le serveur confirme ; en cas d'échec, il revient en arrière.
+- **Couleurs (choix du fondateur, 5 novembre 2026) :** « Répondre », « Voir 3 réponses », le cœur vide et son nombre sont **gris, en demi-gras, en petit** : `palette.secondaryText` (gris clair en sombre, gris en clair). Ils ne sont jamais orange : l'orange reste pour les vraies actions (Publier, Suivre, S'abonner). Le cœur aimé devient **rouge plein**. Le texte du commentaire reste plus visible que ces actions.
 
 ## Critères d'acceptation
 
@@ -328,3 +329,37 @@ Tests :
 - « Mon story » montre la photo de la personne ;
 - changer sa photo avec une légende crée la publication « a changé sa photo de profil » ;
 - l'envoi d'une photo de profil porte bien la clé `idempotency-key` (Claude a corrigé l'oubli le 5 novembre : le serveur refusait le changement de photo).
+
+## Compte rendu — retouches B1 et étape B2
+
+### Retouches B1
+- Chaque actualisation du fil recharge aussi les stories ; le changement de photo ou de couverture recharge le profil, le fil et les stories.
+- « Mon story » montre l'avatar du compte avec le bouton d'ajout ; les listes d'abonnés et d'abonnements chargent la suite en continu.
+- Les photos de profil et de couverture s'ouvrent en grand ; sur son propre profil, un menu permet de voir, changer ou ajouter la photo. La visionneuse a une croix de fermeture.
+- Les médias approuvés utilisent des liens signés d'une heure ; les aperçus de modération restent à cinq minutes. Après plus de 45 minutes en arrière-plan, le fil se recharge ; une erreur de média déclenche au plus un rechargement silencieux jusqu'à l'actualisation suivante.
+- Le test de l'ouverture de la couverture a révélé que le dégradé interceptait le toucher ; il ignore maintenant les événements tactiles.
+
+### B2 — commentaires vivants
+- Les commentaires affichent les J’aime, les réponses dépliables, la mention de l’auteur du post, et les actions d'épinglage/suppression prévues. Répondre à une réponse conserve le commentaire racine et préremplit `@pseudo`.
+- Les goldens `commentaires-reponses` ont été générés dans les deux thèmes en lançant le fichier de test complet, puis ouverts.
+- Écarts visuels persistants face à `o3-04` : le média du golden est un dégradé avec une initiale au lieu de la photo de la maquette ; certains emojis apparaissent comme des glyphes manquants ; le cadrage montre le fil de réponses ouvert et le commentaire suivant partiellement coupé, tandis que la maquette présente trois commentaires racine avec une ligne de liaison. Le rendu n'est pas déclaré conforme.
+- Les goldens de l'accueil et des abonnés ont également été mis à jour avec leurs fichiers de test complets : « Mon story » montre maintenant l'initiale avec le bouton +, et les commandes de pagination ont disparu. L'en-tête de profil visible dans `o3-06` manque toujours au golden abonnés.
+
+### Vérifications
+- Suite serveur complète : 191 réussites, 0 échec.
+- Suite Flutter complète (`flutter test --concurrency=1`) : 312 réussites, 5 tests ignorés.
+- `flutter analyze` a été lancé : aucun diagnostic d'erreur, mais la commande retourne 1 avec deux informations de lint — `getToken` déprécié dans `push_notifications.dart` et `prefer_initializing_formals` dans le dépôt fictif des posts.
+- Aucune construction Android lancée.
+- B3 n'a pas commencé.
+
+Deux dernières lignes serveur :
+```text
+ℹ todo 0
+ℹ duration_ms 13317.338638
+```
+
+Deux dernières lignes Flutter :
+```text
+02:29 +312 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
+02:29 +312 ~5: All tests passed!
+```

@@ -299,7 +299,16 @@ Le fondateur a constaté qu'après un changement de photo de profil, les avatars
 3. **« Mon story »** affiche toujours « + ». **À faire :** afficher sa propre photo de profil (ou son initiale), avec la petite pastille orange « + » dans le coin, comme dans la maquette `o2-01`.
 4. **Abonnés et abonnements :** chargement continu en faisant défiler, comme le fil. Retire les boutons « Précédent · Page 1 · Suivant » (absents de `o3-06`).
 
+5. **Voir une photo de profil en grand (demande du fondateur) :**
+   - Sur le profil d'une autre personne, toucher sa photo de profil l'ouvre en plein écran. Il en va de même pour la couverture.
+   - La photo s'ouvre sur fond noir (`ToujoursNuit`), on peut zoomer avec deux doigts, et une croix ferme. Le pseudo est affiché en haut.
+   - Sur **son propre profil**, toucher sa photo ouvre un petit menu : « Voir la photo » et « Changer la photo ». La couverture a le même menu.
+   - Sans photo (rond à l'initiale), le toucher ne fait rien chez les autres ; chez soi, il propose seulement « Ajouter une photo ».
+   - Dans le fil et les commentaires, toucher l'avatar ouvre toujours le profil de la personne, comme aujourd'hui.
+
 Tests :
+- toucher la photo d'un autre l'ouvre en grand ;
+- toucher sa propre photo propose « Voir la photo » et « Changer la photo » ;
 - après une actualisation, la rangée des stories est rechargée ;
 - après un changement de photo, le fil montre la nouvelle photo ;
 - « Mon story » montre la photo de la personne.

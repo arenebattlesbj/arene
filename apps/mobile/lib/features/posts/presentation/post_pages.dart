@@ -434,6 +434,7 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                   borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
                   child: _PostAvatar(
                     initial: post.initial,
+                    imageUrl: post.ownerAvatarUrl,
                     size: 42,
                     backgroundColor: AreneColors.action,
                     foregroundColor: context.palette.campForeground,
@@ -549,7 +550,13 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
               padding: const EdgeInsets.symmetric(
                 horizontal: AreneTokens.space12,
               ),
-              child: _PostBodyText(text: post.description),
+              // Toucher le texte ouvre la publication (détail et commentaires).
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () =>
+                    context.push('/publication/${post.id}', extra: post),
+                child: _PostBodyText(text: post.description),
+              ),
             ),
           if (post.mediaCount > 0) ...[
             const SizedBox(height: AreneTokens.space8),

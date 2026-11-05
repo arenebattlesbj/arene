@@ -368,18 +368,23 @@ class _FeedPublicationGalleryState extends State<_FeedPublicationGallery> {
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      SizedBox(
-        height: 236,
+      // Le format réel de la première photo, borné comme Instagram (4:5 à 1,91:1).
+      AspectRatio(
+        aspectRatio: _feedMediaRatio(widget.media),
         child: PageView.builder(
           itemCount: widget.media.length,
           onPageChanged: (index) => setState(() => _index = index),
-          itemBuilder: (context, index) => _FeedPostMedia(
-            key: ValueKey(
-              'feed-post-media-${widget.entryId}-${_postMediaId(widget.media[index])}',
+          // Toucher une photo ouvre la publication, où elle s'affiche en grand.
+          itemBuilder: (context, index) => GestureDetector(
+            onTap: () => context.push('/publication/${widget.entryId}'),
+            child: _FeedPostMedia(
+              key: ValueKey(
+                'feed-post-media-${widget.entryId}-${_postMediaId(widget.media[index])}',
+              ),
+              media: widget.media[index],
+              playbackGroup: widget.playbackGroup,
+              onExpiredMedia: widget.onExpiredMedia,
             ),
-            media: widget.media[index],
-            playbackGroup: widget.playbackGroup,
-            onExpiredMedia: widget.onExpiredMedia,
           ),
         ),
       ),
@@ -676,8 +681,10 @@ class _FeedPostMediaState extends State<_FeedPostMedia> {
         uri.toString(),
         key: ValueKey('feed-post-image-${value['mediaId'] ?? ''}'),
         width: double.infinity,
-        height: 236,
+        height: double.infinity,
         fit: BoxFit.cover,
+        // Recadrage vers le haut : on ne coupe pas la tête.
+        alignment: const Alignment(0, -0.4),
         errorBuilder: (context, error, stackTrace) {
           widget.onExpiredMedia();
           return const _UnavailablePostMedia();
@@ -891,7 +898,7 @@ class _FeedPostVideoState extends State<_FeedPostVideo> {
       borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
       child: SizedBox(
         width: double.infinity,
-        height: 236,
+        height: double.infinity,
         child: Stack(
           fit: StackFit.expand,
           alignment: Alignment.center,
@@ -1164,4 +1171,18 @@ bool _hasDisplayablePublication(Map<String, Object?>? content) {
     return false;
   }
   return (body is String && body.trim().isNotEmpty) || media.isNotEmpty;
+}
+
+/// Format du cadre des médias du fil : celui de la première photo ou vidéo,
+/// borné entre 4:5 (portrait) et 1,91:1 (paysage). Carré si inconnu.
+double _feedMediaRatio(List<Object?> media) {
+  final first = media.isEmpty ? null : media.first;
+  if (first is Map) {
+    final width = first['width'];
+    final height = first['height'];
+    if (width is num && height is num && width > 0 && height > 0) {
+      return (width / height).clamp(0.8, 1.91).toDouble();
+    }
+  }
+  return 1;
 }

@@ -50,12 +50,12 @@ _Mis à jour le 5 novembre 2026._
 | 3 — Les duels | Code fini et relu. Le fondateur a essayé une partie et signalé des anomalies, corrigées le 5 novembre. Il reste à dire « lot 3 validé » |
 | 4 — Publier et mon profil | Code fini et relu, retouches des photos comprises. Reste l'essai du fondateur |
 | 5 — Le soir du verdict | Code fini et relu (A, B1, B2, B3). Reste l'essai du fondateur un soir à 21 h |
-| 6 à 12 | Pas commencés ; idées ajoutées par le fondateur : 6.6 (fil composé) |
+| 6 — Découvrir | Code fini et relu (fil corrigé par Claude : erreur 500 de `GET /feed`). Reste l'essai du fondateur |
+| 7 à 12 | Pas commencés ; fiche L-007 prête |
 
-**Prochaine action exacte :** essai du lot 5 à 21 h ; Copilot fait tout le lot 6 d'un coup (fiche L-006), puis relecture complète. La confiance du vote est reportée à plus tard.
+**Prochaine action exacte :** essai du lot 6 par le fondateur (fiche L-006), essai du lot 5 un soir à 21 h ; puis Copilot fait tout le lot 7 (fiche L-007). La confiance du vote est reportée à plus tard.
 
 **Défauts connus encore ouverts :**
-- l'avertissement `getToken` déprécié (notifications) ;
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;
 - Facebook (lot 12).
 
@@ -79,7 +79,7 @@ Toutes les commandes sont dans [CLAUDE.md](CLAUDE.md), section « Commandes ». 
 
 - **Serveur complet** (base, Redis, stockage, serveur, vidéos, régie, tunnel) : `scripts/arene-pc.sh demarrer` (puis `etat`, `arreter`). À relancer après chaque redémarrage du PC et après chaque changement du serveur : les migrations s'appliquent au démarrage.
 - **Tests serveur :** `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test`
-- **Tests application :** `cd apps/mobile && flutter test --concurrency=1` ; `flutter analyze` (seul `getToken` est attendu).
+- **Tests application :** `cd apps/mobile && flutter test --concurrency=1` ; `flutter analyze` (aucun diagnostic attendu).
 - **Construire et installer :** `scripts/construire-apk.sh emulateur --installer` (ou `telephone`).
 - **Données d'essai** (serveur lancé), avec `node scripts/essai/donnees.mjs` :
   - `--publications N` : des publications ;
@@ -103,6 +103,7 @@ Toutes les commandes sont dans [CLAUDE.md](CLAUDE.md), section « Commandes ». 
 
 ## 8. Les pièges déjà rencontrés (à ne pas refaire)
 
+- **Copilot lance souvent la suite serveur sans `DATABASE_URL_TEST`** : les tests PostgreSQL sont alors ignorés et des erreurs 500 passent inaperçues (lot 6). Lance-la toujours avec la base.
 - **Copilot dit souvent « tout est vert » ou « conforme » alors que non.** Relance toujours toi-même les deux suites complètes. Vérifie que le code de l'écran a vraiment changé. Ne valide pas une étape sur son seul résumé.
 - **Ne jamais enregistrer (Git) si un test est rouge** : vérifie le résultat avant le `git commit`.
 - **Goldens :**

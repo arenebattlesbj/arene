@@ -292,7 +292,7 @@ class FakePostRepository extends PostRepository {
   Future<void> loadSavedPosts() async {}
 
   @override
-  Future<void> loadStories() async {}
+  Future<void> loadStories({bool followingOnly = false}) async {}
 
   @override
   Future<CreatorStory> loadStory(String id) async {

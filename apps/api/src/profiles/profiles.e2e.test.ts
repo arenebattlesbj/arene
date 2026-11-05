@@ -276,4 +276,57 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.equal(repeated.status, 200);
     assert.equal((await repeated.json() as { followers: number }).followers, 1);
   });
+
+  it("enregistre une adhésion à une tribu de façon idempotente", async () => {
+    await request(`/profiles/${creatorId}`, "GET", followerOneToken);
+    const joined = await request(
+      `/profiles/${creatorId}/tribe-membership`,
+      "POST",
+      followerOneToken,
+    );
+    assert.equal(joined.status, 200);
+    const result = await joined.json() as {
+      creatorId: string;
+      memberCount: number;
+      isMember: boolean;
+    };
+    assert.equal(result.creatorId, creatorId);
+    assert.equal(result.memberCount, 1);
+    assert.equal(result.isMember, true);
+
+    const searchResponse = await request(
+      "/search?q=Tribu%20ProfileCreator&type=communities",
+      "GET",
+      followerOneToken,
+    );
+    assert.equal(searchResponse.status, 200);
+    const searchPage = await searchResponse.json() as {
+      items: Array<{
+        ownerId: string;
+        memberCount: number;
+        isMember: boolean;
+      }>;
+    };
+    const searchResult = searchPage.items.find((item) => item.ownerId === creatorId);
+    assert.equal(searchResult?.memberCount, 1);
+    assert.equal(searchResult?.isMember, true);
+
+    const repeated = await request(
+      `/profiles/${creatorId}/tribe-membership`,
+      "POST",
+      followerOneToken,
+    );
+    assert.equal(repeated.status, 200);
+    assert.equal((await repeated.json() as { memberCount: number }).memberCount, 1);
+
+    const left = await request(
+      `/profiles/${creatorId}/tribe-membership`,
+      "DELETE",
+      followerOneToken,
+    );
+    assert.equal(left.status, 200);
+    const membership = await left.json() as { memberCount: number; isMember: boolean };
+    assert.equal(membership.memberCount, 0);
+    assert.equal(membership.isMember, false);
+  });
 });

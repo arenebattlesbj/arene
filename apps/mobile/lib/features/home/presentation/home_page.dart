@@ -1,4 +1,5 @@
 import '../../../core/design/arene_palette.dart';
+import '../../../core/format/nombres.dart';
 
 import 'dart:async';
 
@@ -10,6 +11,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
+import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/state/home_refresh.dart';
@@ -20,6 +22,7 @@ import '../../duels/data/feed_repository.dart';
 import '../../duels/duels.dart';
 import '../../duels/presentation/feed_controller.dart';
 import '../../posts/posts.dart';
+import '../../notifications/notifications_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -31,6 +34,10 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final _scrollController = ScrollController();
   final _videoPlaybackGroup = _FeedVideoPlaybackGroup();
+  final Map<String, GlobalKey> _viewKeys = {};
+  final Map<String, Timer> _viewTimers = {};
+  final Set<String> _pendingViews = {};
+  Timer? _viewFlushTimer;
   var _didRefreshAfterImageError = false;
 
   @override
@@ -68,9 +75,66 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   void dispose() {
+    _viewFlushTimer?.cancel();
+    for (final timer in _viewTimers.values) {
+      timer.cancel();
+    }
     _scrollController.dispose();
     _videoPlaybackGroup.dispose();
     super.dispose();
+  }
+
+  GlobalKey _viewKey(String id) =>
+      _viewKeys.putIfAbsent(id, () => GlobalKey(debugLabel: 'feed-$id'));
+
+  void _scheduleVisiblePostCheck(List<FeedEntry> items) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkVisiblePosts(items);
+    });
+  }
+
+  void _checkVisiblePosts(List<FeedEntry> items) {
+    final visibleIds = <String>{};
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    for (final item in items) {
+      if (item.type != FeedItemType.publication) continue;
+      final renderObject = _viewKeys[item.id]?.currentContext
+          ?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) continue;
+      final top = renderObject.localToGlobal(Offset.zero).dy;
+      final bottom = top + renderObject.size.height;
+      if (bottom > 0 && top < screenHeight) visibleIds.add(item.id);
+    }
+    for (final id in visibleIds) {
+      if (_viewTimers.containsKey(id) || _pendingViews.contains(id)) continue;
+      _viewTimers[id] = Timer(const Duration(seconds: 1), () {
+        _viewTimers.remove(id);
+        if (!mounted) return;
+        _pendingViews.add(id);
+        if (_pendingViews.length >= 5) {
+          unawaited(_flushViewedPosts());
+        } else {
+          _viewFlushTimer ??= Timer(
+            const Duration(seconds: 3),
+            () => unawaited(_flushViewedPosts()),
+          );
+        }
+      });
+    }
+    for (final id in _viewTimers.keys.toList()) {
+      if (visibleIds.contains(id)) continue;
+      _viewTimers.remove(id)?.cancel();
+    }
+  }
+
+  Future<void> _flushViewedPosts() async {
+    _viewFlushTimer?.cancel();
+    _viewFlushTimer = null;
+    if (_pendingViews.isEmpty) return;
+    final ids = _pendingViews.take(50).toList(growable: false);
+    _pendingViews.removeAll(ids);
+    await ref.read(feedControllerProvider).recordViewed(ids);
+    if (_pendingViews.isNotEmpty) unawaited(_flushViewedPosts());
   }
 
   @override
@@ -85,6 +149,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     final visibleItems = state.items
         .where(_hasDisplayableFeedContent)
         .toList(growable: false);
+    _scheduleVisiblePostCheck(visibleItems);
+    final unreadNotifications =
+        ref.watch(notificationUnreadCountProvider).asData?.value ?? 0;
     return Scaffold(
       backgroundColor: context.palette.background,
       body: SafeArea(
@@ -97,70 +164,199 @@ class _HomePageState extends ConsumerState<HomePage> {
                     color: Colors.transparent,
                     backgroundColor: Colors.transparent,
                     onRefresh: _refreshHome,
-                    child: ListView.builder(
-                      key: const ValueKey('home-feed'),
-                      controller: _scrollController,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        AreneTokens.space12,
-                        AreneTokens.space8,
-                        AreneTokens.space12,
-                        AreneTokens.space24,
-                      ),
-                      itemCount: 2 + visibleItems.length,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Column(
-                            children: [
-                              _HomeHeader(),
-                              const SizedBox(height: AreneTokens.space8),
-                              const _VerdictBanner(),
-                              if (state.newItemsCount > 0) ...[
-                                const SizedBox(height: AreneTokens.space8),
-                                Semantics(
-                                  button: true,
-                                  label: '${state.newItemsCount} nouveautés',
-                                  child: GestureDetector(
-                                    key: const ValueKey('home-new-items-pill'),
-                                    onTap: _scrollToTopAndRefresh,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AreneTokens.space12,
-                                        vertical: AreneTokens.space8,
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (_) {
+                        _scheduleVisiblePostCheck(visibleItems);
+                        return false;
+                      },
+                      child: ListView.builder(
+                        key: const ValueKey('home-feed'),
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(
+                          AreneTokens.space12,
+                          AreneTokens.space8,
+                          AreneTokens.space12,
+                          AreneTokens.space24,
+                        ),
+                        itemCount:
+                            2 +
+                            visibleItems.length +
+                            (state.mode == FeedMode.forYou &&
+                                    state.suggestedCreators.isNotEmpty
+                                ? 1
+                                : 0),
+                        itemBuilder: (context, index) {
+                          if (index == 0) {
+                            return Column(
+                              children: [
+                                _HomeHeader(unreadCount: unreadNotifications),
+                                if (state.mode != FeedMode.trends) ...[
+                                  const SizedBox(height: AreneTokens.space8),
+                                  _VerdictBanner(
+                                    available: state.verdictsAvailable,
+                                  ),
+                                ],
+                                if (state.mode == FeedMode.forYou &&
+                                    state.remainingDuelsToVote > 0) ...[
+                                  const SizedBox(height: AreneTokens.space8),
+                                  _VoteReminder(
+                                    count: state.remainingDuelsToVote,
+                                  ),
+                                ],
+                                if (state.newItemsCount > 0) ...[
+                                  const SizedBox(height: AreneTokens.space8),
+                                  Semantics(
+                                    button: true,
+                                    label: '${state.newItemsCount} nouveautés',
+                                    child: GestureDetector(
+                                      key: const ValueKey(
+                                        'home-new-items-pill',
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: AreneColors.action,
-                                        borderRadius: BorderRadius.circular(18),
-                                      ),
-                                      child: Text(
-                                        '↑ ${state.newItemsCount > 9 ? '9+' : state.newItemsCount} nouveautés',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelMedium
-                                            ?.copyWith(
-                                              color: context
-                                                  .palette
-                                                  .campForeground,
-                                              fontWeight: FontWeight.w800,
-                                            ),
+                                      onTap: _scrollToTopAndRefresh,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AreneTokens.space12,
+                                          vertical: AreneTokens.space8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AreneColors.action,
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '↑ ${state.newItemsCount > 9 ? '9+' : state.newItemsCount} nouveautés',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(
+                                                color: context
+                                                    .palette
+                                                    .campForeground,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                        ),
                                       ),
                                     ),
                                   ),
+                                ],
+                                const SizedBox(height: AreneTokens.space12),
+                                _HomeTabs(
+                                  selected: state.mode,
+                                  onSelected: (mode) =>
+                                      unawaited(controller.refresh(mode: mode)),
                                 ),
+                                if (state.mode != FeedMode.trends) ...[
+                                  const SizedBox(height: AreneTokens.space8),
+                                  StoriesStrip(
+                                    followingOnly:
+                                        state.mode == FeedMode.following,
+                                  ),
+                                ],
+                                if (state.mode == FeedMode.trends) ...[
+                                  const SizedBox(height: AreneTokens.space16),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                'Ça buzz',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleLarge,
+                                              ),
+                                            ),
+                                            const SizedBox(
+                                              width: AreneTokens.space4,
+                                            ),
+                                            Icon(
+                                              Icons.local_fire_department,
+                                              color: AreneColors.action,
+                                              size: 22,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            context.push('/recherche'),
+                                        child: const Text('Voir tout ›'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
-                              const SizedBox(height: AreneTokens.space12),
-                              const _HomeTabs(),
-                              const SizedBox(height: AreneTokens.space8),
-                              const StoriesStrip(),
-                            ],
-                          );
-                        }
-                        final feedIndex = index - 1;
-                        if (feedIndex < visibleItems.length) {
-                          if (visibleItems.length - feedIndex <= 3 &&
+                            );
+                          }
+                          final feedIndex = index - 1;
+                          if (feedIndex < visibleItems.length) {
+                            if (visibleItems.length - feedIndex <= 3 &&
+                                state.hasMore &&
+                                !state.isLoading &&
+                                state.error == null) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) {
+                                  unawaited(
+                                    ref.read(feedControllerProvider).loadNext(),
+                                  );
+                                }
+                              });
+                            }
+                            final entry = visibleItems[feedIndex];
+                            return KeyedSubtree(
+                              key: _viewKey(entry.id),
+                              child: Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AreneTokens.space12,
+                                ),
+                                child: Column(
+                                  children: [
+                                    _HomeFeedCard(
+                                      key: ValueKey('feed-entry-${entry.id}'),
+                                      entry: entry,
+                                      videoPlaybackGroup: _videoPlaybackGroup,
+                                      onExpiredMedia: _refreshExpiredMedia,
+                                    ),
+                                    if (state.mode == FeedMode.trends &&
+                                        feedIndex == 0) ...[
+                                      const SizedBox(
+                                        height: AreneTokens.space16,
+                                      ),
+                                      _TrendingHighlights(
+                                        creators: state.trendingCreators,
+                                        hashtags: state.trendingHashtags,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+                          if (state.mode == FeedMode.forYou &&
+                              state.suggestedCreators.isNotEmpty &&
+                              feedIndex == visibleItems.length) {
+                            return _SuggestedCreatorsStrip(
+                              creators: state.suggestedCreators,
+                            );
+                          }
+                          if (state.error != null) {
+                            return _FeedRetryCard(
+                              message: visibleItems.isEmpty
+                                  ? 'Impossible de charger le fil.'
+                                  : 'Impossible de charger la suite.',
+                              onRetry: state.items.isEmpty
+                                  ? controller.initialize
+                                  : controller.loadNext,
+                            );
+                          }
+                          if (visibleItems.isEmpty &&
                               state.hasMore &&
-                              !state.isLoading &&
-                              state.error == null) {
+                              !state.isLoading) {
                             WidgetsBinding.instance.addPostFrameCallback((_) {
                               if (mounted) {
                                 unawaited(
@@ -169,63 +365,51 @@ class _HomePageState extends ConsumerState<HomePage> {
                               }
                             });
                           }
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              top: AreneTokens.space12,
-                            ),
-                            child: _HomeFeedCard(
-                              key: ValueKey(
-                                'feed-entry-${visibleItems[feedIndex].id}',
-                              ),
-                              entry: visibleItems[feedIndex],
-                              videoPlaybackGroup: _videoPlaybackGroup,
-                              onExpiredMedia: _refreshExpiredMedia,
-                            ),
-                          );
-                        }
-                        if (state.error != null) {
-                          return _FeedRetryCard(
-                            message: visibleItems.isEmpty
-                                ? 'Impossible de charger le fil.'
-                                : 'Impossible de charger la suite.',
-                            onRetry: state.items.isEmpty
-                                ? controller.initialize
-                                : controller.loadNext,
-                          );
-                        }
-                        if (visibleItems.isEmpty &&
-                            state.hasMore &&
-                            !state.isLoading) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) {
-                              unawaited(
-                                ref.read(feedControllerProvider).loadNext(),
-                              );
-                            }
-                          });
-                        }
-                        return state.isLoading
-                            ? const Padding(
-                                padding: EdgeInsets.all(AreneTokens.space16),
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                              )
-                            : visibleItems.isEmpty
-                            ? _EmptyFeed(
-                                onPublish: () => context.push('/publier'),
-                              )
-                            : const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  vertical: AreneTokens.space24,
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    'Tu as tout vu. Reviens plus tard !',
+                          return state.isLoading
+                              ? const Padding(
+                                  padding: EdgeInsets.all(AreneTokens.space16),
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
                                   ),
-                                ),
-                              );
-                      },
+                                )
+                              : visibleItems.isEmpty
+                              ? state.mode == FeedMode.trends
+                                    ? Column(
+                                        children: [
+                                          _TrendingHighlights(
+                                            creators: state.trendingCreators,
+                                            hashtags: state.trendingHashtags,
+                                          ),
+                                          const SizedBox(
+                                            height: AreneTokens.space12,
+                                          ),
+                                          const Text(
+                                            'Aucun contenu tendance pour l’instant.',
+                                          ),
+                                        ],
+                                      )
+                                    : state.mode == FeedMode.following
+                                    ? _EmptyFollowingFeed(
+                                        creators: state.suggestedCreators,
+                                        onDiscover: () =>
+                                            context.push('/recherche'),
+                                      )
+                                    : _EmptyFeed(
+                                        onPublish: () =>
+                                            context.push('/publier'),
+                                      )
+                              : const Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: AreneTokens.space24,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'Tu as tout vu. Reviens plus tard !',
+                                    ),
+                                  ),
+                                );
+                        },
+                      ),
                     ),
                   ),
                   if (state.isRefreshing)
@@ -604,6 +788,259 @@ class _EmptyFeed extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _EmptyFollowingFeed extends StatelessWidget {
+  const _EmptyFollowingFeed({required this.creators, required this.onDiscover});
+
+  final List<FeedCreator> creators;
+  final VoidCallback onDiscover;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AreneTokens.space24),
+    child: Column(
+      children: [
+        Text(
+          'Suis des créateurs pour voir leurs publications ici.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        if (creators.isNotEmpty) ...[
+          const SizedBox(height: AreneTokens.space12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Créateurs à découvrir',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          const SizedBox(height: AreneTokens.space8),
+          for (final creator in creators.take(5))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundImage: creator.avatarUrl == null
+                    ? null
+                    : NetworkImage(creator.avatarUrl!),
+                child: creator.avatarUrl == null
+                    ? Text(creator.name[0].toUpperCase())
+                    : null,
+              ),
+              title: Text(creator.name),
+              subtitle: Text('${formatCompact(creator.followers)} abonnés'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  context.push('/createur/${Uri.encodeComponent(creator.id)}'),
+            ),
+        ],
+        const SizedBox(height: AreneTokens.space12),
+        FilledButton(
+          onPressed: onDiscover,
+          style: FilledButton.styleFrom(
+            backgroundColor: context.palette.followButtonBackground,
+            foregroundColor: context.palette.followButtonForeground,
+          ),
+          child: const Text('Découvrir des créateurs'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _SuggestedCreatorsStrip extends StatelessWidget {
+  const _SuggestedCreatorsStrip({required this.creators});
+
+  final List<FeedCreator> creators;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AreneTokens.space16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Créateurs à découvrir',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        for (final creator in creators.take(3))
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(
+              backgroundImage: creator.avatarUrl == null
+                  ? null
+                  : NetworkImage(creator.avatarUrl!),
+              child: creator.avatarUrl == null
+                  ? Text(creator.name[0].toUpperCase())
+                  : null,
+            ),
+            title: Text(creator.name),
+            subtitle: Text('${formatCompact(creator.followers)} abonnés'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () =>
+                context.push('/createur/${Uri.encodeComponent(creator.id)}'),
+          ),
+      ],
+    ),
+  );
+}
+
+class _TrendingHighlights extends StatelessWidget {
+  const _TrendingHighlights({required this.creators, required this.hashtags});
+
+  final List<FeedCreator> creators;
+  final List<FeedHashtag> hashtags;
+
+  @override
+  Widget build(BuildContext context) {
+    if (creators.isEmpty && hashtags.isEmpty) {
+      return Text(
+        'Les tendances se préparent. Reviens bientôt.',
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hashtags.isNotEmpty) ...[
+          Text(
+            'Hashtags du moment',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: AreneTokens.space4),
+          Wrap(
+            spacing: AreneTokens.space8,
+            runSpacing: AreneTokens.space4,
+            children: [
+              for (final hashtag in hashtags)
+                Chip(
+                  label: Text(
+                    '#${hashtag.tag} · ${formatCompact(hashtag.uses)}',
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (creators.isNotEmpty) ...[
+          const SizedBox(height: AreneTokens.space12),
+          Text(
+            'Créateurs populaires',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: AreneTokens.space8),
+          SizedBox(
+            height: 180,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: creators.length,
+              separatorBuilder: (_, _) =>
+                  const SizedBox(width: AreneTokens.space12),
+              itemBuilder: (context, index) {
+                final creator = creators[index];
+                return SizedBox(
+                  width: 142,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+                    onTap: () => context.push(
+                      '/createur/${Uri.encodeComponent(creator.id)}',
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: context.palette.cardRelief,
+                        borderRadius: BorderRadius.circular(
+                          AreneTokens.radiusCard,
+                        ),
+                        image: creator.avatarUrl == null
+                            ? null
+                            : DecorationImage(
+                                image: NetworkImage(creator.avatarUrl!),
+                                fit: BoxFit.cover,
+                              ),
+                      ),
+                      foregroundDecoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(
+                          AreneTokens.radiusCard,
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            context.palette.background.withValues(alpha: .94),
+                          ],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(AreneTokens.space8),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (creator.campName != null)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AreneTokens.space8,
+                                    vertical: AreneTokens.space4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: CampPalette.colorFor(
+                                      creator.campColorId,
+                                      fallback: context.palette.cardRelief,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AreneTokens.radiusPill,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    creator.campName!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: context.palette.campForeground,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            if (creator.avatarUrl == null) const Spacer(),
+                            if (creator.avatarUrl == null)
+                              Center(
+                                child: Text(
+                                  creator.name[0].toUpperCase(),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .displaySmall,
+                                ),
+                              ),
+                            Text(
+                              creator.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            Text(
+                              '${formatCompact(creator.followers)} abonnés',
+                              maxLines: 1,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _MediaCounter extends StatelessWidget {
@@ -1018,6 +1455,10 @@ String _postMediaId(Object? media) {
 }
 
 class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({required this.unreadCount});
+
+  final int unreadCount;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -1029,9 +1470,40 @@ class _HomeHeader extends StatelessWidget {
           icon: const Icon(Icons.search),
         ),
         IconButton(
-          tooltip: 'Notifications',
+          tooltip: unreadCount == 0
+              ? 'Notifications'
+              : '$unreadCount notifications non lues',
           onPressed: () => context.push('/notifications'),
-          icon: const Icon(Icons.notifications_none),
+          icon: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const Icon(Icons.notifications_none),
+              if (unreadCount > 0)
+                Positioned(
+                  top: -AreneTokens.space4,
+                  right: -AreneTokens.space8,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AreneColors.action,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Text(
+                      unreadCount > 99 ? '99+' : '$unreadCount',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.palette.campForeground,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -1039,11 +1511,15 @@ class _HomeHeader extends StatelessWidget {
 }
 
 class _HomeTabs extends StatelessWidget {
-  const _HomeTabs();
+  const _HomeTabs({required this.selected, required this.onSelected});
+
+  final FeedMode selected;
+  final ValueChanged<FeedMode> onSelected;
 
   @override
   Widget build(BuildContext context) {
     const labels = ['Pour toi', 'Tendances', 'Suivis'];
+    const modes = [FeedMode.forYou, FeedMode.trends, FeedMode.following];
     return Row(
       children: [
         for (var index = 0; index < labels.length; index++)
@@ -1054,18 +1530,16 @@ class _HomeTabs extends StatelessWidget {
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
-                onTap: index == 0
+                onTap: modes[index] == selected
                     ? null
-                    : () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Bientôt disponible')),
-                      ),
+                    : () => onSelected(modes[index]),
                 child: AnimatedContainer(
                   duration: AreneTokens.motionFast,
                   padding: const EdgeInsets.symmetric(
                     vertical: AreneTokens.space8,
                   ),
                   decoration: BoxDecoration(
-                    color: index == 0
+                    color: modes[index] == selected
                         ? context.palette.activeTabBackground
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
@@ -1074,10 +1548,10 @@ class _HomeTabs extends StatelessWidget {
                     labels[index],
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: index == 0
+                      color: modes[index] == selected
                           ? context.palette.activeTabForeground
                           : context.palette.secondaryText,
-                      fontWeight: index == 0
+                      fontWeight: modes[index] == selected
                           ? FontWeight.w700
                           : FontWeight.w500,
                     ),
@@ -1092,7 +1566,9 @@ class _HomeTabs extends StatelessWidget {
 }
 
 class _VerdictBanner extends StatelessWidget {
-  const _VerdictBanner();
+  const _VerdictBanner({required this.available});
+
+  final bool available;
 
   @override
   Widget build(BuildContext context) {
@@ -1120,7 +1596,9 @@ class _VerdictBanner extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 Text(
-                  'Résultats officiels à 21 h',
+                  available
+                      ? 'Les verdicts sont révélés'
+                      : 'Résultats officiels à 21 h',
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 TextButton(
@@ -1143,6 +1621,39 @@ class _VerdictBanner extends StatelessWidget {
             glowColor: AreneColors.gold,
             intensite: .9,
             semanticLabel: 'Trophée de l’Heure du Verdict',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VoteReminder extends StatelessWidget {
+  const _VoteReminder({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final duelLabel = count == 1 ? 'duel' : 'duels';
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AreneTokens.space12,
+        vertical: AreneTokens.space8,
+      ),
+      decoration: BoxDecoration(
+        color: context.palette.cardRelief,
+        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.how_to_vote_outlined, color: AreneColors.action),
+          const SizedBox(width: AreneTokens.space8),
+          Expanded(
+            child: Text(
+              'Il te reste $count $duelLabel à voter',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
           ),
         ],
       ),

@@ -48,6 +48,7 @@ doc/DuelsControllerPronostic201Response.md
 doc/DuelsQuotidiensApi.md
 doc/EarnedVerdictBadgeResponse.md
 doc/EmailChangeDto.md
+doc/FeedControllerRecordViews200Response.md
 doc/FeedItemResponse.md
 doc/FeedPageResponse.md
 doc/FilPourToiApi.md
@@ -103,6 +104,7 @@ doc/NotificationResponse.md
 doc/NotificationsApi.md
 doc/NotificationsControllerMarkAllRead200Response.md
 doc/NotificationsControllerMarkRead200Response.md
+doc/NotificationsControllerUnreadCount200Response.md
 doc/OfficialEvent.md
 doc/PERFORMANCESTARTED.md
 doc/PasswordChangeDto.md
@@ -125,6 +127,7 @@ doc/ROUNDRESUMED.md
 doc/ROUNDREVEALED.md
 doc/ROUNDSTARTED.md
 doc/ReauthenticationDto.md
+doc/RechercheApi.md
 doc/RefreshDto.md
 doc/RegisterDto.md
 doc/RegisterPushTokenDto.md
@@ -147,6 +150,7 @@ doc/SaveResponse.md
 doc/ScuritDuCompteApi.md
 doc/SealedPayloadResponse.md
 doc/SealedVerdictResponse.md
+doc/SearchControllerPage200Response.md
 doc/SecurityAlertResponse.md
 doc/SecurityDeviceResponse.md
 doc/SecurityOverviewResponse.md
@@ -200,6 +204,7 @@ lib/src/api/notifications_api.dart
 lib/src/api/portefeuille_api.dart
 lib/src/api/profils_api.dart
 lib/src/api/publications_api.dart
+lib/src/api/recherche_api.dart
 lib/src/api/rgie_crateurs_api.dart
 lib/src/api/rgie_des_dfis_api.dart
 lib/src/api/rgie_des_saisons_api.dart
@@ -253,6 +258,7 @@ lib/src/model/duel_verdict_details_response.dart
 lib/src/model/duels_controller_pronostic201_response.dart
 lib/src/model/earned_verdict_badge_response.dart
 lib/src/model/email_change_dto.dart
+lib/src/model/feed_controller_record_views200_response.dart
 lib/src/model/feed_item_response.dart
 lib/src/model/feed_page_response.dart
 lib/src/model/forgot_password_dto.dart
@@ -302,6 +308,7 @@ lib/src/model/notification_preferences_response.dart
 lib/src/model/notification_response.dart
 lib/src/model/notifications_controller_mark_all_read200_response.dart
 lib/src/model/notifications_controller_mark_read200_response.dart
+lib/src/model/notifications_controller_unread_count200_response.dart
 lib/src/model/official_event.dart
 lib/src/model/password_change_dto.dart
 lib/src/model/pause_dto.dart
@@ -334,6 +341,7 @@ lib/src/model/rule_violation_error.dart
 lib/src/model/save_response.dart
 lib/src/model/sealed_payload_response.dart
 lib/src/model/sealed_verdict_response.dart
+lib/src/model/search_controller_page200_response.dart
 lib/src/model/security_alert_response.dart
 lib/src/model/security_device_response.dart
 lib/src/model/security_overview_response.dart

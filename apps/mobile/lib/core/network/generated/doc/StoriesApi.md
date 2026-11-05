@@ -102,7 +102,7 @@ Name | Type | Description  | Notes
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **storiesControllerList**
-> StoryPageResponse storiesControllerList(limit)
+> StoryPageResponse storiesControllerList(limit, followingOnly)
 
 
 
@@ -112,9 +112,10 @@ import 'package:arene_api_client/api.dart';
 
 final api = AreneApiClient().getStoriesApi();
 final num limit = 8.14; // num | 
+final bool followingOnly = true; // bool | 
 
 try {
-    final response = api.storiesControllerList(limit);
+    final response = api.storiesControllerList(limit, followingOnly);
     print(response);
 } on DioException catch (e) {
     print('Exception when calling StoriesApi->storiesControllerList: $e\n');
@@ -126,6 +127,7 @@ try {
 Name | Type | Description  | Notes
 ------------- | ------------- | ------------- | -------------
  **limit** | **num**|  | 
+ **followingOnly** | **bool**|  | [optional] 
 
 ### Return type
 

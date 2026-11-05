@@ -36,6 +36,7 @@ import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
 import 'package:arene_api_client/src/model/duels_controller_pronostic201_response.dart';
 import 'package:arene_api_client/src/model/earned_verdict_badge_response.dart';
 import 'package:arene_api_client/src/model/email_change_dto.dart';
+import 'package:arene_api_client/src/model/feed_controller_record_views200_response.dart';
 import 'package:arene_api_client/src/model/feed_item_response.dart';
 import 'package:arene_api_client/src/model/feed_page_response.dart';
 import 'package:arene_api_client/src/model/forgot_password_dto.dart';
@@ -85,6 +86,7 @@ import 'package:arene_api_client/src/model/notification_preferences_response.dar
 import 'package:arene_api_client/src/model/notification_response.dart';
 import 'package:arene_api_client/src/model/notifications_controller_mark_all_read200_response.dart';
 import 'package:arene_api_client/src/model/notifications_controller_mark_read200_response.dart';
+import 'package:arene_api_client/src/model/notifications_controller_unread_count200_response.dart';
 import 'package:arene_api_client/src/model/official_event.dart';
 import 'package:arene_api_client/src/model/performancestarted.dart';
 import 'package:arene_api_client/src/model/password_change_dto.dart';
@@ -119,6 +121,7 @@ import 'package:arene_api_client/src/model/supporterscupawarded.dart';
 import 'package:arene_api_client/src/model/save_response.dart';
 import 'package:arene_api_client/src/model/sealed_payload_response.dart';
 import 'package:arene_api_client/src/model/sealed_verdict_response.dart';
+import 'package:arene_api_client/src/model/search_controller_page200_response.dart';
 import 'package:arene_api_client/src/model/security_alert_response.dart';
 import 'package:arene_api_client/src/model/security_device_response.dart';
 import 'package:arene_api_client/src/model/security_overview_response.dart';
@@ -246,6 +249,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return EarnedVerdictBadgeResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'EmailChangeDto':
           return EmailChangeDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'FeedControllerRecordViews200Response':
+          return FeedControllerRecordViews200Response.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'FeedItemResponse':
           return FeedItemResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'FeedPageResponse':
@@ -344,6 +349,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return NotificationsControllerMarkAllRead200Response.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'NotificationsControllerMarkRead200Response':
           return NotificationsControllerMarkRead200Response.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'NotificationsControllerUnreadCount200Response':
+          return NotificationsControllerUnreadCount200Response.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'OfficialEvent':
           return OfficialEvent.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'PERFORMANCESTARTED':
@@ -412,6 +419,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return SealedPayloadResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'SealedVerdictResponse':
           return SealedVerdictResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'SearchControllerPage200Response':
+          return SearchControllerPage200Response.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'SecurityAlertResponse':
           return SecurityAlertResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'SecurityDeviceResponse':

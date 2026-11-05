@@ -204,6 +204,7 @@ _responseData = rawData == null ? null : deserialize<StoryResponse, StoryRespons
   ///
   /// Parameters:
   /// * [limit] 
+  /// * [followingOnly] 
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -215,6 +216,7 @@ _responseData = rawData == null ? null : deserialize<StoryResponse, StoryRespons
   /// Throws [DioException] if API call or serialization fails
   Future<Response<StoryPageResponse>> storiesControllerList({ 
     required num limit,
+    bool? followingOnly,
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -243,6 +245,7 @@ _responseData = rawData == null ? null : deserialize<StoryResponse, StoryRespons
 
     final _queryParameters = <String, dynamic>{
       r'limit': limit,
+      if (followingOnly != null) r'followingOnly': followingOnly,
     };
 
     final _response = await _dio.request<Object>(

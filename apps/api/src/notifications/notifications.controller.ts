@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   DefaultValuePipe,
   Delete,
@@ -23,7 +24,12 @@ import {
 import { IsBoolean, IsIn, IsString, Length } from "class-validator";
 import { AuthGuard, CurrentIdentity } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
-import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "./notifications.ts";
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_FILTERS,
+  type NotificationCategory,
+  type NotificationFilter,
+} from "./notifications.ts";
 import { NotificationsService } from "./push-sender.ts";
 
 class RegisterPushTokenDto {
@@ -52,6 +58,8 @@ class NotificationResponse {
   @ApiProperty() routeId!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: Date;
   @ApiProperty({ type: "string", format: "date-time", nullable: true }) readAt!: Date | null;
+  @ApiProperty({ type: "string", nullable: true }) sourceUserName!: string | null;
+  @ApiProperty({ type: "string", nullable: true }) sourceAvatarUrl!: string | null;
 }
 
 class NotificationPageResponse {
@@ -86,8 +94,18 @@ export class NotificationsController {
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Query("cursor") cursor: string | undefined,
     @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit: number,
+    @Query("filter") filterInput: string | undefined,
   ) {
-    return this.notifications.inbox(identity.userId, cursor, limit);
+    if (filterInput !== undefined && !NOTIFICATION_FILTERS.includes(filterInput as NotificationFilter)) {
+      throw new BadRequestException("Le filtre des notifications est invalide.");
+    }
+    return this.notifications.inbox(identity.userId, cursor, limit, (filterInput ?? "all") as NotificationFilter);
+  }
+
+  @Get("unread-count")
+  @ApiOkResponse({ schema: { type: "object", properties: { count: { type: "integer", minimum: 0 } } } })
+  unreadCount(@CurrentIdentity() identity: AuthenticatedIdentity) {
+    return this.notifications.unreadCount(identity.userId);
   }
 
   @Post("tokens")

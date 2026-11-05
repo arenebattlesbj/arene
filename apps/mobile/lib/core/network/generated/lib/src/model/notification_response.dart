@@ -35,6 +35,10 @@ class NotificationResponse {
     required  this.createdAt,
 
     required  this.readAt,
+
+    required  this.sourceUserName,
+
+    required  this.sourceAvatarUrl,
   });
 
   @JsonKey(
@@ -133,6 +137,30 @@ class NotificationResponse {
 
 
 
+  @JsonKey(
+    
+    name: r'sourceUserName',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? sourceUserName;
+
+
+
+  @JsonKey(
+    
+    name: r'sourceAvatarUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? sourceAvatarUrl;
+
+
+
 
 
     @override
@@ -144,7 +172,9 @@ class NotificationResponse {
       other.routeType == routeType &&
       other.routeId == routeId &&
       other.createdAt == createdAt &&
-      other.readAt == readAt;
+      other.readAt == readAt &&
+      other.sourceUserName == sourceUserName &&
+      other.sourceAvatarUrl == sourceAvatarUrl;
 
     @override
     int get hashCode =>
@@ -155,7 +185,9 @@ class NotificationResponse {
         routeType.hashCode +
         routeId.hashCode +
         createdAt.hashCode +
-        (readAt == null ? 0 : readAt.hashCode);
+        (readAt == null ? 0 : readAt.hashCode) +
+        (sourceUserName == null ? 0 : sourceUserName.hashCode) +
+        (sourceAvatarUrl == null ? 0 : sourceAvatarUrl.hashCode);
 
   factory NotificationResponse.fromJson(Map<String, dynamic> json) => _$NotificationResponseFromJson(json);
 

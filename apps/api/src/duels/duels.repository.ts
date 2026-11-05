@@ -46,6 +46,8 @@ export interface DuelRecord {
   votesB: number;
   pronosticCandidateId: string | null;
   sponsorBrandName: string | null;
+  feedRank?: number;
+  rankingScore?: number;
 }
 
 export interface SponsorCampaignRecord {
@@ -80,6 +82,8 @@ interface DuelRow {
   media_b_id: string;
   avatar_b_media_id: string | null;
   voter_count: number;
+  feed_rank?: number;
+  feed_score?: number;
   vote_candidate_id: string | null;
   votes_a: number;
   votes_b: number;
@@ -304,9 +308,34 @@ export class DuelsRepository {
     now: Date,
     viewerId: string | null,
     excludedCreatorIds: string[] = [],
+    followedCreatorIds: string[] | null = null,
+    forYou = false,
+    snapshotAt?: Date,
   ): Promise<DuelRecord[]> {
+    const select = forYou
+      ? DUEL_SELECT.replace(
+          "select d.id,",
+          `select case
+                    when $8::boolean
+                      and ($9::timestamptz at time zone 'Africa/Porto-Novo')::time < time '20:55'
+                      and d.voting_closes_at > $9::timestamptz
+                      and not exists (
+                        select 1 from duel_votes v
+                        where v.duel_id = d.id and v.voter_id = $1
+                          and v.created_at <= $9::timestamptz
+                      ) then 0
+                    when exists (
+                      select 1 from duel_candidates fc
+                      where fc.duel_id = d.id and fc.creator_id = any($7::uuid[])
+                    ) then 1
+                    else 2
+                  end as feed_rank,
+                  (select count(*)::int from duel_votes v where v.duel_id = d.id) as feed_score,
+                  d.id,`,
+        )
+      : DUEL_SELECT;
     const result = await this.pool.query<DuelRow>(
-      `${DUEL_SELECT}
+      `${select}
        where d.status = 'published'
          and d.opens_at <= $2
          and d.verdict_at > $2
@@ -317,12 +346,123 @@ export class DuelsRepository {
            select 1 from sponsor_campaigns c
            where c.duel_id = d.id and c.status = 'active' and c.starts_at <= $2 and c.ends_at > $2
          )
-         and ($3::timestamptz is null or (d.created_at, d.id) < ($3::timestamptz, $4::uuid))
-       order by d.created_at desc, d.id desc
+         and ($7::uuid[] is null or exists (
+           select 1 from duel_candidates fc
+           where fc.duel_id = d.id and fc.creator_id = any($7::uuid[])
+         ))
+         and (
+           ($8::boolean and (
+             case
+               when ($9::timestamptz at time zone 'Africa/Porto-Novo')::time < time '20:55'
+                 and d.voting_closes_at > $9::timestamptz
+                 and not exists (
+                   select 1 from duel_votes v
+                   where v.duel_id = d.id and v.voter_id = $1 and v.created_at <= $9::timestamptz
+                 ) then 0
+               when exists (
+                 select 1 from duel_candidates fc
+                 where fc.duel_id = d.id and fc.creator_id = any($7::uuid[])
+               ) then 1
+               else 2
+             end > coalesce($10::integer, -1)
+             or (
+               case
+                 when ($9::timestamptz at time zone 'Africa/Porto-Novo')::time < time '20:55'
+                   and d.voting_closes_at > $9::timestamptz
+                   and not exists (
+                     select 1 from duel_votes v
+                     where v.duel_id = d.id and v.voter_id = $1 and v.created_at <= $9::timestamptz
+                   ) then 0
+                 when exists (
+                   select 1 from duel_candidates fc
+                   where fc.duel_id = d.id and fc.creator_id = any($7::uuid[])
+                 ) then 1
+                 else 2
+               end = coalesce($10::integer, -1)
+               and (select count(*)::int from duel_votes v where v.duel_id = d.id)
+                 < coalesce($11::integer, 2147483647)
+             )
+             or (
+               case
+                 when ($9::timestamptz at time zone 'Africa/Porto-Novo')::time < time '20:55'
+                   and d.voting_closes_at > $9::timestamptz
+                   and not exists (
+                     select 1 from duel_votes v
+                     where v.duel_id = d.id and v.voter_id = $1 and v.created_at <= $9::timestamptz
+                   ) then 0
+                 when exists (
+                   select 1 from duel_candidates fc
+                   where fc.duel_id = d.id and fc.creator_id = any($7::uuid[])
+                 ) then 1
+                 else 2
+               end = coalesce($10::integer, -1)
+               and (select count(*)::int from duel_votes v where v.duel_id = d.id)
+                 = coalesce($11::integer, 2147483647)
+               and ($3::timestamptz is null or (d.created_at, d.id) < ($3::timestamptz, $4::uuid))
+             )
+           )) or (
+             not $8::boolean and
+             ($3::timestamptz is null or (d.created_at, d.id) < ($3::timestamptz, $4::uuid))
+           )
+         )
+       order by ${forYou ? "feed_rank asc, feed_score desc," : ""}
+                d.created_at desc, d.id desc
        limit $5`,
-      [viewerId, now, cursor?.createdAt ?? null, cursor?.id ?? null, limit, excludedCreatorIds],
+      [
+        viewerId,
+        now,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        limit,
+        excludedCreatorIds,
+        followedCreatorIds,
+        forYou,
+        snapshotAt ?? null,
+        cursor?.feedRank ?? null,
+        cursor?.feedScore ?? null,
+      ],
     );
     return result.rows.map(toDuelRecord);
+  }
+
+  async countUnvotedFeedDuels(
+    viewerId: string,
+    now: Date,
+    excludedCreatorIds: string[] = [],
+  ): Promise<number> {
+    const result = await this.pool.query<{ count: number }>(
+      `select count(*)::int as count
+       from duels d
+       where d.status = 'published'
+         and d.opens_at <= $2 and d.voting_closes_at > $2
+         and not exists (
+           select 1 from duel_votes v where v.duel_id = d.id and v.voter_id = $1
+         )
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($3::uuid[])
+         )`,
+      [viewerId, now, excludedCreatorIds],
+    );
+    return result.rows[0]?.count ?? 0;
+  }
+
+  async countVerdictsForDay(
+    activityDay: string,
+    now: Date,
+    excludedCreatorIds: string[] = [],
+  ): Promise<number> {
+    const result = await this.pool.query<{ count: number }>(
+      `select count(*)::int as count
+       from duels d
+       where d.status in ('published', 'completed')
+         and d.opens_at <= $2 and d.verdict_at <= $2
+         and (d.verdict_at at time zone 'Africa/Porto-Novo')::date = $1::date
+         and not exists (
+           select 1 from duel_candidates dc where dc.duel_id = d.id and dc.creator_id = any($3::uuid[])
+         )`,
+      [activityDay, now, excludedCreatorIds],
+    );
+    return result.rows[0]?.count ?? 0;
   }
 
   async sponsoredFeedPage(
@@ -717,6 +857,8 @@ function toDuelRecord(row: DuelRow): DuelRecord {
       },
     ],
     voterCount: row.voter_count,
+    ...(row.feed_rank === undefined ? {} : { feedRank: row.feed_rank }),
+    ...(row.feed_score === undefined ? {} : { rankingScore: row.feed_score }),
     voteCandidateId: row.vote_candidate_id,
     votesA: row.votes_a,
     votesB: row.votes_b,

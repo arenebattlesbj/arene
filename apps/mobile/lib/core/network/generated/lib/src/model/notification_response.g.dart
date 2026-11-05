@@ -23,6 +23,10 @@ abstract class _$NotificationResponseCWProxy {
 
   NotificationResponse readAt(DateTime? readAt);
 
+  NotificationResponse sourceUserName(String? sourceUserName);
+
+  NotificationResponse sourceAvatarUrl(String? sourceAvatarUrl);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `NotificationResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -38,6 +42,8 @@ abstract class _$NotificationResponseCWProxy {
     String routeId,
     DateTime createdAt,
     DateTime? readAt,
+    String? sourceUserName,
+    String? sourceAvatarUrl,
   });
 }
 
@@ -76,6 +82,14 @@ class _$NotificationResponseCWProxyImpl
   NotificationResponse readAt(DateTime? readAt) => this(readAt: readAt);
 
   @override
+  NotificationResponse sourceUserName(String? sourceUserName) =>
+      this(sourceUserName: sourceUserName);
+
+  @override
+  NotificationResponse sourceAvatarUrl(String? sourceAvatarUrl) =>
+      this(sourceAvatarUrl: sourceAvatarUrl);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `NotificationResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -91,6 +105,8 @@ class _$NotificationResponseCWProxyImpl
     Object? routeId = const $CopyWithPlaceholder(),
     Object? createdAt = const $CopyWithPlaceholder(),
     Object? readAt = const $CopyWithPlaceholder(),
+    Object? sourceUserName = const $CopyWithPlaceholder(),
+    Object? sourceAvatarUrl = const $CopyWithPlaceholder(),
   }) {
     return NotificationResponse(
       id: id == const $CopyWithPlaceholder()
@@ -125,6 +141,14 @@ class _$NotificationResponseCWProxyImpl
           ? _value.readAt
           // ignore: cast_nullable_to_non_nullable
           : readAt as DateTime?,
+      sourceUserName: sourceUserName == const $CopyWithPlaceholder()
+          ? _value.sourceUserName
+          // ignore: cast_nullable_to_non_nullable
+          : sourceUserName as String?,
+      sourceAvatarUrl: sourceAvatarUrl == const $CopyWithPlaceholder()
+          ? _value.sourceAvatarUrl
+          // ignore: cast_nullable_to_non_nullable
+          : sourceAvatarUrl as String?,
     );
   }
 }
@@ -154,6 +178,8 @@ NotificationResponse _$NotificationResponseFromJson(
       'routeId',
       'createdAt',
       'readAt',
+      'sourceUserName',
+      'sourceAvatarUrl',
     ],
   );
   final val = NotificationResponse(
@@ -171,6 +197,8 @@ NotificationResponse _$NotificationResponseFromJson(
       'readAt',
       (v) => v == null ? null : DateTime.parse(v as String),
     ),
+    sourceUserName: $checkedConvert('sourceUserName', (v) => v as String?),
+    sourceAvatarUrl: $checkedConvert('sourceAvatarUrl', (v) => v as String?),
   );
   return val;
 });
@@ -186,6 +214,8 @@ Map<String, dynamic> _$NotificationResponseToJson(
   'routeId': instance.routeId,
   'createdAt': instance.createdAt.toIso8601String(),
   'readAt': instance.readAt?.toIso8601String(),
+  'sourceUserName': instance.sourceUserName,
+  'sourceAvatarUrl': instance.sourceAvatarUrl,
 };
 
 const _$NotificationResponseCategoryEnumEnumMap = {

@@ -24,6 +24,7 @@ import {
   encodeDuelCursor,
   isDuelVoteOpen,
   isEligibleToVote,
+  isVerdictHourReached,
   validSponsorCampaign,
   validDuelContent,
   type SponsorCampaignStatus,
@@ -180,7 +181,14 @@ export class DuelsService {
     };
   }
 
-  async organicFeedPage(viewerId: string | null, cursorInput: string | undefined, limit: number) {
+  async organicFeedPage(
+    viewerId: string | null,
+    cursorInput: string | undefined,
+    limit: number,
+    followedCreatorIds: string[] | null = null,
+    forYou = false,
+    snapshotAt?: Date,
+  ) {
     const cursor = decodeDuelCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur des duels du fil est invalide.");
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_DUEL_PAGE_SIZE) {
@@ -192,11 +200,36 @@ export class DuelsService {
       this.clock.now(),
       viewerId,
       viewerId ? await this.blocks.blockedIds(viewerId) : [],
+      followedCreatorIds,
+      forYou && viewerId !== null,
+      snapshotAt,
     );
     return {
         items: await Promise.all(records.slice(0, limit).map((duel) => this.toResponse(duel, viewerId))),
         hasMore: records.length > limit,
     };
+  }
+
+  async feedStatus(viewerId: string): Promise<{
+    remainingDuelsToVote: number;
+    verdictsAvailable: boolean;
+  }> {
+    const now = this.clock.now();
+    const excludedCreatorIds = await this.blocks.blockedIds(viewerId);
+    const remainingDuelsToVote = await this.repository.countUnvotedFeedDuels(
+      viewerId,
+      now,
+      excludedCreatorIds,
+    );
+    if (!isVerdictHourReached(now)) {
+      return { remainingDuelsToVote, verdictsAvailable: false };
+    }
+    const verdictsAvailable = (await this.repository.countVerdictsForDay(
+      beninActivityDay(now),
+      now,
+      excludedCreatorIds,
+    )) > 0;
+    return { remainingDuelsToVote: 0, verdictsAvailable };
   }
 
   async sponsoredFeedPage(viewerId: string | null, cursorInput: string | undefined, limit: number) {
@@ -486,6 +519,8 @@ export class DuelsService {
       pronosticCandidateId: viewerId ? duel.pronosticCandidateId : null,
       sponsored: duel.sponsorBrandName !== null,
       sponsorBrandName: duel.sponsorBrandName,
+      ...(duel.feedRank === undefined ? {} : { feedRank: duel.feedRank }),
+      ...(duel.rankingScore === undefined ? {} : { rankingScore: duel.rankingScore }),
       candidates: duel.candidates.map((candidate) => ({
         id: candidate.id,
         name: candidate.name,

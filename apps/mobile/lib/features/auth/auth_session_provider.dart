@@ -7,6 +7,7 @@ import '../../core/network/api_failure.dart';
 import '../../core/network/arene_network_client.dart';
 import '../../core/network/device_key_store.dart';
 import '../../core/network/token_store.dart';
+import '../../core/network/notification_api_service.dart';
 import 'data/auth_gateway.dart';
 import 'data/identity_sign_in_gateway.dart';
 import 'data/password_recovery_gateway.dart';
@@ -193,7 +194,18 @@ class AuthSessionController extends Notifier<AuthSessionState> {
       if (!ref.read(apiRuntimeConfigProvider).isConfigured) {
         await tokenStore.clear();
       } else {
-        await (await _gateway()).logout();
+        try {
+          await (await ref.read(notificationPushTokenServiceProvider.future))
+              .unregisterPushToken();
+        } on ApiFailure catch (error) {
+          failure = error;
+        }
+        try {
+          await (await _gateway()).logout();
+        } on ApiFailure catch (error) {
+          failure ??= error;
+          await tokenStore.clear();
+        }
       }
     } on ApiFailure catch (error) {
       failure = error;

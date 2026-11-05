@@ -180,6 +180,28 @@ export class ProfilesController {
   ) {
     return this.profiles.unfollow(identity.userId, userId);
   }
+
+  @Post(":id/tribe-membership")
+  @HttpCode(200)
+  @UseGuards(ProfileRateLimitGuard)
+  @ApiOkResponse({ description: "Adhésion à la tribu du créateur." })
+  async joinTribe(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Param("id", ParseUUIDPipe) creatorId: string,
+  ) {
+    return this.profiles.joinCreatorTribe(identity.userId, creatorId);
+  }
+
+  @Delete(":id/tribe-membership")
+  @HttpCode(200)
+  @UseGuards(ProfileRateLimitGuard)
+  @ApiOkResponse({ description: "Désinscription de la tribu du créateur." })
+  async leaveTribe(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Param("id", ParseUUIDPipe) creatorId: string,
+  ) {
+    return this.profiles.leaveCreatorTribe(identity.userId, creatorId);
+  }
 }
 
 @Controller("regie/createurs")

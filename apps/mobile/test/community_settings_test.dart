@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:arene_api_client/arene_api_client.dart';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
@@ -12,16 +10,18 @@ import 'package:arene_mobile/features/communities/data/community_repository.dart
 import 'package:arene_mobile/features/communities/presentation/community_pages.dart';
 import 'package:arene_mobile/features/help/presentation/help_page.dart';
 import 'package:arene_mobile/features/notifications/presentation/notifications_page.dart';
+import 'package:arene_mobile/features/search/data/search_repository.dart';
 import 'package:arene_mobile/features/search/presentation/search_page.dart';
 import 'package:arene_mobile/features/settings/presentation/settings_pages.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'support/polices.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
+  setUpAll(chargerPolicesArene);
 
   testWidgets('les camps et les communautés affichent un état lisible', (
     tester,
@@ -254,7 +254,11 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [_notificationServiceOverride],
+        overrides: [
+          _notificationServiceOverride,
+          _searchRepositoryOverride,
+          _recentSearchesStoreOverride,
+        ],
         child: AreneApp(router: router),
       ),
     );
@@ -266,7 +270,13 @@ void main() {
 
     router.go('/accueil');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Notifications'));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is IconButton &&
+            widget.tooltip?.contains('notifications non lues') == true,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(NotificationsPage), findsOneWidget);
   });
@@ -276,7 +286,7 @@ void main() {
     (tester) async {
       await _setViewport(tester);
       final pages = <(String, String)>[
-        ('/notifications', 'goldens/notifications.png'),
+        ('/notifications', 'goldens/notifications-reglages.png'),
         ('/recherche', 'goldens/recherche.png'),
         ('/parametres', 'goldens/parametres.png'),
         ('/aide', 'goldens/centre-aide.png'),
@@ -289,6 +299,8 @@ void main() {
             key: UniqueKey(),
             overrides: [
               _notificationServiceOverride,
+              _searchRepositoryOverride,
+              _recentSearchesStoreOverride,
               communityRepositoryProvider.overrideWithValue(
                 _TestCommunityRepository(),
               ),
@@ -303,6 +315,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        if (path == '/recherche') {
+          await tester.enterText(find.byType(TextField), 'nova');
+          await tester.pump(const Duration(milliseconds: 351));
+          await tester.pumpAndSettle();
+        }
         await expectLater(find.byType(MaterialApp), matchesGoldenFile(golden));
         await tester.pumpWidget(const SizedBox());
         router.dispose();
@@ -338,6 +355,7 @@ void main() {
     await _setViewport(tester);
     await tester.pumpWidget(
       ProviderScope(
+        key: UniqueKey(),
         overrides: [
           _notificationServiceOverride,
           giftSoundsPreferenceStoreProvider.overrideWithValue(
@@ -358,12 +376,19 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: areneThemeClair(),
-        home: const SearchPage(),
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [_searchRepositoryOverride, _recentSearchesStoreOverride],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: areneThemeClair(),
+          home: const SearchPage(),
+        ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'nova');
+    await tester.pump(const Duration(milliseconds: 351));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -395,6 +420,106 @@ class _LightThemePreferenceStore implements ThemePreferenceStore {
 
 final _notificationServiceOverride = notificationApiServiceProvider
     .overrideWith((ref) async => _TestNotificationApiService());
+final _searchRepositoryOverride = searchRepositoryProvider.overrideWithValue(
+  _TestSearchRepository(),
+);
+final _recentSearchesStoreOverride = recentSearchesStoreProvider
+    .overrideWithValue(_TestRecentSearchesStore());
+
+class _TestSearchRepository implements SearchRepository {
+  final Set<String> following = {};
+  final Set<String> members = {};
+
+  @override
+  Future<SearchPageResult> search({
+    required String query,
+    required String type,
+    String? cursor,
+  }) async {
+    final items = <SearchResult>[
+      _creator('maya', 'MayaStyle', 'Mode', 245000),
+      _creator('zenith', 'Zenith_Officiel', 'Musique', 182000),
+      _tribe('camp-orange', 'Camp Orange', 12400),
+      _tribe('danse-talent', 'Danse & Talent', 8700),
+      _creator('lina', 'Lina Style', 'Mode', 98000),
+      _tribe('humour-detente', 'Humour & Détente', 6200),
+    ];
+    final filtered = switch (type) {
+      'creators' => items.where((item) => item.type == 'creators').toList(),
+      'posts' => items.where((item) => item.type == 'posts').toList(),
+      'communities' =>
+        items.where((item) => item.type == 'communities').toList(),
+      _ => items,
+    };
+    return SearchPageResult(items: filtered, nextCursor: null);
+  }
+
+  SearchResult _creator(
+    String id,
+    String name,
+    String category,
+    int followers,
+  ) => SearchResult(
+    id: id,
+    type: 'creators',
+    title: name,
+    ownerId: id,
+    createdAt: DateTime.utc(2026, 11, 5),
+    verified: true,
+    category: category,
+    followerCount: followers,
+    memberCount: 0,
+    isFollowing: following.contains(id),
+    isMember: false,
+  );
+
+  SearchResult _tribe(String id, String name, int membersCount) {
+    final creatorId = switch (id) {
+      'camp-orange' => 'maya',
+      'danse-talent' => 'zenith',
+      _ => 'lina',
+    };
+    return SearchResult(
+      id: id,
+      type: 'communities',
+      title: name,
+      ownerId: creatorId,
+      createdAt: DateTime.utc(2026, 11, 4),
+      verified: false,
+      category: null,
+      followerCount: 0,
+      memberCount: members.contains(creatorId)
+          ? membersCount + 1
+          : membersCount,
+      isFollowing: false,
+      isMember: members.contains(creatorId),
+    );
+  }
+
+  @override
+  Future<void> setFollowing(String userId, {required bool following}) async {
+    following ? this.following.add(userId) : this.following.remove(userId);
+  }
+
+  @override
+  Future<void> setTribeMembership(
+    String creatorId, {
+    required bool joined,
+  }) async {
+    joined ? members.add(creatorId) : members.remove(creatorId);
+  }
+}
+
+class _TestRecentSearchesStore implements RecentSearchesStore {
+  @override
+  Future<List<String>> read() async => [];
+
+  @override
+  Future<void> write(List<String> searches) async {}
+
+  @override
+  Future<void> clear() async {}
+}
 
 class _TestCommunityRepository implements CommunityRepository {
   _TestCommunityRepository({
@@ -547,6 +672,7 @@ class _TestNotificationApiService implements NotificationApiService {
   Future<NotificationPageResponse> loadInbox({
     String? cursor,
     int limit = 20,
+    String filter = 'all',
   }) async => NotificationPageResponse(
     items: [
       _notification(
@@ -601,6 +727,9 @@ class _TestNotificationApiService implements NotificationApiService {
   );
 
   @override
+  Future<int> loadUnreadCount() async => 2;
+
+  @override
   Future<void> markRead(String id) async {}
 
   @override
@@ -639,6 +768,8 @@ class _TestNotificationApiService implements NotificationApiService {
     routeId: id,
     createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
     readAt: readAt,
+    sourceUserName: null,
+    sourceAvatarUrl: null,
   );
 }
 
@@ -691,26 +822,4 @@ Future<void> _setViewport(WidgetTester tester) async {
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
-}
-
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
-
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
 }

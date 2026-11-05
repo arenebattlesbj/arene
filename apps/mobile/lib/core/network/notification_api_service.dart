@@ -20,7 +20,12 @@ final notificationPushTokenServiceProvider =
     }, retry: (_, _) => null);
 
 abstract interface class NotificationApiService {
-  Future<NotificationPageResponse> loadInbox({String? cursor, int limit = 20});
+  Future<NotificationPageResponse> loadInbox({
+    String? cursor,
+    int limit = 20,
+    String filter = 'all',
+  });
+  Future<int> loadUnreadCount();
   Future<void> markRead(String id);
   Future<void> markAllRead();
   Future<List<NotificationPushPreference>> loadPreferences();
@@ -77,25 +82,34 @@ class ApiNotificationApiService
   Future<NotificationPageResponse> loadInbox({
     String? cursor,
     int limit = 20,
+    String filter = 'all',
   }) async {
     try {
-      if (cursor == null) {
-        final response = await _api.notificationsControllerInbox(limit: limit);
-        final page = response.data;
-        if (page == null) {
-          throw const ApiFailure(
-            'Le serveur a renvoyé une boîte de notifications vide.',
-          );
-        }
-        return page;
-      }
-
       final response = await client.dio.get<Object?>(
         '/notifications',
-        queryParameters: {'limit': limit, 'cursor': cursor},
+        queryParameters: {'limit': limit, 'filter': filter, 'cursor': ?cursor},
       );
       final data = _asJsonMap(response.data);
       return _parseInboxPage(data);
+    } on DioException catch (error) {
+      throw ApiFailure.fromDio(error);
+    }
+  }
+
+  @override
+  Future<int> loadUnreadCount() async {
+    try {
+      final response = await client.dio.get<Object?>(
+        '/notifications/unread-count',
+      );
+      final data = _asJsonMap(response.data);
+      final count = data['count'];
+      if (count is! int || count < 0) {
+        throw const ApiFailure(
+          'Le serveur a renvoyé un compteur de notifications invalide.',
+        );
+      }
+      return count;
     } on DioException catch (error) {
       throw ApiFailure.fromDio(error);
     }
@@ -208,6 +222,8 @@ class ApiNotificationApiService
     final routeId = data['routeId'];
     final createdAtValue = data['createdAt'];
     final readAtValue = data['readAt'];
+    final sourceUserName = data['sourceUserName'];
+    final sourceAvatarUrl = data['sourceAvatarUrl'];
     final category = categoryValue is String
         ? _categoryFromValue(categoryValue)
         : null;
@@ -226,6 +242,8 @@ class ApiNotificationApiService
         routeType is! String ||
         routeId is! String ||
         createdAt == null ||
+        (sourceUserName != null && sourceUserName is! String) ||
+        (sourceAvatarUrl != null && sourceAvatarUrl is! String) ||
         (readAtValue != null && readAt == null)) {
       throw const ApiFailure('Le serveur a renvoyé une notification invalide.');
     }
@@ -239,6 +257,8 @@ class ApiNotificationApiService
       routeId: routeId,
       createdAt: createdAt,
       readAt: readAt,
+      sourceUserName: sourceUserName as String?,
+      sourceAvatarUrl: sourceAvatarUrl as String?,
     );
   }
 

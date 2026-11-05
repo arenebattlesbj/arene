@@ -1,6 +1,6 @@
 # L-006 — Lot 6 : découvrir
 
-- **Statut :** À faire. **Fais tout le lot d'un coup** (choix du fondateur), puis Claude vérifie tout à la fin.
+- **Statut :** Relu, essai du fondateur
 - **Outil :** Copilot
 - **Plan :** lot 6 de [docs/plan-par-lots.md](../docs/plan-par-lots.md), avec l'ajout 6.6 du fondateur. Le lot « confiance du vote » est reporté à plus tard (choix du fondateur, 5 novembre 2026).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -114,4 +114,38 @@ Quand le fondateur dit « lot 6 validé », suis la partie « Fin du lot » de l
 
 ## Compte rendu
 
-_À remplir par Copilot à la fin du lot._
+### Réalisé
+
+- Lot 6.1 à 6.6 : notifications (filtres, lecture, préférences et push), recherche serveur et mobile, Tendances, Suivis et composition du fil « Pour toi ».
+- Ajout du classement et de la pagination du fil, des duels à voter et des verdicts disponibles selon l'heure serveur, des suggestions de créateurs et du signalement des publications effectivement vues.
+- Client Dart régénéré avec `pnpm --filter @arene/api openapi:generate`.
+- Correction du test du fil : le test fait défiler le `Scrollable` plutôt que le widget `ListView`.
+- Aucun APK construit. Aucune commande Git en écriture.
+
+### Vérifications
+
+- API : `pnpm --filter @arene/api test` — `ℹ tests 126`, `ℹ pass 124`, `ℹ fail 0`, `ℹ skipped 2`, `ℹ duration_ms 6110.021161`. Les tests PostgreSQL sont ignorés faute de `DATABASE_URL_TEST`.
+- Flutter : `cd apps/mobile && flutter test --concurrency=1` — `03:04 +352 ~3: All tests passed!`
+- Analyse Flutter : `cd apps/mobile && flutter analyze` — `No issues found! (ran in 16.2s)`.
+
+### Goldens et écarts visuels observés
+
+Goldens ouverts et comparés aux maquettes du lot en Nuit et Clair :
+
+- Notifications (`p1-11`, `o2-10`) : filtres, cartes et navigation sont présents ; la carte « Préférences de notifications » ajoute un élément absent des maquettes. Les avatars illustrés sont remplacés par des icônes, et plusieurs textes/exemples diffèrent.
+- Recherche (`p1-12`, `o3-03`) : l'écran fonctionne dans les deux thèmes, mais le titre remplace l'entête/logo de la maquette ; « Résultats » et « Voir tout » manquent ; les portraits sont des icônes génériques et les exemples ne reproduisent pas les photos de la maquette.
+- Tendances (`o3-01`) : onglet, duel, hashtags et créateurs sont visibles ; le duel utilise des visuels de remplacement au lieu des portraits, et la carte des créateurs populaires est partiellement hors écran.
+- Suivis avec contenus (`p1-03`) : bannière du verdict, stories et duel sont présents, mais les médias sont des dégradés/initiales au lieu des photos de la maquette. La navigation basse est absente des goldens qui rendent `HomePage` seule.
+- Suivis sans abonnements : le message et les suggestions sont présents ; cet état n'a pas de maquette dédiée. La bannière et les stories restent cohérentes avec `p1-03`, mais la navigation basse n'apparaît pas.
+- Aucun bandeau DEBUG n'est visible.
+
+### Proposition pour `REPRISE.md`
+
+Dans « État actuel », remplacer « 6 à 12 — Pas commencés » par : « Lot 6 — Code terminé, suites complètes passées, analyse Flutter sans diagnostic ; à relire par Claude, puis essai du fondateur. Les écarts visuels sont consignés dans la fiche L-006. » Ne pas cocher d'étape MVP avant validation.
+
+### Relecture de Claude (5 novembre 2026)
+
+- Suite serveur **avec la base** : 3 échecs que Copilot n'avait pas vus (il l'avait lancée sans `DATABASE_URL_TEST`).
+  - `GET /feed` répondait 500 pour tout le monde : tri sur `feed_rank` dans un `case` (refusé par PostgreSQL) dans les duels et les publications, et curseur initial `Number.MAX_SAFE_INTEGER` trop grand pour un `integer`. Corrigé.
+  - `POST /profiles/:id/tribe-membership` répondait 201 au lieu de 200. Corrigé.
+- Après correction : serveur 211/211, Flutter 352 (+3 ignorés), `flutter analyze` sans diagnostic. Fil, Tendances et recherche vérifiés sur le serveur réel.

@@ -11,8 +11,10 @@ import {
 import { CONFIG, type AppConfig } from "../config.ts";
 import type { DatabaseTransaction } from "../db/database.ts";
 import { BlocksService } from "../moderation/blocks.service.ts";
+import { MediaService } from "../media/media.service.ts";
 import { NotificationsRepository } from "./notifications.repository.ts";
 import {
+  categoriesForFilter,
   decryptPushToken,
   encryptPushToken,
   hashPushToken,
@@ -66,6 +68,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private readonly blocks: BlocksService;
   private readonly sender: PushSender;
   private readonly config: AppConfig;
+  private readonly media: MediaService;
   private dispatchTimer: NodeJS.Timeout | undefined;
   private dispatching = false;
 
@@ -74,11 +77,13 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     blocks: BlocksService,
     @Inject(PUSH_SENDER) sender: PushSender,
     @Inject(CONFIG) config: AppConfig,
+    media: MediaService,
   ) {
     this.repository = repository;
     this.blocks = blocks;
     this.sender = sender;
     this.config = config;
+    this.media = media;
   }
 
   onModuleInit(): void {
@@ -98,21 +103,47 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.dispatchTimer);
   }
 
-  async inbox(userId: string, cursorInput?: string, limitInput = 20) {
+  async inbox(
+    userId: string,
+    cursorInput?: string,
+    limitInput = 20,
+    filter: import("./notifications.ts").NotificationFilter = "all",
+  ) {
     const cursor = decodeCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur des notifications est invalide.");
     if (!Number.isSafeInteger(limitInput) || limitInput < 1) {
       throw new BadRequestException("La taille de page est invalide.");
     }
     const limit = Math.min(limitInput, 50);
-    const rows = await this.repository.inbox(userId, await this.blocks.blockedIds(userId), cursor, limit);
+    const rows = await this.repository.inbox(
+      userId,
+      await this.blocks.blockedIds(userId),
+      cursor,
+      limit,
+      categoriesForFilter(filter),
+    );
     const hasMore = rows.length > limit;
-    const items = rows.slice(0, limit);
+    const pageRows = rows.slice(0, limit);
+    const avatarIds = [...new Set(pageRows
+      .map((row) => row.sourceAvatarMediaId)
+      .filter((id): id is string => id !== null))];
+    const variants = avatarIds.length ? await this.media.displayVariants(avatarIds) : [];
+    const avatars = new Map(
+      variants.flatMap((item) => item ? [[item.mediaId, item.variants.image ?? null] as const] : []),
+    );
+    const items = pageRows.map(({ sourceAvatarMediaId, ...row }) => ({
+      ...row,
+      sourceAvatarUrl: sourceAvatarMediaId ? avatars.get(sourceAvatarMediaId) ?? null : null,
+    }));
     const last = items.at(-1);
     return {
       items,
       nextCursor: hasMore && last ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null,
     };
+  }
+
+  async unreadCount(userId: string): Promise<{ count: number }> {
+    return { count: await this.repository.unreadCount(userId, await this.blocks.blockedIds(userId)) };
   }
 
   registerToken(userId: string, deviceId: string, token: string): Promise<void> {

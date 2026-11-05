@@ -9,6 +9,8 @@ export interface FeedCandidate<T> {
   content: T;
   sponsored: boolean;
   sponsorBrandName: string | null;
+  rankingGroup?: number;
+  rankingScore?: number;
 }
 
 export interface FeedComposerState {
@@ -76,6 +78,12 @@ export function composeFeed<T>(
 }
 
 function compareFeedCandidates<T>(left: FeedCandidate<T>, right: FeedCandidate<T>): number {
+  const groupOrder = (left.rankingGroup ?? 0) - (right.rankingGroup ?? 0);
+  if (groupOrder !== 0) return groupOrder;
+  if (left.rankingScore !== undefined || right.rankingScore !== undefined) {
+    const scoreOrder = (right.rankingScore ?? 0) - (left.rankingScore ?? 0);
+    if (scoreOrder !== 0) return scoreOrder;
+  }
   const dateOrder = right.createdAt.getTime() - left.createdAt.getTime();
   if (dateOrder !== 0) return dateOrder;
   const idOrder = left.id === right.id ? 0 : left.id > right.id ? -1 : 1;

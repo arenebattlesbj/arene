@@ -177,7 +177,11 @@ class EmptyNotificationApiService implements NotificationApiService {
   Future<NotificationPageResponse> loadInbox({
     String? cursor,
     int limit = 20,
+    String filter = 'all',
   }) async => NotificationPageResponse(items: const [], nextCursor: null);
+
+  @override
+  Future<int> loadUnreadCount() async => 0;
 
   @override
   Future<void> markRead(String id) async {}

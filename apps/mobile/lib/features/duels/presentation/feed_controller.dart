@@ -25,6 +25,12 @@ class FeedState {
     this.isLoading = false,
     this.isRefreshing = false,
     this.newItemsCount = 0,
+    this.mode = FeedMode.forYou,
+    this.trendingCreators = const [],
+    this.trendingHashtags = const [],
+    this.suggestedCreators = const [],
+    this.remainingDuelsToVote = 0,
+    this.verdictsAvailable = false,
     this.error,
   });
 
@@ -34,6 +40,12 @@ class FeedState {
   final bool isLoading;
   final bool isRefreshing;
   final int newItemsCount;
+  final FeedMode mode;
+  final List<FeedCreator> trendingCreators;
+  final List<FeedHashtag> trendingHashtags;
+  final List<FeedCreator> suggestedCreators;
+  final int remainingDuelsToVote;
+  final bool verdictsAvailable;
   final String? error;
 
   FeedState copyWith({
@@ -44,6 +56,12 @@ class FeedState {
     bool? isLoading,
     bool? isRefreshing,
     int? newItemsCount,
+    FeedMode? mode,
+    List<FeedCreator>? trendingCreators,
+    List<FeedHashtag>? trendingHashtags,
+    List<FeedCreator>? suggestedCreators,
+    int? remainingDuelsToVote,
+    bool? verdictsAvailable,
     String? error,
     bool clearError = false,
   }) => FeedState(
@@ -53,6 +71,12 @@ class FeedState {
     isLoading: isLoading ?? this.isLoading,
     isRefreshing: isRefreshing ?? this.isRefreshing,
     newItemsCount: newItemsCount ?? this.newItemsCount,
+    mode: mode ?? this.mode,
+    trendingCreators: trendingCreators ?? this.trendingCreators,
+    trendingHashtags: trendingHashtags ?? this.trendingHashtags,
+    suggestedCreators: suggestedCreators ?? this.suggestedCreators,
+    remainingDuelsToVote: remainingDuelsToVote ?? this.remainingDuelsToVote,
+    verdictsAvailable: verdictsAvailable ?? this.verdictsAvailable,
     error: clearError ? null : error ?? this.error,
   );
 }
@@ -113,7 +137,7 @@ class FeedController extends ChangeNotifier with WidgetsBindingObserver {
     _setState(_state.copyWith(isLoading: true, clearError: true));
 
     try {
-      final page = await _repository.page(_state.nextCursor);
+      final page = await _repository.page(_state.nextCursor, mode: _state.mode);
       if (requestVersion != _requestVersion) return;
       final existingIds = _state.items.map((item) => item.id).toSet();
       final appended = [
@@ -127,6 +151,11 @@ class FeedController extends ChangeNotifier with WidgetsBindingObserver {
           nextCursor: page.nextCursor,
           clearNextCursor: page.nextCursor == null,
           hasMore: page.nextCursor != null,
+          trendingCreators: page.trendingCreators,
+          trendingHashtags: page.trendingHashtags,
+          suggestedCreators: page.suggestedCreators,
+          remainingDuelsToVote: page.remainingDuelsToVote,
+          verdictsAvailable: page.verdictsAvailable,
           isLoading: false,
           clearError: true,
         ),
@@ -142,15 +171,21 @@ class FeedController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({FeedMode? mode}) async {
     if (_state.isRefreshing) return;
+    final selectedMode = mode ?? _state.mode;
     final requestVersion = ++_requestVersion;
     _setState(
-      _state.copyWith(isRefreshing: true, isLoading: false, clearError: true),
+      _state.copyWith(
+        isRefreshing: true,
+        isLoading: false,
+        mode: selectedMode,
+        clearError: true,
+      ),
     );
 
     try {
-      final page = await _repository.page(null);
+      final page = await _repository.page(null, mode: selectedMode);
       if (requestVersion != _requestVersion) return;
       _setState(
         FeedState(
@@ -158,6 +193,12 @@ class FeedController extends ChangeNotifier with WidgetsBindingObserver {
           nextCursor: page.nextCursor,
           hasMore: page.nextCursor != null,
           newItemsCount: 0,
+          mode: selectedMode,
+          trendingCreators: page.trendingCreators,
+          trendingHashtags: page.trendingHashtags,
+          suggestedCreators: page.suggestedCreators,
+          remainingDuelsToVote: page.remainingDuelsToVote,
+          verdictsAvailable: page.verdictsAvailable,
         ),
       );
     } on FeedRepositoryException catch (error) {
@@ -172,7 +213,11 @@ class FeedController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> checkForNewItems() async {
-    if (_state.isRefreshing || _state.isLoading) return;
+    if (_state.mode != FeedMode.forYou ||
+        _state.isRefreshing ||
+        _state.isLoading) {
+      return;
+    }
     final firstPublication = _state.items.cast<FeedEntry?>().firstWhere(
       (item) => item?.type == FeedItemType.publication,
       orElse: () => null,
@@ -188,6 +233,25 @@ class FeedController extends ChangeNotifier with WidgetsBindingObserver {
       _setState(_state.copyWith(newItemsCount: count));
     } on FeedRepositoryException {
       // Le compteur reste discret si le serveur est indisponible.
+    }
+  }
+
+  Future<void> recordViewed(List<String> postIds) async {
+    final repository = switch (_repository) {
+      FeedViewRepository value => value,
+      _ => null,
+    };
+    if (postIds.isEmpty || repository == null) return;
+    try {
+      await repository.recordViewed(postIds);
+    } on FeedRepositoryException catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'feed views',
+        ),
+      );
     }
   }
 

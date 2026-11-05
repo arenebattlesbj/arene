@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   decryptPushToken,
+  categoriesForFilter,
   encryptPushToken,
   hashPushToken,
   isNotificationCategory,
@@ -33,6 +34,13 @@ test("un jeton altéré ou une clé de taille incorrecte ne sont pas acceptés",
 test("les catégories de notification sont fermées", () => {
   assert.equal(isNotificationCategory("duel_verdict"), true);
   assert.equal(isNotificationCategory("payment"), false);
+});
+
+test("les filtres de la boîte regroupent les catégories serveur", () => {
+  assert.deepEqual(categoriesForFilter("duels"), ["duel_verdict", "decisive_vote"]);
+  assert.deepEqual(categoriesForFilter("communities"), ["challenge", "follow", "comment"]);
+  assert.deepEqual(categoriesForFilter("system"), ["badge", "live", "moderation"]);
+  assert.equal(categoriesForFilter("all"), null);
 });
 
 test("la notification quotidienne ouvre la page des verdicts du jour", () => {

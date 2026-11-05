@@ -13,6 +13,8 @@ Method | HTTP request | Description
 [**profilesControllerFollow**](ProfilsApi.md#profilescontrollerfollow) | **POST** /profiles/{id}/follow | 
 [**profilesControllerFollowers**](ProfilsApi.md#profilescontrollerfollowers) | **GET** /profiles/{id}/followers | 
 [**profilesControllerFollowing**](ProfilsApi.md#profilescontrollerfollowing) | **GET** /profiles/{id}/following | 
+[**profilesControllerJoinTribe**](ProfilsApi.md#profilescontrollerjointribe) | **POST** /profiles/{id}/tribe-membership | 
+[**profilesControllerLeaveTribe**](ProfilsApi.md#profilescontrollerleavetribe) | **DELETE** /profiles/{id}/tribe-membership | 
 [**profilesControllerMe**](ProfilsApi.md#profilescontrollerme) | **GET** /profiles/me | 
 [**profilesControllerUnfollow**](ProfilsApi.md#profilescontrollerunfollow) | **DELETE** /profiles/{id}/follow | 
 [**profilesControllerUpdate**](ProfilsApi.md#profilescontrollerupdate) | **PATCH** /profiles/me | 
@@ -174,6 +176,86 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**ProfileConnectionsPageResponse**](ProfileConnectionsPageResponse.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerJoinTribe**
+> profilesControllerJoinTribe(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final String id = id_example; // String | 
+
+try {
+    api.profilesControllerJoinTribe(id);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerJoinTribe: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **profilesControllerLeaveTribe**
+> profilesControllerLeaveTribe(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getProfilsApi();
+final String id = id_example; // String | 
+
+try {
+    api.profilesControllerLeaveTribe(id);
+} on DioException catch (e) {
+    print('Exception when calling ProfilsApi->profilesControllerLeaveTribe: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
+
+### Return type
+
+void (empty response body)
 
 ### Authorization
 

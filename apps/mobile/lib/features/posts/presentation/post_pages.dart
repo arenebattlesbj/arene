@@ -26,9 +26,10 @@ import '../domain/post.dart';
 import 'post_providers.dart';
 
 class StoriesStrip extends ConsumerStatefulWidget {
-  const StoriesStrip({super.key, this.pickMedia});
+  const StoriesStrip({super.key, this.pickMedia, this.followingOnly = false});
 
   final Future<XFile?> Function()? pickMedia;
+  final bool followingOnly;
 
   @override
   ConsumerState<StoriesStrip> createState() => _StoriesStripState();
@@ -47,9 +48,19 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
     _loadStories();
   }
 
+  @override
+  void didUpdateWidget(covariant StoriesStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.followingOnly != widget.followingOnly) {
+      _loadStories();
+    }
+  }
+
   Future<void> _loadStories() async {
     try {
-      await ref.read(postRepositoryProvider).loadStories();
+      await ref
+          .read(postRepositoryProvider)
+          .loadStories(followingOnly: widget.followingOnly);
       if (context.mounted) {
         setState(() {
           _loading = false;

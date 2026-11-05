@@ -41,6 +41,22 @@ export interface CreatorTribe {
   name: string;
 }
 
+export interface CreatorTribeMembership {
+  creatorId: string;
+  name: string;
+  memberCount: number;
+  isMember: boolean;
+}
+
+export interface TrendingCreatorRecord {
+  id: string;
+  name: string;
+  followers: number;
+  avatarMediaId: string | null;
+  campName: string | null;
+  campColorId: string | null;
+}
+
 export interface CampIdentityRecord {
   creatorId: string;
   creatorName: string;
@@ -174,6 +190,87 @@ export class ProfilesRepository {
       [userIds],
     );
     return result.rows.map((row) => ({ creatorId: row.creator_id, name: row.name }));
+  }
+
+  async creatorTribeMembership(
+    creatorId: string,
+    userId: string,
+  ): Promise<CreatorTribeMembership | null> {
+    const result = await this.pool.query<{
+      creator_id: string;
+      name: string;
+      member_count: number;
+      is_member: boolean;
+    }>(
+      `select t.creator_id, t.name,
+              (select count(*)::int from creator_tribe_members m where m.creator_id = t.creator_id) as member_count,
+              exists (select 1 from creator_tribe_members m where m.creator_id = t.creator_id and m.user_id = $2) as is_member
+       from creator_tribes t
+       join users u on u.id = t.creator_id and u.status = 'active' and u.email_verified_at is not null
+       where t.creator_id = $1`,
+      [creatorId, userId],
+    );
+    const row = result.rows[0];
+    return row
+      ? {
+          creatorId: row.creator_id,
+          name: row.name,
+          memberCount: row.member_count,
+          isMember: row.is_member,
+        }
+      : null;
+  }
+
+  async trendingCreators(
+    viewerId: string | null,
+    excludedUserIds: string[],
+  ): Promise<TrendingCreatorRecord[]> {
+    const result = await this.pool.query<{
+      id: string;
+      pseudo: string;
+      followers: number;
+      avatar_media_id: string | null;
+      camp_name: string | null;
+      camp_color_id: string | null;
+    }>(
+      `select u.id, u.pseudo,
+              count(*)::int as followers,
+              p.avatar_media_id, p.camp_name, p.camp_color_id
+       from follows f
+       join users u on u.id = f.followed_id
+         and u.status = 'active' and u.email_verified_at is not null
+       left join profiles p on p.user_id = u.id
+       where f.created_at >= now() - interval '7 days'
+         and ($1::uuid is null or u.id <> $1)
+         and not (u.id = any($2::uuid[]))
+       group by u.id, u.pseudo, p.avatar_media_id, p.camp_name, p.camp_color_id
+       order by count(*) desc, u.id
+       limit 5`,
+      [viewerId, excludedUserIds],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      name: row.pseudo,
+      followers: row.followers,
+      avatarMediaId: row.avatar_media_id,
+      campName: row.camp_name,
+      campColorId: row.camp_color_id,
+    }));
+  }
+
+  async joinCreatorTribe(userId: string, creatorId: string): Promise<void> {
+    await this.pool.query(
+      `insert into creator_tribe_members (creator_id, user_id)
+       values ($1, $2) on conflict (creator_id, user_id) do nothing`,
+      [creatorId, userId],
+    );
+  }
+
+  async leaveCreatorTribe(userId: string, creatorId: string): Promise<void> {
+    await this.pool.query(
+      "delete from creator_tribe_members where creator_id = $1 and user_id = $2",
+      [creatorId, userId],
+    );
   }
 
   async campIdentities(userIds: readonly string[]): Promise<CampIdentityRecord[]> {

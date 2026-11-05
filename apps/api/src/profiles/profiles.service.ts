@@ -79,6 +79,29 @@ export class ProfilesService {
     return tribes;
   }
 
+  async joinCreatorTribe(userId: string, creatorId: string) {
+    if (userId === creatorId) {
+      throw new ConflictException("Tu ne peux pas rejoindre ta propre tribu.");
+    }
+    if (await this.blocks.areBlocked(userId, creatorId)) {
+      throw new NotFoundException("Cette communauté est introuvable.");
+    }
+    const tribe = await this.repository.creatorTribeMembership(creatorId, userId);
+    if (!tribe) throw new NotFoundException("Cette communauté est introuvable.");
+    await this.repository.joinCreatorTribe(userId, creatorId);
+    return this.repository.creatorTribeMembership(creatorId, userId);
+  }
+
+  async leaveCreatorTribe(userId: string, creatorId: string) {
+    if (await this.blocks.areBlocked(userId, creatorId)) {
+      throw new NotFoundException("Cette communauté est introuvable.");
+    }
+    const tribe = await this.repository.creatorTribeMembership(creatorId, userId);
+    if (!tribe) throw new NotFoundException("Cette communauté est introuvable.");
+    await this.repository.leaveCreatorTribe(userId, creatorId);
+    return this.repository.creatorTribeMembership(creatorId, userId);
+  }
+
   campIdentities(userIds: readonly string[]) {
     return this.repository.campIdentities(userIds);
   }
@@ -98,6 +121,35 @@ export class ProfilesService {
     ]);
     const blocked = new Set(excluded);
     return following.filter((followedId) => !blocked.has(followedId));
+  }
+
+  async trendingCreators(viewerId: string | null) {
+    const excludedUserIds = viewerId
+      ? await this.blocks.blockedIds(viewerId)
+      : [];
+    const creators = await this.repository.trendingCreators(
+      viewerId,
+      excludedUserIds,
+    );
+    const mediaIds = creators.flatMap((creator) =>
+      creator.avatarMediaId ? [creator.avatarMediaId] : [],
+    );
+    const variants = await this.media.displayVariants(mediaIds);
+    const byId = new Map(
+      variants.flatMap((item) =>
+        item ? [[item.mediaId, item.variants] as const] : [],
+      ),
+    );
+    return creators.map((creator) => ({
+      id: creator.id,
+      name: creator.name,
+      followers: creator.followers,
+      campName: creator.campName ?? `Camp ${creator.name}`,
+      campColorId: creator.campColorId,
+      avatarUrl: creator.avatarMediaId
+        ? byId.get(creator.avatarMediaId)?.image ?? null
+        : null,
+    }));
   }
 
   followerIds(userId: string): Promise<string[]> {

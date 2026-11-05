@@ -22,6 +22,7 @@ import {
   ApiOkResponse,
   ApiProperty,
   ApiPropertyOptional,
+  ApiQuery,
   ApiTags,
 } from "@nestjs/swagger";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
@@ -372,12 +373,22 @@ export class StoriesController {
 
   @Get()
   @ApiOkResponse({ description: "Stories actives visibles par le membre.", type: StoryPageResponse })
+  @ApiQuery({ name: "followingOnly", required: false, type: Boolean })
   async list(
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Query("cursor") cursor: string | undefined,
     @Query("limit", new DefaultValuePipe(20), ParseIntPipe) limit: number,
+    @Query("followingOnly") followingOnlyInput: string | undefined,
   ) {
-    return this.posts.stories(identity.userId, cursor, limit);
+    if (followingOnlyInput !== undefined && followingOnlyInput !== "true" && followingOnlyInput !== "false") {
+      throw new BadRequestException("Le filtre des stories suivies est invalide.");
+    }
+    return this.posts.stories(
+      identity.userId,
+      cursor,
+      limit,
+      followingOnlyInput === "true",
+    );
   }
 
   @Get(":id")

@@ -525,6 +525,8 @@ NotificationResponse _notification(
   routeId: 'destination-$id',
   createdAt: DateTime.utc(2026, 11, 1),
   readAt: null,
+  sourceUserName: null,
+  sourceAvatarUrl: null,
 );
 
 class _FakeNotificationApiService
@@ -554,6 +556,7 @@ class _FakeNotificationApiService
   Future<NotificationPageResponse> loadInbox({
     String? cursor,
     int limit = 20,
+    String filter = 'all',
   }) async {
     requestedCursors.add(cursor);
     if (inboxErrorCount > 0) {
@@ -566,6 +569,9 @@ class _FakeNotificationApiService
     }
     return page;
   }
+
+  @override
+  Future<int> loadUnreadCount() async => 1;
 
   @override
   Future<void> markRead(String id) async {

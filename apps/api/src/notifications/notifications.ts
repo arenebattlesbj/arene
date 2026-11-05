@@ -13,6 +13,8 @@ export const NOTIFICATION_CATEGORIES = [
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
+export const NOTIFICATION_FILTERS = ["all", "duels", "communities", "system"] as const;
+export type NotificationFilter = (typeof NOTIFICATION_FILTERS)[number];
 export type NotificationRouteType =
   | "duel"
   | "profile"
@@ -56,6 +58,19 @@ export function isNotificationRouteType(value: string): value is NotificationRou
     "ceremony",
     "verdict_today",
   ].includes(value);
+}
+
+export function categoriesForFilter(filter: NotificationFilter): NotificationCategory[] | null {
+  switch (filter) {
+    case "all":
+      return null;
+    case "duels":
+      return ["duel_verdict", "decisive_vote"];
+    case "communities":
+      return ["challenge", "follow", "comment"];
+    case "system":
+      return ["badge", "live", "moderation"];
+  }
 }
 
 export function hashPushToken(token: string): string {

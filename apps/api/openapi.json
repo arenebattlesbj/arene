@@ -2946,6 +2946,160 @@
         ]
       }
     },
+    "/profiles/{id}/tribe-membership": {
+      "post": {
+        "operationId": "ProfilesController_joinTribe",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Adhésion à la tribu du créateur."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Profils"
+        ]
+      },
+      "delete": {
+        "operationId": "ProfilesController_leaveTribe",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Désinscription de la tribu du créateur."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Profils"
+        ]
+      }
+    },
     "/regie/createurs": {
       "get": {
         "operationId": "RegieCreatorsController_list",
@@ -5163,6 +5317,14 @@
             "schema": {
               "type": "number"
             }
+          },
+          {
+            "name": "followingOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -6419,6 +6581,19 @@
             }
           },
           {
+            "name": "mode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "pour_toi",
+                "tendances",
+                "suivis"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -6450,6 +6625,72 @@
           },
           "401": {
             "description": "Le jeton fourni est invalide."
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Fil Pour toi"
+        ]
+      }
+    },
+    "/feed/views": {
+      "post": {
+        "operationId": "FeedController_recordViews",
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedViewsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Réponse documentée par le schéma de l’opération.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recorded": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
           },
           "500": {
             "description": "Erreur serveur inattendue.",
@@ -10182,6 +10423,68 @@
         ]
       }
     },
+    "/notifications/unread-count": {
+      "get": {
+        "operationId": "NotificationsController_unreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Réponse documentée par le schéma de l’opération.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/notifications/tokens": {
       "post": {
         "operationId": "NotificationsController_registerToken",
@@ -10987,6 +11290,101 @@
         ],
         "tags": [
           "Modération"
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "SearchController_page",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "all",
+                "creators",
+                "posts",
+                "communities"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 80,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Réponse documentée par le schéma de l’opération.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Recherche"
         ]
       }
     }
@@ -12989,11 +13387,40 @@
           "nextCursor": {
             "type": "string",
             "nullable": true
+          },
+          "remainingDuelsToVote": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verdictsAvailable": {
+            "type": "boolean"
+          },
+          "trendingCreators": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "trendingHashtags": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "suggestedCreators": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           }
         },
         "required": [
           "items"
         ]
+      },
+      "FeedViewsDto": {
+        "type": "object",
+        "properties": {}
       },
       "CreateBattleResponse": {
         "type": "object",
@@ -14413,6 +14840,14 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "sourceUserName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceAvatarUrl": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -14423,7 +14858,9 @@
           "routeType",
           "routeId",
           "createdAt",
-          "readAt"
+          "readAt",
+          "sourceUserName",
+          "sourceAvatarUrl"
         ]
       },
       "NotificationPageResponse": {

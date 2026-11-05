@@ -21,6 +21,8 @@ export interface PostRecord {
   mediaIds: string[];
   likeCount: number;
   commentCount: number;
+  feedRank?: number;
+  rankingScore?: number;
   liked: boolean;
   saved: boolean;
 }
@@ -130,20 +132,132 @@ export class PostsRepository {
     excludedOwnerIds: string[],
     cursor: ContentCursor | null,
     limit: number,
+    followedOnly = false,
+    trending = false,
+    forYou = false,
+    snapshotAt?: Date,
   ): Promise<PostRecord[]> {
     const result = await this.pool.query<PostRow>(
-      `${POST_SELECT}
+      `with unseen as (
+         select p2.id,
+                row_number() over (order by p2.created_at desc, p2.id desc) as novelty_rank
+         from posts p2
+         where $9::boolean and $1::uuid is not null
+           and p2.status = 'published' and not p2.moderation_hidden
+           and (p2.visibility = 'public' or (p2.visibility = 'followers' and p2.owner_id = any($4::uuid[])))
+           and ($5::uuid is null or p2.owner_id = $5)
+           and p2.owner_id != $1
+           and not (p2.owner_id = any($6::uuid[]))
+           and (not $7::boolean or p2.owner_id = any($4::uuid[]))
+           and not exists (
+             select 1 from feed_post_views v
+             where v.user_id = $1 and v.post_id = p2.id and v.viewed_at <= $10::timestamptz
+           )
+       )
+       ${POST_SELECT.replace(
+         "select p.id,",
+         `select case when $9::boolean then
+                   case
+                     when unseen.novelty_rank <= 3 then 0
+                     when unseen.novelty_rank is not null or p.owner_id = any($4::uuid[]) then 1
+                     else 2
+                   end
+                 end as feed_rank,
+                 case when $9::boolean then
+                   (select count(*)::int from post_likes l where l.post_id = p.id) +
+                     2 * (select count(*)::int from post_comments c
+                          where c.post_id = p.id and c.status = 'published' and not c.moderation_hidden)
+                 end as feed_score,
+                 p.id,`,
+       )}
+       left join unseen on unseen.id = p.id
        where p.status = 'published' and not p.moderation_hidden
          and (p.visibility = 'public' or (p.visibility = 'followers' and p.owner_id = any($4::uuid[])))
-         and ($2::timestamptz is null or (p.created_at, p.id) < ($2::timestamptz, $3::uuid))
          and ($5::uuid is null or p.owner_id = $5)
          and not (p.owner_id = any($6::uuid[]))
-       group by p.id
-       order by p.created_at desc, p.id desc
-       limit $7`,
-      [viewerId, cursor?.createdAt ?? null, cursor?.id ?? null, followingIds, ownerId, excludedOwnerIds, limit + 1],
+         and (not $7::boolean or p.owner_id = any($4::uuid[]))
+         and (not $8::boolean or p.created_at >= now() - interval '48 hours')
+         and (
+           ($9::boolean and (
+             case
+               when unseen.novelty_rank <= 3 then 0
+               when unseen.novelty_rank is not null or p.owner_id = any($4::uuid[]) then 1
+               else 2
+             end > coalesce($12::integer, -1)
+             or (
+               case
+                 when unseen.novelty_rank <= 3 then 0
+                 when unseen.novelty_rank is not null or p.owner_id = any($4::uuid[]) then 1
+                 else 2
+               end = coalesce($12::integer, -1)
+               and (
+                 (select count(*)::int from post_likes l where l.post_id = p.id) +
+                 2 * (select count(*)::int from post_comments c
+                      where c.post_id = p.id and c.status = 'published' and not c.moderation_hidden)
+               ) < coalesce($13::integer, 2147483647)
+             )
+             or (
+               case
+                 when unseen.novelty_rank <= 3 then 0
+                 when unseen.novelty_rank is not null or p.owner_id = any($4::uuid[]) then 1
+                 else 2
+               end = coalesce($12::integer, -1)
+               and (
+                 (select count(*)::int from post_likes l where l.post_id = p.id) +
+                 2 * (select count(*)::int from post_comments c
+                      where c.post_id = p.id and c.status = 'published' and not c.moderation_hidden)
+               ) = coalesce($13::integer, 2147483647)
+               and ($2::timestamptz is null or (p.created_at, p.id) < ($2::timestamptz, $3::uuid))
+             )
+           )) or (
+             not $9::boolean and
+             ($2::timestamptz is null or (p.created_at, p.id) < ($2::timestamptz, $3::uuid))
+           )
+         )
+       group by p.id, unseen.novelty_rank
+       order by ${forYou ? "feed_rank asc, feed_score desc," : ""}
+                ${!forYou && trending ? `(select count(*)::int from post_likes l where l.post_id = p.id) +
+                  2 * (select count(*)::int from post_comments c
+                       where c.post_id = p.id and c.status = 'published' and not c.moderation_hidden) desc,` : ""}
+                p.created_at desc, p.id desc
+       limit $11`,
+      [
+        viewerId,
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        followingIds,
+        ownerId,
+        excludedOwnerIds,
+        followedOnly,
+        trending,
+        forYou,
+        snapshotAt ?? null,
+        limit + 1,
+        cursor?.feedRank ?? null,
+        cursor?.feedScore ?? null,
+      ],
     );
     return result.rows.map(toPost);
+  }
+
+  async trendingHashtags(
+    followingIds: string[],
+    excludedOwnerIds: string[],
+  ): Promise<Array<{ tag: string; uses: number }>> {
+    const result = await this.pool.query<{ tag: string; uses: number }>(
+      `select lower(hashtag_match.captures[1]) as tag, count(*)::int as uses
+       from posts p
+       cross join lateral regexp_matches(coalesce(p.body, ''), '#([[:alnum:]_]{2,30})', 'g') as hashtag_match(captures)
+       where p.status = 'published' and not p.moderation_hidden
+         and p.created_at >= now() - interval '48 hours'
+         and (p.visibility = 'public' or p.owner_id = any($1::uuid[]))
+         and not (p.owner_id = any($2::uuid[]))
+       group by lower(hashtag_match.captures[1])
+       order by count(*) desc, lower(hashtag_match.captures[1]) asc
+       limit 8`,
+      [followingIds, excludedOwnerIds],
+    );
+    return result.rows;
   }
 
   async countNewPosts(
@@ -165,6 +279,26 @@ export class PostsRepository {
       [viewerId, after, followingIds, excludedOwnerIds],
     );
     return result.rows[0]?.count ?? 0;
+  }
+
+  async recordFeedViews(
+    viewerId: string,
+    postIds: string[],
+    followingIds: string[],
+    excludedOwnerIds: string[],
+  ): Promise<void> {
+    if (postIds.length === 0) return;
+    await this.pool.query(
+      `insert into feed_post_views (user_id, post_id)
+       select $1, p.id
+       from posts p
+       where p.id = any($2::uuid[])
+         and p.status = 'published' and not p.moderation_hidden
+         and (p.visibility = 'public' or (p.visibility = 'followers' and p.owner_id = any($3::uuid[])))
+         and not (p.owner_id = any($4::uuid[]))
+         on conflict (user_id, post_id) do nothing`,
+      [viewerId, postIds, followingIds, excludedOwnerIds],
+    );
   }
 
   async post(id: string, viewerId: string): Promise<PostRecord | null> {
@@ -543,16 +677,18 @@ export class PostsRepository {
     excludedOwnerIds: string[],
     cursor: ContentCursor | null,
     limit: number,
+    followingOnly = false,
   ): Promise<StoryRecord[]> {
     const result = await this.pool.query<StoryRow>(
       `${STORY_SELECT}
        where s.status = 'published' and s.expires_at > now() and not s.moderation_hidden
          and (s.owner_id = $4 or s.visibility = 'public' or (s.visibility = 'followers' and s.owner_id = any($5::uuid[])))
+         and (not $8::boolean or s.owner_id = any($5::uuid[]))
          and not (s.owner_id = any($6::uuid[]))
          and ($2::timestamptz is null or (s.created_at, s.id) > ($2::timestamptz, $3::uuid))
        group by s.id
        order by s.created_at, s.id limit $7`,
-      [viewerId, cursor?.createdAt ?? null, cursor?.id ?? null, viewerId, followingIds, excludedOwnerIds, limit + 1],
+      [viewerId, cursor?.createdAt ?? null, cursor?.id ?? null, viewerId, followingIds, excludedOwnerIds, limit + 1, followingOnly],
     );
     return result.rows.map(toStory);
   }
@@ -698,6 +834,8 @@ interface PostRow {
   media_ids: string[];
   like_count: number;
   comment_count: number;
+  feed_rank?: number | null;
+  feed_score?: number | null;
   liked: boolean;
   saved: boolean;
 }
@@ -777,6 +915,8 @@ function toPost(row: PostRow): PostRecord {
     mediaIds: row.media_ids,
     likeCount: row.like_count,
     commentCount: row.comment_count,
+    ...(row.feed_rank == null ? {} : { feedRank: row.feed_rank }),
+    ...(row.feed_score == null ? {} : { rankingScore: row.feed_score }),
     liked: row.liked,
     saved: row.saved,
   };

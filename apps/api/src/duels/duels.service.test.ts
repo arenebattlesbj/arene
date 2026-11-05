@@ -130,3 +130,36 @@ test("la création d'un duel conserve l'identité des camps après une modificat
     ],
   );
 });
+
+test("l’état du fil annonce les votes ouverts puis les verdicts après 21 h au Bénin", async () => {
+  const days: string[] = [];
+  let now = new Date("2026-11-05T19:54:00Z");
+  const service = new DuelsService(
+    {
+      async countUnvotedFeedDuels() {
+        return 2;
+      },
+      async countVerdictsForDay(day: string) {
+        days.push(day);
+        return 1;
+      },
+    } as unknown as DuelsRepository,
+    {} as MediaService,
+    {} as ProfilesService,
+    {} as ChallengesService,
+    { async blockedIds() { return []; } } as unknown as BlocksService,
+    { now: () => now },
+  );
+
+  assert.deepEqual(await service.feedStatus("viewer"), {
+    remainingDuelsToVote: 2,
+    verdictsAvailable: false,
+  });
+
+  now = new Date("2026-11-05T20:00:00Z");
+  assert.deepEqual(await service.feedStatus("viewer"), {
+    remainingDuelsToVote: 0,
+    verdictsAvailable: true,
+  });
+  assert.deepEqual(days, ["2026-11-05"]);
+});

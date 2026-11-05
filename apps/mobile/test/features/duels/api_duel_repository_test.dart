@@ -310,6 +310,8 @@ void main() {
                   },
                 ],
                 'nextCursor': 'next-page',
+                'remainingDuelsToVote': 2,
+                'verdictsAvailable': false,
               });
             }),
           ),
@@ -322,6 +324,8 @@ void main() {
       expect(request?.queryParameters['cursor'], 'cursor-1');
       expect(page.nextCursor, 'next-page');
       expect(page.items.single.serverContent?['body'], 'Texte réel');
+      expect(page.remainingDuelsToVote, 2);
+      expect(page.verdictsAvailable, false);
     },
   );
 

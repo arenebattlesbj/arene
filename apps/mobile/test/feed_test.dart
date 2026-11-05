@@ -459,9 +459,7 @@ void main() {
     expect(find.text('Nouveau 1', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('Tendances et Suivis affichent un message ponctuel', (
-    tester,
-  ) async {
+  testWidgets('Tendances et Suivis chargent leur mode de fil', (tester) async {
     final repository = _MemoryFeedRepository(items: _publications(30));
     await _pumpHome(tester, repository);
     expect(find.text('Pour toi'), findsOneWidget);
@@ -474,12 +472,51 @@ void main() {
     await tester.tap(find.text('Tendances'));
     await tester.pumpAndSettle();
 
-    expect(repository.calls, 1);
-    expect(find.text('Bientôt disponible'), findsOneWidget);
+    expect(repository.calls, 2);
+    expect(find.text('Ça buzz'), findsOneWidget);
+    expect(find.text('Bientôt disponible'), findsNothing);
     expect(
       find.text('Tendances et Suivis ne sont pas encore disponibles.'),
       findsNothing,
     );
+  });
+
+  testWidgets('le rappel des votes et les verdicts suivent l’état du serveur', (
+    tester,
+  ) async {
+    final reminderRepository = _MemoryFeedRepository(
+      items: _publications(2),
+      remainingDuelsToVote: 2,
+    );
+    await _pumpHome(tester, reminderRepository);
+    expect(find.text('Il te reste 2 duels à voter'), findsOneWidget);
+    expect(find.text('Les verdicts sont révélés'), findsNothing);
+
+    final verdictRepository = _MemoryFeedRepository(
+      items: _publications(2),
+      verdictsAvailable: true,
+    );
+    await _pumpHome(tester, verdictRepository);
+    expect(find.text('Les verdicts sont révélés'), findsOneWidget);
+    expect(find.text('Il te reste 2 duels à voter'), findsNothing);
+  });
+
+  testWidgets('le fil Pour toi propose des créateurs à découvrir', (tester) async {
+    final repository = _MemoryFeedRepository(
+      items: _publications(1),
+      suggestedCreators: const [
+        FeedCreator(id: 'creator-nova', name: 'Nova', followers: 42),
+      ],
+    );
+    await _pumpHome(tester, repository);
+    await tester.scrollUntilVisible(
+      find.text('Créateurs à découvrir'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Créateurs à découvrir'), findsOneWidget);
+    expect(find.text('Nova'), findsOneWidget);
   });
 
   testWidgets(
@@ -607,10 +644,18 @@ FeedEntry _publication({
 );
 
 class _MemoryFeedRepository implements FeedRepository {
-  _MemoryFeedRepository({required List<FeedEntry> items, this.failures = 0})
-    : _items = List.of(items);
+  _MemoryFeedRepository({
+    required List<FeedEntry> items,
+    this.failures = 0,
+    this.remainingDuelsToVote = 0,
+    this.verdictsAvailable = false,
+    this.suggestedCreators = const [],
+  }) : _items = List.of(items);
 
   final List<FeedEntry> _items;
+  final int remainingDuelsToVote;
+  final bool verdictsAvailable;
+  final List<FeedCreator> suggestedCreators;
   int failures;
   var calls = 0;
   var _hasRequestedFirstPage = false;
@@ -620,7 +665,10 @@ class _MemoryFeedRepository implements FeedRepository {
   Future<int> countNewPosts(DateTime after) async => 1;
 
   @override
-  Future<FeedPage> page(String? cursor) async {
+  Future<FeedPage> page(
+    String? cursor, {
+    FeedMode mode = FeedMode.forYou,
+  }) async {
     calls++;
     if (failures > 0) {
       failures--;
@@ -639,6 +687,9 @@ class _MemoryFeedRepository implements FeedRepository {
     return FeedPage(
       items: List.unmodifiable(_items.sublist(start, end)),
       nextCursor: end < _items.length ? '$end' : null,
+      remainingDuelsToVote: remainingDuelsToVote,
+      verdictsAvailable: verdictsAvailable,
+      suggestedCreators: suggestedCreators,
     );
   }
 }
@@ -650,7 +701,10 @@ class _CursorFeedRepository implements FeedRepository {
   Future<int> countNewPosts(DateTime after) async => 0;
 
   @override
-  Future<FeedPage> page(String? cursor) async {
+  Future<FeedPage> page(
+    String? cursor, {
+    FeedMode mode = FeedMode.forYou,
+  }) async {
     cursors.add(cursor);
     if (cursor == null) {
       return FeedPage(

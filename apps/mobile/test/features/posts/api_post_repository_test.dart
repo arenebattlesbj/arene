@@ -570,27 +570,25 @@ void main() {
     },
   );
 
-  test(
-    'charge les stories avec le nom public et le bon drapeau propriétaire',
-    () async {
-      final repository = ApiPostRepository(
-        Future.value(
-          _client(
-            _TestAdapter(
-              (_) async => _jsonResponse(200, {
-                'items': [_storyJson(isMine: true)],
-              }),
-            ),
-          ),
+  test('charge les stories suivies avec le nom public et le bon drapeau propriétaire', () async {
+    final repository = ApiPostRepository(
+      Future.value(
+        _client(
+          _TestAdapter((request) async {
+            expect(request.uri.queryParameters['followingOnly'], 'true');
+            return _jsonResponse(200, {
+              'items': [_storyJson(isMine: true)],
+            });
+          }),
         ),
-      );
+      ),
+    );
 
-      await repository.loadStories();
+    await repository.loadStories(followingOnly: true);
 
-      expect(repository.stories.single.creatorName, 'Nova');
-      expect(repository.stories.single.isMine, isTrue);
-    },
-  );
+    expect(repository.stories.single.creatorName, 'Nova');
+    expect(repository.stories.single.isMine, isTrue);
+  });
 
   test('préserve une liste vide renvoyée par le serveur', () async {
     final repository = ApiPostRepository(

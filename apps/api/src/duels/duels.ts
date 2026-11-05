@@ -13,6 +13,8 @@ export interface DuelSchedule {
 export interface DuelCursor {
   createdAt: Date;
   id: string;
+  feedRank?: number;
+  feedScore?: number;
 }
 
 export type SponsorCampaignStatus = "planned" | "active" | "paused" | "ended";
@@ -71,6 +73,8 @@ export function encodeDuelCursor(cursor: DuelCursor, itemsSinceLastSponsor = 0):
     createdAt: cursor.createdAt.toISOString(),
     id: cursor.id,
     itemsSinceLastSponsor,
+    ...(cursor.feedRank === undefined ? {} : { feedRank: cursor.feedRank }),
+    ...(cursor.feedScore === undefined ? {} : { feedScore: cursor.feedScore }),
   })).toString("base64url");
 }
 
@@ -91,7 +95,19 @@ export function decodeDuelCursor(value: string | undefined): (DuelCursor & { ite
       Number(parsed.itemsSinceLastSponsor) >= 0
         ? Number(parsed.itemsSinceLastSponsor)
         : 0;
-    return { createdAt, id: parsed.id, itemsSinceLastSponsor };
+    const feedRank = "feedRank" in parsed ? parsed.feedRank : undefined;
+    const feedScore = "feedScore" in parsed ? parsed.feedScore : undefined;
+    if (
+      (feedRank !== undefined && (!Number.isSafeInteger(feedRank) || Number(feedRank) < -1)) ||
+      (feedScore !== undefined && (!Number.isFinite(feedScore) || Number(feedScore) < 0))
+    ) return null;
+    return {
+      createdAt,
+      id: parsed.id,
+      itemsSinceLastSponsor,
+      ...(feedRank === undefined ? {} : { feedRank: Number(feedRank) }),
+      ...(feedScore === undefined ? {} : { feedScore: Number(feedScore) }),
+    };
   } catch {
     return null;
   }

@@ -65,6 +65,20 @@ describe("règles des duels quotidiens", () => {
     assert.equal(decodeDuelCursor("invalid"), null);
   });
 
+  it("conserve le rang du fil personnalisé dans le curseur", () => {
+    const cursor = {
+      createdAt: new Date("2026-10-30T12:00:00Z"),
+      id: "3daac083-268c-4c12-8d16-0b2e335e895b",
+      feedRank: 1,
+      feedScore: 42,
+    };
+
+    assert.deepEqual(decodeDuelCursor(encodeDuelCursor(cursor)), {
+      ...cursor,
+      itemsSinceLastSponsor: 0,
+    });
+  });
+
   it("valide les périodes de campagnes et réserve l’état actif à la période réelle", () => {
     const now = new Date("2026-10-30T12:00:00Z");
     const startsAt = new Date("2026-10-30T11:00:00Z");

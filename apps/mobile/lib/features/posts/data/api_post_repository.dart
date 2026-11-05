@@ -145,12 +145,12 @@ class ApiPostRepository extends PostRepository {
   }
 
   @override
-  Future<void> loadStories() async {
+  Future<void> loadStories({bool followingOnly = false}) async {
     final response = await _request(
       () => _clientFuture.then(
         (client) => client.dio.get<Map<String, dynamic>>(
           '/stories',
-          queryParameters: const {'limit': 20},
+          queryParameters: {'limit': 20, 'followingOnly': followingOnly},
         ),
       ),
     );

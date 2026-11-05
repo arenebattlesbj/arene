@@ -45,6 +45,17 @@ test("le curseur de contenu se décode de façon réversible et rejette les vale
   assert.equal(decodeContentCursor("invalide"), null);
 });
 
+test("le curseur de fil conserve le rang et le score personnalisés", () => {
+  const cursor = {
+    createdAt: new Date("2026-10-30T12:00:00.000Z"),
+    id: "123e4567-e89b-12d3-a456-426614174000",
+    feedRank: 0,
+    feedScore: 17,
+  };
+
+  assert.deepEqual(decodeContentCursor(encodeContentCursor(cursor)), cursor);
+});
+
 test("le filtre des commentaires ignore la casse et les accents, sans sous-chaînes", () => {
   assert.equal(contientMotInterdit("Tu es un CRÉTIN."), true);
   assert.equal(contientMotInterdit("Sale NOIR !"), true);

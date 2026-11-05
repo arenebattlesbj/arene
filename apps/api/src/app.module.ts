@@ -31,6 +31,7 @@ import { VerdictModule } from "./verdict/verdict.module.ts";
 import { WalletModule } from "./wallet/wallet.module.ts";
 import { NotificationsModule } from "./notifications/notifications.module.ts";
 import { ModerationModule } from "./moderation/moderation.module.ts";
+import { SearchModule } from "./search/search.module.ts";
 
 @Injectable()
 class PoolShutdown implements OnApplicationShutdown {
@@ -104,6 +105,7 @@ export class AppModule {
         WalletModule,
         NotificationsModule,
         ModerationModule,
+        SearchModule,
       ],
     };
   }

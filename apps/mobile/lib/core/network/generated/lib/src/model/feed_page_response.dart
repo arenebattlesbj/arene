@@ -24,6 +24,16 @@ class FeedPageResponse {
     required  this.items,
 
      this.nextCursor,
+
+     this.remainingDuelsToVote,
+
+     this.verdictsAvailable,
+
+     this.trendingCreators,
+
+     this.trendingHashtags,
+
+     this.suggestedCreators,
   });
 
   @JsonKey(
@@ -50,17 +60,88 @@ class FeedPageResponse {
 
 
 
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'remainingDuelsToVote',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final int? remainingDuelsToVote;
+
+
+
+  @JsonKey(
+    
+    name: r'verdictsAvailable',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? verdictsAvailable;
+
+
+
+  @JsonKey(
+    
+    name: r'trendingCreators',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final List<Object>? trendingCreators;
+
+
+
+  @JsonKey(
+    
+    name: r'trendingHashtags',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final List<Object>? trendingHashtags;
+
+
+
+  @JsonKey(
+    
+    name: r'suggestedCreators',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final List<Object>? suggestedCreators;
+
+
+
 
 
     @override
     bool operator ==(Object other) => identical(this, other) || other is FeedPageResponse &&
       other.items == items &&
-      other.nextCursor == nextCursor;
+      other.nextCursor == nextCursor &&
+      other.remainingDuelsToVote == remainingDuelsToVote &&
+      other.verdictsAvailable == verdictsAvailable &&
+      other.trendingCreators == trendingCreators &&
+      other.trendingHashtags == trendingHashtags &&
+      other.suggestedCreators == suggestedCreators;
 
     @override
     int get hashCode =>
         items.hashCode +
-        (nextCursor == null ? 0 : nextCursor.hashCode);
+        (nextCursor == null ? 0 : nextCursor.hashCode) +
+        remainingDuelsToVote.hashCode +
+        verdictsAvailable.hashCode +
+        trendingCreators.hashCode +
+        trendingHashtags.hashCode +
+        suggestedCreators.hashCode;
 
   factory FeedPageResponse.fromJson(Map<String, dynamic> json) => _$FeedPageResponseFromJson(json);
 

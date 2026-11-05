@@ -1,4 +1,5 @@
 import 'package:arene_mobile/core/network/api_failure.dart';
+import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/core/network/token_store.dart';
 import 'package:arene_mobile/features/auth/auth_session_provider.dart';
 import 'package:arene_mobile/features/auth/data/auth_gateway.dart';
@@ -89,8 +90,20 @@ ProviderContainer _container({
     ),
     tokenStoreProvider.overrideWithValue(tokenStore),
     authGatewayProvider.overrideWith((ref) async => gateway),
+    notificationPushTokenServiceProvider.overrideWith(
+      (ref) async => _NoopNotificationPushTokenService(),
+    ),
   ],
 );
+
+class _NoopNotificationPushTokenService
+    implements NotificationPushTokenService {
+  @override
+  Future<void> registerPushToken(String token) async {}
+
+  @override
+  Future<void> unregisterPushToken() async {}
+}
 
 class _MemoryTokenStore implements TokenStore {
   String? accessToken;

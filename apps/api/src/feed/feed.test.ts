@@ -6,6 +6,90 @@ import { composeFeed, type FeedCandidate, type FeedComposerState } from "./feed.
 import { FeedService } from "./feed.service.ts";
 
 describe("composition du fil", () => {
+  it("classe les éléments selon leur score sans modifier le mode chronologique", () => {
+    const items = [
+      { ...candidate("ancien", "posts", "publication", 1), rankingScore: 2 },
+      { ...candidate("populaire", "duels", "duel", 2), rankingScore: 12 },
+    ];
+    const result = composeFeed(
+      items,
+      [],
+      { organicSinceLastSponsor: 0, hasEmittedAny: false },
+      10,
+    );
+    assert.deepEqual(result.items.map(({ id }) => id), ["populaire", "ancien"]);
+  });
+
+  it("fait passer les nouveautés avant les publications suivies et populaires", () => {
+    const items = [
+      { ...candidate("populaire", "posts", "publication", 1), rankingGroup: 2, rankingScore: 90 },
+      { ...candidate("nouveau", "posts", "publication", 2), rankingGroup: 0, rankingScore: 0 },
+      { ...candidate("suivi", "duels", "duel", 3), rankingGroup: 1, rankingScore: 3 },
+    ];
+    const result = composeFeed(
+      items,
+      [],
+      { organicSinceLastSponsor: 0, hasEmittedAny: false },
+      10,
+    );
+
+    assert.deepEqual(result.items.map(({ id }) => id), ["nouveau", "suivi", "populaire"]);
+  });
+
+  it("renvoie les tendances et active les classements serveur dédiés", async () => {
+    const creators = [{ id: uuid(1), name: "Nova", followers: 42, avatarUrl: null }];
+    const duelsSource = {
+      organicFeedPage: async (
+        _viewerId: string | null,
+        cursor: string | undefined,
+        _limit: number,
+        followedIds?: string[] | null,
+      ) => {
+        assert.equal(cursor, undefined);
+        assert.equal(followedIds, null);
+        return {
+          items: [{
+            id: uuid(2),
+            createdAt: new Date(),
+            sponsorBrandName: null,
+            voterCount: 7,
+          }],
+          hasMore: false,
+        };
+      },
+      sponsoredFeedPage: async () => ({ items: [], hasMore: false }),
+    };
+    const postsSource = {
+      feed: async (
+        _viewerId: string | null,
+        _cursor: string | undefined,
+        _limit: number,
+        _ownerId: string | undefined,
+        _followedOnly?: boolean,
+        trending?: boolean,
+      ) => {
+        assert.equal(trending, true);
+        return { items: [], nextCursor: null };
+      },
+      trendingHashtags: async () => [{ tag: "danse", uses: 9 }],
+    };
+    const feed = new FeedService(
+      duelsSource,
+      postsSource,
+      { jwtSecret: "test-feed-cursor-secret" },
+      {
+        followingIds: async () => [],
+        trendingCreators: async () => creators,
+      },
+    );
+
+    const result = await feed.page(null, undefined, 10, "tendances");
+    assert.equal(result.nextCursor, null);
+    assert.deepEqual(result.trendingCreators, creators);
+    assert.deepEqual(result.trendingHashtags, [{ tag: "danse", uses: 9 }]);
+    assert.equal(result.items.length, 1);
+  });
+
   it("compose un fil invité sans identité personnalisée", async () => {
     const duelsSource = {
       organicFeedPage: async (viewerId: string | null) => {
@@ -23,9 +107,87 @@ describe("composition du fil", () => {
         return { items: [], nextCursor: null };
       },
     };
-    const feed = new FeedService(duelsSource, postsSource, { jwtSecret: "test-feed-cursor-secret" });
+    const feed = new FeedService(duelsSource, postsSource, { jwtSecret: "test-feed-cursor-secret" }, {
+      followingIds: async () => [],
+    });
 
-    assert.deepEqual(await feed.page(null), { items: [], nextCursor: null });
+    assert.deepEqual(await feed.page(null), {
+      items: [],
+      nextCursor: null,
+      remainingDuelsToVote: 0,
+      verdictsAvailable: false,
+    });
+  });
+
+  it("transmet le classement personnalisé et les rappels du serveur", async () => {
+    let duelForYou = false;
+    let postForYou = false;
+    const createdAt = new Date("2026-11-05T12:00:00Z");
+    const suggestedCreator = {
+      id: uuid(23),
+      name: "Nova",
+      followers: 42,
+      avatarUrl: null,
+    };
+    const feed = new FeedService(
+      {
+        organicFeedPage: async (_viewerId, _cursor, _limit, _followedIds, forYou) => {
+          duelForYou = forYou === true;
+          return {
+            items: [{
+              id: uuid(20),
+              createdAt,
+              sponsorBrandName: null,
+              feedRank: 1,
+              rankingScore: 4,
+            }],
+            hasMore: false,
+          };
+        },
+        sponsoredFeedPage: async () => ({ items: [], hasMore: false }),
+        feedStatus: async () => ({
+          remainingDuelsToVote: 2,
+          verdictsAvailable: false,
+        }),
+      },
+      {
+        feed: async (
+          _viewerId,
+          _cursor,
+          _limit,
+          _ownerId,
+          _followedOnly,
+          _trending,
+          forYou,
+        ) => {
+          postForYou = forYou === true;
+          return {
+            items: [{
+              id: uuid(21),
+              createdAt,
+              feedRank: 0,
+              rankingScore: 0,
+            }],
+            nextCursor: null,
+          };
+        },
+      },
+      { jwtSecret: "test-feed-cursor-secret" },
+      {
+        followingIds: async () => [],
+        trendingCreators: async () => [suggestedCreator],
+      },
+      { now: () => createdAt },
+    );
+
+    const page = await feed.page(uuid(22));
+
+    assert.equal(duelForYou, true);
+    assert.equal(postForYou, true);
+    assert.deepEqual(page.items.map(({ id }) => id), [uuid(21), uuid(20)]);
+    assert.equal(page.remainingDuelsToVote, 2);
+    assert.equal(page.verdictsAvailable, false);
+    assert.deepEqual(page.suggestedCreators, [suggestedCreator]);
   });
 
   it("respecte la fréquence des sponsors sur 200 contenus et conserve l’ordre sans doublons", () => {
@@ -125,7 +287,9 @@ describe("composition du fil", () => {
         };
       },
     };
-    const feed = new FeedService(duelsSource, postsSource, { jwtSecret: "test-feed-cursor-secret" });
+    const feed = new FeedService(duelsSource, postsSource, { jwtSecret: "test-feed-cursor-secret" }, {
+      followingIds: async () => [],
+    });
     const seen: string[] = [];
     let cursor: string | undefined;
     let pages = 0;

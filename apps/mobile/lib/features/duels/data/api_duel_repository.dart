@@ -14,6 +14,7 @@ class ApiDuelRepository
     implements
         PaginatedDuelRepository,
         FeedRepository,
+        FeedViewRepository,
         DuelPredictionRepository {
   ApiDuelRepository(this._clientFuture);
 
@@ -168,11 +169,15 @@ class ApiDuelRepository
   }
 
   @override
-  Future<FeedPage> page(String? cursor) async {
+  Future<FeedPage> page(
+    String? cursor, {
+    FeedMode mode = FeedMode.forYou,
+  }) async {
     try {
       final client = await _clientFuture;
       final queryParameters = <String, Object?>{'limit': 10};
       if (cursor != null) queryParameters['cursor'] = cursor;
+      queryParameters['mode'] = mode.queryValue;
       final response = await client.dio.get<Map<String, dynamic>>(
         '/feed',
         queryParameters: queryParameters,
@@ -266,15 +271,100 @@ class ApiDuelRepository
           'Type de contenu du fil non pris en charge : $type.',
         );
       }
+      final trendingCreators = _feedCreators(data['trendingCreators']);
+      final trendingHashtags = _feedHashtags(data['trendingHashtags']);
+      final suggestedCreators = _feedCreators(data['suggestedCreators']);
+      final remainingDuelsToVote = data['remainingDuelsToVote'] ?? 0;
+      final verdictsAvailable = data['verdictsAvailable'] ?? false;
+      if (remainingDuelsToVote is! int || remainingDuelsToVote < 0) {
+        throw const FormatException(
+          'Le nombre de duels restant à voter est invalide.',
+        );
+      }
+      if (verdictsAvailable is! bool) {
+        throw const FormatException(
+          'La disponibilité des verdicts est invalide.',
+        );
+      }
       return FeedPage(
         items: List.unmodifiable(items),
         nextCursor: nextCursor as String?,
+        trendingCreators: trendingCreators,
+        trendingHashtags: trendingHashtags,
+        suggestedCreators: suggestedCreators,
+        remainingDuelsToVote: remainingDuelsToVote,
+        verdictsAvailable: verdictsAvailable,
       );
     } on DioException catch (error) {
       throw FeedRepositoryException(ApiFailure.fromDio(error).message);
     } on ApiFailure catch (error) {
       throw FeedRepositoryException(error.message);
     } on FormatException catch (error) {
+      throw FeedRepositoryException(error.message);
+    }
+  }
+
+  static List<FeedCreator> _feedCreators(Object? raw) {
+    if (raw == null) return const [];
+    if (raw is! List<Object?>) {
+      throw const FormatException(
+        'La liste des créateurs du fil est invalide.',
+      );
+    }
+    return List.unmodifiable(
+      raw.map((item) {
+        final creator = _requiredMap(item, 'Un créateur du fil');
+        final avatarUrl = creator['avatarUrl'];
+        final campName = creator['campName'];
+        final campColorId = creator['campColorId'];
+        if (avatarUrl != null && avatarUrl is! String) {
+          throw const FormatException('La photo du créateur est invalide.');
+        }
+        if ((campName != null && campName is! String) ||
+            (campColorId != null && campColorId is! String)) {
+          throw const FormatException('Le camp du créateur est invalide.');
+        }
+        return FeedCreator(
+          id: _requiredString(creator['id'], 'L’identifiant du créateur'),
+          name: _requiredString(creator['name'], 'Le nom du créateur'),
+          followers: _integer(creator['followers'], 'Le nombre d’abonnés'),
+          avatarUrl: avatarUrl as String?,
+          campName: campName as String?,
+          campColorId: campColorId as String?,
+        );
+      }),
+    );
+  }
+
+  static List<FeedHashtag> _feedHashtags(Object? raw) {
+    if (raw == null) return const [];
+    if (raw is! List<Object?>) {
+      throw const FormatException('La liste des hashtags est invalide.');
+    }
+    return List.unmodifiable(
+      raw.map((item) {
+        final hashtag = _requiredMap(item, 'Un hashtag du fil');
+        return FeedHashtag(
+          tag: _requiredString(hashtag['tag'], 'Le hashtag'),
+          uses: _integer(hashtag['uses'], 'Le nombre d’utilisations'),
+        );
+      }),
+    );
+  }
+
+  @override
+  Future<void> recordViewed(List<String> postIds) async {
+    if (postIds.isEmpty) return;
+    try {
+      final client = await _clientFuture;
+      await client.dio.post<Map<String, dynamic>>(
+        '/feed/views',
+        data: {'postIds': postIds},
+        options: Options(headers: {'idempotency-key': _newIdempotencyKey()}),
+      );
+    } on DioException catch (error) {
+      throw FeedRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
       throw FeedRepositoryException(error.message);
     }
   }

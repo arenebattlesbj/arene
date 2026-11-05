@@ -11,6 +11,8 @@ export type ContentStatus = "pending_moderation" | "published" | "rejected" | "w
 export interface ContentCursor {
   createdAt: Date;
   id: string;
+  feedRank?: number;
+  feedScore?: number;
 }
 
 export function isValidPostContent(text: string | null, mediaIds: string[]): boolean {
@@ -44,7 +46,12 @@ export function isContentVisible(
 }
 
 export function encodeContentCursor(cursor: ContentCursor): string {
-  return Buffer.from(JSON.stringify({ createdAt: cursor.createdAt.toISOString(), id: cursor.id })).toString("base64url");
+  return Buffer.from(JSON.stringify({
+    createdAt: cursor.createdAt.toISOString(),
+    id: cursor.id,
+    ...(cursor.feedRank === undefined ? {} : { feedRank: cursor.feedRank }),
+    ...(cursor.feedScore === undefined ? {} : { feedScore: cursor.feedScore }),
+  })).toString("base64url");
 }
 
 export function decodeContentCursor(value: string | undefined): ContentCursor | null {
@@ -62,7 +69,18 @@ export function decodeContentCursor(value: string | undefined): ContentCursor | 
     ) return null;
     const createdAt = new Date(parsed.createdAt);
     if (!Number.isFinite(createdAt.getTime())) return null;
-    return { createdAt, id: parsed.id };
+    const feedRank = "feedRank" in parsed ? parsed.feedRank : undefined;
+    const feedScore = "feedScore" in parsed ? parsed.feedScore : undefined;
+    if (
+      (feedRank !== undefined && (!Number.isSafeInteger(feedRank) || Number(feedRank) < -1)) ||
+      (feedScore !== undefined && (!Number.isFinite(feedScore) || Number(feedScore) < 0))
+    ) return null;
+    return {
+      createdAt,
+      id: parsed.id,
+      ...(feedRank === undefined ? {} : { feedRank: Number(feedRank) }),
+      ...(feedScore === undefined ? {} : { feedScore: Number(feedScore) }),
+    };
   } catch {
     return null;
   }

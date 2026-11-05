@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/arene_colors.dart';
+import '../../../core/design/arene_text.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/settings/gift_sounds_preference.dart';
@@ -38,6 +39,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Notifications'),
+        titleTextStyle: AreneText.titleLarge.copyWith(
+          fontFamily: AreneText.family,
+          color: context.palette.text,
+        ),
         actions: [
           if (data?.hasUnread == true)
             IconButton(
@@ -111,15 +116,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   }
 
   Widget _buildInbox(NotificationInboxState state) {
-    final notifications = state.items
-        .where((notification) => _matchesFilter(notification.category))
-        .toList(growable: false);
+    final notifications = state.items;
     final extraRows =
         (state.nextCursor == null ? 0 : 1) +
         (state.loadMoreError == null ? 0 : 1);
     final visibleCount = notifications.isEmpty ? 1 : notifications.length;
     final emptyMessage = state.items.isEmpty
-        ? 'Tu n’as pas encore de notification.'
+        ? 'Rien de neuf pour l’instant.'
         : 'Aucune notification dans cette catégorie.';
     return Column(
       children: [
@@ -162,25 +165,16 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     );
   }
 
-  bool _matchesFilter(NotificationResponseCategoryEnum category) {
-    final filter = switch (category) {
-      NotificationResponseCategoryEnum.duelVerdict ||
-      NotificationResponseCategoryEnum.decisiveVote =>
-        _NotificationFilter.duels,
-      NotificationResponseCategoryEnum.challenge ||
-      NotificationResponseCategoryEnum.follow ||
-      NotificationResponseCategoryEnum.comment =>
-        _NotificationFilter.communities,
-      NotificationResponseCategoryEnum.badge ||
-      NotificationResponseCategoryEnum.live ||
-      NotificationResponseCategoryEnum.moderation => _NotificationFilter.system,
-    };
-    return _selectedFilter == _NotificationFilter.all ||
-        _selectedFilter == filter;
-  }
-
   void _select(_NotificationFilter filter) {
     setState(() => _selectedFilter = filter);
+    unawaited(
+      ref.read(notificationInboxProvider.notifier).setFilter(switch (filter) {
+        _NotificationFilter.all => 'all',
+        _NotificationFilter.duels => 'duels',
+        _NotificationFilter.communities => 'communities',
+        _NotificationFilter.system => 'system',
+      }),
+    );
   }
 
   Future<void> _open(NotificationResponse notification) async {
@@ -203,6 +197,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       );
       return;
     }
+    ref.invalidate(notificationUnreadCountProvider);
     final rejection = notification.routeType == 'moderation'
         ? ModerationRejectionNotice.fromNotification(
             routeId: notification.routeId,
@@ -216,7 +211,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final marked = await ref
         .read(notificationInboxProvider.notifier)
         .markAllRead();
-    if (!mounted || marked) return;
+    if (!mounted) return;
+    if (marked) {
+      ref.invalidate(notificationUnreadCountProvider);
+      return;
+    }
     _showMessage(
       areneErrorMessage(
         ref.read(notificationInboxProvider).asData?.value.actionError ??
@@ -323,10 +322,23 @@ class _NotificationRow extends StatelessWidget {
             CircleAvatar(
               radius: 25,
               backgroundColor: context.palette.cardRelief,
-              child: Icon(
-                _notificationIcon(notification.category),
-                color: AreneColors.action,
-              ),
+              child: notification.sourceAvatarUrl == null
+                  ? Icon(
+                      _notificationIcon(notification.category),
+                      color: AreneColors.action,
+                    )
+                  : ClipOval(
+                      child: Image.network(
+                        notification.sourceAvatarUrl!,
+                        width: 50,
+                        height: 50,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Icon(
+                          _notificationIcon(notification.category),
+                          color: AreneColors.action,
+                        ),
+                      ),
+                    ),
             ),
             const SizedBox(width: AreneTokens.space12),
             Expanded(
@@ -339,6 +351,15 @@ class _NotificationRow extends StatelessWidget {
                         ?.copyWith(fontWeight: isRead ? null : FontWeight.bold),
                   ),
                   const SizedBox(height: AreneTokens.space4),
+                  if (notification.sourceUserName != null &&
+                      notification.sourceUserName!.isNotEmpty) ...[
+                    Text(
+                      notification.sourceUserName!,
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: context.palette.secondaryText),
+                    ),
+                    const SizedBox(height: AreneTokens.space4),
+                  ],
                   Text(
                     notification.body,
                     style: Theme.of(context).textTheme.bodySmall,

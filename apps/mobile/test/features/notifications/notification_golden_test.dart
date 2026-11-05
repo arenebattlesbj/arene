@@ -1,18 +1,17 @@
-import 'dart:io';
-
 import 'package:arene_api_client/arene_api_client.dart';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/polices.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(_loadFonts);
+  setUpAll(chargerPolicesArene);
 
   testWidgets('notifications connectées à 390 × 844', (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -48,6 +47,7 @@ class _GoldenNotificationApiService implements NotificationApiService {
   Future<NotificationPageResponse> loadInbox({
     String? cursor,
     int limit = 20,
+    String filter = 'all',
   }) async => NotificationPageResponse(
     items: [
       _notification(
@@ -102,6 +102,9 @@ class _GoldenNotificationApiService implements NotificationApiService {
   );
 
   @override
+  Future<int> loadUnreadCount() async => 2;
+
+  @override
   Future<void> markRead(String id) async {}
 
   @override
@@ -140,27 +143,7 @@ class _GoldenNotificationApiService implements NotificationApiService {
     routeId: id,
     createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
     readAt: readAt ? DateTime.now() : null,
+    sourceUserName: 'MayaStyle',
+    sourceAvatarUrl: null,
   );
-}
-
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
-
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
 }

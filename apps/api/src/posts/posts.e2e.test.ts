@@ -577,6 +577,10 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 404);
     assert.equal((await moderate("stories", story.id, true)).status, 200);
     const publishedStory = await request(`/stories/${story.id}`, "GET", followerToken).then((response) => response.json()) as { ownerName: string; isMine: boolean };
+    const followedStories = await request("/stories?followingOnly=true", "GET", followerToken)
+      .then((response) => response.json()) as { items: Array<{ id: string }> };
+    assert.ok(followedStories.items.some((item) => item.id === story.id));
+    assert.equal((await request("/stories?followingOnly=maybe", "GET", followerToken)).status, 400);
     assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 200);
     assert.equal(publishedStory.ownerName, "PostOwner");
     assert.equal(publishedStory.isMine, false);

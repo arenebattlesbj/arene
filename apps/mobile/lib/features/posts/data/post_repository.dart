@@ -21,7 +21,7 @@ abstract class PostRepository extends ChangeNotifier {
   Future<void> loadPosts();
   Future<Post> loadPost(String id);
   Future<void> loadSavedPosts();
-  Future<void> loadStories();
+  Future<void> loadStories({bool followingOnly = false});
   Future<CreatorStory> loadStory(String id);
   Future<void> loadComments(String postId);
   Future<void> loadMoreComments(String postId);

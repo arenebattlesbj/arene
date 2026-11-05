@@ -12,6 +12,8 @@ export interface NotificationRecord {
   routeId: string;
   createdAt: Date;
   readAt: Date | null;
+  sourceUserName: string | null;
+  sourceAvatarMediaId: string | null;
 }
 
 interface NotificationRow {
@@ -23,6 +25,8 @@ interface NotificationRow {
   route_id: string;
   created_at: Date;
   read_at: Date | null;
+  source_user_name: string | null;
+  source_avatar_media_id: string | null;
 }
 
 @Injectable()
@@ -98,16 +102,32 @@ export class NotificationsRepository {
     excludedSourceIds: string[],
     cursor: NotificationCursor | null,
     limit: number,
+    categories: string[] | null,
   ): Promise<NotificationRecord[]> {
     const result = await this.pool.query<NotificationRow>(
-      `select id, category, title, body, route_type, route_id, created_at, read_at
-       from notifications
-       where recipient_id = $1 and (source_user_id is null or not (source_user_id = any($2::uuid[])))
-         and ($3::timestamptz is null or (created_at, id) < ($3::timestamptz, $4::uuid))
-       order by created_at desc, id desc limit $5`,
-      [userId, excludedSourceIds, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
+      `select n.id, n.category, n.title, n.body, n.route_type, n.route_id, n.created_at, n.read_at,
+              u.pseudo as source_user_name, p.avatar_media_id as source_avatar_media_id
+       from notifications n
+       left join users u on u.id = n.source_user_id
+       left join profiles p on p.user_id = n.source_user_id
+       where n.recipient_id = $1 and (n.source_user_id is null or not (n.source_user_id = any($2::uuid[])))
+         and ($3::text[] is null or n.category = any($3::text[]))
+         and ($4::timestamptz is null or (n.created_at, n.id) < ($4::timestamptz, $5::uuid))
+       order by n.created_at desc, n.id desc limit $6`,
+      [userId, excludedSourceIds, categories, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
     );
     return result.rows.map(toRecord);
+  }
+
+  async unreadCount(userId: string, excludedSourceIds: string[]): Promise<number> {
+    const result = await this.pool.query<{ count: number }>(
+      `select count(*)::int as count
+       from notifications n
+       where n.recipient_id = $1 and n.read_at is null
+         and (n.source_user_id is null or not (n.source_user_id = any($2::uuid[])))`,
+      [userId, excludedSourceIds],
+    );
+    return result.rows[0]?.count ?? 0;
   }
 
   async markRead(userId: string, notificationId: string): Promise<boolean> {
@@ -261,5 +281,7 @@ function toRecord(row: NotificationRow): NotificationRecord {
     routeId: row.route_id,
     createdAt: row.created_at,
     readAt: row.read_at,
+    sourceUserName: row.source_user_name,
+    sourceAvatarMediaId: row.source_avatar_media_id,
   };
 }

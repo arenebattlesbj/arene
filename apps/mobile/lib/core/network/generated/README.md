@@ -117,6 +117,7 @@ Class | Method | HTTP request | Description
 [*DuelsQuotidiensApi*](doc/DuelsQuotidiensApi.md) | [**duelsControllerPronostic**](doc/DuelsQuotidiensApi.md#duelscontrollerpronostic) | **POST** /duels/{id}/pronostics | 
 [*DuelsQuotidiensApi*](doc/DuelsQuotidiensApi.md) | [**duelsControllerVote**](doc/DuelsQuotidiensApi.md#duelscontrollervote) | **POST** /duels/{id}/votes | 
 [*FilPourToiApi*](doc/FilPourToiApi.md) | [**feedControllerPage**](doc/FilPourToiApi.md#feedcontrollerpage) | **GET** /feed | 
+[*FilPourToiApi*](doc/FilPourToiApi.md) | [**feedControllerRecordViews**](doc/FilPourToiApi.md#feedcontrollerrecordviews) | **POST** /feed/views | 
 [*GloireEtFlairApi*](doc/GloireEtFlairApi.md) | [**gloryControllerProfile**](doc/GloireEtFlairApi.md#glorycontrollerprofile) | **GET** /glory/profile | 
 [*GloireEtFlairApi*](doc/GloireEtFlairApi.md) | [**gloryControllerRespondToJuryInvitation**](doc/GloireEtFlairApi.md#glorycontrollerrespondtojuryinvitation) | **POST** /glory/jury/invitations/{invitationId} | 
 [*GloireEtFlairApi*](doc/GloireEtFlairApi.md) | [**gloryControllerSelectTitle**](doc/GloireEtFlairApi.md#glorycontrollerselecttitle) | **PATCH** /glory/title | 
@@ -141,6 +142,7 @@ Class | Method | HTTP request | Description
 [*NotificationsApi*](doc/NotificationsApi.md) | [**notificationsControllerPreferences**](doc/NotificationsApi.md#notificationscontrollerpreferences) | **GET** /notifications/preferences | 
 [*NotificationsApi*](doc/NotificationsApi.md) | [**notificationsControllerRegisterToken**](doc/NotificationsApi.md#notificationscontrollerregistertoken) | **POST** /notifications/tokens | 
 [*NotificationsApi*](doc/NotificationsApi.md) | [**notificationsControllerSetPreference**](doc/NotificationsApi.md#notificationscontrollersetpreference) | **PATCH** /notifications/preferences | 
+[*NotificationsApi*](doc/NotificationsApi.md) | [**notificationsControllerUnreadCount**](doc/NotificationsApi.md#notificationscontrollerunreadcount) | **GET** /notifications/unread-count | 
 [*NotificationsApi*](doc/NotificationsApi.md) | [**notificationsControllerUnregisterToken**](doc/NotificationsApi.md#notificationscontrollerunregistertoken) | **DELETE** /notifications/tokens | 
 [*PortefeuilleApi*](doc/PortefeuilleApi.md) | [**walletControllerHistory**](doc/PortefeuilleApi.md#walletcontrollerhistory) | **GET** /wallet/transactions | 
 [*PortefeuilleApi*](doc/PortefeuilleApi.md) | [**walletControllerPurchaseGift**](doc/PortefeuilleApi.md#walletcontrollerpurchasegift) | **POST** /wallet/gifts | 
@@ -150,6 +152,8 @@ Class | Method | HTTP request | Description
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerFollow**](doc/ProfilsApi.md#profilescontrollerfollow) | **POST** /profiles/{id}/follow | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerFollowers**](doc/ProfilsApi.md#profilescontrollerfollowers) | **GET** /profiles/{id}/followers | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerFollowing**](doc/ProfilsApi.md#profilescontrollerfollowing) | **GET** /profiles/{id}/following | 
+[*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerJoinTribe**](doc/ProfilsApi.md#profilescontrollerjointribe) | **POST** /profiles/{id}/tribe-membership | 
+[*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerLeaveTribe**](doc/ProfilsApi.md#profilescontrollerleavetribe) | **DELETE** /profiles/{id}/tribe-membership | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerMe**](doc/ProfilsApi.md#profilescontrollerme) | **GET** /profiles/me | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerUnfollow**](doc/ProfilsApi.md#profilescontrollerunfollow) | **DELETE** /profiles/{id}/follow | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerUpdate**](doc/ProfilsApi.md#profilescontrollerupdate) | **PATCH** /profiles/me | 
@@ -171,6 +175,7 @@ Class | Method | HTTP request | Description
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerUnsave**](doc/PublicationsApi.md#postscontrollerunsave) | **DELETE** /posts/{id}/save | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerWithdraw**](doc/PublicationsApi.md#postscontrollerwithdraw) | **DELETE** /posts/{id} | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerWithdrawComment**](doc/PublicationsApi.md#postscontrollerwithdrawcomment) | **DELETE** /posts/comments/{id} | 
+[*RechercheApi*](doc/RechercheApi.md) | [**searchControllerPage**](doc/RechercheApi.md#searchcontrollerpage) | **GET** /search | 
 [*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorsControllerList**](doc/RgieCrateursApi.md#regiecreatorscontrollerlist) | **GET** /regie/createurs | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateChallenge**](doc/RgieDesDfisApi.md#challengesregiecontrollercreatechallenge) | **POST** /regie/challenges | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateWeeklyCamp**](doc/RgieDesDfisApi.md#challengesregiecontrollercreateweeklycamp) | **POST** /regie/challenges/weekly-camps | 
@@ -251,6 +256,7 @@ Class | Method | HTTP request | Description
  - [DuelsControllerPronostic201Response](doc/DuelsControllerPronostic201Response.md)
  - [EarnedVerdictBadgeResponse](doc/EarnedVerdictBadgeResponse.md)
  - [EmailChangeDto](doc/EmailChangeDto.md)
+ - [FeedControllerRecordViews200Response](doc/FeedControllerRecordViews200Response.md)
  - [FeedItemResponse](doc/FeedItemResponse.md)
  - [FeedPageResponse](doc/FeedPageResponse.md)
  - [ForgotPasswordDto](doc/ForgotPasswordDto.md)
@@ -300,6 +306,7 @@ Class | Method | HTTP request | Description
  - [NotificationResponse](doc/NotificationResponse.md)
  - [NotificationsControllerMarkAllRead200Response](doc/NotificationsControllerMarkAllRead200Response.md)
  - [NotificationsControllerMarkRead200Response](doc/NotificationsControllerMarkRead200Response.md)
+ - [NotificationsControllerUnreadCount200Response](doc/NotificationsControllerUnreadCount200Response.md)
  - [OfficialEvent](doc/OfficialEvent.md)
  - [PERFORMANCESTARTED](doc/PERFORMANCESTARTED.md)
  - [PasswordChangeDto](doc/PasswordChangeDto.md)
@@ -334,6 +341,7 @@ Class | Method | HTTP request | Description
  - [SaveResponse](doc/SaveResponse.md)
  - [SealedPayloadResponse](doc/SealedPayloadResponse.md)
  - [SealedVerdictResponse](doc/SealedVerdictResponse.md)
+ - [SearchControllerPage200Response](doc/SearchControllerPage200Response.md)
  - [SecurityAlertResponse](doc/SecurityAlertResponse.md)
  - [SecurityDeviceResponse](doc/SecurityDeviceResponse.md)
  - [SecurityOverviewResponse](doc/SecurityOverviewResponse.md)

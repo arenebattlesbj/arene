@@ -15,6 +15,7 @@ Method | HTTP request | Description
 [**notificationsControllerPreferences**](NotificationsApi.md#notificationscontrollerpreferences) | **GET** /notifications/preferences | 
 [**notificationsControllerRegisterToken**](NotificationsApi.md#notificationscontrollerregistertoken) | **POST** /notifications/tokens | 
 [**notificationsControllerSetPreference**](NotificationsApi.md#notificationscontrollersetpreference) | **PATCH** /notifications/preferences | 
+[**notificationsControllerUnreadCount**](NotificationsApi.md#notificationscontrollerunreadcount) | **GET** /notifications/unread-count | 
 [**notificationsControllerUnregisterToken**](NotificationsApi.md#notificationscontrollerunregistertoken) | **DELETE** /notifications/tokens | 
 
 
@@ -250,6 +251,43 @@ void (empty response body)
 ### HTTP request headers
 
  - **Content-Type**: application/json
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **notificationsControllerUnreadCount**
+> NotificationsControllerUnreadCount200Response notificationsControllerUnreadCount()
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getNotificationsApi();
+
+try {
+    final response = api.notificationsControllerUnreadCount();
+    print(response);
+} on DioException catch (e) {
+    print('Exception when calling NotificationsApi->notificationsControllerUnreadCount: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+[**NotificationsControllerUnreadCount200Response**](NotificationsControllerUnreadCount200Response.md)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
  - **Accept**: application/json
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

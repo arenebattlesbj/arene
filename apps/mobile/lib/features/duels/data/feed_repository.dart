@@ -38,15 +38,67 @@ class FeedEntry {
 }
 
 class FeedPage {
-  const FeedPage({required this.items, required this.nextCursor});
+  const FeedPage({
+    required this.items,
+    required this.nextCursor,
+    this.trendingCreators = const [],
+    this.trendingHashtags = const [],
+    this.suggestedCreators = const [],
+    this.remainingDuelsToVote = 0,
+    this.verdictsAvailable = false,
+  });
 
   final List<FeedEntry> items;
   final String? nextCursor;
+  final List<FeedCreator> trendingCreators;
+  final List<FeedHashtag> trendingHashtags;
+  final List<FeedCreator> suggestedCreators;
+  final int remainingDuelsToVote;
+  final bool verdictsAvailable;
+}
+
+class FeedCreator {
+  const FeedCreator({
+    required this.id,
+    required this.name,
+    required this.followers,
+    this.avatarUrl,
+    this.campName,
+    this.campColorId,
+  });
+
+  final String id;
+  final String name;
+  final int followers;
+  final String? avatarUrl;
+  final String? campName;
+  final String? campColorId;
+}
+
+class FeedHashtag {
+  const FeedHashtag({required this.tag, required this.uses});
+
+  final String tag;
+  final int uses;
+}
+
+enum FeedMode {
+  forYou('pour_toi'),
+  trends('tendances'),
+  following('suivis');
+
+  const FeedMode(this.queryValue);
+
+  final String queryValue;
 }
 
 abstract interface class FeedRepository {
-  Future<FeedPage> page(String? cursor);
+  Future<FeedPage> page(String? cursor, {FeedMode mode = FeedMode.forYou});
   Future<int> countNewPosts(DateTime after);
+}
+
+abstract interface class FeedViewRepository {
+  Future<void> recordViewed(List<String> postIds);
 }
 
 class FeedRepositoryException implements Exception {
@@ -125,8 +177,14 @@ class FakeFeedRepository implements FeedRepository {
   var _refreshNumber = 0;
 
   @override
-  Future<FeedPage> page(String? cursor) async {
+  Future<FeedPage> page(
+    String? cursor, {
+    FeedMode mode = FeedMode.forYou,
+  }) async {
     await Future<void>.delayed(delay);
+    if (mode == FeedMode.following) {
+      return const FeedPage(items: [], nextCursor: null);
+    }
     final start = cursor == null ? 0 : _parseCursor(cursor);
     if (cursor == null && _firstPageRequested) {
       _refreshNumber++;

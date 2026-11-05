@@ -33,7 +33,10 @@ class _AreneAppState extends ConsumerState<AreneApp> {
       _pushCoordinator = PushNotificationCoordinator(
         messaging: FirebasePushMessagingGateway(),
         onOpen: (destination) => _router.go(destination),
-        onForegroundMessage: () => ref.invalidate(notificationInboxProvider),
+        onForegroundMessage: () {
+          ref.invalidate(notificationInboxProvider);
+          ref.invalidate(notificationUnreadCountProvider);
+        },
       );
       unawaited(
         _pushCoordinator!.start().catchError((Object error, StackTrace stack) {

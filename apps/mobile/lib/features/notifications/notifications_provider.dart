@@ -16,10 +16,16 @@ final notificationPreferencesProvider =
       NotificationPreferencesState
     >(NotificationPreferencesController.new, retry: (_, _) => null);
 
+final notificationUnreadCountProvider = FutureProvider<int>((ref) async {
+  final service = await ref.read(notificationApiServiceProvider.future);
+  return service.loadUnreadCount();
+}, retry: (_, _) => null);
+
 class NotificationInboxState {
   const NotificationInboxState({
     required this.items,
     required this.nextCursor,
+    this.filter = 'all',
     this.locallyReadIds = const {},
     this.isLoadingMore = false,
     this.isMarkingAllRead = false,
@@ -29,6 +35,7 @@ class NotificationInboxState {
 
   final List<NotificationResponse> items;
   final String? nextCursor;
+  final String filter;
   final Set<String> locallyReadIds;
   final bool isLoadingMore;
   final bool isMarkingAllRead;
@@ -42,6 +49,7 @@ class NotificationInboxState {
   NotificationInboxState copyWith({
     List<NotificationResponse>? items,
     String? nextCursor,
+    String? filter,
     bool clearNextCursor = false,
     Set<String>? locallyReadIds,
     bool? isLoadingMore,
@@ -53,6 +61,7 @@ class NotificationInboxState {
   }) => NotificationInboxState(
     items: items ?? this.items,
     nextCursor: clearNextCursor ? null : nextCursor ?? this.nextCursor,
+    filter: filter ?? this.filter,
     locallyReadIds: locallyReadIds ?? this.locallyReadIds,
     isLoadingMore: isLoadingMore ?? this.isLoadingMore,
     isMarkingAllRead: isMarkingAllRead ?? this.isMarkingAllRead,
@@ -66,15 +75,27 @@ class NotificationInboxState {
 class NotificationInboxController
     extends AsyncNotifier<NotificationInboxState> {
   static const _pageSize = 20;
+  var _filter = 'all';
 
   @override
   Future<NotificationInboxState> build() async {
     final service = await _service();
-    final page = await service.loadInbox(limit: _pageSize);
+    final page = await service.loadInbox(limit: _pageSize, filter: _filter);
     return NotificationInboxState(
       items: page.items,
       nextCursor: page.nextCursor,
+      filter: _filter,
     );
+  }
+
+  Future<void> setFilter(String filter) async {
+    if (!const {'all', 'duels', 'communities', 'system'}.contains(filter) ||
+        filter == _filter) {
+      return;
+    }
+    _filter = filter;
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(build);
   }
 
   Future<void> retry() async {
@@ -101,6 +122,7 @@ class NotificationInboxController
       final page = await (await _service()).loadInbox(
         cursor: current.nextCursor,
         limit: _pageSize,
+        filter: current.filter,
       );
       final latest = state.asData?.value ?? current;
       state = AsyncData(

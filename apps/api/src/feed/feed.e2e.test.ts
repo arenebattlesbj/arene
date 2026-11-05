@@ -22,10 +22,17 @@ describe("lecture invitée du fil et des duels", { skip: databaseUrl ? false : "
   let url = "";
   let followerToken = "";
 
-  async function request(path: string, method = "GET", authorization?: string, body?: unknown) {
+  async function request(
+    path: string,
+    method = "GET",
+    authorization?: string,
+    body?: unknown,
+    idempotencyKey?: string,
+  ) {
     const headers: Record<string, string> = {};
     if (authorization !== undefined) headers.authorization = authorization;
     if (body !== undefined) headers["content-type"] = "application/json";
+    if (idempotencyKey !== undefined) headers["idempotency-key"] = idempotencyKey;
     return fetch(`${url}${path}`, {
       method,
       headers,
@@ -120,6 +127,40 @@ describe("lecture invitée du fil et des duels", { skip: databaseUrl ? false : "
       authenticatedPage.items.map(({ content }) => content.body).sort(),
       ["Publication publique", "Publication réservée aux abonnés"].sort(),
     );
+  });
+
+  it("fait descendre une publication après l’avoir signalée comme vue", async () => {
+    const firstResponse = await request("/feed", "GET", `Bearer ${followerToken}`);
+    assert.equal(firstResponse.status, 200);
+    const firstPage = await firstResponse.json() as {
+      items: Array<{
+        content: { id?: string; body?: string; feedRank?: number };
+      }>;
+    };
+    const publication = firstPage.items.find(
+      ({ content }) => content.body === "Publication publique",
+    );
+    assert.ok(publication?.content.id);
+    assert.equal(publication.content.feedRank, 0);
+
+    const recorded = await request(
+      "/feed/views",
+      "POST",
+      `Bearer ${followerToken}`,
+      { postIds: [publication.content.id] },
+      `feed-view-${randomUUID()}`,
+    );
+    assert.equal(recorded.status, 201);
+
+    const refreshedResponse = await request("/feed", "GET", `Bearer ${followerToken}`);
+    assert.equal(refreshedResponse.status, 200);
+    const refreshedPage = await refreshedResponse.json() as {
+      items: Array<{ content: { id?: string; feedRank?: number } }>;
+    };
+    const refreshedPublication = refreshedPage.items.find(
+      ({ content }) => content.id === publication.content.id,
+    );
+    assert.equal(refreshedPublication?.content.feedRank, 1);
   });
 
   it("permet de consulter les duels et conserve les interactions protégées", async () => {

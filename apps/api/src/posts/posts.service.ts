@@ -85,18 +85,58 @@ export class PostsService {
     return (await this.withPostMedia([post], ownerId))[0];
   }
 
-  async feed(viewerId: string | null, cursorInput: string | undefined, limitInput: number, ownerId: string | undefined) {
+  async feed(
+    viewerId: string | null,
+    cursorInput: string | undefined,
+    limitInput: number,
+    ownerId: string | undefined,
+    followedOnly = false,
+    trending = false,
+    forYou = false,
+    snapshotAt?: Date,
+  ) {
     const cursor = decodeContentCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
     const limit = pageSize(limitInput);
     const [following, excludedOwnerIds] = viewerId
       ? await Promise.all([this.profiles.followingIds(viewerId), this.blocks.blockedIds(viewerId)])
       : [[], []];
-    const rows = await this.repository.feed(viewerId, following, ownerId ?? null, excludedOwnerIds, cursor, limit);
+    const rows = await this.repository.feed(
+      viewerId,
+      following,
+      ownerId ?? null,
+      excludedOwnerIds,
+      cursor,
+      limit,
+      followedOnly,
+      trending,
+      forYou,
+      snapshotAt,
+    );
     const hasMore = rows.length > limit;
     const items = await this.withPostMedia(rows.slice(0, limit), viewerId);
     const last = rows[Math.min(rows.length, limit) - 1];
-    return { items, nextCursor: hasMore && last ? encodeContentCursor({ createdAt: last.createdAt, id: last.id }) : null };
+    return {
+      items,
+      nextCursor: !trending && hasMore && last
+        ? encodeContentCursor({
+            createdAt: last.createdAt,
+            id: last.id,
+            ...(last.feedRank === undefined ? {} : { feedRank: last.feedRank }),
+            ...(last.rankingScore === undefined ? {} : { feedScore: last.rankingScore }),
+          })
+        : null,
+    };
+  }
+
+  async trendingHashtags(viewerId: string | null) {
+    const [following, excluded] = viewerId
+      ? await Promise.all([
+          this.profiles.followingIds(viewerId),
+          this.blocks.blockedIds(viewerId),
+        ])
+      : [[], []];
+    return this.repository.trendingHashtags(following, excluded);
   }
 
   async countNewPosts(viewerId: string, afterInput: string | undefined) {
@@ -108,6 +148,21 @@ export class PostsService {
       this.blocks.blockedIds(viewerId),
     ]);
     return { count: await this.repository.countNewPosts(viewerId, following, excludedOwnerIds, after) };
+  }
+
+  async recordFeedViews(viewerId: string, postIds: string[]) {
+    if (
+      postIds.length > 50 ||
+      postIds.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(id))
+    ) {
+      throw new BadRequestException("La liste des publications vues est invalide.");
+    }
+    const [following, excludedOwnerIds] = await Promise.all([
+      this.profiles.followingIds(viewerId),
+      this.blocks.blockedIds(viewerId),
+    ]);
+    await this.repository.recordFeedViews(viewerId, [...new Set(postIds)], following, excludedOwnerIds);
+    return { recorded: postIds.length };
   }
 
   async saved(viewerId: string, cursorInput: string | undefined, limitInput: number) {
@@ -274,7 +329,12 @@ export class PostsService {
     return (await this.withStoryMedia([story], ownerId))[0];
   }
 
-  async stories(viewerId: string, cursorInput: string | undefined, limitInput: number) {
+  async stories(
+    viewerId: string,
+    cursorInput: string | undefined,
+    limitInput: number,
+    followingOnly = false,
+  ) {
     const cursor = decodeContentCursor(cursorInput);
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur de pagination est invalide.");
     const limit = pageSize(limitInput);
@@ -282,7 +342,14 @@ export class PostsService {
       this.profiles.followingIds(viewerId),
       this.blocks.blockedIds(viewerId),
     ]);
-    const rows = await this.repository.stories(viewerId, following, excludedOwnerIds, cursor, limit);
+    const rows = await this.repository.stories(
+      viewerId,
+      following,
+      excludedOwnerIds,
+      cursor,
+      limit,
+      followingOnly,
+    );
     const hasMore = rows.length > limit;
     const items = await this.withStoryMedia(rows.slice(0, limit), viewerId);
     const last = rows[Math.min(rows.length, limit) - 1];

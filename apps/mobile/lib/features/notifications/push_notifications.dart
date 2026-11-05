@@ -87,7 +87,13 @@ class FirebasePushMessagingGateway implements PushMessagingGateway {
   @override
   Future<String?> register() async {
     await _messaging.setAutoInitEnabled(true);
-    return _messaging.getToken();
+    final registration = _messaging.onRegistered.first.timeout(
+      const Duration(seconds: 20),
+      onTimeout: () =>
+          throw TimeoutException('Le jeton de notification n’a pas été reçu.'),
+    );
+    await _messaging.register();
+    return registration;
   }
 
   @override
@@ -159,12 +165,14 @@ class PushRegistrationController extends Notifier<PushRegistrationState> {
       }
       final messaging = ref.read(pushMessagingGatewayProvider);
       if (!await messaging.hasPermission()) {
-        state = const PushRegistrationState(
-          permissionDenied: true,
-          errorMessage:
-              'Les notifications ne sont pas autorisées sur ce téléphone.',
-        );
-        return;
+        if (!await messaging.requestPermission()) {
+          state = const PushRegistrationState(
+            permissionDenied: true,
+            errorMessage:
+                'Les notifications ne sont pas autorisées sur ce téléphone.',
+          );
+          return;
+        }
       }
     } on FirebaseException catch (error) {
       _reportNotificationError(error);
@@ -410,11 +418,22 @@ String? notificationDestinationForPush({
   required String routeId,
 }) {
   if (routeType == 'challenge') return '/defis';
-  if (routeId.isEmpty || routeId.contains('/')) return null;
+  if (routeId.isEmpty) return null;
+  if (routeType == 'moderation') {
+    final separator = routeId.indexOf(':');
+    if (separator <= 0 ||
+        routeId.substring(0, separator) != 'post' ||
+        separator == routeId.length - 1) {
+      return null;
+    }
+    return '/publication-refusee/${Uri.encodeComponent(routeId.substring(separator + 1))}';
+  }
+  if (routeId.contains('/')) return null;
   return switch (routeType) {
     'duel' => '/duel/${Uri.encodeComponent(routeId)}',
     'profile' => '/createur/${Uri.encodeComponent(routeId)}',
     'post' => '/publication/${Uri.encodeComponent(routeId)}',
+    'story' => '/stories/${Uri.encodeComponent(routeId)}',
     'battle' => '/direct/${Uri.encodeComponent(routeId)}',
     'ceremony' => '/ceremonie/${Uri.encodeComponent(routeId)}',
     'verdict_today' => '/verdict',

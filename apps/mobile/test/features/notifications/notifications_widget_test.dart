@@ -76,7 +76,7 @@ void main() {
     await _pumpNotifications(tester, service);
     await tester.pumpAndSettle();
 
-    expect(find.text('Tu n’as pas encore de notification.'), findsOneWidget);
+    expect(find.text('Rien de neuf pour l’instant.'), findsOneWidget);
     expect(find.text('Réessayer'), findsNothing);
   });
 
@@ -160,6 +160,7 @@ class _FakeNotificationApiService implements NotificationApiService {
   Future<NotificationPageResponse> loadInbox({
     String? cursor,
     int limit = 20,
+    String filter = 'all',
   }) async {
     _inboxRequestCount++;
     if (failFirstInboxRequest && _inboxRequestCount == 1) {
@@ -179,11 +180,19 @@ class _FakeNotificationApiService implements NotificationApiService {
               routeId: routeId,
               createdAt: DateTime.now(),
               readAt: null,
+              sourceUserName: null,
+              sourceAvatarUrl: null,
             ),
           ],
       nextCursor: null,
     );
   }
+
+  @override
+  Future<int> loadUnreadCount() async =>
+      (items ?? const <NotificationResponse>[])
+          .where((notification) => notification.readAt == null)
+          .length;
 
   @override
   Future<void> markRead(String id) async {}

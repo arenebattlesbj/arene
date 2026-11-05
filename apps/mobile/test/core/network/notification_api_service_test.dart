@@ -79,7 +79,7 @@ void main() {
     final page = await service.loadInbox(limit: 20);
 
     expect(request?.path, '/notifications');
-    expect(request?.queryParameters, {'limit': 20});
+    expect(request?.queryParameters, {'limit': 20, 'filter': 'all'});
     expect(request?.headers['Authorization'], 'Bearer access-token');
     expect(page.items.single.id, 'notification-1');
     expect(page.nextCursor, 'cursor-2');
@@ -111,7 +111,11 @@ void main() {
       final page = await service.loadInbox(cursor: 'cursor-2', limit: 20);
 
       expect(request?.path, '/notifications');
-      expect(request?.queryParameters, {'limit': 20, 'cursor': 'cursor-2'});
+      expect(request?.queryParameters, {
+        'limit': 20,
+        'filter': 'all',
+        'cursor': 'cursor-2',
+      });
       expect(page.items.single.id, 'notification-2');
       expect(page.nextCursor, isNull);
     },

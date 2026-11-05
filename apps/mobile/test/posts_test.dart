@@ -1226,7 +1226,10 @@ class _StoriesFeedRepository implements FeedRepository {
   Future<int> countNewPosts(DateTime after) async => 0;
 
   @override
-  Future<FeedPage> page(String? cursor) async => FeedPage(
+  Future<FeedPage> page(
+    String? cursor, {
+    FeedMode mode = FeedMode.forYou,
+  }) async => FeedPage(
     items: cursor == null
         ? [
             FeedEntry(
@@ -1509,9 +1512,9 @@ class _RefreshCountingPostRepository extends FakePostRepository {
   var storyLoads = 0;
 
   @override
-  Future<void> loadStories() async {
+  Future<void> loadStories({bool followingOnly = false}) async {
     storyLoads++;
-    await super.loadStories();
+    await super.loadStories(followingOnly: followingOnly);
   }
 }
 
@@ -1520,8 +1523,10 @@ class _EmptyFeedRepository implements FeedRepository {
   Future<int> countNewPosts(DateTime after) async => 0;
 
   @override
-  Future<FeedPage> page(String? cursor) async =>
-      const FeedPage(items: [], nextCursor: null);
+  Future<FeedPage> page(
+    String? cursor, {
+    FeedMode mode = FeedMode.forYou,
+  }) async => const FeedPage(items: [], nextCursor: null);
 }
 
 Future<void> _pumpHome(

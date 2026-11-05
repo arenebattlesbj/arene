@@ -306,6 +306,11 @@ Le fondateur a constaté qu'après un changement de photo de profil, les avatars
    - Sans photo (rond à l'initiale), le toucher ne fait rien chez les autres ; chez soi, il propose seulement « Ajouter une photo ».
    - Dans le fil et les commentaires, toucher l'avatar ouvre toujours le profil de la personne, comme aujourd'hui.
 
+6. **Les photos expirent au bout de 5 minutes.** Les liens signés du stockage durent `READ_URL_TTL_SECONDS = 300` (`apps/api/src/media/media.service.ts`). Une photo ou un avatar affiché plus de 5 minutes après le chargement du fil ne se charge plus, et l'application retombe sur l'initiale. C'est ce que voit le fondateur dans le fil.
+   - **Serveur :** les liens de lecture des médias **validés** durent 1 heure. Les aperçus de modération gardent 5 minutes.
+   - **Application :** quand l'application revient au premier plan après plus de 45 minutes, l'accueil se recharge. Si une image du fil échoue (lien expiré), le fil se recharge une fois en silence, sans message.
+   - Tests : la durée des liens côté serveur ; le rechargement après une longue absence.
+
 Tests :
 - toucher la photo d'un autre l'ouvre en grand ;
 - toucher sa propre photo propose « Voir la photo » et « Changer la photo » ;

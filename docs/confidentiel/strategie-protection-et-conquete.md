@@ -59,7 +59,14 @@ Constat : il ne manque pas de fonctionnalités, il manque des utilisateurs. Un c
   - janvier : nom définitif, OAPI, domaines, 8 créateurs pilotes, dossier sponsor ;
   - février à mars : ouverture plus large et premier grand direct comme événement ;
   - avril : Saison 1.
-- **Indicateurs du pilote :** 30 % reviennent chaque semaine ; part des votants qui partagent ; présence à 21 h.
+- **Indicateurs du pilote :** 30 % reviennent chaque semaine ; part des votants qui partagent ; présence à 21 h. Ajoutés le 5 novembre 2026 :
+  - combien reviennent spontanément le lendemain ;
+  - combien votent vraiment (et pas seulement regardent) ;
+  - combien invitent des amis ;
+  - combien sont encore actifs après quatre semaines.
+
+  Ces chiffres valent plus que le nombre de téléchargements.
+- **Rappel :** à l'international, ce sont des créateurs qui s'affrontent, jamais des pays (D-013).
 - **Fonctionnalités pour attirer :** partage WhatsApp (duel et « ma voix a tenu »), lien du créateur (« 120 personnes sont venues grâce à toi »), bilan de confiance après chaque verdict, application légère. Vote dès la vérification du compte (D-038).
 - **En pause, rien n'est supprimé :** concours, votes officiels, saisons complètes, communautés, studio vidéo avancé, 3D.
 - **L'argent, dans l'ordre :** sponsors dès le pilote (« L'Heure du Verdict, présentée par… ») ; concours payés par les organisateurs, vote gratuit pour le public ; cadeaux quand l'audience est là ; plus tard, duels de marque et abonnement super-fan (style, jamais de voix en plus).

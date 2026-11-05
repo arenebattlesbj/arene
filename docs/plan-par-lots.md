@@ -108,6 +108,17 @@ Ta remarque 4 : une carte de duel moderne, un seul bouton, et savoir qui a lanc�
 
 ---
 
+## Avant le pilote : la confiance du vote
+
+Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par appareil » ne veut pas dire « une voix par personne ». À traiter avant le pilote, en lot court.
+
+| # | Fonctionnalité | Aujourd'hui |
+|---|---|---|
+| C.1 | Pour voter, un numéro de téléphone vérifié par SMS : une voix par personne | ⬜ vote dès que l'e-mail est vérifié (D-038) |
+| C.2 | Jusqu'à deux comptes par téléphone, pour une famille qui partage un appareil, chacun avec sa propre voix | ⬜ une seule voix par appareil |
+| C.3 | Détection des groupes de comptes suspects (même réseau, mêmes horaires de vote, comptes tout neufs) : leurs voix sont mises de côté et vérifiées par la régie | ⬜ |
+| C.4 | Bilan de confiance après chaque verdict : nombre de voix comptées, nombre de voix écartées et pourquoi | ⬜ |
+
 ## Après le pilote : les lots suivants
 
 ### Lot 6 — Découvrir

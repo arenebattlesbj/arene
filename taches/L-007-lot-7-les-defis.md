@@ -1,6 +1,6 @@
 # L-007 — Lot 7 : les défis
 
-- **Statut :** À faire, **après la validation du lot 6**. Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Statut :** En cours (Copilot), lot 6 validé le 5 novembre 2026. Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
 - **Outil :** Copilot
 - **Plan :** lot 7 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Les défis donnent une raison de revenir chaque jour, et **chaque défi finit en vote**.
 - **Maquettes à reproduire à la lettre :** `__Maquette__/ecrans/p3-01-defis.png` et `p3-02-defis-suite.png`, dans les deux thèmes (D-042).

@@ -50,10 +50,11 @@ _Mis à jour le 5 novembre 2026._
 | 3 — Les duels | Code fini et relu. Le fondateur a essayé une partie et signalé des anomalies, corrigées le 5 novembre. Il reste à dire « lot 3 validé » |
 | 4 — Publier et mon profil | Code fini et relu, retouches des photos comprises. Reste l'essai du fondateur |
 | 5 — Le soir du verdict | Code fini et relu (A, B1, B2, B3). Reste l'essai du fondateur un soir à 21 h |
-| 6 — Découvrir | Code fini et relu (fil corrigé par Claude : erreur 500 de `GET /feed`). Reste l'essai du fondateur |
-| 7 à 12 | Pas commencés ; fiche L-007 prête |
+| 6 — Découvrir | ✅ Validé par le fondateur (5 novembre) |
+| 7 — Les défis | En cours chez Copilot (fiche L-007, tout le lot d'un coup) |
+| 8 à 12 | Pas commencés |
 
-**Prochaine action exacte :** essai du lot 6 par le fondateur (fiche L-006), essai du lot 5 un soir à 21 h ; puis Copilot fait tout le lot 7 (fiche L-007). La confiance du vote est reportée à plus tard.
+**Prochaine action exacte :** Copilot fait tout le lot 7 (fiche L-007), puis relecture complète (suite serveur **avec la base**) ; essai du lot 5 un soir à 21 h. La confiance du vote est reportée à plus tard.
 
 **Défauts connus encore ouverts :**
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;

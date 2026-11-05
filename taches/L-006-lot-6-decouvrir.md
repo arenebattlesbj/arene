@@ -1,6 +1,6 @@
 # L-006 — Lot 6 : découvrir
 
-- **Statut :** Relu, essai du fondateur
+- **Statut :** ✅ Validé par le fondateur (5 novembre 2026)
 - **Outil :** Copilot
 - **Plan :** lot 6 de [docs/plan-par-lots.md](../docs/plan-par-lots.md), avec l'ajout 6.6 du fondateur. Le lot « confiance du vote » est reporté à plus tard (choix du fondateur, 5 novembre 2026).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :

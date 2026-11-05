@@ -1,6 +1,6 @@
 # L-005 — Lot 5 : le soir du verdict
 
-- **Statut :** À relire — étape A terminée
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 5 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). C'est le cœur d'Arène : le moment que tout le monde vit ensemble à 21 h. Après ce lot, on peut lancer le pilote fermé de 100 personnes.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -123,4 +123,16 @@ Quand le fondateur dit « lot 5 validé », suis la partie « Fin du lot » de l
 - Les tests vérifient l’ordre des événements `VERDICT_SEALED` puis `VERDICT_REVEALED`, l’absence d’effet personnel avant révélation, les notifications individuelles limitées aux votants et le résumé quotidien envoyé à partir de 21 h aux votants et pronostiqueurs du jour. Le nouveau type de route `verdict_today` est couvert par la migration `022_verdict_today_route.sql`.
 - Client Dart régénéré avec `pnpm --filter @arene/api openapi:generate`.
 - Suite API complète : `ℹ tests 198` ; `ℹ suites 15` ; `ℹ pass 198` ; `ℹ fail 0` ; `ℹ cancelled 0` ; `ℹ skipped 0` ; `ℹ todo 0` ; `ℹ duration_ms 15419.355749`.
-- Arrêt avant l’étape B1 pour relecture de Claude.
+- À l’époque, arrêt avant l’étape B1 pour relecture de Claude.
+
+### Étape B1
+
+- L’Heure du Verdict charge toutes les pages du jour, filtre les duels encore ouverts avant 21 h et bascule vers les résultats révélés à 21 h, avec le résumé de flair. L’horloge est injectable.
+- Les notifications `ceremony` et `verdict_today` ouvrent respectivement la cérémonie du duel et l’Heure du Verdict, depuis la boîte comme depuis une notification push. Le détail du duel expose l’heure de fermeture des votes.
+- Le thème Nuit est imposé à toute la coque sur `/verdict`, y compris la barre d’onglets. Le test vérifie ce comportement avec une préférence claire.
+- Goldens avant/après 21 h régénérés avec le fichier complet `test/verdict_golden_test.dart`, polices et images préchargées, puis ouverts et comparés à `p2-07-heure-du-verdict.png`.
+- Écarts visuels restants : les fixtures ne fournissent pas les photos des créateurs, donc les initiales remplacent leurs portraits dans l’état révélé ; le bandeau utilise un dégradé statique, sans les étincelles et les lueurs détaillées de la maquette.
+- Suite API complète : `ℹ tests 198` ; `ℹ suites 15` ; `ℹ pass 198` ; `ℹ fail 0` ; `ℹ cancelled 0` ; `ℹ skipped 0` ; `ℹ todo 0` ; `ℹ duration_ms 14143.697075`.
+- Suite Flutter complète : `02:51 +328 ~5: All tests passed!`
+- `flutter analyze` : aucun diagnostic sur les changements B1 ; un avis existant de dépréciation de `getToken` subsiste dans `lib/features/notifications/push_notifications.dart:90`.
+- Arrêt avant l’étape B2, pour relecture de Claude.

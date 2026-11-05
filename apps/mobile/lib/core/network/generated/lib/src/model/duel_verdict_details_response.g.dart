@@ -13,6 +13,8 @@ abstract class _$DuelVerdictDetailsResponseCWProxy {
 
   DuelVerdictDetailsResponse category(String category);
 
+  DuelVerdictDetailsResponse votingClosesAt(String votingClosesAt);
+
   DuelVerdictDetailsResponse verdictAt(String verdictAt);
 
   DuelVerdictDetailsResponse candidates(List<DuelCandidateResponse> candidates);
@@ -27,6 +29,7 @@ abstract class _$DuelVerdictDetailsResponseCWProxy {
     String id,
     String question,
     String category,
+    String votingClosesAt,
     String verdictAt,
     List<DuelCandidateResponse> candidates,
   });
@@ -51,6 +54,10 @@ class _$DuelVerdictDetailsResponseCWProxyImpl
       this(category: category);
 
   @override
+  DuelVerdictDetailsResponse votingClosesAt(String votingClosesAt) =>
+      this(votingClosesAt: votingClosesAt);
+
+  @override
   DuelVerdictDetailsResponse verdictAt(String verdictAt) =>
       this(verdictAt: verdictAt);
 
@@ -70,6 +77,7 @@ class _$DuelVerdictDetailsResponseCWProxyImpl
     Object? id = const $CopyWithPlaceholder(),
     Object? question = const $CopyWithPlaceholder(),
     Object? category = const $CopyWithPlaceholder(),
+    Object? votingClosesAt = const $CopyWithPlaceholder(),
     Object? verdictAt = const $CopyWithPlaceholder(),
     Object? candidates = const $CopyWithPlaceholder(),
   }) {
@@ -86,6 +94,10 @@ class _$DuelVerdictDetailsResponseCWProxyImpl
           ? _value.category
           // ignore: cast_nullable_to_non_nullable
           : category as String,
+      votingClosesAt: votingClosesAt == const $CopyWithPlaceholder()
+          ? _value.votingClosesAt
+          // ignore: cast_nullable_to_non_nullable
+          : votingClosesAt as String,
       verdictAt: verdictAt == const $CopyWithPlaceholder()
           ? _value.verdictAt
           // ignore: cast_nullable_to_non_nullable
@@ -118,6 +130,7 @@ DuelVerdictDetailsResponse _$DuelVerdictDetailsResponseFromJson(
       'id',
       'question',
       'category',
+      'votingClosesAt',
       'verdictAt',
       'candidates',
     ],
@@ -126,6 +139,7 @@ DuelVerdictDetailsResponse _$DuelVerdictDetailsResponseFromJson(
     id: $checkedConvert('id', (v) => v as String),
     question: $checkedConvert('question', (v) => v as String),
     category: $checkedConvert('category', (v) => v as String),
+    votingClosesAt: $checkedConvert('votingClosesAt', (v) => v as String),
     verdictAt: $checkedConvert('verdictAt', (v) => v as String),
     candidates: $checkedConvert(
       'candidates',
@@ -143,6 +157,7 @@ Map<String, dynamic> _$DuelVerdictDetailsResponseToJson(
   'id': instance.id,
   'question': instance.question,
   'category': instance.category,
+  'votingClosesAt': instance.votingClosesAt,
   'verdictAt': instance.verdictAt,
   'candidates': instance.candidates.map((e) => e.toJson()).toList(),
 };

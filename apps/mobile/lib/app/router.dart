@@ -83,8 +83,12 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            AreneShell(navigationShell: navigationShell),
+        builder: (context, state, navigationShell) {
+          final shell = AreneShell(navigationShell: navigationShell);
+          return state.uri.path == '/verdict'
+              ? ToujoursNuit(child: shell)
+              : shell;
+        },
         branches: [
           StatefulShellBranch(
             routes: [

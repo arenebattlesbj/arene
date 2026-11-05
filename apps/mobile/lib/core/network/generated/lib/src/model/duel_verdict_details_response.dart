@@ -27,6 +27,8 @@ class DuelVerdictDetailsResponse {
 
     required  this.category,
 
+    required  this.votingClosesAt,
+
     required  this.verdictAt,
 
     required  this.candidates,
@@ -70,6 +72,18 @@ class DuelVerdictDetailsResponse {
 
   @JsonKey(
     
+    name: r'votingClosesAt',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String votingClosesAt;
+
+
+
+  @JsonKey(
+    
     name: r'verdictAt',
     required: true,
     includeIfNull: false,
@@ -99,6 +113,7 @@ class DuelVerdictDetailsResponse {
       other.id == id &&
       other.question == question &&
       other.category == category &&
+      other.votingClosesAt == votingClosesAt &&
       other.verdictAt == verdictAt &&
       other.candidates == candidates;
 
@@ -107,6 +122,7 @@ class DuelVerdictDetailsResponse {
         id.hashCode +
         question.hashCode +
         category.hashCode +
+        votingClosesAt.hashCode +
         verdictAt.hashCode +
         candidates.hashCode;
 

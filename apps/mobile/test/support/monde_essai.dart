@@ -57,6 +57,7 @@ List<Override> mondeEssai({
   PushMessagingGateway? push,
   ThemePreferenceStore? themePreference,
   DateTime Function()? clock,
+  DateTime Function()? verdictClock,
 }) => [
   duelClockProvider.overrideWithValue(clock ?? DateTime.now),
   duelRepositoryProvider.overrideWithValue(
@@ -76,6 +77,9 @@ List<Override> mondeEssai({
   seasonRepositoryProvider.overrideWithValue(seasons ?? FakeSeasonRepository()),
   verdictRepositoryProvider.overrideWithValue(
     verdicts ?? FakeVerdictRepository(),
+  ),
+  verdictClockProvider.overrideWithValue(
+    verdictClock ?? clock ?? () => DateTime.utc(2026, 11, 5, 20),
   ),
   challengeRepositoryProvider.overrideWithValue(
     challenges ?? FakeChallengeRepository(),
@@ -262,29 +266,37 @@ class MemoryGiftSoundsPreferenceStore implements GiftSoundsPreferenceStore {
 
 /// Verdict officiel révélé du duel « dance » : Nova (camp B) gagne de 214 voix.
 class VerdictsEssai implements VerdictRepository {
-  VerdictsEssai({this.flair = 120});
+  VerdictsEssai({this.flair = 120, this.dayRevealed = true});
 
   final int flair;
+  final bool dayRevealed;
 
   @override
-  Future<List<Verdict>> fetchDayVerdicts() async {
-    final duels = FakeDuelRepository.sampleDuels.take(3).toList();
-    return [
-      for (final (index, duel) in duels.indexed)
-        index == 0
-            ? Verdict(
-                duel: duel,
-                winner: duel.campB,
-                loser: duel.campA,
-                voteMargin: 214,
-              )
-            : Verdict(
-                duel: duel,
-                winner: duel.campA,
-                loser: duel.campB,
-                voteMargin: 120 * index,
-              ),
-    ];
+  Future<VerdictDay> fetchDayVerdicts() async {
+    final duels = FakeDuelRepository.sampleDuels.take(4).toList();
+    return VerdictDay(
+      items: [
+        for (final (index, duel) in duels.indexed)
+          VerdictDayDuel(
+            duel: duel,
+            votingClosesAt: DateTime.utc(2026, 11, 5, 19, 55),
+            verdictAt: DateTime.utc(2026, 11, 5, 20),
+            status: dayRevealed
+                ? VerdictDayStatus.revealed
+                : VerdictDayStatus.pending,
+            winnerId: dayRevealed
+                ? (index == 0 ? duel.campB.id : duel.campA.id)
+                : null,
+            myVoteCandidateId: index == 0 ? duel.campB.id : null,
+          ),
+      ],
+      summary: const VerdictDaySummary(
+        correctPredictions: 2,
+        totalPredictions: 3,
+        flairEarned: 40,
+        text: 'Tu avais vu juste 2 fois sur 3 · +40 flair',
+      ),
+    );
   }
 
   @override

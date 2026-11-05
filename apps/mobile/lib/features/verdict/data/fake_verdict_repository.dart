@@ -4,7 +4,7 @@ import 'verdict_repository.dart';
 
 class FakeVerdictRepository implements VerdictRepository {
   @override
-  Future<List<Verdict>> fetchDayVerdicts() => Future<List<Verdict>>.error(
+  Future<VerdictDay> fetchDayVerdicts() => Future<VerdictDay>.error(
     const VerdictRepositoryException(
       'La liste des verdicts du jour est indisponible.',
     ),

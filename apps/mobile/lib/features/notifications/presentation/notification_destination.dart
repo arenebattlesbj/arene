@@ -38,6 +38,8 @@ String? notificationDestination({
     'moderation' => _moderationDestination(routeId),
     'challenge' => '/defis',
     'battle' => '/direct/$id',
+    'ceremony' => '/ceremonie/$id',
+    'verdict_today' => '/verdict',
     _ => null,
   };
 }

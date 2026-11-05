@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
+import 'package:arene_mobile/core/design/arene_palette.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/settings/theme_preference.dart';
+import 'package:arene_mobile/core/widgets/arene_bottom_bar.dart';
 import 'package:arene_mobile/core/widgets/arene_logo.dart';
 import 'package:arene_mobile/features/verdict/presentation/ceremony_page.dart';
 import 'package:arene_mobile/features/verdict/presentation/decisive_voice_page.dart';
@@ -16,15 +19,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/monde_essai.dart';
 
 void main() {
-  testWidgets('l’Heure du Verdict à 390 × 844', (tester) async {
+  testWidgets('l’Heure du Verdict avant 21 h à 390 × 844', (tester) async {
     await _loadFonts();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await _pumpRoute(tester, '/verdict');
+    await _pumpRoute(
+      tester,
+      '/verdict',
+      now: DateTime.utc(2026, 11, 5, 19),
+      dayRevealed: false,
+      themePreference: MemoryThemePreferenceStore(
+        preference: AreneThemePreference.clair,
+      ),
+    );
     await tester.pumpAndSettle();
+    await _precache(tester, AreneImages.logo, find.byType(AreneLogo));
     await _precache(
       tester,
       AreneImages.coupes.heureDuVerdict,
@@ -32,18 +44,64 @@ void main() {
     );
     expect(find.byType(VerdictHourPage), findsOneWidget);
     expect(find.byType(AreneLogo), findsOneWidget);
-    _expectFontSize(tester, 'L’Heure du Verdict', 26);
+    expect(
+      Theme.of(tester.element(find.byType(VerdictHourPage)))
+          .extension<ArenePalette>()
+          ?.background,
+      ArenePalette.nuit.background,
+    );
+    expect(
+      Theme.of(tester.element(find.byType(AreneBottomBar)))
+          .extension<ArenePalette>()
+          ?.background,
+      ArenePalette.nuit.background,
+    );
+    _expectFontSize(tester, 'L’Heure du Verdict', 22);
     _expectFontSize(tester, 'Mes duels du jour', 22);
     _expectFontSize(tester, 'Danse', 13);
+    expect(find.text('Révélation dans 01:00:00'), findsOneWidget);
     expect(
-      tester
-          .widgetList<CircleAvatar>(find.byType(CircleAvatar))
-          .every((avatar) => avatar.radius == 20),
-      isTrue,
+      find.text('Tu avais vu juste 2 fois sur 3 · +40 flair'),
+      findsNothing,
     );
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/verdict-heure.png'),
+      matchesGoldenFile('goldens/verdict-heure-avant.png'),
+    );
+  });
+
+  testWidgets('l’Heure du Verdict après 21 h à 390 × 844', (tester) async {
+    await _loadFonts();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await _pumpRoute(
+      tester,
+      '/verdict',
+      now: DateTime.utc(2026, 11, 5, 20),
+      dayRevealed: true,
+    );
+    await tester.pumpAndSettle();
+    await _precache(tester, AreneImages.logo, find.byType(AreneLogo));
+    await _precache(
+      tester,
+      AreneImages.coupes.heureDuVerdict,
+      find.byType(VerdictHourPage),
+    );
+    expect(find.byType(VerdictHourPage), findsOneWidget);
+    expect(find.text('21 h'), findsOneWidget);
+    expect(find.text('Révélation dans 01:00:00'), findsNothing);
+    expect(
+      find.text('Tu avais vu juste 2 fois sur 3 · +40 flair'),
+      findsOneWidget,
+    );
+    expect(find.text('Zenith vs Nova'), findsOneWidget);
+    expect(find.text('Nova'), findsWidgets);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/verdict-heure-apres.png'),
     );
   });
 
@@ -143,12 +201,22 @@ void _expectFontSize(WidgetTester tester, String text, double fontSize) {
   expect(tester.widget<Text>(finder).style?.fontSize, fontSize);
 }
 
-Future<void> _pumpRoute(WidgetTester tester, String location) async {
+Future<void> _pumpRoute(
+  WidgetTester tester,
+  String location, {
+  DateTime? now,
+  bool dayRevealed = true,
+  MemoryThemePreferenceStore? themePreference,
+}) async {
   final router = createAreneRouter(initialLocation: location);
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: mondeEssai(verdicts: VerdictsEssai()),
+      overrides: mondeEssai(
+        verdicts: VerdictsEssai(dayRevealed: dayRevealed),
+        verdictClock: now == null ? null : () => now,
+        themePreference: themePreference,
+      ),
       child: AreneApp(router: router),
     ),
   );

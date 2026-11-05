@@ -416,6 +416,8 @@ String? notificationDestinationForPush({
     'profile' => '/createur/${Uri.encodeComponent(routeId)}',
     'post' => '/publication/${Uri.encodeComponent(routeId)}',
     'battle' => '/direct/${Uri.encodeComponent(routeId)}',
+    'ceremony' => '/ceremonie/${Uri.encodeComponent(routeId)}',
+    'verdict_today' => '/verdict',
     _ => null,
   };
 }

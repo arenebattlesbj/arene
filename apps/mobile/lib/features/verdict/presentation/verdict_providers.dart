@@ -10,8 +10,12 @@ final verdictRepositoryProvider = Provider<VerdictRepository>(
   (ref) => ApiVerdictRepository(ref.watch(areneNetworkClientProvider.future)),
 );
 
-final dayVerdictsProvider = FutureProvider<List<Verdict>>(
+final dayVerdictsProvider = FutureProvider<VerdictDay>(
   (ref) => ref.watch(verdictRepositoryProvider).fetchDayVerdicts(),
+);
+
+final verdictClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
 );
 
 final officialDuelVerdictProvider =

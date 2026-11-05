@@ -1,6 +1,49 @@
 import '../../duels/duels.dart';
 import 'official_verdict.dart';
 
+enum VerdictDayStatus { pending, sealed, revealed }
+
+class VerdictDaySummary {
+  const VerdictDaySummary({
+    required this.correctPredictions,
+    required this.totalPredictions,
+    required this.flairEarned,
+    required this.text,
+  });
+
+  final int correctPredictions;
+  final int totalPredictions;
+  final int flairEarned;
+  final String text;
+}
+
+class VerdictDayDuel {
+  const VerdictDayDuel({
+    required this.duel,
+    required this.votingClosesAt,
+    required this.verdictAt,
+    required this.status,
+    this.winnerId,
+    this.myVoteCandidateId,
+  });
+
+  final Duel duel;
+  final DateTime votingClosesAt;
+  final DateTime verdictAt;
+  final VerdictDayStatus status;
+  final String? winnerId;
+  final String? myVoteCandidateId;
+
+  DuelCandidate? get winner => duel.candidate(winnerId ?? '');
+}
+
+class VerdictDay {
+  const VerdictDay({required this.items, required this.summary});
+
+  final List<VerdictDayDuel> items;
+  final VerdictDaySummary summary;
+}
+
 class Verdict {
   const Verdict({
     required this.duel,

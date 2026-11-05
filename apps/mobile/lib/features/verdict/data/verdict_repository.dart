@@ -1,8 +1,8 @@
-import '../domain/verdict.dart';
 import '../domain/official_verdict.dart';
+import '../domain/verdict.dart';
 
 abstract interface class VerdictRepository {
-  Future<List<Verdict>> fetchDayVerdicts();
+  Future<VerdictDay> fetchDayVerdicts();
 
   Future<OfficialVerdict> fetchDuelVerdict(String duelId);
 

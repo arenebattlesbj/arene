@@ -11,6 +11,7 @@ Name | Type | Description | Notes
 **id** | **String** |  | 
 **question** | **String** |  | 
 **category** | **String** |  | 
+**votingClosesAt** | **String** |  | 
 **verdictAt** | **String** |  | 
 **candidates** | [**List&lt;DuelCandidateResponse&gt;**](DuelCandidateResponse.md) |  | 
 

@@ -53,6 +53,7 @@ class DuelVerdictDetailsResponse {
   @ApiProperty() id!: string;
   @ApiProperty() question!: string;
   @ApiProperty() category!: string;
+  @ApiProperty() votingClosesAt!: string;
   @ApiProperty() verdictAt!: string;
   @ApiProperty({ type: DuelCandidateResponse, isArray: true }) candidates!: DuelCandidateResponse[];
 }

@@ -369,5 +369,3 @@ lib/src/model/wallet_history_response.dart
 lib/src/model/wallet_inventory_item_response.dart
 lib/src/model/wallet_ledger_entry_response.dart
 pubspec.yaml
-test/earned_verdict_badge_response_test.dart
-test/today_verdict_summary_response_test.dart

@@ -440,6 +440,31 @@ void main() {
         '/direct/battle-1',
       );
       expect(
+        notificationDestination(routeType: 'ceremony', routeId: 'duel-1'),
+        '/ceremonie/duel-1',
+      );
+      expect(
+        notificationDestination(
+          routeType: 'verdict_today',
+          routeId: '2026-11-05',
+        ),
+        '/verdict',
+      );
+      expect(
+        notificationDestinationForPush(
+          routeType: 'ceremony',
+          routeId: 'duel-1',
+        ),
+        '/ceremonie/duel-1',
+      );
+      expect(
+        notificationDestinationForPush(
+          routeType: 'verdict_today',
+          routeId: '2026-11-05',
+        ),
+        '/verdict',
+      );
+      expect(
         notificationDestination(routeType: 'unknown', routeId: 'private-id'),
         isNull,
       );

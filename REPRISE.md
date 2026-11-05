@@ -49,10 +49,10 @@ _Mis à jour le 5 novembre 2026._
 | 2 — Le fil | ✅ Validé (dans le PDF) |
 | 3 — Les duels | Code fini et relu. Le fondateur a essayé une partie et signalé des anomalies, corrigées le 5 novembre. Il reste à dire « lot 3 validé » |
 | 4 — Publier et mon profil | Code fini et relu, retouches des photos comprises. Reste l'essai du fondateur |
-| 5 — Le soir du verdict | Étape A (serveur) faite et relue. Prochaine étape : **B1 (Heure du Verdict et notifications)** |
+| 5 — Le soir du verdict | Étapes A et B1 faites et relues. Prochaine étape : **B2 (la cérémonie)** |
 | 6 à 12 | Pas commencés ; idées ajoutées par le fondateur : 6.6 (fil composé) |
 
-**Prochaine action exacte :** envoyer à Copilot l'étape B1 du lot 5 ; le fondateur fait l'essai du lot 4 en parallèle.
+**Prochaine action exacte :** envoyer à Copilot l'étape B2 du lot 5 (la cérémonie) ; le fondateur fait l'essai du lot 4 en parallèle.
 
 **Défauts connus encore ouverts :**
 - l'avertissement `getToken` déprécié (notifications) ;

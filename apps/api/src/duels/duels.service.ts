@@ -519,6 +519,7 @@ export class DuelsService {
       id: duel.id,
       question: duel.question,
       category: duel.category,
+      votingClosesAt: duel.closesAt,
       verdictAt: duel.verdictAt,
       candidates: duel.candidates.map((candidate) => ({
         id: candidate.id,

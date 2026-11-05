@@ -46,6 +46,7 @@ doc/DuelResultResponse.md
 doc/DuelVerdictDetailsResponse.md
 doc/DuelsControllerPronostic201Response.md
 doc/DuelsQuotidiensApi.md
+doc/EarnedVerdictBadgeResponse.md
 doc/EmailChangeDto.md
 doc/FeedItemResponse.md
 doc/FeedPageResponse.md
@@ -161,6 +162,7 @@ doc/StoryResponse.md
 doc/TitleCatalogItemResponse.md
 doc/TitleCatalogResponse.md
 doc/TodayVerdictItemResponse.md
+doc/TodayVerdictSummaryResponse.md
 doc/TodayVerdictsResponse.md
 doc/TwoFactorDto.md
 doc/UpdateProfileDto.md
@@ -249,6 +251,7 @@ lib/src/model/duel_page_response.dart
 lib/src/model/duel_result_response.dart
 lib/src/model/duel_verdict_details_response.dart
 lib/src/model/duels_controller_pronostic201_response.dart
+lib/src/model/earned_verdict_badge_response.dart
 lib/src/model/email_change_dto.dart
 lib/src/model/feed_item_response.dart
 lib/src/model/feed_page_response.dart
@@ -347,6 +350,7 @@ lib/src/model/supporterscupawarded.dart
 lib/src/model/title_catalog_item_response.dart
 lib/src/model/title_catalog_response.dart
 lib/src/model/today_verdict_item_response.dart
+lib/src/model/today_verdict_summary_response.dart
 lib/src/model/today_verdicts_response.dart
 lib/src/model/two_factor_dto.dart
 lib/src/model/update_profile_dto.dart
@@ -365,3 +369,5 @@ lib/src/model/wallet_history_response.dart
 lib/src/model/wallet_inventory_item_response.dart
 lib/src/model/wallet_ledger_entry_response.dart
 pubspec.yaml
+test/earned_verdict_badge_response_test.dart
+test/today_verdict_summary_response_test.dart

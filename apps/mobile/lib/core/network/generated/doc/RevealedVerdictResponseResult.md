@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **winnerId** | **String** |  | 
 **votesA** | **num** |  | 
 **votesB** | **num** |  | 
+**voteMargin** | **num** |  | 
 **winnerSide** | **String** |  | 
 **pointsA** | **num** |  | 
 **pointsB** | **num** |  | 

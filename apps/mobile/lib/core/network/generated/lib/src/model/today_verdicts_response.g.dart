@@ -11,6 +11,8 @@ abstract class _$TodayVerdictsResponseCWProxy {
 
   TodayVerdictsResponse nextCursor(String? nextCursor);
 
+  TodayVerdictsResponse summary(TodayVerdictSummaryResponse summary);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `TodayVerdictsResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -20,6 +22,7 @@ abstract class _$TodayVerdictsResponseCWProxy {
   TodayVerdictsResponse call({
     List<TodayVerdictItemResponse> items,
     String? nextCursor,
+    TodayVerdictSummaryResponse summary,
   });
 }
 
@@ -39,6 +42,10 @@ class _$TodayVerdictsResponseCWProxyImpl
       this(nextCursor: nextCursor);
 
   @override
+  TodayVerdictsResponse summary(TodayVerdictSummaryResponse summary) =>
+      this(summary: summary);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `TodayVerdictsResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -48,6 +55,7 @@ class _$TodayVerdictsResponseCWProxyImpl
   TodayVerdictsResponse call({
     Object? items = const $CopyWithPlaceholder(),
     Object? nextCursor = const $CopyWithPlaceholder(),
+    Object? summary = const $CopyWithPlaceholder(),
   }) {
     return TodayVerdictsResponse(
       items: items == const $CopyWithPlaceholder()
@@ -58,6 +66,10 @@ class _$TodayVerdictsResponseCWProxyImpl
           ? _value.nextCursor
           // ignore: cast_nullable_to_non_nullable
           : nextCursor as String?,
+      summary: summary == const $CopyWithPlaceholder()
+          ? _value.summary
+          // ignore: cast_nullable_to_non_nullable
+          : summary as TodayVerdictSummaryResponse,
     );
   }
 }
@@ -76,7 +88,7 @@ extension $TodayVerdictsResponseCopyWith on TodayVerdictsResponse {
 TodayVerdictsResponse _$TodayVerdictsResponseFromJson(
   Map<String, dynamic> json,
 ) => $checkedCreate('TodayVerdictsResponse', json, ($checkedConvert) {
-  $checkKeys(json, requiredKeys: const ['items', 'nextCursor']);
+  $checkKeys(json, requiredKeys: const ['items', 'nextCursor', 'summary']);
   final val = TodayVerdictsResponse(
     items: $checkedConvert(
       'items',
@@ -87,6 +99,10 @@ TodayVerdictsResponse _$TodayVerdictsResponseFromJson(
           .toList(),
     ),
     nextCursor: $checkedConvert('nextCursor', (v) => v as String?),
+    summary: $checkedConvert(
+      'summary',
+      (v) => TodayVerdictSummaryResponse.fromJson(v as Map<String, dynamic>),
+    ),
   );
   return val;
 });
@@ -96,4 +112,5 @@ Map<String, dynamic> _$TodayVerdictsResponseToJson(
 ) => <String, dynamic>{
   'items': instance.items.map((e) => e.toJson()).toList(),
   'nextCursor': instance.nextCursor,
+  'summary': instance.summary.toJson(),
 };

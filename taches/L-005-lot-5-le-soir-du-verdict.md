@@ -1,6 +1,6 @@
 # L-005 — Lot 5 : le soir du verdict
 
-- **Statut :** À faire, **par étapes** (une à la fois ; Claude relit avant la suivante).
+- **Statut :** À relire — étape A terminée
 - **Outil :** Copilot
 - **Plan :** lot 5 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). C'est le cœur d'Arène : le moment que tout le monde vit ensemble à 21 h. Après ce lot, on peut lancer le pilote fermé de 100 personnes.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -119,4 +119,8 @@ Quand le fondateur dit « lot 5 validé », suis la partie « Fin du lot » de l
 
 ## Compte rendu
 
-_À remplir par Copilot, étape par étape._
+- Étape A uniquement. Le verdict révélé expose l’écart exact, le vote personnel, le statut de voix décisive, la justesse du pronostic, le flair gagné et les badges gagnés. `GET /verdicts/today` renvoie les résultats disponibles et le résumé « Tu avais vu juste 2 fois sur 3 · +40 flair ».
+- Les tests vérifient l’ordre des événements `VERDICT_SEALED` puis `VERDICT_REVEALED`, l’absence d’effet personnel avant révélation, les notifications individuelles limitées aux votants et le résumé quotidien envoyé à partir de 21 h aux votants et pronostiqueurs du jour. Le nouveau type de route `verdict_today` est couvert par la migration `022_verdict_today_route.sql`.
+- Client Dart régénéré avec `pnpm --filter @arene/api openapi:generate`.
+- Suite API complète : `ℹ tests 198` ; `ℹ suites 15` ; `ℹ pass 198` ; `ℹ fail 0` ; `ℹ cancelled 0` ; `ℹ skipped 0` ; `ℹ todo 0` ; `ℹ duration_ms 15419.355749`.
+- Arrêt avant l’étape B1 pour relecture de Claude.

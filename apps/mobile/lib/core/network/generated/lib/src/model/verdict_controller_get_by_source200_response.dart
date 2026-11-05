@@ -7,6 +7,7 @@ import 'package:arene_api_client/src/model/sealed_payload_response.dart';
 import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response.dart';
 import 'package:arene_api_client/src/model/sealed_verdict_response.dart';
+import 'package:arene_api_client/src/model/earned_verdict_badge_response.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response_result.dart';
 import 'package:copy_with_extension/copy_with_extension.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -48,6 +49,12 @@ class VerdictControllerGetBySource200Response {
     required  this.key,
 
     required  this.result,
+
+     this.predictionCorrect,
+
+     this.flairEarned,
+
+     this.badgesEarned,
   });
 
   @JsonKey(
@@ -194,6 +201,42 @@ class VerdictControllerGetBySource200Response {
 
 
 
+  @JsonKey(
+    
+    name: r'predictionCorrect',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? predictionCorrect;
+
+
+
+  @JsonKey(
+    
+    name: r'flairEarned',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final num? flairEarned;
+
+
+
+  @JsonKey(
+    
+    name: r'badgesEarned',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final List<EarnedVerdictBadgeResponse>? badgesEarned;
+
+
+
 
 
     @override
@@ -209,7 +252,10 @@ class VerdictControllerGetBySource200Response {
       other.isDecisiveVoter == isDecisiveVoter &&
       other.revealedAt == revealedAt &&
       other.key == key &&
-      other.result == result;
+      other.result == result &&
+      other.predictionCorrect == predictionCorrect &&
+      other.flairEarned == flairEarned &&
+      other.badgesEarned == badgesEarned;
 
     @override
     int get hashCode =>
@@ -224,7 +270,10 @@ class VerdictControllerGetBySource200Response {
         isDecisiveVoter.hashCode +
         revealedAt.hashCode +
         key.hashCode +
-        result.hashCode;
+        result.hashCode +
+        (predictionCorrect == null ? 0 : predictionCorrect.hashCode) +
+        flairEarned.hashCode +
+        badgesEarned.hashCode;
 
   factory VerdictControllerGetBySource200Response.fromJson(Map<String, dynamic> json) => _$VerdictControllerGetBySource200ResponseFromJson(json);
 

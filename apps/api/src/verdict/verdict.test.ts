@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 import { Pool } from "pg";
 import { DuelsRepository } from "../duels/duels.repository.ts";
+import { GloryRepository } from "../glory/glory.repository.ts";
 import { VerdictRepository } from "./verdict.repository.ts";
 import {
   calculatePublicVerdict,
@@ -11,7 +12,19 @@ import {
   encryptVerdictParts,
   isDecisiveVote,
   processIndependently,
+  verdictDaySummaryText,
 } from "./verdict.ts";
+
+test("le résumé quotidien décrit les pronostics révélés et le flair gagné", () => {
+  assert.equal(
+    verdictDaySummaryText({ correctPredictions: 2, totalPredictions: 3, flairEarned: 40 }),
+    "Tu avais vu juste 2 fois sur 3 · +40 flair",
+  );
+  assert.equal(
+    verdictDaySummaryText({ correctPredictions: 0, totalPredictions: 0, flairEarned: 0 }),
+    "Aucun pronostic révélé aujourd’hui · +0 flair",
+  );
+});
 
 test("la voix décisive suit le vainqueur et l'écart d'une voix", () => {
   const result = {
@@ -275,6 +288,28 @@ test("PostgreSQL trie les verdicts par jour béninois, curseur et blocage", {
         user_id uuid not null,
         candidate_id uuid not null
       );
+      create temporary table duel_official_results (
+        duel_id uuid not null,
+        winner_id uuid
+      );
+      create temporary table flair_ledger (
+        user_id uuid not null,
+        source_type text not null,
+        source_id text not null,
+        delta integer not null
+      );
+      create temporary table glory_awards (
+        user_id uuid not null,
+        source_type text not null,
+        source_id text not null,
+        award_code text not null
+      );
+      create temporary table glory_catalog (
+        code text not null,
+        family text not null,
+        name text not null,
+        award_kind text not null
+      );
       create temporary table sponsor_campaigns (
         duel_id uuid not null,
         brand_name text not null,
@@ -285,6 +320,7 @@ test("PostgreSQL trie les verdicts par jour béninois, curseur et blocage", {
     `);
 
     const repository = new DuelsRepository(pool);
+    const gloryRepository = new GloryRepository(pool);
     const viewerId = randomUUID();
     const creatorIds = Array.from({ length: 6 }, () => randomUUID());
     const duelIds = Array.from({ length: 3 }, () => randomUUID());
@@ -344,6 +380,51 @@ test("PostgreSQL trie les verdicts par jour béninois, curseur et blocage", {
     assert.deepEqual(blockedPage.map(({ id }) => id), [duelIds[1]]);
     const emptyDay = await repository.verdictsForDay("2026-11-03", null, 10, viewerId, [], allOpened);
     assert.deepEqual(emptyDay, []);
+
+    const voterId = randomUUID();
+    const predictorId = randomUUID();
+    await pool.query("update duels set status = 'completed' where id = $1", [duelIds[0]]);
+    await pool.query(
+      "insert into duel_votes (duel_id, voter_id, candidate_id) values ($1, $2, $3)",
+      [duelIds[0], voterId, creatorIds[0]],
+    );
+    await pool.query(
+      "insert into duel_pronostics (duel_id, user_id, candidate_id) values ($1, $2, $3), ($1, $4, $3)",
+      [duelIds[0], voterId, creatorIds[0], predictorId],
+    );
+    await pool.query(
+      "update duel_pronostics set candidate_id = $2 where duel_id = $1 and user_id = $3",
+      [duelIds[0], creatorIds[1], predictorId],
+    );
+    assert.deepEqual(
+      await repository.verdictParticipantsForDay("2026-11-01"),
+      [voterId, predictorId].sort(),
+    );
+    await pool.query("insert into duel_official_results (duel_id, winner_id) values ($1, $2)", [
+      duelIds[0],
+      creatorIds[0],
+    ]);
+    await pool.query(
+      "insert into flair_ledger (user_id, source_type, source_id, delta) values ($1, 'duel', $2, 10)",
+      [voterId, duelIds[0]],
+    );
+    await pool.query(
+      "insert into glory_catalog (code, family, name, award_kind) values ('prediction-streak', 'prediction', 'Œil du peuple', 'badge')",
+    );
+    await pool.query(
+      "insert into glory_awards (user_id, source_type, source_id, award_code) values ($1, 'duel', $2, 'prediction-streak')",
+      [voterId, duelIds[0]],
+    );
+    assert.deepEqual(await gloryRepository.verdictDaySummary(voterId, "2026-11-01"), {
+      correctPredictions: 1,
+      totalPredictions: 1,
+      flairEarned: 10,
+    });
+    assert.deepEqual(await gloryRepository.verdictPersonalDetails(voterId, duelIds[0]!), {
+      predictionCorrect: true,
+      flairEarned: 10,
+      badges: [{ code: "prediction-streak", family: "prediction", name: "Œil du peuple" }],
+    });
   } finally {
     await pool.end();
   }

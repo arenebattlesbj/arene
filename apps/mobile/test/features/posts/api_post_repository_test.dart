@@ -71,6 +71,8 @@ Map<String, Object?> _postJson({
   bool ownerFollowed = false,
   bool ownerVerified = true,
   String kind = 'normal',
+  int? width = 1024,
+  int? height = 1536,
 }) => {
   'id': 'post-1',
   'ownerId': 'creator-1',
@@ -87,6 +89,8 @@ Map<String, Object?> _postJson({
     {
       'mediaId': 'media-1',
       'mediaType': 'image',
+      'width': width,
+      'height': height,
       'variants': {'image': 'https://media.arene.test/photo'},
     },
   ],
@@ -165,7 +169,41 @@ void main() {
       repository.posts.single.mediaAssets.single.imageUrl,
       'https://media.arene.test/photo',
     );
+    expect(repository.posts.single.mediaAssets.single.width, 1024);
+    expect(repository.posts.single.mediaAssets.single.height, 1536);
+    expect(repository.posts.single.mediaAssets.single.displayAspectRatio, .8);
   });
+
+  test(
+    'borne les formats média au ratio portrait et paysage autorisé',
+    () async {
+      Future<Post> loadPost(int width, int height) async {
+        final repository = ApiPostRepository(
+          Future.value(
+            _client(
+              _TestAdapter(
+                (_) async => _jsonResponse(200, {
+                  'items': [_postJson(width: width, height: height)],
+                  'nextCursor': null,
+                }),
+              ),
+            ),
+          ),
+        );
+        await repository.loadPosts();
+        return repository.posts.single;
+      }
+
+      final portrait = await loadPost(1024, 1536);
+      final landscape = await loadPost(1920, 1080);
+
+      expect(portrait.mediaAssets.single.displayAspectRatio, .8);
+      expect(
+        landscape.mediaAssets.single.displayAspectRatio,
+        closeTo(16 / 9, .001),
+      );
+    },
+  );
 
   test('confirme le J’aime uniquement après la réponse serveur', () async {
     final requests = <RequestOptions>[];

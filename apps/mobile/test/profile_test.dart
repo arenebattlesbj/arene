@@ -338,9 +338,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('profile-cover')));
       await tester.pumpAndSettle();
-      expect(find.text('Voir la couverture'), findsOneWidget);
-      await tester.tap(find.text('Voir la couverture'));
-      await tester.pumpAndSettle();
+      expect(find.text('Voir la couverture'), findsNothing);
       expect(find.text('Photo de couverture'), findsOneWidget);
       await tester.tap(find.byTooltip('Fermer la photo'));
       await tester.pumpAndSettle();

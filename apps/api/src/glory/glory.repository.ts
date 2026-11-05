@@ -28,6 +28,18 @@ export interface JuryDraw {
   revealedAt: Date | null;
 }
 
+export interface VerdictDaySummary {
+  correctPredictions: number;
+  totalPredictions: number;
+  flairEarned: number;
+}
+
+export interface VerdictPersonalDetails {
+  predictionCorrect: boolean | null;
+  flairEarned: number;
+  badges: Array<{ code: string; family: string; name: string }>;
+}
+
 interface DrawRow {
   id: string;
   battle_id: string;
@@ -75,6 +87,75 @@ export class GloryRepository {
     } finally {
       client.release();
     }
+  }
+
+  async verdictDaySummary(userId: string, activityDay: string): Promise<VerdictDaySummary> {
+    const result = await this.pool.query<{
+      correct_predictions: number;
+      total_predictions: number;
+      flair_earned: number;
+    }>(
+      `with day_duels as (
+         select id from duels
+         where (verdict_at at time zone 'Africa/Porto-Novo')::date = $2::date
+       ), predictions as (
+         select p.duel_id, p.candidate_id, r.winner_id,
+                (r.winner_id is not null and p.candidate_id = r.winner_id) as is_correct
+         from duel_pronostics p
+         join day_duels d on d.id = p.duel_id
+         join duel_official_results r on r.duel_id = p.duel_id
+         where p.user_id = $1
+       )
+       select count(*) filter (where is_correct)::int as correct_predictions,
+              count(*)::int as total_predictions,
+              coalesce((
+                select sum(f.delta)
+                from flair_ledger f
+                join (select distinct duel_id from predictions where is_correct) correct
+                  on f.source_id = correct.duel_id::text
+                where f.user_id = $1 and f.source_type = 'duel' and f.delta > 0
+              ), 0)::int as flair_earned
+       from predictions`,
+      [userId, activityDay],
+    );
+    const row = result.rows[0];
+    return {
+      correctPredictions: row?.correct_predictions ?? 0,
+      totalPredictions: row?.total_predictions ?? 0,
+      flairEarned: row?.flair_earned ?? 0,
+    };
+  }
+
+  async verdictPersonalDetails(userId: string, duelId: string): Promise<VerdictPersonalDetails> {
+    const [predictionResult, flairResult, badgesResult] = await Promise.all([
+      this.pool.query<{ correct: boolean }>(
+        `select (r.winner_id is not null and p.candidate_id = r.winner_id) as correct
+         from duel_pronostics p
+         join duel_official_results r on r.duel_id = p.duel_id
+         where p.user_id = $1 and p.duel_id = $2`,
+        [userId, duelId],
+      ),
+      this.pool.query<{ flair_earned: number }>(
+        `select coalesce(sum(delta) filter (where delta > 0), 0)::int as flair_earned
+         from flair_ledger
+         where user_id = $1 and source_type = 'duel' and source_id = $2`,
+        [userId, duelId],
+      ),
+      this.pool.query<{ code: string; family: string; name: string }>(
+        `select c.code, c.family, c.name
+         from glory_awards a
+         join glory_catalog c on c.code = a.award_code
+         where a.user_id = $1 and a.source_type = 'duel'
+           and a.source_id = $2 and c.award_kind = 'badge'
+         order by c.family, c.code`,
+        [userId, duelId],
+      ),
+    ]);
+    return {
+      predictionCorrect: predictionResult.rows[0]?.correct ?? null,
+      flairEarned: flairResult.rows[0]?.flair_earned ?? 0,
+      badges: badgesResult.rows,
+    };
   }
 
   async getProfile(userId: string) {

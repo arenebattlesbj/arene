@@ -1085,6 +1085,8 @@ class ApiPostRepository extends PostRepository {
     for (final url in variants.values) {
       _secureUrl(url, 'L’adresse du média');
     }
+    final width = _mediaDimension(data['width'], 'La largeur du média');
+    final height = _mediaDimension(data['height'], 'La hauteur du média');
     if (kind == PostMediaKind.photo) {
       final url = variants['image'];
       if (url == null) {
@@ -1092,7 +1094,13 @@ class ApiPostRepository extends PostRepository {
           'L’image approuvée ne possède pas d’adresse.',
         );
       }
-      return PostMedia(id: id, kind: kind, imageUrl: url);
+      return PostMedia(
+        id: id,
+        kind: kind,
+        imageUrl: url,
+        width: width,
+        height: height,
+      );
     }
     final videoUrl = _preferredVideoUrl(variants);
     if (videoUrl == null) {
@@ -1109,7 +1117,17 @@ class ApiPostRepository extends PostRepository {
       kind: kind,
       videoUrl: videoUrl,
       thumbnailUrl: thumbnailUrl,
+      width: width,
+      height: height,
     );
+  }
+
+  static int? _mediaDimension(Object? value, String label) {
+    final dimension = _optionalInt(value, label);
+    if (dimension != null && dimension == 0) {
+      throw PostRepositoryException('$label est invalide.');
+    }
+    return dimension;
   }
 
   Future<Object?> _request<T>(Future<Response<T>> Function() request) async {

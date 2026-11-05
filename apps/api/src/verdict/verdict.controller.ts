@@ -66,6 +66,13 @@ class DuelResultResponse {
   @ApiProperty({ type: String, nullable: true }) winnerId!: string | null;
   @ApiProperty() votesA!: number;
   @ApiProperty() votesB!: number;
+  @ApiProperty() voteMargin!: number;
+}
+
+class EarnedVerdictBadgeResponse {
+  @ApiProperty() code!: string;
+  @ApiProperty() family!: string;
+  @ApiProperty() name!: string;
 }
 
 class BattleResultResponse {
@@ -111,6 +118,9 @@ class RevealedVerdictResponse {
   @ApiPropertyOptional({ type: DuelVerdictDetailsResponse }) duel?: DuelVerdictDetailsResponse;
   @ApiPropertyOptional({ type: String, nullable: true }) myVoteCandidateId?: string | null;
   @ApiPropertyOptional() isDecisiveVoter?: boolean;
+  @ApiPropertyOptional({ type: Boolean, nullable: true }) predictionCorrect?: boolean | null;
+  @ApiPropertyOptional() flairEarned?: number;
+  @ApiPropertyOptional({ type: EarnedVerdictBadgeResponse, isArray: true }) badgesEarned?: EarnedVerdictBadgeResponse[];
 }
 
 class TodayVerdictItemResponse {
@@ -132,11 +142,22 @@ class TodayVerdictItemResponse {
   result?: DuelResultResponse | BattleResultResponse;
   @ApiProperty({ type: String, nullable: true }) myVoteCandidateId!: string | null;
   @ApiProperty() isDecisiveVoter!: boolean;
+  @ApiPropertyOptional({ type: Boolean, nullable: true }) predictionCorrect?: boolean | null;
+  @ApiPropertyOptional() flairEarned?: number;
+  @ApiPropertyOptional({ type: EarnedVerdictBadgeResponse, isArray: true }) badgesEarned?: EarnedVerdictBadgeResponse[];
+}
+
+class TodayVerdictSummaryResponse {
+  @ApiProperty() correctPredictions!: number;
+  @ApiProperty() totalPredictions!: number;
+  @ApiProperty() flairEarned!: number;
+  @ApiProperty() text!: string;
 }
 
 class TodayVerdictsResponse {
   @ApiProperty({ type: TodayVerdictItemResponse, isArray: true }) items!: TodayVerdictItemResponse[];
   @ApiProperty({ type: String, nullable: true }) nextCursor!: string | null;
+  @ApiProperty({ type: TodayVerdictSummaryResponse }) summary!: TodayVerdictSummaryResponse;
 }
 
 class BattleTruthResponse {
@@ -151,10 +172,12 @@ class BattleTruthResponse {
   DuelCandidateResponse,
   DuelVerdictDetailsResponse,
   DuelResultResponse,
+  EarnedVerdictBadgeResponse,
   BattleResultResponse,
   SealedVerdictResponse,
   RevealedVerdictResponse,
   TodayVerdictItemResponse,
+  TodayVerdictSummaryResponse,
   TodayVerdictsResponse,
   BattleTruthResponse,
 )

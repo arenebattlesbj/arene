@@ -13802,6 +13802,9 @@
           },
           "votesB": {
             "type": "number"
+          },
+          "voteMargin": {
+            "type": "number"
           }
         },
         "required": [
@@ -13812,7 +13815,27 @@
           "candidateBId",
           "winnerId",
           "votesA",
-          "votesB"
+          "votesB",
+          "voteMargin"
+        ]
+      },
+      "EarnedVerdictBadgeResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "family",
+          "name"
         ]
       },
       "BattleResultResponse": {
@@ -13967,6 +13990,19 @@
           },
           "isDecisiveVoter": {
             "type": "boolean"
+          },
+          "predictionCorrect": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "flairEarned": {
+            "type": "number"
+          },
+          "badgesEarned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarnedVerdictBadgeResponse"
+            }
           }
         },
         "required": [
@@ -14035,6 +14071,19 @@
           },
           "isDecisiveVoter": {
             "type": "boolean"
+          },
+          "predictionCorrect": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "flairEarned": {
+            "type": "number"
+          },
+          "badgesEarned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EarnedVerdictBadgeResponse"
+            }
           }
         },
         "required": [
@@ -14046,6 +14095,29 @@
           "duel",
           "myVoteCandidateId",
           "isDecisiveVoter"
+        ]
+      },
+      "TodayVerdictSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "correctPredictions": {
+            "type": "number"
+          },
+          "totalPredictions": {
+            "type": "number"
+          },
+          "flairEarned": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "correctPredictions",
+          "totalPredictions",
+          "flairEarned",
+          "text"
         ]
       },
       "TodayVerdictsResponse": {
@@ -14060,11 +14132,15 @@
           "nextCursor": {
             "type": "string",
             "nullable": true
+          },
+          "summary": {
+            "$ref": "#/components/schemas/TodayVerdictSummaryResponse"
           }
         },
         "required": [
           "items",
-          "nextCursor"
+          "nextCursor",
+          "summary"
         ]
       },
       "BattleTruthResponse": {

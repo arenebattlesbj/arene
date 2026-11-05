@@ -209,10 +209,15 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.ok(readyProfile.avatarUrl);
 
     assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: pendingId })).status, 200);
-    const ownerPending = await request(`/profiles/${creatorId}`, "GET", creatorToken).then((response) => response.json()) as { avatarUrl: string | null };
-    const otherPending = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { avatarUrl: string | null };
+    const ownerPending = await request("/profiles/me", "GET", creatorToken).then((response) => response.json()) as { avatarUrl: string | null; coverUrl: string | null };
+    const otherPending = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { avatarUrl: string | null; coverUrl: string | null };
     assert.ok(ownerPending.avatarUrl);
     assert.equal(otherPending.avatarUrl, null);
+    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { coverMediaId: pendingId })).status, 200);
+    const refreshedOwner = await request("/profiles/me", "GET", creatorToken).then((response) => response.json()) as { coverUrl: string | null };
+    const refreshedOther = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { coverUrl: string | null };
+    assert.ok(refreshedOwner.coverUrl);
+    assert.equal(refreshedOther.coverUrl, null);
     assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: otherId })).status, 400);
   });
 

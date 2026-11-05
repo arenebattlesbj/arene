@@ -6,6 +6,7 @@ import {
   encodeDuelCursor,
   isDuelVoteOpen,
   isEligibleToVote,
+  isVerdictHourReached,
   validSponsorCampaign,
   validDuelContent,
 } from "./duels.ts";
@@ -29,6 +30,11 @@ describe("règles des duels quotidiens", () => {
       createDuelSchedule(new Date("2026-10-30T09:00:00Z"), new Date("2026-10-30T19:56:00Z")),
       null,
     );
+  });
+
+  it("n’autorise les notifications du soir qu’à partir de 21 h au Bénin", () => {
+    assert.equal(isVerdictHourReached(new Date("2026-10-30T19:59:59.999Z")), false);
+    assert.equal(isVerdictHourReached(new Date("2026-10-30T20:00:00.000Z")), true);
   });
 
   it("exige un seul jour civil béninois pour une fenêtre de vote", () => {

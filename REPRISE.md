@@ -48,16 +48,11 @@ _Mis à jour le 5 novembre 2026._
 | 1 — Entrer dans Arène | ✅ Validé |
 | 2 — Le fil | ✅ Validé (dans le PDF) |
 | 3 — Les duels | Code fini et relu. Le fondateur a essayé une partie et signalé des anomalies, corrigées le 5 novembre. Il reste à dire « lot 3 validé » |
-| 4 — Publier et mon profil | Code fini et relu (étapes A à B4). **En cours chez Copilot :** l'affichage des photos au bon format, sans tête coupée, en plein écran au toucher, plus la couverture visible en grand (section « Retouches de l'essai du fondateur » de la fiche L-004). Puis l'essai du fondateur |
-| 5 — Le soir du verdict | Fiche prête ([L-005](taches/L-005-lot-5-le-soir-du-verdict.md)). Prochaine étape : **l'étape A (serveur)** |
+| 4 — Publier et mon profil | Code fini et relu, retouches des photos comprises. Reste l'essai du fondateur |
+| 5 — Le soir du verdict | Étape A (serveur) faite et relue. Prochaine étape : **B1 (Heure du Verdict et notifications)** |
 | 6 à 12 | Pas commencés ; idées ajoutées par le fondateur : 6.6 (fil composé) |
 
-**Prochaine action exacte :**
-1. relire le résumé de Copilot sur les retouches des photos du lot 4 ;
-2. lancer les deux suites complètes ;
-3. enregistrer, puis redémarrer le serveur si son code a changé ;
-4. faire faire l'essai du lot 4 au fondateur ;
-5. envoyer à Copilot l'étape A du lot 5.
+**Prochaine action exacte :** envoyer à Copilot l'étape B1 du lot 5 ; le fondateur fait l'essai du lot 4 en parallèle.
 
 **Défauts connus encore ouverts :**
 - l'avertissement `getToken` déprécié (notifications) ;

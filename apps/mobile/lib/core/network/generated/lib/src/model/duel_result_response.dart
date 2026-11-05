@@ -35,6 +35,8 @@ class DuelResultResponse {
     required  this.votesA,
 
     required  this.votesB,
+
+    required  this.voteMargin,
   });
 
   @JsonKey(
@@ -133,6 +135,18 @@ class DuelResultResponse {
 
 
 
+  @JsonKey(
+    
+    name: r'voteMargin',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final num voteMargin;
+
+
+
 
 
     @override
@@ -144,7 +158,8 @@ class DuelResultResponse {
       other.candidateBId == candidateBId &&
       other.winnerId == winnerId &&
       other.votesA == votesA &&
-      other.votesB == votesB;
+      other.votesB == votesB &&
+      other.voteMargin == voteMargin;
 
     @override
     int get hashCode =>
@@ -155,7 +170,8 @@ class DuelResultResponse {
         candidateBId.hashCode +
         (winnerId == null ? 0 : winnerId.hashCode) +
         votesA.hashCode +
-        votesB.hashCode;
+        votesB.hashCode +
+        voteMargin.hashCode;
 
   factory DuelResultResponse.fromJson(Map<String, dynamic> json) => _$DuelResultResponseFromJson(json);
 

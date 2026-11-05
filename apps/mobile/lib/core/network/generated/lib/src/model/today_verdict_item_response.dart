@@ -5,6 +5,7 @@
 // ignore_for_file: unused_element
 import 'package:arene_api_client/src/model/sealed_payload_response.dart';
 import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
+import 'package:arene_api_client/src/model/earned_verdict_badge_response.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response_result.dart';
 import 'package:copy_with_extension/copy_with_extension.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -46,6 +47,12 @@ class TodayVerdictItemResponse {
     required  this.myVoteCandidateId,
 
     required  this.isDecisiveVoter,
+
+     this.predictionCorrect,
+
+     this.flairEarned,
+
+     this.badgesEarned,
   });
 
   @JsonKey(
@@ -192,6 +199,42 @@ class TodayVerdictItemResponse {
 
 
 
+  @JsonKey(
+    
+    name: r'predictionCorrect',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? predictionCorrect;
+
+
+
+  @JsonKey(
+    
+    name: r'flairEarned',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final num? flairEarned;
+
+
+
+  @JsonKey(
+    
+    name: r'badgesEarned',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final List<EarnedVerdictBadgeResponse>? badgesEarned;
+
+
+
 
 
     @override
@@ -207,7 +250,10 @@ class TodayVerdictItemResponse {
       other.key == key &&
       other.result == result &&
       other.myVoteCandidateId == myVoteCandidateId &&
-      other.isDecisiveVoter == isDecisiveVoter;
+      other.isDecisiveVoter == isDecisiveVoter &&
+      other.predictionCorrect == predictionCorrect &&
+      other.flairEarned == flairEarned &&
+      other.badgesEarned == badgesEarned;
 
     @override
     int get hashCode =>
@@ -222,7 +268,10 @@ class TodayVerdictItemResponse {
         key.hashCode +
         result.hashCode +
         (myVoteCandidateId == null ? 0 : myVoteCandidateId.hashCode) +
-        isDecisiveVoter.hashCode;
+        isDecisiveVoter.hashCode +
+        (predictionCorrect == null ? 0 : predictionCorrect.hashCode) +
+        flairEarned.hashCode +
+        badgesEarned.hashCode;
 
   factory TodayVerdictItemResponse.fromJson(Map<String, dynamic> json) => _$TodayVerdictItemResponseFromJson(json);
 

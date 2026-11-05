@@ -23,6 +23,8 @@ abstract class _$DuelResultResponseCWProxy {
 
   DuelResultResponse votesB(num votesB);
 
+  DuelResultResponse voteMargin(num voteMargin);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `DuelResultResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -38,6 +40,7 @@ abstract class _$DuelResultResponseCWProxy {
     String? winnerId,
     num votesA,
     num votesB,
+    num voteMargin,
   });
 }
 
@@ -75,6 +78,9 @@ class _$DuelResultResponseCWProxyImpl implements _$DuelResultResponseCWProxy {
   DuelResultResponse votesB(num votesB) => this(votesB: votesB);
 
   @override
+  DuelResultResponse voteMargin(num voteMargin) => this(voteMargin: voteMargin);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `DuelResultResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -90,6 +96,7 @@ class _$DuelResultResponseCWProxyImpl implements _$DuelResultResponseCWProxy {
     Object? winnerId = const $CopyWithPlaceholder(),
     Object? votesA = const $CopyWithPlaceholder(),
     Object? votesB = const $CopyWithPlaceholder(),
+    Object? voteMargin = const $CopyWithPlaceholder(),
   }) {
     return DuelResultResponse(
       sourceType: sourceType == const $CopyWithPlaceholder()
@@ -124,6 +131,10 @@ class _$DuelResultResponseCWProxyImpl implements _$DuelResultResponseCWProxy {
           ? _value.votesB
           // ignore: cast_nullable_to_non_nullable
           : votesB as num,
+      voteMargin: voteMargin == const $CopyWithPlaceholder()
+          ? _value.voteMargin
+          // ignore: cast_nullable_to_non_nullable
+          : voteMargin as num,
     );
   }
 }
@@ -152,6 +163,7 @@ DuelResultResponse _$DuelResultResponseFromJson(Map<String, dynamic> json) =>
           'winnerId',
           'votesA',
           'votesB',
+          'voteMargin',
         ],
       );
       final val = DuelResultResponse(
@@ -166,6 +178,7 @@ DuelResultResponse _$DuelResultResponseFromJson(Map<String, dynamic> json) =>
         winnerId: $checkedConvert('winnerId', (v) => v as String?),
         votesA: $checkedConvert('votesA', (v) => v as num),
         votesB: $checkedConvert('votesB', (v) => v as num),
+        voteMargin: $checkedConvert('voteMargin', (v) => v as num),
       );
       return val;
     });
@@ -181,6 +194,7 @@ Map<String, dynamic> _$DuelResultResponseToJson(
   'winnerId': instance.winnerId,
   'votesA': instance.votesA,
   'votesB': instance.votesB,
+  'voteMargin': instance.voteMargin,
 };
 
 const _$DuelResultResponseSourceTypeEnumEnumMap = {

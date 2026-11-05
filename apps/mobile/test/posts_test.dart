@@ -43,6 +43,76 @@ void main() {
     expect(repository.findPost(post.id)?.likeCount, originalCount);
   });
 
+  testWidgets('les photos gardent le bon cadre et s’ouvrent en galerie', (
+    tester,
+  ) async {
+    final post = Post(
+      id: 'media-dimensions',
+      creatorId: 'maya',
+      creatorName: 'MayaStyle',
+      initial: 'M',
+      description: 'Photos du jour',
+      media: const [],
+      likeCount: 0,
+      commentCount: 0,
+      createdAt: DateTime.now(),
+      mediaAssets: const [
+        PostMedia(
+          id: 'portrait',
+          kind: PostMediaKind.photo,
+          imageUrl: 'https://images.example.test/portrait.jpg',
+          width: 1024,
+          height: 1536,
+        ),
+        PostMedia(
+          id: 'landscape',
+          kind: PostMediaKind.photo,
+          imageUrl: 'https://images.example.test/landscape.jpg',
+          width: 1920,
+          height: 1080,
+        ),
+      ],
+    );
+    final repository = FakePostRepository();
+    await _pump(
+      tester: tester,
+      child: Scaffold(
+        body: ListView(children: [PublicationCard(post: post)]),
+      ),
+      repository: repository,
+    );
+
+    final feedPortrait = find.byKey(const ValueKey('feed-photo-portrait'));
+    final feedSize = tester.getSize(feedPortrait);
+    expect(feedSize.width / feedSize.height, closeTo(.8, .01));
+    await tester.tap(feedPortrait);
+    await tester.pumpAndSettle();
+    expect(find.byType(PostPhotoViewerPage), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+
+    await tester.drag(
+      find.byKey(const ValueKey('post-photo-viewer-pages')),
+      const Offset(-300, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2/2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Fermer la photo'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(
+      tester: tester,
+      child: PostDetailPage(postId: post.id, initialPost: post),
+      repository: FakePostRepository(),
+    );
+    final detailPortrait = find.byKey(const ValueKey('detail-photo-portrait'));
+    final detailSize = tester.getSize(find.byType(PageView).first);
+    expect(detailSize.width / detailSize.height, closeTo(.8, .01));
+    await tester.tap(detailPortrait);
+    await tester.pumpAndSettle();
+    expect(find.byType(PostPhotoViewerPage), findsOneWidget);
+  });
+
   testWidgets('Mon story utilise la photo du profil courant', (tester) async {
     final repository = FakePostRepository(
       myAvatarUrlOverride: 'https://images.example.test/avatar.jpg',
@@ -304,7 +374,7 @@ void main() {
 
     expect(
       buildPostShareText(post),
-      'MayaStyle sur Arène : « J’adore ce look ! Qu’en pensez-vous ? 😍 »',
+      'MayaStyle sur Arène : « J’adore ce look ! Qu’en pensez-vous ? »',
     );
     expect(buildPostShareText(post), isNot(contains('https://')));
   });
@@ -555,7 +625,7 @@ void main() {
   testWidgets('goldens des stories, publications et profil', (tester) async {
     await _setViewport(tester);
     final postRepository = FakePostRepository();
-    final post = postRepository.posts.first;
+    final post = _withPortraitPhoto(postRepository.posts.first);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -615,56 +685,78 @@ void main() {
       matchesGoldenFile('goldens/story-visionneuse.png'),
     );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        key: UniqueKey(),
-        overrides: [
-          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: areneTheme(),
-          home: Scaffold(
-            body: SingleChildScrollView(child: PublicationCard(post: post)),
+    final previousHttpClientProvider = debugNetworkImageHttpClientProvider;
+    debugNetworkImageHttpClientProvider = () => _publicationImageHttpClient();
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: areneTheme(),
+            home: Scaffold(
+              body: SingleChildScrollView(child: PublicationCard(post: post)),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/publication-fil.png'),
-    );
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          NetworkImage(_publicationImageUrl),
+          tester.element(find.byType(PublicationCard)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(PageView).first).width /
+            tester.getSize(find.byType(PageView).first).height,
+        closeTo(.8, .01),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/publication-fil.png'),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        key: UniqueKey(),
-        overrides: [
-          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
-          myProfileAvatarProvider.overrideWith(
-            (ref) async => const MyProfileAvatar(initial: '?'),
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+            myProfileAvatarProvider.overrideWith(
+              (ref) async => const MyProfileAvatar(initial: '?'),
+            ),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: areneTheme(),
+            home: PostDetailPage(postId: post.id, initialPost: post),
           ),
-        ],
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: areneTheme(),
-          home: PostDetailPage(postId: post.id, initialPost: post),
         ),
-      ),
-    );
-    await tester.runAsync(
-      () => precacheImage(
-        const AssetImage(AreneImages.logo),
-        tester.element(find.byType(PostDetailPage)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    _postDetailScrollable(tester).position.jumpTo(0);
-    await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/publication-detail.png'),
-    );
+      );
+      await tester.runAsync(() async {
+        final context = tester.element(find.byType(PostDetailPage));
+        await precacheImage(const AssetImage(AreneImages.logo), context);
+        await precacheImage(NetworkImage(_publicationImageUrl), context);
+      });
+      await tester.pumpAndSettle();
+      _postDetailScrollable(tester).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.text('1/3'), findsNothing);
+      final detailGallerySize = tester.getSize(find.byType(PageView).first);
+      expect(
+        detailGallerySize.width / detailGallerySize.height,
+        closeTo(.8, .01),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/publication-detail.png'),
+      );
+    } finally {
+      debugNetworkImageHttpClientProvider = previousHttpClientProvider;
+    }
   });
 
   testWidgets('goldens clairs de la publication et de la visionneuse', (
@@ -672,46 +764,61 @@ void main() {
   ) async {
     await _setViewport(tester);
     final postRepository = FakePostRepository();
-    final post = postRepository.posts.first;
+    final post = _withPortraitPhoto(postRepository.posts.first);
 
-    await _pump(
-      tester: tester,
-      child: Scaffold(
-        body: SingleChildScrollView(child: PublicationCard(post: post)),
-      ),
-      repository: postRepository,
-      theme: areneThemeClair(),
-    );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/publication-fil-clair.png'),
-    );
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    final router = createAreneRouter(initialLocation: '/stories/maya-story');
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
-        ],
-        child: MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          theme: areneThemeClair(),
-          routerConfig: router,
+    final previousHttpClientProvider = debugNetworkImageHttpClientProvider;
+    debugNetworkImageHttpClientProvider = () => _publicationImageHttpClient();
+    try {
+      await _pump(
+        tester: tester,
+        child: Scaffold(
+          body: SingleChildScrollView(child: PublicationCard(post: post)),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(
-      Theme.of(tester.element(find.byType(StoryViewerPage))).brightness,
-      Brightness.dark,
-    );
-    expect(
-      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
-      ArenePalette.nuit.background,
-    );
+        repository: postRepository,
+        theme: areneThemeClair(),
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          NetworkImage(_publicationImageUrl),
+          tester.element(find.byType(PublicationCard)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final gallerySize = tester.getSize(find.byType(PageView).first);
+      expect(gallerySize.width / gallerySize.height, closeTo(.8, .01));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/publication-fil-clair.png'),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      final router = createAreneRouter(initialLocation: '/stories/maya-story');
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+          ],
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: areneThemeClair(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        Theme.of(tester.element(find.byType(StoryViewerPage))).brightness,
+        Brightness.dark,
+      );
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+        ArenePalette.nuit.background,
+      );
+    } finally {
+      debugNetworkImageHttpClientProvider = previousHttpClientProvider;
+    }
   });
 
   testWidgets('le fil terminé et le fil vide ont leurs deux thèmes', (
@@ -817,20 +924,31 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     repository = FakePostRepository();
-    post = repository.posts.first;
-    await _pump(
-      tester: tester,
-      child: PostDetailPage(postId: post.id, initialPost: post),
-      repository: repository,
-      theme: areneThemeClair(),
-    );
-    await tester.pumpAndSettle();
-    _postDetailScrollable(tester).position.jumpTo(0);
-    await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/publication-detail-clair.png'),
-    );
+    post = _withPortraitPhoto(repository.posts.first);
+    final previousHttpClientProvider = debugNetworkImageHttpClientProvider;
+    debugNetworkImageHttpClientProvider = () => _publicationImageHttpClient();
+    try {
+      await _pump(
+        tester: tester,
+        child: PostDetailPage(postId: post.id, initialPost: post),
+        repository: repository,
+        theme: areneThemeClair(),
+      );
+      await tester.runAsync(() async {
+        final context = tester.element(find.byType(PostDetailPage));
+        await precacheImage(const AssetImage(AreneImages.logo), context);
+        await precacheImage(NetworkImage(_publicationImageUrl), context);
+      });
+      await tester.pumpAndSettle();
+      _postDetailScrollable(tester).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/publication-detail-clair.png'),
+      );
+    } finally {
+      debugNetworkImageHttpClientProvider = previousHttpClientProvider;
+    }
   });
 
   testWidgets(
@@ -906,7 +1024,8 @@ void main() {
             tester.getTopLeft(find.byType(PageView).first).dy,
             kToolbarHeight,
           );
-          expect(tester.getSize(find.byType(PageView).first).height, 180);
+          final mediaSize = tester.getSize(find.byType(PageView).first);
+          expect(mediaSize.width / mediaSize.height, closeTo(1.55, .01));
           await expectLater(
             find.byType(MaterialApp),
             matchesGoldenFile(
@@ -1225,6 +1344,45 @@ PostComment _withCommentGoldenAvatar(PostComment comment) {
     pinned: comment.pinned,
   );
 }
+
+const _publicationImageUrl = 'https://images.example.test/publication-portrait';
+
+Post _withPortraitPhoto(Post post) => Post(
+  id: '${post.id}-portrait',
+  creatorId: post.creatorId,
+  creatorName: post.creatorName,
+  initial: post.initial,
+  description: post.description,
+  media: const ['M'],
+  likeCount: post.likeCount,
+  commentCount: post.commentCount,
+  createdAt: post.createdAt,
+  creatorVerified: post.creatorVerified,
+  isMine: post.isMine,
+  isLiked: post.isLiked,
+  isFollowing: post.isFollowing,
+  isSaved: post.isSaved,
+  mediaKind: post.mediaKind,
+  visibility: post.visibility,
+  mediaAssets: const [
+    PostMedia(
+      id: 'publication-portrait',
+      kind: PostMediaKind.photo,
+      imageUrl: _publicationImageUrl,
+      width: 1024,
+      height: 1536,
+    ),
+  ],
+  status: post.status,
+  ownerAvatarUrl: post.ownerAvatarUrl,
+  kind: post.kind,
+);
+
+_CommentImageHttpClient _publicationImageHttpClient() =>
+    _CommentImageHttpClient({
+      '/publication-portrait': File('test/fixtures/publier-photo.png')
+          .readAsBytesSync(),
+    });
 
 const _commentGoldenUrls = [
   'https://images.example.test/commentaires-media',

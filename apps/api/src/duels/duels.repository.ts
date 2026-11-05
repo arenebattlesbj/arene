@@ -563,6 +563,28 @@ export class DuelsRepository {
     return result.rows.map((row) => row.id);
   }
 
+  async verdictParticipantsForDay(activityDay: string): Promise<string[]> {
+    const result = await this.pool.query<{ user_id: string }>(
+      `select distinct participants.user_id
+       from (
+         select v.voter_id as user_id
+         from duel_votes v
+         join duels d on d.id = v.duel_id
+         where d.status = 'completed'
+           and (d.verdict_at at time zone 'Africa/Porto-Novo')::date = $1::date
+         union
+         select p.user_id
+         from duel_pronostics p
+         join duels d on d.id = p.duel_id
+         where d.status = 'completed'
+           and (d.verdict_at at time zone 'Africa/Porto-Novo')::date = $1::date
+       ) participants
+       order by participants.user_id`,
+      [activityDay],
+    );
+    return result.rows.map((row) => row.user_id);
+  }
+
   async officialSnapshotInTransaction(
     tx: DatabaseTransaction,
     duelId: string,

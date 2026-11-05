@@ -25,6 +25,8 @@ abstract class _$RevealedVerdictResponseResultCWProxy {
 
   RevealedVerdictResponseResult votesB(num votesB);
 
+  RevealedVerdictResponseResult voteMargin(num voteMargin);
+
   RevealedVerdictResponseResult winnerSide(
     RevealedVerdictResponseResultWinnerSideEnum winnerSide,
   );
@@ -50,6 +52,7 @@ abstract class _$RevealedVerdictResponseResultCWProxy {
     String winnerId,
     num votesA,
     num votesB,
+    num voteMargin,
     RevealedVerdictResponseResultWinnerSideEnum winnerSide,
     num pointsA,
     num pointsB,
@@ -96,6 +99,10 @@ class _$RevealedVerdictResponseResultCWProxyImpl
   RevealedVerdictResponseResult votesB(num votesB) => this(votesB: votesB);
 
   @override
+  RevealedVerdictResponseResult voteMargin(num voteMargin) =>
+      this(voteMargin: voteMargin);
+
+  @override
   RevealedVerdictResponseResult winnerSide(
     RevealedVerdictResponseResultWinnerSideEnum winnerSide,
   ) => this(winnerSide: winnerSide);
@@ -126,6 +133,7 @@ class _$RevealedVerdictResponseResultCWProxyImpl
     Object? winnerId = const $CopyWithPlaceholder(),
     Object? votesA = const $CopyWithPlaceholder(),
     Object? votesB = const $CopyWithPlaceholder(),
+    Object? voteMargin = const $CopyWithPlaceholder(),
     Object? winnerSide = const $CopyWithPlaceholder(),
     Object? pointsA = const $CopyWithPlaceholder(),
     Object? pointsB = const $CopyWithPlaceholder(),
@@ -164,6 +172,10 @@ class _$RevealedVerdictResponseResultCWProxyImpl
           ? _value.votesB
           // ignore: cast_nullable_to_non_nullable
           : votesB as num,
+      voteMargin: voteMargin == const $CopyWithPlaceholder()
+          ? _value.voteMargin
+          // ignore: cast_nullable_to_non_nullable
+          : voteMargin as num,
       winnerSide: winnerSide == const $CopyWithPlaceholder()
           ? _value.winnerSide
           // ignore: cast_nullable_to_non_nullable
@@ -210,6 +222,7 @@ RevealedVerdictResponseResult _$RevealedVerdictResponseResultFromJson(
       'winnerId',
       'votesA',
       'votesB',
+      'voteMargin',
       'winnerSide',
       'pointsA',
       'pointsB',
@@ -229,6 +242,7 @@ RevealedVerdictResponseResult _$RevealedVerdictResponseResultFromJson(
     winnerId: $checkedConvert('winnerId', (v) => v as String),
     votesA: $checkedConvert('votesA', (v) => v as num),
     votesB: $checkedConvert('votesB', (v) => v as num),
+    voteMargin: $checkedConvert('voteMargin', (v) => v as num),
     winnerSide: $checkedConvert(
       'winnerSide',
       (v) =>
@@ -254,6 +268,7 @@ Map<String, dynamic> _$RevealedVerdictResponseResultToJson(
   'winnerId': instance.winnerId,
   'votesA': instance.votesA,
   'votesB': instance.votesB,
+  'voteMargin': instance.voteMargin,
   'winnerSide':
       _$RevealedVerdictResponseResultWinnerSideEnumEnumMap[instance
           .winnerSide]!,

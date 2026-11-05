@@ -19,7 +19,12 @@ import {
   topJuryCandidates,
   type GloryFamily,
 } from "./glory.ts";
-import { GloryRepository, type JuryDraw } from "./glory.repository.ts";
+import {
+  GloryRepository,
+  type JuryDraw,
+  type VerdictDaySummary,
+  type VerdictPersonalDetails,
+} from "./glory.repository.ts";
 
 export interface OfficialGloryVerdict {
   sourceType: "duel" | "battle";
@@ -58,6 +63,14 @@ export class GloryService {
 
   getProfile(userId: string) {
     return this.repository.getProfile(userId);
+  }
+
+  verdictDaySummary(userId: string, activityDay: string): Promise<VerdictDaySummary> {
+    return this.repository.verdictDaySummary(userId, activityDay);
+  }
+
+  verdictPersonalDetails(userId: string, duelId: string): Promise<VerdictPersonalDetails> {
+    return this.repository.verdictPersonalDetails(userId, duelId);
   }
 
   getTitleCatalog(userId: string) {

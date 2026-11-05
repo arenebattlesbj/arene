@@ -31,6 +31,14 @@ abstract class _$RevealedVerdictResponseCWProxy {
 
   RevealedVerdictResponse isDecisiveVoter(bool? isDecisiveVoter);
 
+  RevealedVerdictResponse predictionCorrect(bool? predictionCorrect);
+
+  RevealedVerdictResponse flairEarned(num? flairEarned);
+
+  RevealedVerdictResponse badgesEarned(
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
+  );
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `RevealedVerdictResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -49,6 +57,9 @@ abstract class _$RevealedVerdictResponseCWProxy {
     DuelVerdictDetailsResponse? duel,
     String? myVoteCandidateId,
     bool? isDecisiveVoter,
+    bool? predictionCorrect,
+    num? flairEarned,
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
   });
 }
 
@@ -101,6 +112,19 @@ class _$RevealedVerdictResponseCWProxyImpl
       this(isDecisiveVoter: isDecisiveVoter);
 
   @override
+  RevealedVerdictResponse predictionCorrect(bool? predictionCorrect) =>
+      this(predictionCorrect: predictionCorrect);
+
+  @override
+  RevealedVerdictResponse flairEarned(num? flairEarned) =>
+      this(flairEarned: flairEarned);
+
+  @override
+  RevealedVerdictResponse badgesEarned(
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
+  ) => this(badgesEarned: badgesEarned);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `RevealedVerdictResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -119,6 +143,9 @@ class _$RevealedVerdictResponseCWProxyImpl
     Object? duel = const $CopyWithPlaceholder(),
     Object? myVoteCandidateId = const $CopyWithPlaceholder(),
     Object? isDecisiveVoter = const $CopyWithPlaceholder(),
+    Object? predictionCorrect = const $CopyWithPlaceholder(),
+    Object? flairEarned = const $CopyWithPlaceholder(),
+    Object? badgesEarned = const $CopyWithPlaceholder(),
   }) {
     return RevealedVerdictResponse(
       id: id == const $CopyWithPlaceholder()
@@ -165,6 +192,18 @@ class _$RevealedVerdictResponseCWProxyImpl
           ? _value.isDecisiveVoter
           // ignore: cast_nullable_to_non_nullable
           : isDecisiveVoter as bool?,
+      predictionCorrect: predictionCorrect == const $CopyWithPlaceholder()
+          ? _value.predictionCorrect
+          // ignore: cast_nullable_to_non_nullable
+          : predictionCorrect as bool?,
+      flairEarned: flairEarned == const $CopyWithPlaceholder()
+          ? _value.flairEarned
+          // ignore: cast_nullable_to_non_nullable
+          : flairEarned as num?,
+      badgesEarned: badgesEarned == const $CopyWithPlaceholder()
+          ? _value.badgesEarned
+          // ignore: cast_nullable_to_non_nullable
+          : badgesEarned as List<EarnedVerdictBadgeResponse>?,
     );
   }
 }
@@ -225,6 +264,17 @@ RevealedVerdictResponse _$RevealedVerdictResponseFromJson(
       (v) => v as String?,
     ),
     isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
+    predictionCorrect: $checkedConvert('predictionCorrect', (v) => v as bool?),
+    flairEarned: $checkedConvert('flairEarned', (v) => v as num?),
+    badgesEarned: $checkedConvert(
+      'badgesEarned',
+      (v) => (v as List<dynamic>?)
+          ?.map(
+            (e) =>
+                EarnedVerdictBadgeResponse.fromJson(e as Map<String, dynamic>),
+          )
+          .toList(),
+    ),
   );
   return val;
 });
@@ -244,6 +294,9 @@ Map<String, dynamic> _$RevealedVerdictResponseToJson(
   'duel': ?instance.duel?.toJson(),
   'myVoteCandidateId': ?instance.myVoteCandidateId,
   'isDecisiveVoter': ?instance.isDecisiveVoter,
+  'predictionCorrect': ?instance.predictionCorrect,
+  'flairEarned': ?instance.flairEarned,
+  'badgesEarned': ?instance.badgesEarned?.map((e) => e.toJson()).toList(),
 };
 
 const _$RevealedVerdictResponseSourceTypeEnumEnumMap = {

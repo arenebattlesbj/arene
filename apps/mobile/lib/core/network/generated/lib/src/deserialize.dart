@@ -34,6 +34,7 @@ import 'package:arene_api_client/src/model/duel_page_response.dart';
 import 'package:arene_api_client/src/model/duel_result_response.dart';
 import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
 import 'package:arene_api_client/src/model/duels_controller_pronostic201_response.dart';
+import 'package:arene_api_client/src/model/earned_verdict_badge_response.dart';
 import 'package:arene_api_client/src/model/email_change_dto.dart';
 import 'package:arene_api_client/src/model/feed_item_response.dart';
 import 'package:arene_api_client/src/model/feed_page_response.dart';
@@ -132,6 +133,7 @@ import 'package:arene_api_client/src/model/story_response.dart';
 import 'package:arene_api_client/src/model/title_catalog_item_response.dart';
 import 'package:arene_api_client/src/model/title_catalog_response.dart';
 import 'package:arene_api_client/src/model/today_verdict_item_response.dart';
+import 'package:arene_api_client/src/model/today_verdict_summary_response.dart';
 import 'package:arene_api_client/src/model/today_verdicts_response.dart';
 import 'package:arene_api_client/src/model/two_factor_dto.dart';
 import 'package:arene_api_client/src/model/update_profile_dto.dart';
@@ -240,6 +242,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return DuelVerdictDetailsResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'DuelsControllerPronostic201Response':
           return DuelsControllerPronostic201Response.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'EarnedVerdictBadgeResponse':
+          return EarnedVerdictBadgeResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'EmailChangeDto':
           return EmailChangeDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'FeedItemResponse':
@@ -436,6 +440,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return TitleCatalogResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'TodayVerdictItemResponse':
           return TodayVerdictItemResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'TodayVerdictSummaryResponse':
+          return TodayVerdictSummaryResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'TodayVerdictsResponse':
           return TodayVerdictsResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'TwoFactorDto':

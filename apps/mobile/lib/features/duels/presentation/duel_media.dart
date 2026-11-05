@@ -315,6 +315,7 @@ class _DuelMediaState extends State<DuelMedia> {
         width: double.infinity,
         height: widget.expand ? double.infinity : widget.height,
         fit: BoxFit.cover,
+        alignment: const Alignment(0, -0.4),
         errorBuilder: (context, error, stackTrace) =>
             _message(context, 'Une erreur est survenue. Réessaie.'),
       ),
@@ -335,6 +336,7 @@ class _DuelMediaState extends State<DuelMedia> {
             width: double.infinity,
             height: widget.expand ? double.infinity : widget.height,
             fit: BoxFit.cover,
+            alignment: const Alignment(0, -0.4),
             errorBuilder: (context, error, stackTrace) =>
                 _message(context, 'Une erreur est survenue. Réessaie.'),
           ),
@@ -383,6 +385,7 @@ class _DuelMediaState extends State<DuelMedia> {
         children: [
           FittedBox(
             fit: BoxFit.cover,
+            alignment: const Alignment(0, -0.4),
             child: SizedBox(
               width: controller.value.size.width,
               height: controller.value.size.height,

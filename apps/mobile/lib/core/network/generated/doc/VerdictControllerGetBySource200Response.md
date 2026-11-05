@@ -20,6 +20,9 @@ Name | Type | Description | Notes
 **revealedAt** | **String** |  | 
 **key** | **String** |  | 
 **result** | [**RevealedVerdictResponseResult**](RevealedVerdictResponseResult.md) |  | 
+**predictionCorrect** | **bool** |  | [optional] 
+**flairEarned** | **num** |  | [optional] 
+**badgesEarned** | [**List&lt;EarnedVerdictBadgeResponse&gt;**](EarnedVerdictBadgeResponse.md) |  | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

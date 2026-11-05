@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **winnerId** | **String** |  | 
 **votesA** | **num** |  | 
 **votesB** | **num** |  | 
+**voteMargin** | **num** |  | 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

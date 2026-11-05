@@ -20,6 +20,9 @@ Name | Type | Description | Notes
 **result** | [**RevealedVerdictResponseResult**](RevealedVerdictResponseResult.md) |  | [optional] 
 **myVoteCandidateId** | **String** |  | 
 **isDecisiveVoter** | **bool** |  | 
+**predictionCorrect** | **bool** |  | [optional] 
+**flairEarned** | **num** |  | [optional] 
+**badgesEarned** | [**List&lt;EarnedVerdictBadgeResponse&gt;**](EarnedVerdictBadgeResponse.md) |  | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

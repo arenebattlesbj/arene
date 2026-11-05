@@ -528,13 +528,15 @@ class _ProfileHeader extends StatelessWidget {
                       children: [
                         GestureDetector(
                           key: const ValueKey('profile-cover'),
-                          onTap: () => _showPhotoMenu(
-                            context,
-                            title: 'la couverture',
-                            hasPhoto: profile.coverUrl != null,
-                            onView: onViewCover,
-                            onEdit: onEditCover,
-                          ),
+                          onTap: profile.coverUrl == null
+                              ? () => _showPhotoMenu(
+                                  context,
+                                  title: 'la couverture',
+                                  hasPhoto: false,
+                                  onView: onViewCover,
+                                  onEdit: onEditCover,
+                                )
+                              : onViewCover,
                           child: profile.coverUrl == null
                               ? DuelMedia(
                                   initial: '',

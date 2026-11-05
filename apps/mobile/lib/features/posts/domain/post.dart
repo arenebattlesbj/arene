@@ -11,6 +11,8 @@ class PostMedia {
     this.imageUrl,
     this.videoUrl,
     this.thumbnailUrl,
+    this.width,
+    this.height,
   });
 
   final String id;
@@ -18,6 +20,15 @@ class PostMedia {
   final String? imageUrl;
   final String? videoUrl;
   final String? thumbnailUrl;
+  final int? width;
+  final int? height;
+
+  double get displayAspectRatio {
+    if (width == null || height == null || width! <= 0 || height! <= 0) {
+      return 1.55;
+    }
+    return (width! / height!).clamp(4 / 5, 1.91).toDouble();
+  }
 }
 
 class Post {

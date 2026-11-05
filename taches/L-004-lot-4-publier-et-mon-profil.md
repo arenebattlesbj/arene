@@ -1,6 +1,6 @@
 # L-004 — Lot 4 : publier et mon profil
 
-- **Statut :** Prêt pour l'essai du fondateur
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 4 de [docs/plan-par-lots.md](../docs/plan-par-lots.md), avec l'ajout 4.6 du fondateur (des commentaires vivants).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -467,3 +467,12 @@ B3 et B4 sont conformes :
    - une photo en largeur (1920 × 1080) a un cadre 1,91:1 ;
    - toucher la photo ouvre la visionneuse.
 5. Goldens `publication-fil` et `publication-fil-clair`, avec une photo en hauteur.
+
+## Compte rendu — retouches des photos
+
+- Les dimensions `width` et `height` sont lues depuis les médias du serveur. Le ratio affiché est borné entre 4:5 et 1,91:1 ; le premier média détermine le cadre de la publication.
+- Les photos et vidéos recadrées gardent le haut (`Alignment(0, -0.4)`), y compris dans les cartes de duel.
+- Toucher une photo depuis le fil ou le détail ouvre une visionneuse sombre, zoomable et navigable entre photos. Le reste de la carte garde son comportement.
+- Toucher une couverture de profil ouvre directement la visionneuse. Le serveur renvoie déjà à l’auteur ses variantes de couverture en attente ; un test e2e couvre la lecture après une nouvelle requête et l’invisibilité pour les autres.
+- Tests ciblés finaux : `flutter test --concurrency=1 --update-goldens test/posts_test.dart` — `All tests passed!` (28 tests) ; tests API complets — 192 réussis, aucun échec. La suite Flutter complète avait aussi réussi (`02:50 +327 ~5: All tests passed!`) avant les derniers ajustements du test golden ; le fichier Flutter concerné a été relancé ensuite au complet.
+- Goldens `publication-fil` et `publication-fil-clair` générés avec une photo portrait et ouverts. Écart restant : la fixture de test est basse résolution, donc l’image apparaît floue ; ce n’est pas un défaut du recadrage.

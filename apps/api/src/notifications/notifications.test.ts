@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decryptPushToken, encryptPushToken, hashPushToken, isNotificationCategory } from "./notifications.ts";
+import {
+  decryptPushToken,
+  encryptPushToken,
+  hashPushToken,
+  isNotificationCategory,
+  isNotificationRouteType,
+} from "./notifications.ts";
 
 const key = Buffer.alloc(32, 7).toString("base64");
 
@@ -27,4 +33,9 @@ test("un jeton altéré ou une clé de taille incorrecte ne sont pas acceptés",
 test("les catégories de notification sont fermées", () => {
   assert.equal(isNotificationCategory("duel_verdict"), true);
   assert.equal(isNotificationCategory("payment"), false);
+});
+
+test("la notification quotidienne ouvre la page des verdicts du jour", () => {
+  assert.equal(isNotificationRouteType("verdict_today"), true);
+  assert.equal(isNotificationRouteType("unknown"), false);
 });

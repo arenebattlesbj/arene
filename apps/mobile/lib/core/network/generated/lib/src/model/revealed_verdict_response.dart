@@ -4,6 +4,7 @@
 
 // ignore_for_file: unused_element
 import 'package:arene_api_client/src/model/duel_verdict_details_response.dart';
+import 'package:arene_api_client/src/model/earned_verdict_badge_response.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response_result.dart';
 import 'package:copy_with_extension/copy_with_extension.dart';
 import 'package:json_annotation/json_annotation.dart';
@@ -43,6 +44,12 @@ class RevealedVerdictResponse {
      this.myVoteCandidateId,
 
      this.isDecisiveVoter,
+
+     this.predictionCorrect,
+
+     this.flairEarned,
+
+     this.badgesEarned,
   });
 
   @JsonKey(
@@ -177,6 +184,42 @@ class RevealedVerdictResponse {
 
 
 
+  @JsonKey(
+    
+    name: r'predictionCorrect',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? predictionCorrect;
+
+
+
+  @JsonKey(
+    
+    name: r'flairEarned',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final num? flairEarned;
+
+
+
+  @JsonKey(
+    
+    name: r'badgesEarned',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final List<EarnedVerdictBadgeResponse>? badgesEarned;
+
+
+
 
 
     @override
@@ -191,7 +234,10 @@ class RevealedVerdictResponse {
       other.result == result &&
       other.duel == duel &&
       other.myVoteCandidateId == myVoteCandidateId &&
-      other.isDecisiveVoter == isDecisiveVoter;
+      other.isDecisiveVoter == isDecisiveVoter &&
+      other.predictionCorrect == predictionCorrect &&
+      other.flairEarned == flairEarned &&
+      other.badgesEarned == badgesEarned;
 
     @override
     int get hashCode =>
@@ -205,7 +251,10 @@ class RevealedVerdictResponse {
         result.hashCode +
         duel.hashCode +
         (myVoteCandidateId == null ? 0 : myVoteCandidateId.hashCode) +
-        isDecisiveVoter.hashCode;
+        isDecisiveVoter.hashCode +
+        (predictionCorrect == null ? 0 : predictionCorrect.hashCode) +
+        flairEarned.hashCode +
+        badgesEarned.hashCode;
 
   factory RevealedVerdictResponse.fromJson(Map<String, dynamic> json) => _$RevealedVerdictResponseFromJson(json);
 

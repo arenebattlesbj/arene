@@ -38,6 +38,8 @@ class RevealedVerdictResponseResult {
 
     required  this.votesB,
 
+    required  this.voteMargin,
+
     required  this.winnerSide,
 
     required  this.pointsA,
@@ -145,6 +147,18 @@ class RevealedVerdictResponseResult {
 
   @JsonKey(
     
+    name: r'voteMargin',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final num voteMargin;
+
+
+
+  @JsonKey(
+    
     name: r'winnerSide',
     required: true,
     includeIfNull: false,
@@ -203,6 +217,7 @@ class RevealedVerdictResponseResult {
       other.winnerId == winnerId &&
       other.votesA == votesA &&
       other.votesB == votesB &&
+      other.voteMargin == voteMargin &&
       other.winnerSide == winnerSide &&
       other.pointsA == pointsA &&
       other.pointsB == pointsB &&
@@ -218,6 +233,7 @@ class RevealedVerdictResponseResult {
         winnerId.hashCode +
         votesA.hashCode +
         votesB.hashCode +
+        voteMargin.hashCode +
         winnerSide.hashCode +
         pointsA.hashCode +
         pointsB.hashCode +

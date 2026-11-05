@@ -19,6 +19,9 @@ Name | Type | Description | Notes
 **duel** | [**DuelVerdictDetailsResponse**](DuelVerdictDetailsResponse.md) |  | [optional] 
 **myVoteCandidateId** | **String** |  | [optional] 
 **isDecisiveVoter** | **bool** |  | [optional] 
+**predictionCorrect** | **bool** |  | [optional] 
+**flairEarned** | **num** |  | [optional] 
+**badgesEarned** | [**List&lt;EarnedVerdictBadgeResponse&gt;**](EarnedVerdictBadgeResponse.md) |  | [optional] 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

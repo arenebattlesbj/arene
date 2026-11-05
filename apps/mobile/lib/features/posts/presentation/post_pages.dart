@@ -553,12 +553,12 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
             ),
           if (post.mediaCount > 0) ...[
             const SizedBox(height: AreneTokens.space8),
-            InkWell(
-              onTap: () => context.push('/publication/${post.id}', extra: post),
-              child:
-                  widget.mediaBuilder?.call(post) ??
-                  _PostGallery(post: post, height: 236),
-            ),
+            widget.mediaBuilder?.call(post) ??
+                _PostGallery(
+                  post: post,
+                  onTapPhoto: (index) =>
+                      _openPostPhotoViewer(context, post, index),
+                ),
           ],
           Padding(
             padding: const EdgeInsets.all(AreneTokens.space8),
@@ -852,23 +852,47 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                 if (post.mediaCount > 0)
                   Stack(
                     children: [
-                      SizedBox(
-                        height: 180,
-                        child: PageView.builder(
-                          itemCount: post.mediaCount,
-                          onPageChanged: (index) =>
-                              setState(() => _mediaIndex = index),
-                          itemBuilder: (context, index) => _PostMedia(
-                            initial: post.media.isEmpty
-                                ? post.initial
-                                : post.media[index],
-                            height: 180,
-                            squareCorners: true,
-                            asset: post.mediaAssets.isEmpty
-                                ? null
-                                : post.mediaAssets[index],
-                          ),
-                        ),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final ratio = post.mediaAssets.isEmpty
+                              ? 1.55
+                              : post.mediaAssets.first.displayAspectRatio;
+                          final height = constraints.maxWidth / ratio;
+                          return AspectRatio(
+                            aspectRatio: ratio,
+                            child: PageView.builder(
+                              itemCount: post.mediaCount,
+                              onPageChanged: (index) =>
+                                  setState(() => _mediaIndex = index),
+                              itemBuilder: (context, index) {
+                                final asset = post.mediaAssets.isEmpty
+                                    ? null
+                                    : post.mediaAssets[index];
+                                final media = _PostMedia(
+                                  initial: post.media.isEmpty
+                                      ? post.initial
+                                      : post.media[index],
+                                  height: height,
+                                  squareCorners: true,
+                                  asset: asset,
+                                );
+                                if (asset?.kind != PostMediaKind.photo ||
+                                    asset?.imageUrl == null) {
+                                  return media;
+                                }
+                                return GestureDetector(
+                                  key: ValueKey('detail-photo-${asset!.id}'),
+                                  onTap: () => _openPostPhotoViewer(
+                                    context,
+                                    post,
+                                    index,
+                                  ),
+                                  child: media,
+                                );
+                              },
+                            ),
+                          );
+                        },
                       ),
                       if (post.mediaCount > 1)
                         Positioned(
@@ -2587,6 +2611,7 @@ class _PostMedia extends StatelessWidget {
           height: height,
           width: double.infinity,
           fit: BoxFit.cover,
+          alignment: const Alignment(0, -0.4),
           errorBuilder: (_, _, _) => _UnavailablePostMedia(
             message: 'Image indisponible.',
             height: height,
@@ -2628,10 +2653,10 @@ class _PostMedia extends StatelessWidget {
 }
 
 class _PostGallery extends StatefulWidget {
-  const _PostGallery({required this.post, required this.height});
+  const _PostGallery({required this.post, required this.onTapPhoto});
 
   final Post post;
-  final double height;
+  final ValueChanged<int> onTapPhoto;
 
   @override
   State<_PostGallery> createState() => _PostGalleryState();
@@ -2641,31 +2666,136 @@ class _PostGalleryState extends State<_PostGallery> {
   var _index = 0;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      SizedBox(
-        height: widget.height,
-        child: PageView.builder(
-          itemCount: widget.post.mediaCount,
-          onPageChanged: (index) => setState(() => _index = index),
-          itemBuilder: (context, index) => _PostMedia(
-            initial: widget.post.media.isEmpty
-                ? widget.post.initial
-                : widget.post.media[index],
-            height: widget.height,
-            asset: widget.post.mediaAssets.isEmpty
-                ? null
-                : widget.post.mediaAssets[index],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final post = widget.post;
+      final firstMedia = post.mediaAssets.firstOrNull;
+      final ratio =
+          firstMedia?.displayAspectRatio ??
+          (constraints.maxWidth / 236).clamp(4 / 5, 1.91).toDouble();
+      final height = constraints.maxWidth / ratio;
+      return Stack(
+        children: [
+          AspectRatio(
+            aspectRatio: ratio,
+            child: PageView.builder(
+              itemCount: post.mediaCount,
+              onPageChanged: (index) => setState(() => _index = index),
+              itemBuilder: (context, index) {
+                final asset = post.mediaAssets.isEmpty
+                    ? null
+                    : post.mediaAssets[index];
+                final media = _PostMedia(
+                  initial: post.media.isEmpty
+                      ? post.initial
+                      : post.media[index],
+                  height: height,
+                  asset: asset,
+                );
+                if (asset?.kind != PostMediaKind.photo ||
+                    asset?.imageUrl == null) {
+                  return media;
+                }
+                return GestureDetector(
+                  key: ValueKey('feed-photo-${asset!.id}'),
+                  onTap: () => widget.onTapPhoto(index),
+                  child: media,
+                );
+              },
+            ),
+          ),
+          if (post.mediaCount > 1)
+            Positioned(
+              top: AreneTokens.space8,
+              right: AreneTokens.space8,
+              child: _Pill(label: '${_index + 1}/${post.mediaCount}'),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+void _openPostPhotoViewer(BuildContext context, Post post, int mediaIndex) {
+  if (mediaIndex >= post.mediaAssets.length) return;
+  final selected = post.mediaAssets[mediaIndex];
+  if (selected.kind != PostMediaKind.photo || selected.imageUrl == null) {
+    return;
+  }
+  final photos = post.mediaAssets
+      .where(
+        (asset) => asset.kind == PostMediaKind.photo && asset.imageUrl != null,
+      )
+      .toList(growable: false);
+  final initialIndex = photos.indexWhere((asset) => asset.id == selected.id);
+  if (initialIndex < 0) return;
+  Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) =>
+          PostPhotoViewerPage(photos: photos, initialIndex: initialIndex),
+    ),
+  );
+}
+
+class PostPhotoViewerPage extends StatefulWidget {
+  const PostPhotoViewerPage({
+    super.key,
+    required this.photos,
+    required this.initialIndex,
+  });
+
+  final List<PostMedia> photos;
+  final int initialIndex;
+
+  @override
+  State<PostPhotoViewerPage> createState() => _PostPhotoViewerPageState();
+}
+
+class _PostPhotoViewerPageState extends State<PostPhotoViewerPage> {
+  late final _pageController = PageController(initialPage: widget.initialIndex);
+  late var _index = widget.initialIndex;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ToujoursNuit(
+    child: Scaffold(
+      backgroundColor: ArenePalette.nuit.background,
+      appBar: AppBar(
+        backgroundColor: ArenePalette.nuit.background,
+        leading: IconButton(
+          tooltip: 'Fermer la photo',
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.close),
+        ),
+        title: Text('${_index + 1}/${widget.photos.length}'),
+      ),
+      body: PageView.builder(
+        key: const ValueKey('post-photo-viewer-pages'),
+        controller: _pageController,
+        itemCount: widget.photos.length,
+        onPageChanged: (index) => setState(() => _index = index),
+        itemBuilder: (context, index) => Center(
+          child: InteractiveViewer(
+            minScale: 1,
+            maxScale: 4,
+            child: Image.network(
+              widget.photos[index].imageUrl!,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => const Text(
+                'Impossible de charger cette photo.',
+                style: TextStyle(color: AreneColors.ivory),
+              ),
+            ),
           ),
         ),
       ),
-      if (widget.post.mediaCount > 1)
-        Positioned(
-          top: AreneTokens.space8,
-          right: AreneTokens.space8,
-          child: _Pill(label: '${_index + 1}/${widget.post.mediaCount}'),
-        ),
-    ],
+    ),
   );
 }
 
@@ -2797,6 +2927,7 @@ class _PostNetworkVideoState extends State<_PostNetworkVideo> {
               SizedBox.expand(
                 child: FittedBox(
                   fit: BoxFit.cover,
+                  alignment: const Alignment(0, -0.4),
                   child: SizedBox(
                     width: controller!.value.size.width,
                     height: controller.value.size.height,
@@ -2812,6 +2943,7 @@ class _PostNetworkVideoState extends State<_PostNetworkVideo> {
                 height: widget.height,
                 width: double.infinity,
                 fit: BoxFit.cover,
+                alignment: const Alignment(0, -0.4),
                 errorBuilder: (_, _, _) =>
                     ColoredBox(color: context.palette.cardRelief),
               )

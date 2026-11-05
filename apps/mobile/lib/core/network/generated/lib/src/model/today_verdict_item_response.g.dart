@@ -33,6 +33,14 @@ abstract class _$TodayVerdictItemResponseCWProxy {
 
   TodayVerdictItemResponse isDecisiveVoter(bool isDecisiveVoter);
 
+  TodayVerdictItemResponse predictionCorrect(bool? predictionCorrect);
+
+  TodayVerdictItemResponse flairEarned(num? flairEarned);
+
+  TodayVerdictItemResponse badgesEarned(
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
+  );
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `TodayVerdictItemResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -52,6 +60,9 @@ abstract class _$TodayVerdictItemResponseCWProxy {
     RevealedVerdictResponseResult? result,
     String? myVoteCandidateId,
     bool isDecisiveVoter,
+    bool? predictionCorrect,
+    num? flairEarned,
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
   });
 }
 
@@ -110,6 +121,19 @@ class _$TodayVerdictItemResponseCWProxyImpl
       this(isDecisiveVoter: isDecisiveVoter);
 
   @override
+  TodayVerdictItemResponse predictionCorrect(bool? predictionCorrect) =>
+      this(predictionCorrect: predictionCorrect);
+
+  @override
+  TodayVerdictItemResponse flairEarned(num? flairEarned) =>
+      this(flairEarned: flairEarned);
+
+  @override
+  TodayVerdictItemResponse badgesEarned(
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
+  ) => this(badgesEarned: badgesEarned);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `TodayVerdictItemResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -129,6 +153,9 @@ class _$TodayVerdictItemResponseCWProxyImpl
     Object? result = const $CopyWithPlaceholder(),
     Object? myVoteCandidateId = const $CopyWithPlaceholder(),
     Object? isDecisiveVoter = const $CopyWithPlaceholder(),
+    Object? predictionCorrect = const $CopyWithPlaceholder(),
+    Object? flairEarned = const $CopyWithPlaceholder(),
+    Object? badgesEarned = const $CopyWithPlaceholder(),
   }) {
     return TodayVerdictItemResponse(
       id: id == const $CopyWithPlaceholder()
@@ -179,6 +206,18 @@ class _$TodayVerdictItemResponseCWProxyImpl
           ? _value.isDecisiveVoter
           // ignore: cast_nullable_to_non_nullable
           : isDecisiveVoter as bool,
+      predictionCorrect: predictionCorrect == const $CopyWithPlaceholder()
+          ? _value.predictionCorrect
+          // ignore: cast_nullable_to_non_nullable
+          : predictionCorrect as bool?,
+      flairEarned: flairEarned == const $CopyWithPlaceholder()
+          ? _value.flairEarned
+          // ignore: cast_nullable_to_non_nullable
+          : flairEarned as num?,
+      badgesEarned: badgesEarned == const $CopyWithPlaceholder()
+          ? _value.badgesEarned
+          // ignore: cast_nullable_to_non_nullable
+          : badgesEarned as List<EarnedVerdictBadgeResponse>?,
     );
   }
 }
@@ -245,6 +284,17 @@ TodayVerdictItemResponse _$TodayVerdictItemResponseFromJson(
       (v) => v as String?,
     ),
     isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool),
+    predictionCorrect: $checkedConvert('predictionCorrect', (v) => v as bool?),
+    flairEarned: $checkedConvert('flairEarned', (v) => v as num?),
+    badgesEarned: $checkedConvert(
+      'badgesEarned',
+      (v) => (v as List<dynamic>?)
+          ?.map(
+            (e) =>
+                EarnedVerdictBadgeResponse.fromJson(e as Map<String, dynamic>),
+          )
+          .toList(),
+    ),
   );
   return val;
 }, fieldKeyMap: const {'sealed_': 'sealed'});
@@ -265,6 +315,9 @@ Map<String, dynamic> _$TodayVerdictItemResponseToJson(
   'result': ?instance.result?.toJson(),
   'myVoteCandidateId': instance.myVoteCandidateId,
   'isDecisiveVoter': instance.isDecisiveVoter,
+  'predictionCorrect': ?instance.predictionCorrect,
+  'flairEarned': ?instance.flairEarned,
+  'badgesEarned': ?instance.badgesEarned?.map((e) => e.toJson()).toList(),
 };
 
 const _$TodayVerdictItemResponseSourceTypeEnumEnumMap = {

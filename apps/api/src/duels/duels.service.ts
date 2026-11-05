@@ -372,6 +372,10 @@ export class DuelsService {
     return this.repository.dueVerdictDuelIds(now);
   }
 
+  verdictParticipantsForDay(activityDay: string): Promise<string[]> {
+    return this.repository.verdictParticipantsForDay(activityDay);
+  }
+
   officialSnapshotInTransaction(
     tx: DatabaseTransaction,
     duelId: string,

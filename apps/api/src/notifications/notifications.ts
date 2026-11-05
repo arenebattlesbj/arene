@@ -21,7 +21,8 @@ export type NotificationRouteType =
   | "battle"
   | "moderation"
   | "story"
-  | "ceremony";
+  | "ceremony"
+  | "verdict_today";
 
 export interface NotificationInput {
   recipientId: string;
@@ -44,7 +45,17 @@ export function isNotificationCategory(value: string): value is NotificationCate
 }
 
 export function isNotificationRouteType(value: string): value is NotificationRouteType {
-  return ["duel", "profile", "post", "challenge", "battle", "moderation", "story", "ceremony"].includes(value);
+  return [
+    "duel",
+    "profile",
+    "post",
+    "challenge",
+    "battle",
+    "moderation",
+    "story",
+    "ceremony",
+    "verdict_today",
+  ].includes(value);
 }
 
 export function hashPushToken(token: string): string {

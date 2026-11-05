@@ -45,6 +45,16 @@ abstract class _$VerdictControllerGetBySource200ResponseCWProxy {
     RevealedVerdictResponseResult result,
   );
 
+  VerdictControllerGetBySource200Response predictionCorrect(
+    bool? predictionCorrect,
+  );
+
+  VerdictControllerGetBySource200Response flairEarned(num? flairEarned);
+
+  VerdictControllerGetBySource200Response badgesEarned(
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
+  );
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `VerdictControllerGetBySource200Response(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -64,6 +74,9 @@ abstract class _$VerdictControllerGetBySource200ResponseCWProxy {
     String revealedAt,
     String key,
     RevealedVerdictResponseResult result,
+    bool? predictionCorrect,
+    num? flairEarned,
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
   });
 }
 
@@ -128,6 +141,20 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
   ) => this(result: result);
 
   @override
+  VerdictControllerGetBySource200Response predictionCorrect(
+    bool? predictionCorrect,
+  ) => this(predictionCorrect: predictionCorrect);
+
+  @override
+  VerdictControllerGetBySource200Response flairEarned(num? flairEarned) =>
+      this(flairEarned: flairEarned);
+
+  @override
+  VerdictControllerGetBySource200Response badgesEarned(
+    List<EarnedVerdictBadgeResponse>? badgesEarned,
+  ) => this(badgesEarned: badgesEarned);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `VerdictControllerGetBySource200Response(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -147,6 +174,9 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
     Object? revealedAt = const $CopyWithPlaceholder(),
     Object? key = const $CopyWithPlaceholder(),
     Object? result = const $CopyWithPlaceholder(),
+    Object? predictionCorrect = const $CopyWithPlaceholder(),
+    Object? flairEarned = const $CopyWithPlaceholder(),
+    Object? badgesEarned = const $CopyWithPlaceholder(),
   }) {
     return VerdictControllerGetBySource200Response(
       id: id == const $CopyWithPlaceholder()
@@ -197,6 +227,18 @@ class _$VerdictControllerGetBySource200ResponseCWProxyImpl
           ? _value.result
           // ignore: cast_nullable_to_non_nullable
           : result as RevealedVerdictResponseResult,
+      predictionCorrect: predictionCorrect == const $CopyWithPlaceholder()
+          ? _value.predictionCorrect
+          // ignore: cast_nullable_to_non_nullable
+          : predictionCorrect as bool?,
+      flairEarned: flairEarned == const $CopyWithPlaceholder()
+          ? _value.flairEarned
+          // ignore: cast_nullable_to_non_nullable
+          : flairEarned as num?,
+      badgesEarned: badgesEarned == const $CopyWithPlaceholder()
+          ? _value.badgesEarned
+          // ignore: cast_nullable_to_non_nullable
+          : badgesEarned as List<EarnedVerdictBadgeResponse>?,
     );
   }
 }
@@ -214,67 +256,86 @@ extension $VerdictControllerGetBySource200ResponseCopyWith
 // **************************************************************************
 
 VerdictControllerGetBySource200Response
-_$VerdictControllerGetBySource200ResponseFromJson(Map<String, dynamic> json) =>
-    $checkedCreate('VerdictControllerGetBySource200Response', json, (
-      $checkedConvert,
-    ) {
-      $checkKeys(
-        json,
-        requiredKeys: const [
-          'id',
-          'sourceType',
-          'sourceId',
-          'status',
-          'revealAt',
-          'sealed',
-          'revealedAt',
-          'key',
-          'result',
-        ],
-      );
-      final val = VerdictControllerGetBySource200Response(
-        id: $checkedConvert('id', (v) => v as String),
-        sourceType: $checkedConvert(
-          'sourceType',
-          (v) => $enumDecode(
-            _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap,
-            v,
-          ),
+_$VerdictControllerGetBySource200ResponseFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate(
+  'VerdictControllerGetBySource200Response',
+  json,
+  ($checkedConvert) {
+    $checkKeys(
+      json,
+      requiredKeys: const [
+        'id',
+        'sourceType',
+        'sourceId',
+        'status',
+        'revealAt',
+        'sealed',
+        'revealedAt',
+        'key',
+        'result',
+      ],
+    );
+    final val = VerdictControllerGetBySource200Response(
+      id: $checkedConvert('id', (v) => v as String),
+      sourceType: $checkedConvert(
+        'sourceType',
+        (v) => $enumDecode(
+          _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap,
+          v,
         ),
-        sourceId: $checkedConvert('sourceId', (v) => v as String),
-        status: $checkedConvert(
-          'status',
-          (v) => $enumDecode(
-            _$VerdictControllerGetBySource200ResponseStatusEnumEnumMap,
-            v,
-          ),
+      ),
+      sourceId: $checkedConvert('sourceId', (v) => v as String),
+      status: $checkedConvert(
+        'status',
+        (v) => $enumDecode(
+          _$VerdictControllerGetBySource200ResponseStatusEnumEnumMap,
+          v,
         ),
-        revealAt: $checkedConvert('revealAt', (v) => v as String),
-        sealed_: $checkedConvert(
-          'sealed',
-          (v) => SealedPayloadResponse.fromJson(v as Map<String, dynamic>),
-        ),
-        duel: $checkedConvert(
-          'duel',
-          (v) => v == null
-              ? null
-              : DuelVerdictDetailsResponse.fromJson(v as Map<String, dynamic>),
-        ),
-        myVoteCandidateId: $checkedConvert(
-          'myVoteCandidateId',
-          (v) => v as String?,
-        ),
-        isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
-        revealedAt: $checkedConvert('revealedAt', (v) => v as String),
-        key: $checkedConvert('key', (v) => v as String),
-        result: $checkedConvert(
-          'result',
-          (v) =>
-              RevealedVerdictResponseResult.fromJson(v as Map<String, dynamic>),
-        ),
-      );
-      return val;
-    }, fieldKeyMap: const {'sealed_': 'sealed'});
+      ),
+      revealAt: $checkedConvert('revealAt', (v) => v as String),
+      sealed_: $checkedConvert(
+        'sealed',
+        (v) => SealedPayloadResponse.fromJson(v as Map<String, dynamic>),
+      ),
+      duel: $checkedConvert(
+        'duel',
+        (v) => v == null
+            ? null
+            : DuelVerdictDetailsResponse.fromJson(v as Map<String, dynamic>),
+      ),
+      myVoteCandidateId: $checkedConvert(
+        'myVoteCandidateId',
+        (v) => v as String?,
+      ),
+      isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
+      revealedAt: $checkedConvert('revealedAt', (v) => v as String),
+      key: $checkedConvert('key', (v) => v as String),
+      result: $checkedConvert(
+        'result',
+        (v) =>
+            RevealedVerdictResponseResult.fromJson(v as Map<String, dynamic>),
+      ),
+      predictionCorrect: $checkedConvert(
+        'predictionCorrect',
+        (v) => v as bool?,
+      ),
+      flairEarned: $checkedConvert('flairEarned', (v) => v as num?),
+      badgesEarned: $checkedConvert(
+        'badgesEarned',
+        (v) => (v as List<dynamic>?)
+            ?.map(
+              (e) => EarnedVerdictBadgeResponse.fromJson(
+                e as Map<String, dynamic>,
+              ),
+            )
+            .toList(),
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {'sealed_': 'sealed'},
+);
 
 Map<String, dynamic> _$VerdictControllerGetBySource200ResponseToJson(
   VerdictControllerGetBySource200Response instance,
@@ -295,6 +356,9 @@ Map<String, dynamic> _$VerdictControllerGetBySource200ResponseToJson(
   'revealedAt': instance.revealedAt,
   'key': instance.key,
   'result': instance.result.toJson(),
+  'predictionCorrect': ?instance.predictionCorrect,
+  'flairEarned': ?instance.flairEarned,
+  'badgesEarned': ?instance.badgesEarned?.map((e) => e.toJson()).toList(),
 };
 
 const _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap = {

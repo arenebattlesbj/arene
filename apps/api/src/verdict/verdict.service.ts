@@ -14,6 +14,7 @@ import { BattlesService } from "../battle/battles.service.ts";
 import { CLOCK, type Clock } from "../clock.ts";
 import { CONFIG, type AppConfig } from "../config.ts";
 import type { DatabaseTransaction } from "../db/database.ts";
+import { isVerdictHourReached } from "../duels/duels.ts";
 import { DuelsService, VERDICT_VOTE_CANDIDATE_ID } from "../duels/duels.service.ts";
 import type { DuelVerdictCursor } from "../duels/duels.repository.ts";
 import { beninActivityDay } from "../glory/glory.ts";
@@ -27,6 +28,7 @@ import {
   encryptVerdictParts,
   isDecisiveVote,
   processIndependently,
+  verdictDaySummaryText,
 } from "./verdict.ts";
 import { VerdictRepository, type SealedVerdict } from "./verdict.repository.ts";
 
@@ -44,6 +46,7 @@ type PublicVerdictResult =
       winnerId: string | null;
       votesA: number;
       votesB: number;
+      voteMargin?: number;
     }
   | {
       sourceType: "battle";
@@ -137,12 +140,14 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException("La taille de page des verdicts est invalide.");
     }
     const limit = Math.min(limitInput, 50);
+    const activityDay = beninActivityDay(this.clock.now());
     const page = await this.duels.verdictsForDay(
-      beninActivityDay(this.clock.now()),
+      activityDay,
       viewerId,
       cursor,
       limit,
     );
+    const summary = await this.glory.verdictDaySummary(viewerId, activityDay);
     const verdicts = await this.repository.verdictsForSources("duel", page.items.map((duel) => duel.id));
     const bySourceId = new Map(verdicts.map((verdict) => [verdict.sourceId, verdict]));
     const items = await Promise.all(page.items.map(async (duel) => {
@@ -168,6 +173,7 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
     return {
       items,
       nextCursor: page.nextCursor ? encodeTodayCursor(page.nextCursor) : null,
+      summary: { ...summary, text: verdictDaySummaryText(summary) },
     };
   }
 
@@ -223,10 +229,15 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
     const myVoteCandidateId = (duel as VerdictDuelResponse & {
       [VERDICT_VOTE_CANDIDATE_ID]?: string | null;
     })[VERDICT_VOTE_CANDIDATE_ID] ?? null;
+    const result = publicResult(storedPublicPayload(verdict).result);
+    const personal = await this.glory.verdictPersonalDetails(viewerId, verdict.sourceId);
     return {
       duel,
       myVoteCandidateId,
-      isDecisiveVoter: isDecisiveVote(publicResult(storedPublicPayload(verdict).result), myVoteCandidateId),
+      isDecisiveVoter: isDecisiveVote(result, myVoteCandidateId),
+      predictionCorrect: personal.predictionCorrect,
+      flairEarned: personal.flairEarned,
+      badgesEarned: personal.badges,
     };
   }
 
@@ -255,8 +266,9 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
           console.error(`Scellement du verdict du direct ${battleId} en échec ; nouvel essai au prochain passage.`, error);
         },
       );
+      const dueSealed = await this.repository.dueSealed(this.clock.now());
       await processIndependently(
-        await this.repository.dueSealed(this.clock.now()),
+        dueSealed,
         async (verdictId) => {
           const revealed = await this.repository.transaction((tx) =>
             this.repository.revealInTransaction(tx, verdictId, this.clock.now(), (verdict) =>
@@ -269,9 +281,26 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
           console.error(`Révélation du verdict ${verdictId} en échec ; nouvel essai au prochain passage.`, error);
         },
       );
+      if (isVerdictHourReached(now) && (await this.repository.dueSealed(this.clock.now())).length === 0) {
+        await this.notifyVerdictDay(now);
+      }
     } finally {
       this.processing = false;
     }
+  }
+
+  private async notifyVerdictDay(now: Date): Promise<void> {
+    const activityDay = beninActivityDay(now);
+    const recipients = await this.duels.verdictParticipantsForDay(activityDay);
+    await Promise.all(recipients.map((recipientId) => this.notifications.notify({
+      recipientId,
+      eventKey: `verdict-day:${activityDay}:${recipientId}`,
+      category: "duel_verdict",
+      title: "Les verdicts du soir sont tombés",
+      body: "Découvre les verdicts de tous les duels du jour.",
+      routeType: "verdict_today",
+      routeId: activityDay,
+    })));
   }
 
   async triggerBattleTruth(battleId: string): Promise<{ verdictId: string }> {
@@ -492,17 +521,14 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
       ...effects,
     });
     if (result.sourceType === "duel") {
-      const recipients = new Set([
-        ...effects.creators.map((creator) => creator.userId),
-        ...(effects.votedUserIds ?? []),
-      ]);
+      const recipients = new Set(effects.votedUserIds ?? []);
       for (const userId of recipients) {
         await this.notifications.notifyInTransaction(tx, {
           recipientId: userId,
           eventKey: `duel-verdict:${result.sourceId}:${userId}`,
           category: "duel_verdict",
-          title: "Verdict révélé",
-          body: "Le verdict officiel du duel est maintenant disponible.",
+          title: "Ton duel : le verdict est tombé",
+          body: "Découvre le verdict en cérémonie.",
           routeType: "ceremony",
           routeId: result.sourceId,
         });
@@ -647,6 +673,7 @@ function publicResult(result: PublicVerdictResult): PublicVerdictResult {
       winnerId: result.winnerId,
       votesA: result.votesA,
       votesB: result.votesB,
+      voteMargin: Math.abs(result.votesA - result.votesB),
     };
   }
   return {

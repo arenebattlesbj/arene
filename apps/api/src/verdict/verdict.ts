@@ -14,11 +14,24 @@ export interface PublicVerdictResult extends PublicVerdictInput {
   decisiveVoterIds: string[];
 }
 
+export interface VerdictDaySummary {
+  correctPredictions: number;
+  totalPredictions: number;
+  flairEarned: number;
+}
+
 export interface EncryptedVerdictParts {
   publicKey: Buffer;
   publicPayload: { nonce: Buffer; ciphertext: Buffer; authTag: Buffer };
   effectsKey: Buffer;
   encryptedEffects: { nonce: Buffer; ciphertext: Buffer; authTag: Buffer };
+}
+
+export function verdictDaySummaryText(summary: VerdictDaySummary): string {
+  if (summary.totalPredictions === 0) {
+    return "Aucun pronostic révélé aujourd’hui · +0 flair";
+  }
+  return `Tu avais vu juste ${summary.correctPredictions} fois sur ${summary.totalPredictions} · +${summary.flairEarned} flair`;
 }
 
 export function isDecisiveVote(

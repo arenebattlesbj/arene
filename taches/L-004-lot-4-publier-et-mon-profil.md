@@ -1,6 +1,6 @@
 # L-004 — Lot 4 : publier et mon profil
 
-- **Statut :** À relire
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Plan :** lot 4 de [docs/plan-par-lots.md](../docs/plan-par-lots.md), avec l'ajout 4.6 du fondateur (des commentaires vivants).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -311,9 +311,20 @@ Le fondateur a constaté qu'après un changement de photo de profil, les avatars
    - **Application :** quand l'application revient au premier plan après plus de 45 minutes, l'accueil se recharge. Si une image du fil échoue (lien expiré), le fil se recharge une fois en silence, sans message.
    - Tests : la durée des liens côté serveur ; le rechargement après une longue absence.
 
+7. **Une légende sur la nouvelle photo de profil (demande du fondateur).** Après le recadrage d'une nouvelle photo de profil ou de couverture, un écran propose :
+   - un champ « Dis quelque chose sur ta nouvelle photo… » (facultatif, 500 caractères) ;
+   - une case « Partager dans le fil », cochée par défaut ;
+   - le bouton « Enregistrer ».
+
+   Si la case est cochée, une publication est créée avec la photo et la légende. Elle porte la mention « a changé sa photo de profil » (ou « sa couverture ») à côté du nom, et passe par la validation de la régie comme toute publication.
+   - **Serveur :** un champ `kind` sur la publication (`normal`, `avatar_update`, `cover_update`), renvoyé dans le fil ; tests.
+   - **Application :** l'écran de légende, la mention dans la carte de publication, et la création en une fois : envoi de la photo, mise à jour du profil, puis la publication si la case est cochée.
+
 Tests :
 - toucher la photo d'un autre l'ouvre en grand ;
 - toucher sa propre photo propose « Voir la photo » et « Changer la photo » ;
 - après une actualisation, la rangée des stories est rechargée ;
 - après un changement de photo, le fil montre la nouvelle photo ;
-- « Mon story » montre la photo de la personne.
+- « Mon story » montre la photo de la personne ;
+- changer sa photo avec une légende crée la publication « a changé sa photo de profil » ;
+- l'envoi d'une photo de profil porte bien la clé `idempotency-key` (Claude a corrigé l'oubli le 5 novembre : le serveur refusait le changement de photo).

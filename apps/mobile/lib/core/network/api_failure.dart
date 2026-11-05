@@ -67,7 +67,7 @@ class ApiFailure implements Exception {
 String areneErrorMessage(Object error) {
   final message = error is ApiFailure ? error.message : error.toString();
   final isTechnical = RegExp(
-    r'\b(serveur|server|api|http|exception|stack trace|données)\b',
+    r'\b(serveur|server|api|http|exception|stack trace|données|idempotence|uuid)\b',
     caseSensitive: false,
   ).hasMatch(message);
   return isTechnical || message.contains('ARENE_API_BASE_URL')

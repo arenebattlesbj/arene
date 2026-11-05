@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:arene_api_client/arene_api_client.dart';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
@@ -136,6 +138,8 @@ class ApiProfileRepository implements ProfileRepository {
             'contentType': entry.file.mimeType ?? 'image/jpeg',
             'sizeBytes': size,
           },
+          // Le serveur exige une clé unique par envoi (pas de double envoi).
+          options: Options(headers: {'idempotency-key': _cleEnvoi()}),
         );
         final data = opened.data;
         final mediaId = data?['mediaId'];
@@ -275,3 +279,12 @@ UpdateProfileDtoCampColorIdEnum _campColorEnum(String id) => switch (id) {
 String _count(int value) => value >= 1000
     ? '${(value / 1000).toStringAsFixed(value % 1000 == 0 ? 0 : 1)} k'
     : value.toString();
+
+/// Clé unique d'un envoi de média, exigée par `POST /media/uploads`.
+String _cleEnvoi() {
+  final random = Random.secure();
+  return List.generate(
+    16,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+}

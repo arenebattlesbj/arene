@@ -18,10 +18,12 @@ import {
   decodeContentCursor,
   encodeContentCursor,
   isContentVisible,
+  isValidPostKind,
   isValidPostContent,
   isValidStoryReaction,
   isValidVisibility,
   type ContentCursor,
+  type PostKind,
   type PostVisibility,
 } from "./posts.ts";
 import { contientMotInterdit } from "./mots-interdits.ts";
@@ -57,6 +59,7 @@ export class PostsService {
     body: string | null;
     visibility: string;
     mediaIds: string[];
+    kind?: string;
   }) {
     const key = requireIdempotencyKey(keyInput);
     const body = input.body?.trim() || null;
@@ -64,8 +67,21 @@ export class PostsService {
       throw new BadRequestException(`Une publication exige du texte ou un média, avec ${MAX_POST_TEXT_LENGTH} caractères et ${MAX_POST_MEDIA} médias au maximum.`);
     }
     const visibility = requireVisibility(input.visibility);
-    await this.media.requireApprovedOwned(ownerId, input.mediaIds);
-    const post = await this.repository.createPost({ ownerId, key, body, visibility, mediaIds: input.mediaIds });
+    const kind = input.kind ?? "normal";
+    if (!isValidPostKind(kind)) throw new BadRequestException("Le type de publication est invalide.");
+    if (kind !== "normal") {
+      const profile = await this.profiles.getProfile(ownerId, ownerId);
+      const profileMediaId = kind === "avatar_update"
+        ? profile.avatarMediaId
+        : profile.coverMediaId;
+      if (input.mediaIds.length !== 1 || input.mediaIds[0] !== profileMediaId) {
+        throw new BadRequestException("Le média ne correspond pas à la photo actuelle du profil.");
+      }
+      await this.media.requireOwnedReadyOrPendingModeration(ownerId, input.mediaIds);
+    } else {
+      await this.media.requireApprovedOwned(ownerId, input.mediaIds);
+    }
+    const post = await this.repository.createPost({ ownerId, key, body, visibility, mediaIds: input.mediaIds, kind });
     return (await this.withPostMedia([post], ownerId))[0];
   }
 
@@ -412,9 +428,23 @@ export class PostsService {
   }
 
   private async withPostMedia(rows: PostRecord[], viewerId: string | null = null) {
-    const mediaIds = [...new Set(rows.flatMap((row) => row.mediaIds))];
-    const media = await this.media.approvedVariants(mediaIds);
-    const byId = new Map(media.map((item) => [item.mediaId, item]));
+    const approvedRows = rows.filter((row) => row.status !== "pending_moderation");
+    const pendingRows = rows.filter((row) => row.status === "pending_moderation");
+    const approvedIds = [...new Set(approvedRows.flatMap((row) => row.mediaIds))];
+    const [approved, pending] = await Promise.all([
+      this.media.approvedVariants(approvedIds),
+      Promise.all(
+        pendingRows.map((row) => this.media.ownedVariants(row.ownerId, row.mediaIds)),
+      ),
+    ]);
+    const media = [...approved, ...pending.flatMap((assets) => assets)];
+    if (media.some((asset) => asset === null)) {
+      throw new ServiceUnavailableException("Un média en attente de modération n’est plus disponible.");
+    }
+    const availableMedia = media.filter(
+      (asset): asset is NonNullable<typeof asset> => asset !== null,
+    );
+    const byId = new Map(availableMedia.map((item) => [item.mediaId, item]));
     const avatarByUser = await this.resolveAvatarUrls(
       rows.map((row) => ({ userId: row.ownerId, mediaId: row.ownerAvatarMediaId })),
       viewerId,

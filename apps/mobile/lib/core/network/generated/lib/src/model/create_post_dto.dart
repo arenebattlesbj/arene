@@ -25,6 +25,8 @@ class CreatePostDto {
     required  this.mediaIds,
 
     required  this.visibility,
+
+     this.kind,
   });
 
   @JsonKey(
@@ -63,19 +65,33 @@ class CreatePostDto {
 
 
 
+  @JsonKey(
+    
+    name: r'kind',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final CreatePostDtoKindEnum? kind;
+
+
+
 
 
     @override
     bool operator ==(Object other) => identical(this, other) || other is CreatePostDto &&
       other.body == body &&
       other.mediaIds == mediaIds &&
-      other.visibility == visibility;
+      other.visibility == visibility &&
+      other.kind == kind;
 
     @override
     int get hashCode =>
         (body == null ? 0 : body.hashCode) +
         mediaIds.hashCode +
-        visibility.hashCode;
+        visibility.hashCode +
+        kind.hashCode;
 
   factory CreatePostDto.fromJson(Map<String, dynamic> json) => _$CreatePostDtoFromJson(json);
 
@@ -95,6 +111,23 @@ public(r'public'),
 followers(r'followers');
 
 const CreatePostDtoVisibilityEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
+
+enum CreatePostDtoKindEnum {
+@JsonValue(r'normal')
+normal(r'normal'),
+@JsonValue(r'avatar_update')
+avatarUpdate(r'avatar_update'),
+@JsonValue(r'cover_update')
+coverUpdate(r'cover_update');
+
+const CreatePostDtoKindEnum(this.value);
 
 final String value;
 

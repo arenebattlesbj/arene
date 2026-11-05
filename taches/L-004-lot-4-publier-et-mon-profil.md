@@ -1,6 +1,6 @@
 # L-004 — Lot 4 : publier et mon profil
 
-- **Statut :** En cours (Copilot)
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 4 de [docs/plan-par-lots.md](../docs/plan-par-lots.md), avec l'ajout 4.6 du fondateur (des commentaires vivants).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` :
@@ -337,29 +337,32 @@ Tests :
 - « Mon story » montre l'avatar du compte avec le bouton d'ajout ; les listes d'abonnés et d'abonnements chargent la suite en continu.
 - Les photos de profil et de couverture s'ouvrent en grand ; sur son propre profil, un menu permet de voir, changer ou ajouter la photo. La visionneuse a une croix de fermeture.
 - Les médias approuvés utilisent des liens signés d'une heure ; les aperçus de modération restent à cinq minutes. Après plus de 45 minutes en arrière-plan, le fil se recharge ; une erreur de média déclenche au plus un rechargement silencieux jusqu'à l'actualisation suivante.
+- Le formulaire après recadrage accepte une légende facultative de 500 caractères et partage par défaut dans le fil. L'envoi suit l'ordre photo → profil → publication ; le serveur contrôle que le média est la photo actuelle, conserve le `kind` dans l'idempotence, et laisse la publication en attente jusqu'à validation de la photo puis de la publication.
+- La migration `021_post_kind.sql` ajoute `normal`, `avatar_update` et `cover_update`. Le client Dart a été régénéré ; les cartes annoncent le changement de photo de profil ou de couverture.
 - Le test de l'ouverture de la couverture a révélé que le dégradé interceptait le toucher ; il ignore maintenant les événements tactiles.
 
 ### B2 — commentaires vivants
 - Les commentaires affichent les J’aime, les réponses dépliables, la mention de l’auteur du post, et les actions d'épinglage/suppression prévues. Répondre à une réponse conserve le commentaire racine et préremplit `@pseudo`.
-- Les goldens `commentaires-reponses` ont été générés dans les deux thèmes en lançant le fichier de test complet, puis ouverts.
-- Écarts visuels persistants face à `o3-04` : le média du golden est un dégradé avec une initiale au lieu de la photo de la maquette ; certains emojis apparaissent comme des glyphes manquants ; le cadrage montre le fil de réponses ouvert et le commentaire suivant partiellement coupé, tandis que la maquette présente trois commentaires racine avec une ligne de liaison. Le rendu n'est pas déclaré conforme.
-- Les goldens de l'accueil et des abonnés ont également été mis à jour avec leurs fichiers de test complets : « Mon story » montre maintenant l'initiale avec le bouton +, et les commandes de pagination ont disparu. L'en-tête de profil visible dans `o3-06` manque toujours au golden abonnés.
+- Les goldens `commentaires-reponses` ont été régénérés avec le fichier complet de test, puis ouverts dans les deux thèmes. Ils utilisent maintenant les photos de la maquette et montrent les réponses dépliées. Les tests couvrent les réponses, le nombre de J’aime, « ❤ par … », la réponse préremplie et l'épinglage.
+- Écarts visuels persistants face à `o3-04` : le golden est au format 390 × 844 et ne reprend pas le cadre du téléphone ni la barre d'état de la maquette ; le badge « Camp Orange » manque, faute de donnée disponible ; des emojis restent représentés par un glyphe manquant ; avec les réponses ouvertes, le commentaire racine suivant est partiellement coupé et la ligne de liaison de la maquette n'est pas reproduite. Le rendu n'est pas déclaré conforme.
+- Retouches B1 vérifiées : les tests couvrent l'actualisation des stories, le changement de photo, « Mon story », les listes paginées et l'ouverture des photos. Le test serveur ajouté vérifie qu'une photo approuvée reçoit un lien signé d'une heure ; les aperçus de modération restent à cinq minutes.
+- Écarts B1 déjà relevés : le golden de « Mon story » montre encore une initiale plutôt que la photo ; l'en-tête de profil visible dans `o3-06` manque au golden abonnés.
 
 ### Vérifications
-- Suite serveur complète : 191 réussites, 0 échec.
-- Suite Flutter complète (`flutter test --concurrency=1`) : 312 réussites, 5 tests ignorés.
-- `flutter analyze` a été lancé : aucun diagnostic d'erreur, mais la commande retourne 1 avec deux informations de lint — `getToken` déprécié dans `push_notifications.dart` et `prefer_initializing_formals` dans le dépôt fictif des posts.
+- Suite serveur complète (`DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test`) : 192 réussites, 0 échec.
+- Suite Flutter complète (`flutter test --concurrency=1`) : 317 réussites, 5 tests ignorés.
+- `flutter analyze` a été lancé : une information préexistante reste (`getToken` déprécié dans `push_notifications.dart:90`), et fait retourner 1 à la commande.
 - Aucune construction Android lancée.
 - B3 n'a pas commencé.
 
 Deux dernières lignes serveur :
 ```text
 ℹ todo 0
-ℹ duration_ms 13317.338638
+ℹ duration_ms 12629.213884
 ```
 
 Deux dernières lignes Flutter :
 ```text
-02:29 +312 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
-02:29 +312 ~5: All tests passed!
+01:45 +317 ~4: /home/carrache/arene/apps/mobile/test/feed_golden_test.dart: golden de la pilule des nouveautés
+01:45 +317 ~5: All tests passed!
 ```

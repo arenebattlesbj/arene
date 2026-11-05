@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for PublicationsApi
 void main() {
   final instance = AreneApiClient().getPublicationsApi();
@@ -61,6 +60,5 @@ void main() {
     test('test postsControllerWithdraw', () async {
       // TODO
     });
-
   });
 }

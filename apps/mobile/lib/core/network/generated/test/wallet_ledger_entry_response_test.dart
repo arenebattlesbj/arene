@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for WalletLedgerEntryResponse
 void main() {
-  final WalletLedgerEntryResponse? instance = /* WalletLedgerEntryResponse(...) */ null;
+  final WalletLedgerEntryResponse?
+  instance = /* WalletLedgerEntryResponse(...) */ null;
   // TODO add properties to the entity
 
   group(WalletLedgerEntryResponse, () {
@@ -46,6 +47,5 @@ void main() {
     test('to test the property `createdAt`', () async {
       // TODO
     });
-
   });
 }

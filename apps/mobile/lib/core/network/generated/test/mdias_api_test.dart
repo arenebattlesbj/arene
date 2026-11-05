@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for MdiasApi
 void main() {
   final instance = AreneApiClient().getMdiasApi();
@@ -31,6 +30,5 @@ void main() {
     test('test mediaControllerStatus', () async {
       // TODO
     });
-
   });
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/network/my_profile_avatar_provider.dart';
 import 'package:arene_mobile/features/duels/data/feed_repository.dart';
 import 'package:arene_mobile/features/duels/presentation/feed_controller.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
@@ -72,6 +73,9 @@ Future<void> _pumpHome(WidgetTester tester) async {
       overrides: [
         feedRepositoryProvider.overrideWithValue(
           FakeFeedRepository(delay: Duration.zero),
+        ),
+        myProfileAvatarProvider.overrideWith(
+          (ref) async => const MyProfileAvatar(initial: '?'),
         ),
       ],
       child: MaterialApp(

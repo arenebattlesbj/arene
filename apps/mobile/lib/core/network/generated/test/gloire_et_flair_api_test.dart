@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for GloireEtFlairApi
 void main() {
   final instance = AreneApiClient().getGloireEtFlairApi();
@@ -26,6 +25,5 @@ void main() {
     test('test gloryControllerTitles', () async {
       // TODO
     });
-
   });
 }

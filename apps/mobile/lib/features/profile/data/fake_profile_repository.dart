@@ -265,11 +265,18 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover}) async {
+  Future<ProfileMediaUpdate> updateProfileMedia({
+    XFile? avatar,
+    XFile? cover,
+  }) async {
     if (avatar == null && cover == null) {
       throw StateError('Aucune image sélectionnée.');
     }
-    return _profile;
+    return ProfileMediaUpdate(
+      profile: _profile,
+      avatarMediaId: avatar == null ? null : 'avatar-media',
+      coverMediaId: cover == null ? null : 'cover-media',
+    );
   }
 
   @override

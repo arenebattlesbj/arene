@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for NotificationPageResponse
 void main() {
-  final NotificationPageResponse? instance = /* NotificationPageResponse(...) */ null;
+  final NotificationPageResponse? instance = /* NotificationPageResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(NotificationPageResponse, () {
@@ -16,6 +17,5 @@ void main() {
     test('to test the property `nextCursor`', () async {
       // TODO
     });
-
   });
 }

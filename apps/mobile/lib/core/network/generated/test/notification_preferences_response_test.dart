@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for NotificationPreferencesResponse
 void main() {
-  final NotificationPreferencesResponse? instance = /* NotificationPreferencesResponse(...) */ null;
+  final NotificationPreferencesResponse?
+  instance = /* NotificationPreferencesResponse(...) */ null;
   // TODO add properties to the entity
 
   group(NotificationPreferencesResponse, () {
@@ -11,6 +12,5 @@ void main() {
     test('to test the property `items`', () async {
       // TODO
     });
-
   });
 }

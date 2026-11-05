@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for ModrationDesPublicationsApi
 void main() {
   final instance = AreneApiClient().getModrationDesPublicationsApi();
@@ -16,6 +15,5 @@ void main() {
     test('test postsModerationControllerQueue', () async {
       // TODO
     });
-
   });
 }

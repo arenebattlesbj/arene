@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for DuelsControllerPronostic201Response
 void main() {
-  final DuelsControllerPronostic201Response? instance = /* DuelsControllerPronostic201Response(...) */ null;
+  final DuelsControllerPronostic201Response?
+  instance = /* DuelsControllerPronostic201Response(...) */ null;
   // TODO add properties to the entity
 
   group(DuelsControllerPronostic201Response, () {
@@ -21,6 +22,5 @@ void main() {
     test('to test the property `recorded`', () async {
       // TODO
     });
-
   });
 }

@@ -12,6 +12,7 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/state/home_refresh.dart';
 import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/arene_crown_refresh.dart';
 import '../../../core/widgets/glow_image.dart';
@@ -30,6 +31,7 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   final _scrollController = ScrollController();
   final _videoPlaybackGroup = _FeedVideoPlaybackGroup();
+  var _didRefreshAfterImageError = false;
 
   @override
   void initState() {
@@ -47,7 +49,21 @@ class _HomePageState extends ConsumerState<HomePage> {
         curve: Curves.easeOutCubic,
       );
     }
+    await _refreshHome();
+  }
+
+  Future<void> _refreshHome({bool afterExpiredMedia = false}) async {
+    if (!afterExpiredMedia) _didRefreshAfterImageError = false;
     await ref.read(feedControllerProvider).refresh();
+    ref.read(storiesRefreshRequestProvider.notifier).state++;
+  }
+
+  void _refreshExpiredMedia() {
+    if (_didRefreshAfterImageError) return;
+    _didRefreshAfterImageError = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_refreshHome(afterExpiredMedia: true));
+    });
   }
 
   @override
@@ -80,7 +96,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   RefreshIndicator(
                     color: Colors.transparent,
                     backgroundColor: Colors.transparent,
-                    onRefresh: controller.refresh,
+                    onRefresh: _refreshHome,
                     child: ListView.builder(
                       key: const ValueKey('home-feed'),
                       controller: _scrollController,
@@ -163,6 +179,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                               ),
                               entry: visibleItems[feedIndex],
                               videoPlaybackGroup: _videoPlaybackGroup,
+                              onExpiredMedia: _refreshExpiredMedia,
                             ),
                           );
                         }
@@ -235,10 +252,12 @@ class _HomeFeedCard extends ConsumerWidget {
     super.key,
     required this.entry,
     required this.videoPlaybackGroup,
+    required this.onExpiredMedia,
   });
 
   final FeedEntry entry;
   final _FeedVideoPlaybackGroup videoPlaybackGroup;
+  final VoidCallback onExpiredMedia;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => switch (entry.type) {
@@ -291,6 +310,7 @@ class _HomeFeedCard extends ConsumerWidget {
                 entryId: entry.id,
                 media: media,
                 playbackGroup: videoPlaybackGroup,
+                onExpiredMedia: onExpiredMedia,
               ),
       );
     } on PostRepositoryException catch (error) {
@@ -329,11 +349,13 @@ class _FeedPublicationGallery extends StatefulWidget {
     required this.entryId,
     required this.media,
     required this.playbackGroup,
+    required this.onExpiredMedia,
   });
 
   final String entryId;
   final List<Object?> media;
   final _FeedVideoPlaybackGroup playbackGroup;
+  final VoidCallback onExpiredMedia;
 
   @override
   State<_FeedPublicationGallery> createState() =>
@@ -357,6 +379,7 @@ class _FeedPublicationGalleryState extends State<_FeedPublicationGallery> {
             ),
             media: widget.media[index],
             playbackGroup: widget.playbackGroup,
+            onExpiredMedia: widget.onExpiredMedia,
           ),
         ),
       ),
@@ -599,19 +622,26 @@ class _MediaCounter extends StatelessWidget {
   );
 }
 
-class _FeedPostMedia extends StatelessWidget {
+class _FeedPostMedia extends StatefulWidget {
   const _FeedPostMedia({
     super.key,
     required this.media,
     required this.playbackGroup,
+    required this.onExpiredMedia,
   });
 
   final Object? media;
   final _FeedVideoPlaybackGroup playbackGroup;
+  final VoidCallback onExpiredMedia;
 
   @override
+  State<_FeedPostMedia> createState() => _FeedPostMediaState();
+}
+
+class _FeedPostMediaState extends State<_FeedPostMedia> {
+  @override
   Widget build(BuildContext context) {
-    final value = media;
+    final value = widget.media;
     if (value is! Map) {
       return const _UnavailablePostMedia();
     }
@@ -622,7 +652,7 @@ class _FeedPostMedia extends StatelessWidget {
     }
     if (mediaType == 'video') {
       return _FeedPostVideo(
-        playbackGroup: playbackGroup,
+        playbackGroup: widget.playbackGroup,
         videoUrl: _preferredFeedVideoUrl(variants),
         previewUrl: variants['thumbnail'] is String
             ? variants['thumbnail'] as String
@@ -648,8 +678,10 @@ class _FeedPostMedia extends StatelessWidget {
         width: double.infinity,
         height: 236,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-            const _UnavailablePostMedia(),
+        errorBuilder: (context, error, stackTrace) {
+          widget.onExpiredMedia();
+          return const _UnavailablePostMedia();
+        },
       ),
     );
   }

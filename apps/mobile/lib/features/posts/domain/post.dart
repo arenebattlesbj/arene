@@ -2,6 +2,8 @@ enum PostMediaKind { photo, video }
 
 enum PostVisibility { everyone, followers, tribe }
 
+enum PostKind { normal, avatarUpdate, coverUpdate }
+
 class PostMedia {
   const PostMedia({
     required this.id,
@@ -39,6 +41,7 @@ class Post {
     this.mediaAssets = const [],
     this.status = 'published',
     this.ownerAvatarUrl,
+    this.kind = PostKind.normal,
   });
 
   final String id;
@@ -60,6 +63,7 @@ class Post {
   final List<PostMedia> mediaAssets;
   final String status;
   final String? ownerAvatarUrl;
+  final PostKind kind;
 
   int get mediaCount => mediaAssets.isEmpty ? media.length : mediaAssets.length;
 
@@ -76,6 +80,7 @@ class Post {
     List<PostMedia>? mediaAssets,
     String? status,
     String? ownerAvatarUrl,
+    PostKind? kind,
   }) => Post(
     id: id,
     creatorId: creatorId,
@@ -96,6 +101,7 @@ class Post {
     mediaAssets: mediaAssets ?? this.mediaAssets,
     status: status ?? this.status,
     ownerAvatarUrl: ownerAvatarUrl ?? this.ownerAvatarUrl,
+    kind: kind ?? this.kind,
   );
 }
 
@@ -109,6 +115,12 @@ class PostComment {
     this.isMine = false,
     this.status = 'published',
     this.avatarUrl,
+    this.parentId,
+    this.replyCount = 0,
+    this.likeCount = 0,
+    this.likedByMe = false,
+    this.likedByPostAuthor = false,
+    this.pinned = false,
   });
 
   final String id;
@@ -119,6 +131,35 @@ class PostComment {
   final bool isMine;
   final String status;
   final String? avatarUrl;
+  final String? parentId;
+  final int replyCount;
+  final int likeCount;
+  final bool likedByMe;
+  final bool likedByPostAuthor;
+  final bool pinned;
+
+  PostComment copyWith({
+    int? replyCount,
+    int? likeCount,
+    bool? likedByMe,
+    bool? likedByPostAuthor,
+    bool? pinned,
+  }) => PostComment(
+    id: id,
+    author: author,
+    initial: initial,
+    text: text,
+    createdAt: createdAt,
+    isMine: isMine,
+    status: status,
+    avatarUrl: avatarUrl,
+    parentId: parentId,
+    replyCount: replyCount ?? this.replyCount,
+    likeCount: likeCount ?? this.likeCount,
+    likedByMe: likedByMe ?? this.likedByMe,
+    likedByPostAuthor: likedByPostAuthor ?? this.likedByPostAuthor,
+    pinned: pinned ?? this.pinned,
+  );
 }
 
 class CreatorStory {

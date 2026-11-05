@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -275,17 +277,30 @@ class FollowersPage extends ConsumerStatefulWidget {
 
 class _FollowersPageState extends ConsumerState<FollowersPage> {
   var _selectedTab = 0;
-  final List<String?> _cursors = [null];
-  var _pageIndex = 0;
+  final _scrollController = ScrollController();
+  List<FollowMember> _members = const [];
+  String? _nextCursor;
+  String? _error;
+  var _loading = true;
+  var _loadingMore = false;
+  var _hasMore = true;
+  var _requestVersion = 0;
   final Set<String> _busyIds = {};
 
   @override
-  Widget build(BuildContext context) {
-    final following = _selectedTab == 1;
-    final connections = ref.watch(
-      connectionsProvider((following, _cursors[_pageIndex])),
-    );
+  void initState() {
+    super.initState();
+    unawaited(_loadFirstPage());
+  }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.palette.background,
       appBar: AppBar(
@@ -303,73 +318,63 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
             ),
           ),
           Expanded(
-            child: connections.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stackTrace) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Impossible de charger la liste.'),
-                    TextButton(
-                      onPressed: () => ref.invalidate(
-                        connectionsProvider((
-                          _selectedTab == 1,
-                          _cursors[_pageIndex],
-                        )),
-                      ),
-                      child: const Text('Réessayer'),
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null && _members.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Impossible de charger la liste.'),
+                        TextButton(
+                          onPressed: _loadFirstPage,
+                          child: const Text('Réessayer'),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              data: (page) => Column(
-                children: [
-                  Expanded(
-                    child: page.items.isEmpty
-                        ? const Center(
-                            child: Text('Aucun membre dans cette liste.'),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AreneTokens.space16,
-                            ),
-                            itemCount: page.items.length,
-                            separatorBuilder: (context, index) =>
-                                Divider(height: 1, color: context.palette.line),
-                            itemBuilder: (context, index) {
-                              final member = page.items[index];
-                              return _FollowRow(
-                                member: member,
-                                isBusy: _busyIds.contains(member.id),
-                                onOpen: () =>
-                                    context.push('/createur/${member.id}'),
-                                onToggleFollowing: () =>
-                                    _toggleFollowing(member),
-                              );
-                            },
-                          ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      TextButton(
-                        onPressed: _pageIndex == 0
-                            ? null
-                            : () => setState(() => _pageIndex--),
-                        child: const Text('Précédent'),
+                  )
+                : _members.isEmpty
+                ? const Center(child: Text('Aucun membre dans cette liste.'))
+                : NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification.metrics.extentAfter < 300) {
+                        unawaited(_loadNextPage());
+                      }
+                      return false;
+                    },
+                    child: ListView.separated(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AreneTokens.space16,
                       ),
-                      Text('Page ${_pageIndex + 1}'),
-                      TextButton(
-                        onPressed: _canGoNext(page.nextCursor)
-                            ? () => _goNext(page.nextCursor!)
-                            : null,
-                        child: const Text('Suivant'),
-                      ),
-                    ],
+                      itemCount:
+                          _members.length +
+                          (_loadingMore || _error != null ? 1 : 0),
+                      separatorBuilder: (context, index) =>
+                          Divider(height: 1, color: context.palette.line),
+                      itemBuilder: (context, index) {
+                        if (index == _members.length) {
+                          if (_error != null) {
+                            return TextButton(
+                              onPressed: _loadNextPage,
+                              child: const Text('Réessayer'),
+                            );
+                          }
+                          return const Padding(
+                            padding: EdgeInsets.all(AreneTokens.space16),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        final member = _members[index];
+                        return _FollowRow(
+                          member: member,
+                          isBusy: _busyIds.contains(member.id),
+                          onOpen: () => context.push('/createur/${member.id}'),
+                          onToggleFollowing: () => _toggleFollowing(member),
+                        );
+                      },
+                    ),
                   ),
-                ],
-              ),
-            ),
           ),
         ],
       ),
@@ -377,31 +382,87 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
   }
 
   void _selectTab(int index) {
+    if (index == _selectedTab) return;
     setState(() {
       _selectedTab = index;
-      _cursors
-        ..clear()
-        ..add(null);
-      _pageIndex = 0;
+      _members = const [];
+      _nextCursor = null;
+      _error = null;
+      _hasMore = true;
+      _loading = true;
     });
+    unawaited(_loadFirstPage());
   }
 
-  bool _canGoNext(String? cursor) {
-    if (cursor == null) return false;
-    final knownPage = _cursors.indexOf(cursor);
-    return knownPage == -1 || knownPage > _pageIndex;
-  }
-
-  void _goNext(String cursor) {
-    final knownPage = _cursors.indexOf(cursor);
+  Future<void> _loadFirstPage() async {
+    final requestVersion = ++_requestVersion;
     setState(() {
-      if (knownPage > _pageIndex) {
-        _pageIndex = knownPage;
-        return;
+      _loading = true;
+      _loadingMore = false;
+      _error = null;
+      _nextCursor = null;
+    });
+    try {
+      final page = await ref
+          .read(followRepositoryProvider)
+          .fetchConnections(following: _selectedTab == 1);
+      if (!mounted || requestVersion != _requestVersion) return;
+      setState(() {
+        _members = List.unmodifiable(page.items);
+        _nextCursor = page.nextCursor;
+        _hasMore = page.nextCursor != null;
+        _loading = false;
+      });
+      _loadNextIfViewportNeedsIt();
+    } on CommunityRepositoryException catch (error, stackTrace) {
+      debugPrint('Échec du chargement des abonnements : $error\n$stackTrace');
+      if (mounted && requestVersion == _requestVersion) {
+        setState(() {
+          _loading = false;
+          _error = error.message;
+        });
       }
-      _cursors.removeRange(_pageIndex + 1, _cursors.length);
-      _cursors.add(cursor);
-      _pageIndex++;
+    }
+  }
+
+  Future<void> _loadNextPage() async {
+    final cursor = _nextCursor;
+    if (!_hasMore || _loadingMore || cursor == null || _error != null) return;
+    final requestVersion = _requestVersion;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await ref
+          .read(followRepositoryProvider)
+          .fetchConnections(following: _selectedTab == 1, cursor: cursor);
+      if (!mounted || requestVersion != _requestVersion) return;
+      final ids = _members.map((member) => member.id).toSet();
+      setState(() {
+        _members = List.unmodifiable([
+          ..._members,
+          ...page.items.where((member) => ids.add(member.id)),
+        ]);
+        _nextCursor = page.nextCursor;
+        _hasMore = page.nextCursor != null;
+        _loadingMore = false;
+      });
+      _loadNextIfViewportNeedsIt();
+    } on CommunityRepositoryException catch (error, stackTrace) {
+      debugPrint('Échec du chargement de la suite : $error\n$stackTrace');
+      if (mounted && requestVersion == _requestVersion) {
+        setState(() {
+          _loadingMore = false;
+          _error = error.message;
+        });
+      }
+    }
+  }
+
+  void _loadNextIfViewportNeedsIt() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      if (_scrollController.position.extentAfter < 300) {
+        unawaited(_loadNextPage());
+      }
     });
   }
 
@@ -412,7 +473,7 @@ class _FollowersPageState extends ConsumerState<FollowersPage> {
       await ref
           .read(followRepositoryProvider)
           .setFollowing(member, !isFollowing);
-      ref.invalidate(connectionsProvider);
+      await _loadFirstPage();
     } on CommunityRepositoryException catch (error, stackTrace) {
       debugPrint('Échec du désabonnement : $error\n$stackTrace');
       if (mounted) {

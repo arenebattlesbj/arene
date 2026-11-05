@@ -23,6 +23,8 @@ abstract class _$PostResponseCWProxy {
 
   PostResponse body(String? body);
 
+  PostResponse kind(PostResponseKindEnum kind);
+
   PostResponse visibility(PostResponseVisibilityEnum visibility);
 
   PostResponse status(PostResponseStatusEnum status);
@@ -54,6 +56,7 @@ abstract class _$PostResponseCWProxy {
     bool ownerVerified,
     bool isMine,
     String? body,
+    PostResponseKindEnum kind,
     PostResponseVisibilityEnum visibility,
     PostResponseStatusEnum status,
     DateTime createdAt,
@@ -99,6 +102,9 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
   PostResponse body(String? body) => this(body: body);
 
   @override
+  PostResponse kind(PostResponseKindEnum kind) => this(kind: kind);
+
+  @override
   PostResponse visibility(PostResponseVisibilityEnum visibility) =>
       this(visibility: visibility);
 
@@ -140,6 +146,7 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
     Object? ownerVerified = const $CopyWithPlaceholder(),
     Object? isMine = const $CopyWithPlaceholder(),
     Object? body = const $CopyWithPlaceholder(),
+    Object? kind = const $CopyWithPlaceholder(),
     Object? visibility = const $CopyWithPlaceholder(),
     Object? status = const $CopyWithPlaceholder(),
     Object? createdAt = const $CopyWithPlaceholder(),
@@ -182,6 +189,10 @@ class _$PostResponseCWProxyImpl implements _$PostResponseCWProxy {
           ? _value.body
           // ignore: cast_nullable_to_non_nullable
           : body as String?,
+      kind: kind == const $CopyWithPlaceholder()
+          ? _value.kind
+          // ignore: cast_nullable_to_non_nullable
+          : kind as PostResponseKindEnum,
       visibility: visibility == const $CopyWithPlaceholder()
           ? _value.visibility
           // ignore: cast_nullable_to_non_nullable
@@ -242,6 +253,7 @@ PostResponse _$PostResponseFromJson(
       'ownerVerified',
       'isMine',
       'body',
+      'kind',
       'visibility',
       'status',
       'createdAt',
@@ -261,6 +273,10 @@ PostResponse _$PostResponseFromJson(
     ownerVerified: $checkedConvert('ownerVerified', (v) => v as bool),
     isMine: $checkedConvert('isMine', (v) => v as bool),
     body: $checkedConvert('body', (v) => v as String?),
+    kind: $checkedConvert(
+      'kind',
+      (v) => $enumDecode(_$PostResponseKindEnumEnumMap, v),
+    ),
     visibility: $checkedConvert(
       'visibility',
       (v) => $enumDecode(_$PostResponseVisibilityEnumEnumMap, v),
@@ -294,6 +310,7 @@ Map<String, dynamic> _$PostResponseToJson(PostResponse instance) =>
       'ownerVerified': instance.ownerVerified,
       'isMine': instance.isMine,
       'body': instance.body,
+      'kind': _$PostResponseKindEnumEnumMap[instance.kind]!,
       'visibility': _$PostResponseVisibilityEnumEnumMap[instance.visibility]!,
       'status': _$PostResponseStatusEnumEnumMap[instance.status]!,
       'createdAt': instance.createdAt.toIso8601String(),
@@ -303,6 +320,12 @@ Map<String, dynamic> _$PostResponseToJson(PostResponse instance) =>
       'liked': instance.liked,
       'saved': instance.saved,
     };
+
+const _$PostResponseKindEnumEnumMap = {
+  PostResponseKindEnum.normal: 'normal',
+  PostResponseKindEnum.avatarUpdate: 'avatar_update',
+  PostResponseKindEnum.coverUpdate: 'cover_update',
+};
 
 const _$PostResponseVisibilityEnumEnumMap = {
   PostResponseVisibilityEnum.public: 'public',

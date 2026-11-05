@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for NotificationsApi
 void main() {
   final instance = AreneApiClient().getNotificationsApi();
@@ -41,6 +40,5 @@ void main() {
     test('test notificationsControllerUnregisterToken', () async {
       // TODO
     });
-
   });
 }

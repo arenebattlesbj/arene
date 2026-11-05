@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for JuryInvitationResponse
 void main() {
-  final JuryInvitationResponse? instance = /* JuryInvitationResponse(...) */ null;
+  final JuryInvitationResponse? instance = /* JuryInvitationResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(JuryInvitationResponse, () {
@@ -21,6 +22,5 @@ void main() {
     test('to test the property `invitedAt`', () async {
       // TODO
     });
-
   });
 }

@@ -21,6 +21,5 @@ void main() {
     test('to test the property `likeCount`', () async {
       // TODO
     });
-
   });
 }

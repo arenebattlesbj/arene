@@ -14,6 +14,9 @@ import 'package:video_player/video_player.dart';
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/my_profile_avatar_provider.dart';
+import '../../../core/state/home_refresh.dart';
+import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../data/post_repository.dart';
 import '../domain/post.dart';
@@ -39,7 +42,7 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
   Future<void> _loadStories() async {
     try {
       await ref.read(postRepositoryProvider).loadStories();
-      if (mounted) {
+      if (context.mounted) {
         setState(() {
           _loading = false;
           _error = null;
@@ -57,6 +60,10 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(storiesRefreshRequestProvider, (previous, next) {
+      if (previous != null && previous != next) unawaited(_loadStories());
+    });
+    final myAvatar = ref.watch(myProfileAvatarProvider).asData?.value;
     final stories = ref
         .watch(postRepositoryProvider)
         .stories
@@ -83,7 +90,17 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
             return _StoryTile(
               id: 'my-story',
               name: 'Mon story',
-              initial: '+',
+              initial:
+                  myAvatar?.initial ??
+                  ref
+                      .read(postRepositoryProvider)
+                      .stories
+                      .where((story) => story.isMine)
+                      .firstOrNull
+                      ?.initial ??
+                  '?',
+              avatarUrl:
+                  myAvatar?.url ?? ref.read(postRepositoryProvider).myAvatarUrl,
               isMine: true,
               isViewed: true,
               onTap: _createStory,
@@ -136,7 +153,9 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       );
       await _loadStories();
     } on PostRepositoryException catch (error) {
-      if (mounted) _showMessage(context, areneErrorMessage(error.message));
+      if (mounted) {
+        _showMessage(context, areneErrorMessage(error.message));
+      }
     } on PlatformException catch (error) {
       if (mounted) {
         _showMessage(
@@ -198,16 +217,25 @@ class _StoryTile extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 27,
                   backgroundColor: context.palette.cardRelief,
-                  backgroundImage: avatarUrl == null
-                      ? null
-                      : NetworkImage(avatarUrl!),
                   child: avatarUrl == null
                       ? Text(
                           initial,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(color: context.palette.text),
                         )
-                      : null,
+                      : ClipOval(
+                          child: Image.network(
+                            avatarUrl!,
+                            width: 54,
+                            height: 54,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Text(
+                              initial,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(color: context.palette.text),
+                            ),
+                          ),
+                        ),
                 ),
               ),
               if (isMine)
@@ -266,7 +294,9 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
     try {
       await action();
     } on PostRepositoryException catch (error) {
-      if (mounted) _showMessage(context, areneErrorMessage(error.message));
+      if (mounted) {
+        _showMessage(context, areneErrorMessage(error.message));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -335,6 +365,16 @@ class _PublicationCardState extends ConsumerState<PublicationCard> {
                             ],
                           ],
                         ),
+                        if (_postKindDescription(post.kind) case final label?)
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: context.palette.secondaryText,
+                                ),
+                          ),
                         Text(
                           _timeAgo(post.createdAt),
                           style: Theme.of(context).textTheme.labelSmall
@@ -537,6 +577,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
   var _loading = true;
   var _commentsLoading = true;
   var _busy = false;
+  String? _replyParentId;
+  String? _replyAuthor;
   String? _error;
 
   @override
@@ -668,6 +710,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     }
     final repository = ref.watch(postRepositoryProvider);
     final comments = repository.commentsFor(post.id);
+    final myAvatar = ref.watch(myProfileAvatarProvider).asData?.value;
     return Scaffold(
       backgroundColor: context.palette.background,
       appBar: AppBar(
@@ -676,6 +719,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
+        title: const AreneLogo(),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Plus d’actions',
@@ -708,7 +752,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                   Stack(
                     children: [
                       SizedBox(
-                        height: 330,
+                        height: 180,
                         child: PageView.builder(
                           itemCount: post.mediaCount,
                           onPageChanged: (index) =>
@@ -717,7 +761,7 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                             initial: post.media.isEmpty
                                 ? post.initial
                                 : post.media[index],
-                            height: 330,
+                            height: 180,
                             squareCorners: true,
                             asset: post.mediaAssets.isEmpty
                                 ? null
@@ -735,6 +779,66 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                         ),
                     ],
                   ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AreneTokens.space16,
+                    vertical: AreneTokens.space8,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _PostAvatar(
+                            initial: post.initial,
+                            size: 36,
+                            imageUrl: post.ownerAvatarUrl,
+                            backgroundColor:
+                                context.palette.followButtonBackground,
+                            foregroundColor:
+                                context.palette.followButtonForeground,
+                          ),
+                          const SizedBox(width: AreneTokens.space8),
+                          Text(
+                            post.creatorName,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                          if (post.creatorVerified) ...[
+                            const SizedBox(width: AreneTokens.space4),
+                            const Icon(
+                              Icons.verified,
+                              size: AreneTokens.iconSize,
+                              color: AreneColors.campB,
+                            ),
+                          ],
+                          const SizedBox(width: AreneTokens.space6),
+                          Text(
+                            _timeAgo(post.createdAt),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: context.palette.secondaryText,
+                                ),
+                          ),
+                        ],
+                      ),
+                      if (_postKindDescription(post.kind) case final label?)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: AreneTokens.space16,
+                          ),
+                          child: Text(
+                            label,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: context.palette.secondaryText,
+                                ),
+                          ),
+                        ),
+                      const SizedBox(height: AreneTokens.space8),
+                      _PostBodyText(text: post.description),
+                    ],
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AreneTokens.space8,
@@ -796,44 +900,8 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                     horizontal: AreneTokens.space16,
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          _PostAvatar(
-                            initial: post.initial,
-                            size: 36,
-                            imageUrl: post.ownerAvatarUrl,
-                            backgroundColor:
-                                context.palette.followButtonBackground,
-                            foregroundColor:
-                                context.palette.followButtonForeground,
-                          ),
-                          const SizedBox(width: AreneTokens.space8),
-                          Text(
-                            post.creatorName,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          if (post.creatorVerified) ...[
-                            const SizedBox(width: AreneTokens.space4),
-                            const Icon(
-                              Icons.verified,
-                              size: AreneTokens.iconSize,
-                              color: AreneColors.campB,
-                            ),
-                          ],
-                          const SizedBox(width: AreneTokens.space6),
-                          Text(
-                            _timeAgo(post.createdAt),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: context.palette.secondaryText,
-                                ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AreneTokens.space8),
-                      _PostBodyText(text: post.description),
                       const Divider(height: AreneTokens.space24),
                       Text(
                         'Commentaires (${post.commentCount})',
@@ -857,7 +925,29 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
                             postId: post.id,
                             comment: comment,
                             canDelete: post.isMine,
+                            postAuthorName: post.creatorName,
+                            onReply: _replyToComment,
                           ),
+                      if (!_commentsLoading &&
+                          repository.hasMoreComments(post.id))
+                        Center(
+                          child: TextButton(
+                            onPressed: () async {
+                              try {
+                                await repository.loadMoreComments(post.id);
+                              } on PostRepositoryException catch (error) {
+                                if (mounted) {
+                                  setState(
+                                    () => _error = areneErrorMessage(
+                                      error.message,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                            child: const Text('Voir les commentaires suivants'),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -868,27 +958,54 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(AreneTokens.space8),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('post-comment-input'),
-                      controller: _commentController,
-                      focusNode: _commentFocusNode,
-                      enabled: !_busy,
-                      decoration: const InputDecoration(
-                        hintText: 'Écrire un commentaire…',
+                  if (_replyAuthor != null)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AreneTokens.space4,
                       ),
-                      onSubmitted: (_) => _addComment(post),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Réponse à $_replyAuthor',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: context.palette.secondaryText),
+                        ),
+                      ),
                     ),
-                  ),
-                  IconButton.filled(
-                    tooltip: 'Envoyer le commentaire',
-                    onPressed: _busy ? null : () => _addComment(post),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AreneColors.action,
-                    ),
-                    icon: const Icon(Icons.send),
+                  Row(
+                    children: [
+                      _PostAvatar(
+                        initial: myAvatar?.initial ?? '?',
+                        size: 36,
+                        imageUrl: myAvatar?.url,
+                      ),
+                      const SizedBox(width: AreneTokens.space8),
+                      Expanded(
+                        child: TextField(
+                          key: const ValueKey('post-comment-input'),
+                          controller: _commentController,
+                          focusNode: _commentFocusNode,
+                          enabled: !_busy,
+                          decoration: InputDecoration(
+                            hintText: _replyAuthor == null
+                                ? 'Écrire un commentaire…'
+                                : 'Écrire une réponse…',
+                          ),
+                          onSubmitted: (_) => _addComment(post),
+                        ),
+                      ),
+                      IconButton.filled(
+                        tooltip: 'Envoyer le commentaire',
+                        onPressed: _busy ? null : () => _addComment(post),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AreneColors.action,
+                        ),
+                        icon: const Icon(Icons.send),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -903,9 +1020,26 @@ class _PostDetailPageState extends ConsumerState<PostDetailPage> {
     final text = _commentController.text;
     if (text.trim().isEmpty) return;
     await _perform(() async {
-      await ref.read(postRepositoryProvider).addComment(post.id, text);
+      await ref
+          .read(postRepositoryProvider)
+          .addComment(post.id, text, parentId: _replyParentId);
       _commentController.clear();
+      _replyParentId = null;
+      _replyAuthor = null;
     });
+  }
+
+  void _replyToComment(PostComment comment) {
+    final rootId = comment.parentId ?? comment.id;
+    setState(() {
+      _replyParentId = rootId;
+      _replyAuthor = comment.author;
+      _commentController.text = '@${comment.author} ';
+      _commentController.selection = TextSelection.collapsed(
+        offset: _commentController.text.length,
+      );
+    });
+    _commentFocusNode.requestFocus();
   }
 
   void _focusComment(BuildContext context) {
@@ -1592,132 +1726,365 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
   }
 }
 
-class _CommentTile extends ConsumerWidget {
+class _CommentTile extends ConsumerStatefulWidget {
   const _CommentTile({
     super.key,
     required this.postId,
     required this.comment,
     required this.canDelete,
+    required this.postAuthorName,
+    required this.onReply,
   });
 
   final String postId;
   final PostComment comment;
   final bool canDelete;
+  final String postAuthorName;
+  final ValueChanged<PostComment> onReply;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-    padding: const EdgeInsets.only(bottom: AreneTokens.space12),
-    child: Container(
-      padding: const EdgeInsets.all(AreneTokens.space12),
-      decoration: BoxDecoration(
-        color: context.palette.card,
-        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-        border: Border.all(color: context.palette.line),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _PostAvatar(
-            initial: comment.initial,
-            size: 36,
-            imageUrl: comment.avatarUrl,
-          ),
-          const SizedBox(width: AreneTokens.space8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              comment.author,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            ),
-                          ),
-                          const SizedBox(width: AreneTokens.space8),
-                          Text(
-                            comment.createdAt,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: context.palette.secondaryText,
-                                ),
-                          ),
-                        ],
-                      ),
+  ConsumerState<_CommentTile> createState() => _CommentTileState();
+}
+
+class _CommentTileState extends ConsumerState<_CommentTile> {
+  var _expanded = false;
+  var _loadingReplies = false;
+  var _loadingMore = false;
+  String? _replyError;
+
+  Future<void> _toggleReplies() async {
+    if (_expanded) {
+      setState(() => _expanded = false);
+      return;
+    }
+    final repository = ref.read(postRepositoryProvider);
+    setState(() {
+      _expanded = true;
+      _replyError = null;
+    });
+    if (repository.hasLoadedReplies(widget.postId, widget.comment.id)) return;
+    setState(() => _loadingReplies = true);
+    try {
+      await repository.loadReplies(widget.postId, widget.comment.id);
+    } on PostRepositoryException catch (error) {
+      if (mounted) setState(() => _replyError = error.message);
+    } finally {
+      if (mounted) setState(() => _loadingReplies = false);
+    }
+  }
+
+  Future<void> _loadMoreReplies() async {
+    setState(() {
+      _loadingMore = true;
+      _replyError = null;
+    });
+    try {
+      await ref
+          .read(postRepositoryProvider)
+          .loadMoreReplies(widget.postId, widget.comment.id);
+    } on PostRepositoryException catch (error) {
+      if (mounted) setState(() => _replyError = error.message);
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  Future<void> _retryReplies() async {
+    setState(() {
+      _loadingReplies = true;
+      _replyError = null;
+    });
+    try {
+      await ref
+          .read(postRepositoryProvider)
+          .loadReplies(widget.postId, widget.comment.id);
+    } on PostRepositoryException catch (error) {
+      if (mounted) setState(() => _replyError = error.message);
+    } finally {
+      if (mounted) setState(() => _loadingReplies = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = ref.watch(postRepositoryProvider);
+    final replies = repository.repliesFor(widget.postId, widget.comment.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AreneTokens.space8),
+      child: Container(
+        padding: const EdgeInsets.all(AreneTokens.space8),
+        decoration: BoxDecoration(
+          color: context.palette.card,
+          borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+          border: Border.all(color: context.palette.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _commentContent(context, widget.comment, isReply: false),
+            if (_expanded) ...[
+              const Divider(height: AreneTokens.space20),
+              if (_loadingReplies)
+                const Center(child: CircularProgressIndicator())
+              else if (_replyError != null)
+                TextButton(
+                  onPressed: _retryReplies,
+                  child: Text('Impossible de charger les réponses. Réessayer.'),
+                )
+              else ...[
+                for (final reply in replies)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: AreneTokens.space16,
+                      bottom: AreneTokens.space8,
                     ),
-                    // Menu discret en haut à droite : il ne doit pas agrandir la ligne.
-                    SizedBox(
-                      width: 32,
-                      height: 22,
-                      child: PopupMenuButton<String>(
-                        padding: EdgeInsets.zero,
-                        iconSize: 18,
-                        icon: Icon(
-                          Icons.more_vert,
-                          size: 18,
-                          color: context.palette.secondaryText,
+                    child: _commentContent(context, reply, isReply: true),
+                  ),
+                if (repository.hasMoreReplies(widget.postId, widget.comment.id))
+                  TextButton(
+                    onPressed: _loadingMore ? null : _loadMoreReplies,
+                    child: Text(
+                      _loadingMore
+                          ? 'Chargement…'
+                          : 'Voir les réponses suivantes',
+                    ),
+                  ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _commentContent(
+    BuildContext context,
+    PostComment comment, {
+    required bool isReply,
+  }) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _PostAvatar(
+        initial: comment.initial,
+        size: isReply ? 30 : 36,
+        imageUrl: comment.avatarUrl,
+      ),
+      const SizedBox(width: AreneTokens.space8),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          comment.author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelLarge,
                         ),
-                        tooltip: 'Actions sur le commentaire',
-                        onSelected: (value) async {
-                          if (value == 'report') {
-                            await _reportContent(
-                              context,
-                              ref,
-                              targetType: 'comment',
-                              targetId: comment.id,
-                            );
-                            return;
-                          }
-                          if (value != 'delete') return;
-                          try {
-                            await ref
-                                .read(postRepositoryProvider)
-                                .deleteComment(postId, comment.id);
-                          } on PostRepositoryException catch (error) {
-                            if (context.mounted) {
-                              _showMessage(
-                                context,
-                                areneErrorMessage(error.message),
-                              );
-                            }
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          if (comment.isMine || canDelete)
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Text('Supprimer'),
-                            ),
-                          if (!comment.isMine)
-                            const PopupMenuItem(
-                              value: 'report',
-                              child: Text('Signaler'),
-                            ),
-                        ],
                       ),
+                      const SizedBox(width: AreneTokens.space8),
+                      Text(
+                        comment.createdAt,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: context.palette.secondaryText),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 32,
+                  height: 22,
+                  child: PopupMenuButton<String>(
+                    key: ValueKey('comment-actions-${comment.id}'),
+                    padding: EdgeInsets.zero,
+                    iconSize: 18,
+                    icon: Icon(
+                      Icons.more_vert,
+                      size: 18,
+                      color: context.palette.secondaryText,
+                    ),
+                    tooltip: 'Actions sur le commentaire',
+                    onSelected: (value) => _handleCommentAction(
+                      context,
+                      comment,
+                      value,
+                      isReply: isReply,
+                    ),
+                    itemBuilder: (context) => [
+                      if (widget.canDelete && !isReply)
+                        PopupMenuItem(
+                          value: comment.pinned ? 'unpin' : 'pin',
+                          child: Text(
+                            comment.pinned ? 'Désépingler' : 'Épingler',
+                          ),
+                        ),
+                      if (comment.isMine || widget.canDelete)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Supprimer'),
+                        ),
+                      if (!comment.isMine)
+                        const PopupMenuItem(
+                          value: 'report',
+                          child: Text('Signaler'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Text(comment.text),
+            if (comment.pinned)
+              Text(
+                'Épinglé',
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: context.palette.goldText),
+              ),
+            if (comment.likedByPostAuthor)
+              Semantics(
+                key: ValueKey('comment-liked-by-author-${comment.id}'),
+                label: '❤ par ${widget.postAuthorName}',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.favorite,
+                      color: AreneColors.error,
+                      size: 12,
+                    ),
+                    const SizedBox(width: AreneTokens.space4),
+                    Text(
+                      'par ${widget.postAuthorName}',
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: context.palette.secondaryText),
                     ),
                   ],
                 ),
-                Text(comment.text),
-                if (comment.status == 'pending_moderation')
-                  Text(
-                    'En attente de validation',
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: context.palette.secondaryText),
+              ),
+            if (comment.status == 'pending_moderation')
+              Text(
+                'En attente de validation',
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: context.palette.secondaryText),
+              ),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AreneTokens.space8,
+              children: [
+                TextButton.icon(
+                  key: ValueKey('comment-like-${comment.id}'),
+                  onPressed: comment.status == 'published'
+                      ? () => _toggleLike(context, comment)
+                      : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.palette.secondaryText,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  icon: Icon(
+                    comment.likedByMe ? Icons.favorite : Icons.favorite_border,
+                    color: comment.likedByMe
+                        ? AreneColors.error
+                        : context.palette.secondaryText,
+                    size: 18,
+                  ),
+                  // Pas de « 0 » : seulement le cœur tant que personne n'a aimé.
+                  label: Text(
+                    comment.likeCount > 0
+                        ? formatCompact(comment.likeCount)
+                        : '',
+                  ),
+                ),
+                TextButton(
+                  key: ValueKey('comment-reply-${comment.id}'),
+                  onPressed: comment.status == 'published'
+                      ? () => widget.onReply(comment)
+                      : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.palette.secondaryText,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  child: const Text('Répondre'),
+                ),
+                if (!isReply && comment.replyCount > 0)
+                  TextButton(
+                    key: ValueKey('comment-replies-${comment.id}'),
+                    onPressed: _toggleReplies,
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.palette.secondaryText,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    child: Text(
+                      _expanded
+                          ? 'Masquer les réponses'
+                          : 'Voir ${comment.replyCount} réponses',
+                    ),
                   ),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
+    ],
   );
+
+  Future<void> _toggleLike(BuildContext context, PostComment comment) async {
+    try {
+      await ref
+          .read(postRepositoryProvider)
+          .toggleCommentLike(widget.postId, comment.id);
+    } on PostRepositoryException catch (error) {
+      if (context.mounted) {
+        _showMessage(context, areneErrorMessage(error.message));
+      }
+    }
+  }
+
+  Future<void> _handleCommentAction(
+    BuildContext context,
+    PostComment comment,
+    String action, {
+    required bool isReply,
+  }) async {
+    if (action == 'report') {
+      await _reportContent(
+        context,
+        ref,
+        targetType: 'comment',
+        targetId: comment.id,
+      );
+      if (!context.mounted) return;
+      return;
+    }
+    try {
+      final repository = ref.read(postRepositoryProvider);
+      if (action == 'delete') {
+        await repository.deleteComment(widget.postId, comment.id);
+      } else if (!isReply && (action == 'pin' || action == 'unpin')) {
+        await repository.pinComment(widget.postId, comment.id, action == 'pin');
+      }
+    } on PostRepositoryException catch (error) {
+      if (context.mounted) {
+        _showMessage(context, areneErrorMessage(error.message));
+      }
+    }
+  }
 }
 
 class _PostMedia extends StatelessWidget {
@@ -2220,6 +2587,12 @@ String _timeAgo(DateTime value) {
 
 // Nombres abrégés à la française (« 2,4 k ») : une seule règle pour toute l'application.
 String _compact(int value) => formatCompact(value);
+
+String? _postKindDescription(PostKind kind) => switch (kind) {
+  PostKind.normal => null,
+  PostKind.avatarUpdate => 'a changé sa photo de profil',
+  PostKind.coverUpdate => 'a changé sa photo de couverture',
+};
 
 String buildPostShareText(Post post) {
   final body = post.description.trim();

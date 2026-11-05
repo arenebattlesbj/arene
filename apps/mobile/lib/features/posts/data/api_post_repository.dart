@@ -17,6 +17,12 @@ class ApiPostRepository extends PostRepository {
   final Map<String, Post> _posts = {};
   final Map<String, CreatorStory> _stories = {};
   final Map<String, List<PostComment>> _comments = {};
+  final Map<String, List<PostComment>> _replies = {};
+  final Map<String, String?> _replyCursors = {};
+  final Map<String, bool> _repliesLoaded = {};
+  final Map<String, String> _replyKeys = {};
+  final Map<String, String?> _commentCursorsByPost = {};
+  String? _myAvatarUrl;
   List<Post> _savedPosts = const [];
 
   @override
@@ -26,11 +32,32 @@ class ApiPostRepository extends PostRepository {
   List<CreatorStory> get stories => List.unmodifiable(_stories.values);
 
   @override
+  String? get myAvatarUrl => _myAvatarUrl;
+
+  @override
   List<Post> get savedPosts => List.unmodifiable(_savedPosts);
 
   @override
   List<PostComment> commentsFor(String postId) =>
       List.unmodifiable(_comments[postId] ?? const []);
+
+  String _replyKey(String postId, String commentId) =>
+      _replyKeys.putIfAbsent(commentId, () => '$postId:$commentId');
+
+  @override
+  List<PostComment> repliesFor(String postId, String commentId) =>
+      List.unmodifiable(_replies[_replyKey(postId, commentId)] ?? const []);
+
+  @override
+  bool hasLoadedReplies(String postId, String commentId) =>
+      _repliesLoaded[_replyKey(postId, commentId)] ?? false;
+
+  @override
+  bool hasMoreReplies(String postId, String commentId) =>
+      _replyCursors[_replyKey(postId, commentId)] != null;
+
+  @override
+  bool hasMoreComments(String postId) => _commentCursorsByPost[postId] != null;
 
   @override
   Post? findPost(String id) => _posts[id];
@@ -153,37 +180,147 @@ class ApiPostRepository extends PostRepository {
     );
     final page = _requiredMap(response, 'La réponse des commentaires');
     _comments[postId] = List.unmodifiable(
-      _requiredList(page['items'], 'La liste des commentaires').map((item) {
-        final data = _requiredMap(item, 'Un commentaire');
-        final author = _string(data['authorName'], 'L’auteur du commentaire');
-        final body = _string(data['body'], 'Le texte du commentaire');
-        final id = _string(data['id'], 'L’identifiant du commentaire');
-        final createdAt = _date(data['createdAt'], 'La date du commentaire');
-        final status = data['status'];
-        final isMine = data['isMine'];
-        if (!const {'published', 'pending_moderation'}.contains(status) ||
-            isMine is! bool ||
-            (status == 'pending_moderation' && !isMine)) {
-          throw const PostRepositoryException(
-            'Le statut du commentaire est invalide.',
-          );
-        }
-        return PostComment(
-          id: id,
-          author: author,
-          initial: String.fromCharCode(author.runes.first).toUpperCase(),
-          text: body,
-          createdAt: _timeAgo(createdAt),
-          isMine: isMine,
-          status: status as String,
-          avatarUrl: _optionalImageUrl(
-            data['avatarUrl'],
-            'L’avatar du commentaire',
-          ),
-        );
-      }),
+      _requiredList(
+        page['items'],
+        'La liste des commentaires',
+      ).map((item) => _comment(_requiredMap(item, 'Un commentaire'))),
     );
+    _commentCursorsByPost[postId] = _optionalCursor(page['nextCursor']);
     notifyListeners();
+  }
+
+  @override
+  Future<void> loadMoreComments(String postId) async {
+    final cursor = _commentCursorsByPost[postId];
+    if (cursor == null) return;
+    final response = await _request(
+      () => _clientFuture.then(
+        (client) => client.dio.get<Map<String, dynamic>>(
+          '/posts/$postId/comments',
+          queryParameters: {'limit': 20, 'cursor': cursor},
+        ),
+      ),
+    );
+    final page = _requiredMap(response, 'La suite des commentaires');
+    final items = _requiredList(
+      page['items'],
+      'La liste des commentaires',
+    ).map((item) => _comment(_requiredMap(item, 'Un commentaire')));
+    _comments[postId] = List.unmodifiable([...commentsFor(postId), ...items]);
+    _commentCursorsByPost[postId] = _optionalCursor(page['nextCursor']);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> loadReplies(String postId, String commentId) async {
+    final key = _replyKey(postId, commentId);
+    final response = await _request(
+      () => _clientFuture.then(
+        (client) => client.dio.get<Map<String, dynamic>>(
+          '/posts/comments/$commentId/replies',
+          queryParameters: const {'limit': 20},
+        ),
+      ),
+    );
+    final page = _requiredMap(response, 'La réponse des réponses');
+    _replies[key] = List.unmodifiable(
+      _requiredList(
+        page['items'],
+        'La liste des réponses',
+      ).map((item) => _comment(_requiredMap(item, 'Une réponse'))),
+    );
+    _replyCursors[key] = _optionalCursor(page['nextCursor']);
+    _repliesLoaded[key] = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> loadMoreReplies(String postId, String commentId) async {
+    final key = _replyKey(postId, commentId);
+    final cursor = _replyCursors[key];
+    if (cursor == null) return;
+    final response = await _request(
+      () => _clientFuture.then(
+        (client) => client.dio.get<Map<String, dynamic>>(
+          '/posts/comments/$commentId/replies',
+          queryParameters: {'limit': 20, 'cursor': cursor},
+        ),
+      ),
+    );
+    final page = _requiredMap(response, 'La suite des réponses');
+    final items = _requiredList(
+      page['items'],
+      'La liste des réponses',
+    ).map((item) => _comment(_requiredMap(item, 'Une réponse')));
+    _replies[key] = List.unmodifiable([
+      ...repliesFor(postId, commentId),
+      ...items,
+    ]);
+    _replyCursors[key] = _optionalCursor(page['nextCursor']);
+    notifyListeners();
+  }
+
+  PostComment _comment(Map<String, Object?> data) {
+    final author = _string(data['authorName'], 'L’auteur du commentaire');
+    final status = data['status'];
+    final isMine = data['isMine'];
+    if (!const {'published', 'pending_moderation'}.contains(status) ||
+        isMine is! bool ||
+        (status == 'pending_moderation' && !isMine)) {
+      throw const PostRepositoryException(
+        'Le statut du commentaire est invalide.',
+      );
+    }
+    return PostComment(
+      id: _string(data['id'], 'L’identifiant du commentaire'),
+      author: author,
+      initial: String.fromCharCode(author.runes.first).toUpperCase(),
+      text: _string(data['body'], 'Le texte du commentaire'),
+      createdAt: _timeAgo(_date(data['createdAt'], 'La date du commentaire')),
+      isMine: isMine,
+      status: status as String,
+      avatarUrl: _optionalImageUrl(
+        data['avatarUrl'],
+        'L’avatar du commentaire',
+      ),
+      parentId: data['parentId'] == null
+          ? null
+          : _string(data['parentId'], 'Le commentaire d’origine'),
+      replyCount:
+          _optionalInt(data['replyCount'], 'Le nombre de réponses') ?? 0,
+      likeCount: _optionalInt(data['likeCount'], 'Le nombre de J’aime') ?? 0,
+      likedByMe:
+          _optionalBool(data['likedByMe'], 'Le J’aime du commentaire') ?? false,
+      likedByPostAuthor:
+          _optionalBool(data['likedByPostAuthor'], 'Le J’aime de l’auteur') ??
+          false,
+      pinned:
+          _optionalBool(data['pinned'], 'L’épinglage du commentaire') ?? false,
+    );
+  }
+
+  static String? _optionalCursor(Object? value) {
+    if (value == null) return null;
+    if (value is! String || value.trim().isEmpty) {
+      throw const PostRepositoryException(
+        'Le curseur des commentaires est invalide.',
+      );
+    }
+    return value;
+  }
+
+  static int? _optionalInt(Object? value, String label) {
+    if (value == null) return null;
+    if (value is! int || value < 0) {
+      throw PostRepositoryException('$label est invalide.');
+    }
+    return value;
+  }
+
+  static bool? _optionalBool(Object? value, String label) {
+    if (value == null) return null;
+    if (value is! bool) throw PostRepositoryException('$label est invalide.');
+    return value;
   }
 
   @override
@@ -358,28 +495,45 @@ class ApiPostRepository extends PostRepository {
         'La confirmation de suppression est invalide.',
       );
     }
-    final comments = _comments[postId];
     var wasPublished = false;
-    if (comments != null) {
-      for (final comment in comments) {
-        if (comment.id == commentId) {
-          wasPublished = comment.status == 'published';
-          break;
+    final comments = [...commentsFor(postId)];
+    final rootIndex = comments.indexWhere((comment) => comment.id == commentId);
+    if (rootIndex != -1) {
+      wasPublished = comments[rootIndex].status == 'published';
+      comments.removeAt(rootIndex);
+      _comments[postId] = List.unmodifiable(comments);
+    } else {
+      for (var index = 0; index < comments.length; index++) {
+        final root = comments[index];
+        final replies = [...repliesFor(postId, root.id)];
+        final replyIndex = replies.indexWhere((reply) => reply.id == commentId);
+        if (replyIndex == -1) continue;
+        wasPublished = replies[replyIndex].status == 'published';
+        replies.removeAt(replyIndex);
+        _replies[_replyKey(postId, root.id)] = List.unmodifiable(replies);
+        if (wasPublished && root.replyCount > 0) {
+          comments[index] = root.copyWith(replyCount: root.replyCount - 1);
+          _comments[postId] = List.unmodifiable(comments);
         }
+        break;
       }
-      _comments[postId] = List.unmodifiable(
-        comments.where((comment) => comment.id != commentId),
-      );
     }
     final post = _posts[postId];
-    if (wasPublished && post != null && post.commentCount > 0) {
+    if (rootIndex != -1 &&
+        wasPublished &&
+        post != null &&
+        post.commentCount > 0) {
       _posts[postId] = post.copyWith(commentCount: post.commentCount - 1);
     }
     notifyListeners();
   }
 
   @override
-  Future<void> addComment(String postId, String text) async {
+  Future<void> addComment(
+    String postId,
+    String text, {
+    String? parentId,
+  }) async {
     final body = text.trim();
     if (body.isEmpty || body.length > 500) {
       throw const PostRepositoryException(
@@ -390,7 +544,7 @@ class ApiPostRepository extends PostRepository {
       () => _clientFuture.then(
         (client) => client.dio.post<Map<String, dynamic>>(
           '/posts/$postId/comments',
-          data: {'body': body},
+          data: {'body': body, 'parentId': ?parentId},
           options: Options(headers: {'idempotency-key': _newKey()}),
         ),
       ),
@@ -398,6 +552,7 @@ class ApiPostRepository extends PostRepository {
     final data = _requiredMap(response, 'La confirmation du commentaire');
     if (data['postId'] != postId ||
         data['body'] != body ||
+        data['parentId'] != parentId ||
         !const {'published', 'pending_moderation'}.contains(data['status']) ||
         data['isMine'] != true) {
       throw const PostRepositoryException(
@@ -419,12 +574,138 @@ class ApiPostRepository extends PostRepository {
         'L’avatar du commentaire',
       ),
     );
-    _comments[postId] = List.unmodifiable([comment, ...commentsFor(postId)]);
+    if (parentId == null) {
+      _comments[postId] = List.unmodifiable([comment, ...commentsFor(postId)]);
+    } else {
+      final key = _replyKey(postId, parentId);
+      _replies[key] = List.unmodifiable([
+        comment,
+        ...repliesFor(postId, parentId),
+      ]);
+      final parentIndex = commentsFor(postId)
+          .indexWhere((item) => item.id == parentId);
+      if (parentIndex != -1 && comment.status == 'published') {
+        final updated = [...commentsFor(postId)];
+        updated[parentIndex] = updated[parentIndex].copyWith(
+          replyCount: updated[parentIndex].replyCount + 1,
+        );
+        _comments[postId] = List.unmodifiable(updated);
+      }
+    }
     final post = _posts[postId];
-    if (post != null && comment.status == 'published') {
+    if (parentId == null && post != null && comment.status == 'published') {
       _posts[postId] = post.copyWith(commentCount: post.commentCount + 1);
     }
     notifyListeners();
+  }
+
+  @override
+  Future<bool> toggleCommentLike(String postId, String commentId) async {
+    final current = _findComment(postId, commentId);
+    final optimistic = current.copyWith(
+      likedByMe: !current.likedByMe,
+      likeCount: current.likeCount + (current.likedByMe ? -1 : 1),
+    );
+    _replaceComment(postId, commentId, optimistic);
+    notifyListeners();
+    try {
+      final response = await _request(
+        () => _clientFuture.then(
+          (client) => current.likedByMe
+              ? client.dio.delete<Map<String, dynamic>>(
+                  '/posts/comments/$commentId/like',
+                )
+              : client.dio.post<Map<String, dynamic>>(
+                  '/posts/comments/$commentId/like',
+                ),
+        ),
+      );
+      final data = _requiredMap(response, 'La confirmation du J’aime');
+      if (data['commentId'] != commentId ||
+          data['liked'] is! bool ||
+          data['likeCount'] is! int ||
+          (data['likeCount'] as int) < 0) {
+        throw const PostRepositoryException(
+          'La confirmation du J’aime est invalide.',
+        );
+      }
+      _replaceComment(
+        postId,
+        commentId,
+        optimistic.copyWith(
+          likedByMe: data['liked'] as bool,
+          likeCount: data['likeCount'] as int,
+        ),
+      );
+      notifyListeners();
+      return data['liked'] as bool;
+    } on PostRepositoryException {
+      _replaceComment(postId, commentId, current);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> pinComment(String postId, String commentId, bool pinned) async {
+    final response = await _request(
+      () => _clientFuture.then(
+        (client) => pinned
+            ? client.dio.post<Map<String, dynamic>>(
+                '/posts/comments/$commentId/pin',
+              )
+            : client.dio.delete<Map<String, dynamic>>(
+                '/posts/comments/$commentId/pin',
+              ),
+      ),
+    );
+    final data = _requiredMap(response, 'La confirmation de l’épinglage');
+    if (data['commentId'] != commentId || data['pinned'] != pinned) {
+      throw const PostRepositoryException(
+        'La confirmation de l’épinglage est invalide.',
+      );
+    }
+    final updated = commentsFor(postId)
+        .map(
+          (comment) =>
+              comment.copyWith(pinned: pinned && comment.id == commentId),
+        )
+        .toList();
+    updated.sort((a, b) => (b.pinned ? 1 : 0).compareTo(a.pinned ? 1 : 0));
+    _comments[postId] = List.unmodifiable(updated);
+    notifyListeners();
+  }
+
+  PostComment _findComment(String postId, String commentId) {
+    for (final comment in commentsFor(postId)) {
+      if (comment.id == commentId) return comment;
+      for (final reply in repliesFor(postId, comment.id)) {
+        if (reply.id == commentId) return reply;
+      }
+    }
+    throw const PostRepositoryException('Ce commentaire est introuvable.');
+  }
+
+  void _replaceComment(String postId, String commentId, PostComment value) {
+    final rootComments = [...commentsFor(postId)];
+    final rootIndex = rootComments.indexWhere(
+      (comment) => comment.id == commentId,
+    );
+    if (rootIndex != -1) {
+      rootComments[rootIndex] = value;
+      _comments[postId] = List.unmodifiable(rootComments);
+      return;
+    }
+    for (final comment in rootComments) {
+      final key = _replyKey(postId, comment.id);
+      final replies = [...repliesFor(postId, comment.id)];
+      final index = replies.indexWhere((reply) => reply.id == commentId);
+      if (index != -1) {
+        replies[index] = value;
+        _replies[key] = List.unmodifiable(replies);
+        return;
+      }
+    }
   }
 
   @override
@@ -467,6 +748,7 @@ class ApiPostRepository extends PostRepository {
     required String description,
     required PostVisibility visibility,
     required List<String> mediaIds,
+    PostKind kind = PostKind.normal,
   }) async {
     final body = description.trim();
     if (body.isEmpty && mediaIds.isEmpty) {
@@ -487,6 +769,11 @@ class ApiPostRepository extends PostRepository {
             'body': body.isEmpty ? null : body,
             'mediaIds': mediaIds,
             'visibility': _visibility(visibility),
+            'kind': switch (kind) {
+              PostKind.normal => 'normal',
+              PostKind.avatarUpdate => 'avatar_update',
+              PostKind.coverUpdate => 'cover_update',
+            },
           },
           options: Options(headers: {'idempotency-key': _newKey()}),
         ),
@@ -675,6 +962,14 @@ class ApiPostRepository extends PostRepository {
       'followers' => PostVisibility.followers,
       _ => throw const PostRepositoryException('La visibilité est invalide.'),
     };
+    final kind = switch (data['kind']) {
+      'normal' => PostKind.normal,
+      'avatar_update' => PostKind.avatarUpdate,
+      'cover_update' => PostKind.coverUpdate,
+      _ => throw const PostRepositoryException(
+        'Le type de publication est invalide.',
+      ),
+    };
     final media = _requiredList(data['media'], 'Les médias de la publication');
     final assets = media
         .map((item) => _postMedia(_requiredMap(item, 'Un média')))
@@ -710,6 +1005,7 @@ class ApiPostRepository extends PostRepository {
       isSaved: data['saved'] as bool,
       isFollowing: data['ownerFollowed'] as bool,
       visibility: visibility,
+      kind: kind,
       status: status,
       ownerAvatarUrl: _optionalImageUrl(
         ownerAvatarUrl,

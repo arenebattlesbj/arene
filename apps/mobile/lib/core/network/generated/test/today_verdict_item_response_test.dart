@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for TodayVerdictItemResponse
 void main() {
-  final TodayVerdictItemResponse? instance = /* TodayVerdictItemResponse(...) */ null;
+  final TodayVerdictItemResponse? instance = /* TodayVerdictItemResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(TodayVerdictItemResponse, () {
@@ -66,6 +67,5 @@ void main() {
     test('to test the property `isDecisiveVoter`', () async {
       // TODO
     });
-
   });
 }

@@ -22,7 +22,19 @@ abstract interface class ProfileRepository {
     required String campColorId,
   });
 
-  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover});
+  Future<ProfileMediaUpdate> updateProfileMedia({XFile? avatar, XFile? cover});
+}
+
+class ProfileMediaUpdate {
+  const ProfileMediaUpdate({
+    required this.profile,
+    this.avatarMediaId,
+    this.coverMediaId,
+  });
+
+  final UserProfile profile;
+  final String? avatarMediaId;
+  final String? coverMediaId;
 }
 
 class ProfileRepositoryException implements Exception {
@@ -113,7 +125,10 @@ class ApiProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover}) async {
+  Future<ProfileMediaUpdate> updateProfileMedia({
+    XFile? avatar,
+    XFile? cover,
+  }) async {
     if (avatar == null && cover == null) {
       throw const ProfileRepositoryException('Aucune image sélectionnée.');
     }
@@ -176,7 +191,11 @@ class ApiProfileRepository implements ProfileRepository {
           'Le serveur n’a pas confirmé la modification des médias.',
         );
       }
-      return _userProfile(profile);
+      return ProfileMediaUpdate(
+        profile: _userProfile(profile),
+        avatarMediaId: avatarMediaId,
+        coverMediaId: coverMediaId,
+      );
     } on DioException catch (error) {
       throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
     } on ApiFailure catch (error) {

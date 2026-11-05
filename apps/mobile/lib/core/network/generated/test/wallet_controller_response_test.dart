@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for WalletControllerResponse
 void main() {
-  final WalletControllerResponse? instance = /* WalletControllerResponse(...) */ null;
+  final WalletControllerResponse? instance = /* WalletControllerResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(WalletControllerResponse, () {
@@ -36,6 +37,5 @@ void main() {
     test('to test the property `nextCursor`', () async {
       // TODO
     });
-
   });
 }

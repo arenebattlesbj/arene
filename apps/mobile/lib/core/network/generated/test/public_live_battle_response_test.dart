@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for PublicLiveBattleResponse
 void main() {
-  final PublicLiveBattleResponse? instance = /* PublicLiveBattleResponse(...) */ null;
+  final PublicLiveBattleResponse? instance = /* PublicLiveBattleResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(PublicLiveBattleResponse, () {
@@ -36,6 +37,5 @@ void main() {
     test('to test the property `specialEvent`', () async {
       // TODO
     });
-
   });
 }

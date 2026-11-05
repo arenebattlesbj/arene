@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for ModerationPreviewResponse
 void main() {
-  final ModerationPreviewResponse? instance = /* ModerationPreviewResponse(...) */ null;
+  final ModerationPreviewResponse?
+  instance = /* ModerationPreviewResponse(...) */ null;
   // TODO add properties to the entity
 
   group(ModerationPreviewResponse, () {
@@ -16,6 +17,5 @@ void main() {
     test('to test the property `previewUrl`', () async {
       // TODO
     });
-
   });
 }

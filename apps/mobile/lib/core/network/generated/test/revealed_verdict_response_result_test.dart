@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for RevealedVerdictResponseResult
 void main() {
-  final RevealedVerdictResponseResult? instance = /* RevealedVerdictResponseResult(...) */ null;
+  final RevealedVerdictResponseResult?
+  instance = /* RevealedVerdictResponseResult(...) */ null;
   // TODO add properties to the entity
 
   group(RevealedVerdictResponseResult, () {
@@ -66,6 +67,5 @@ void main() {
     test('to test the property `specialEvent`', () async {
       // TODO
     });
-
   });
 }

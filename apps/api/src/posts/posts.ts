@@ -5,6 +5,7 @@ export const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 export const STORY_REACTIONS = ["👏", "❤️", "😂", "🔥"] as const;
 
 export type PostVisibility = "public" | "followers";
+export type PostKind = "normal" | "avatar_update" | "cover_update";
 export type ContentStatus = "pending_moderation" | "published" | "rejected" | "withdrawn";
 
 export interface ContentCursor {
@@ -24,6 +25,10 @@ export function isValidPostContent(text: string | null, mediaIds: string[]): boo
 
 export function isValidVisibility(value: string): value is PostVisibility {
   return value === "public" || value === "followers";
+}
+
+export function isValidPostKind(value: string): value is PostKind {
+  return value === "normal" || value === "avatar_update" || value === "cover_update";
 }
 
 export function isValidStoryReaction(value: string): value is (typeof STORY_REACTIONS)[number] {

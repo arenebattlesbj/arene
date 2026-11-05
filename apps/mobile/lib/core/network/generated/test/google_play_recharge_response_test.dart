@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for GooglePlayRechargeResponse
 void main() {
-  final GooglePlayRechargeResponse? instance = /* GooglePlayRechargeResponse(...) */ null;
+  final GooglePlayRechargeResponse?
+  instance = /* GooglePlayRechargeResponse(...) */ null;
   // TODO add properties to the entity
 
   group(GooglePlayRechargeResponse, () {
@@ -16,6 +17,5 @@ void main() {
     test('to test the property `replay`', () async {
       // TODO
     });
-
   });
 }

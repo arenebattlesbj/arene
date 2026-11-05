@@ -37,6 +37,8 @@ class PostResponse {
 
     required  this.body,
 
+    required  this.kind,
+
     required  this.visibility,
 
     required  this.status,
@@ -152,6 +154,18 @@ class PostResponse {
 
   @JsonKey(
     
+    name: r'kind',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final PostResponseKindEnum kind;
+
+
+
+  @JsonKey(
+    
     name: r'visibility',
     required: true,
     includeIfNull: false,
@@ -260,6 +274,7 @@ class PostResponse {
       other.ownerVerified == ownerVerified &&
       other.isMine == isMine &&
       other.body == body &&
+      other.kind == kind &&
       other.visibility == visibility &&
       other.status == status &&
       other.createdAt == createdAt &&
@@ -279,6 +294,7 @@ class PostResponse {
         ownerVerified.hashCode +
         isMine.hashCode +
         (body == null ? 0 : body.hashCode) +
+        kind.hashCode +
         visibility.hashCode +
         status.hashCode +
         createdAt.hashCode +
@@ -298,6 +314,23 @@ class PostResponse {
   }
 
 }
+
+enum PostResponseKindEnum {
+@JsonValue(r'normal')
+normal(r'normal'),
+@JsonValue(r'avatar_update')
+avatarUpdate(r'avatar_update'),
+@JsonValue(r'cover_update')
+coverUpdate(r'cover_update');
+
+const PostResponseKindEnum(this.value);
+
+final String value;
+
+@override
+String toString() => value;
+}
+
 
 enum PostResponseVisibilityEnum {
 @JsonValue(r'public')

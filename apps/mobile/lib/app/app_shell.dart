@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/arene_bottom_bar.dart';
+import '../core/state/home_refresh.dart';
 import '../features/duels/presentation/feed_controller.dart';
 
 class AreneShell extends ConsumerWidget {

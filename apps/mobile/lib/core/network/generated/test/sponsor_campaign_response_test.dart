@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for SponsorCampaignResponse
 void main() {
-  final SponsorCampaignResponse? instance = /* SponsorCampaignResponse(...) */ null;
+  final SponsorCampaignResponse? instance = /* SponsorCampaignResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(SponsorCampaignResponse, () {
@@ -46,6 +47,5 @@ void main() {
     test('to test the property `updatedAt`', () async {
       // TODO
     });
-
   });
 }

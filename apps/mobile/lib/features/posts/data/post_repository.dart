@@ -8,7 +8,12 @@ abstract class PostRepository extends ChangeNotifier {
 
   List<Post> get posts;
   List<CreatorStory> get stories;
+  String? get myAvatarUrl;
   List<PostComment> commentsFor(String postId);
+  List<PostComment> repliesFor(String postId, String commentId);
+  bool hasLoadedReplies(String postId, String commentId);
+  bool hasMoreReplies(String postId, String commentId);
+  bool hasMoreComments(String postId);
   Post? findPost(String id);
   Post cacheFeedPost(Map<String, Object?> data);
   Future<void> loadPosts();
@@ -17,19 +22,25 @@ abstract class PostRepository extends ChangeNotifier {
   Future<void> loadStories();
   Future<CreatorStory> loadStory(String id);
   Future<void> loadComments(String postId);
+  Future<void> loadMoreComments(String postId);
+  Future<void> loadReplies(String postId, String commentId);
+  Future<void> loadMoreReplies(String postId, String commentId);
   void ensurePost(Post post);
   Future<bool> toggleLike(String id);
   Future<bool> toggleFollow(String id);
   Future<bool> toggleSaved(String id);
   Future<void> deletePost(String id);
   Future<void> deleteComment(String postId, String commentId);
-  Future<void> addComment(String postId, String text);
+  Future<void> addComment(String postId, String text, {String? parentId});
+  Future<bool> toggleCommentLike(String postId, String commentId);
+  Future<void> pinComment(String postId, String commentId, bool pinned);
   Future<void> markStoryViewed(String storyId);
   Future<void> reactToStory(String storyId, String reaction);
   Future<Post> publish({
     required String description,
     required PostVisibility visibility,
     required List<String> mediaIds,
+    PostKind kind = PostKind.normal,
   });
   Future<CreatorStory> createStory({
     required List<String> mediaIds,

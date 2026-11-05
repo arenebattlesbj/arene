@@ -214,71 +214,67 @@ extension $VerdictControllerGetBySource200ResponseCopyWith
 // **************************************************************************
 
 VerdictControllerGetBySource200Response
-_$VerdictControllerGetBySource200ResponseFromJson(
-  Map<String, dynamic> json,
-) => $checkedCreate(
-  'VerdictControllerGetBySource200Response',
-  json,
-  ($checkedConvert) {
-    $checkKeys(
-      json,
-      requiredKeys: const [
-        'id',
-        'sourceType',
-        'sourceId',
-        'status',
-        'revealAt',
-        'sealed',
-        'revealedAt',
-        'key',
-        'result',
-      ],
-    );
-    final val = VerdictControllerGetBySource200Response(
-      id: $checkedConvert('id', (v) => v as String),
-      sourceType: $checkedConvert(
-        'sourceType',
-        (v) => $enumDecode(
-          _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap,
-          v,
+_$VerdictControllerGetBySource200ResponseFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('VerdictControllerGetBySource200Response', json, (
+      $checkedConvert,
+    ) {
+      $checkKeys(
+        json,
+        requiredKeys: const [
+          'id',
+          'sourceType',
+          'sourceId',
+          'status',
+          'revealAt',
+          'sealed',
+          'revealedAt',
+          'key',
+          'result',
+        ],
+      );
+      final val = VerdictControllerGetBySource200Response(
+        id: $checkedConvert('id', (v) => v as String),
+        sourceType: $checkedConvert(
+          'sourceType',
+          (v) => $enumDecode(
+            _$VerdictControllerGetBySource200ResponseSourceTypeEnumEnumMap,
+            v,
+          ),
         ),
-      ),
-      sourceId: $checkedConvert('sourceId', (v) => v as String),
-      status: $checkedConvert(
-        'status',
-        (v) => $enumDecode(
-          _$VerdictControllerGetBySource200ResponseStatusEnumEnumMap,
-          v,
+        sourceId: $checkedConvert('sourceId', (v) => v as String),
+        status: $checkedConvert(
+          'status',
+          (v) => $enumDecode(
+            _$VerdictControllerGetBySource200ResponseStatusEnumEnumMap,
+            v,
+          ),
         ),
-      ),
-      revealAt: $checkedConvert('revealAt', (v) => v as String),
-      sealed_: $checkedConvert(
-        'sealed',
-        (v) => SealedPayloadResponse.fromJson(v as Map<String, dynamic>),
-      ),
-      duel: $checkedConvert(
-        'duel',
-        (v) => v == null
-            ? null
-            : DuelVerdictDetailsResponse.fromJson(v as Map<String, dynamic>),
-      ),
-      myVoteCandidateId: $checkedConvert(
-        'myVoteCandidateId',
-        (v) => v as String?,
-      ),
-      isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
-      revealedAt: $checkedConvert('revealedAt', (v) => v as String),
-      key: $checkedConvert('key', (v) => v as String),
-      result: $checkedConvert(
-        'result',
-        (v) =>
-            RevealedVerdictResponseResult.fromJson(v as Map<String, dynamic>),
-      ),
-    );
-    return val;
-  },
-  fieldKeyMap: const {'sealed_': 'sealed'},
-);
+        revealAt: $checkedConvert('revealAt', (v) => v as String),
+        sealed_: $checkedConvert(
+          'sealed',
+          (v) => SealedPayloadResponse.fromJson(v as Map<String, dynamic>),
+        ),
+        duel: $checkedConvert(
+          'duel',
+          (v) => v == null
+              ? null
+              : DuelVerdictDetailsResponse.fromJson(v as Map<String, dynamic>),
+        ),
+        myVoteCandidateId: $checkedConvert(
+          'myVoteCandidateId',
+          (v) => v as String?,
+        ),
+        isDecisiveVoter: $checkedConvert('isDecisiveVoter', (v) => v as bool?),
+        revealedAt: $checkedConvert('revealedAt', (v) => v as String),
+        key: $checkedConvert('key', (v) => v as String),
+        result: $checkedConvert(
+          'result',
+          (v) =>
+              RevealedVerdictResponseResult.fromJson(v as Map<String, dynamic>),
+        ),
+      );
+      return val;
+    }, fieldKeyMap: const {'sealed_': 'sealed'});
 
 Map<String, dynamic> _$VerdictControllerGetBySource200ResponseToJson(
   VerdictControllerGetBySource200Response instance,

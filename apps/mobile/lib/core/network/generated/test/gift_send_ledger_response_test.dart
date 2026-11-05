@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for GiftSendLedgerResponse
 void main() {
-  final GiftSendLedgerResponse? instance = /* GiftSendLedgerResponse(...) */ null;
+  final GiftSendLedgerResponse? instance = /* GiftSendLedgerResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(GiftSendLedgerResponse, () {
@@ -46,6 +47,5 @@ void main() {
     test('to test the property `createdAt`', () async {
       // TODO
     });
-
   });
 }

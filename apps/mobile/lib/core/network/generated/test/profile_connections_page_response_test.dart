@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for ProfileConnectionsPageResponse
 void main() {
-  final ProfileConnectionsPageResponse? instance = /* ProfileConnectionsPageResponse(...) */ null;
+  final ProfileConnectionsPageResponse?
+  instance = /* ProfileConnectionsPageResponse(...) */ null;
   // TODO add properties to the entity
 
   group(ProfileConnectionsPageResponse, () {
@@ -16,6 +17,5 @@ void main() {
     test('to test the property `nextCursor`', () async {
       // TODO
     });
-
   });
 }

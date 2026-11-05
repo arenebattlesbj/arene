@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for ModrationApi
 void main() {
   final instance = AreneApiClient().getModrationApi();
@@ -36,6 +35,5 @@ void main() {
     test('test moderationControllerUnblock', () async {
       // TODO
     });
-
   });
 }

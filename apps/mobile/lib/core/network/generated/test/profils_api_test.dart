@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for ProfilsApi
 void main() {
   final instance = AreneApiClient().getProfilsApi();
@@ -41,6 +40,5 @@ void main() {
     test('test profilesControllerUpdate', () async {
       // TODO
     });
-
   });
 }

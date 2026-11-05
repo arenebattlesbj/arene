@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for RgieCrateursApi
 void main() {
   final instance = AreneApiClient().getRgieCrateursApi();
@@ -11,6 +10,5 @@ void main() {
     test('test regieCreatorsControllerList', () async {
       // TODO
     });
-
   });
 }

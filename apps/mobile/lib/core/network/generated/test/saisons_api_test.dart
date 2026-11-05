@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for SaisonsApi
 void main() {
   final instance = AreneApiClient().getSaisonsApi();
@@ -26,6 +25,5 @@ void main() {
     test('test seasonsControllerTribes', () async {
       // TODO
     });
-
   });
 }

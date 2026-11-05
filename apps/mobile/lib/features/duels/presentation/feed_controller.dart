@@ -17,8 +17,6 @@ final feedControllerProvider = ChangeNotifierProvider<FeedController>(
   (ref) => FeedController(ref.watch(feedRepositoryProvider)),
 );
 
-final homeRefreshRequestProvider = StateProvider<int>((ref) => 0);
-
 class FeedState {
   const FeedState({
     this.items = const [],
@@ -60,18 +58,30 @@ class FeedState {
 }
 
 class FeedController extends ChangeNotifier with WidgetsBindingObserver {
-  FeedController(this._repository);
+  FeedController(this._repository, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final FeedRepository _repository;
+  final DateTime Function() _clock;
   FeedState _state = const FeedState();
   var _initialized = false;
   var _requestVersion = 0;
   Timer? _newItemsTimer;
+  DateTime? _backgroundedAt;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(checkForNewItems());
+    if (state == AppLifecycleState.paused) {
+      _backgroundedAt ??= _clock();
+    } else if (state == AppLifecycleState.resumed) {
+      final backgroundedAt = _backgroundedAt;
+      _backgroundedAt = null;
+      if (backgroundedAt != null &&
+          _clock().difference(backgroundedAt) > const Duration(minutes: 45)) {
+        unawaited(refresh());
+      } else {
+        unawaited(checkForNewItems());
+      }
     }
   }
 
@@ -164,12 +174,13 @@ class FeedController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> checkForNewItems() async {
     if (_state.isRefreshing || _state.isLoading) return;
     final firstPublication = _state.items.cast<FeedEntry?>().firstWhere(
-          (item) => item?.type == FeedItemType.publication,
-          orElse: () => null,
-        );
+      (item) => item?.type == FeedItemType.publication,
+      orElse: () => null,
+    );
     if (firstPublication == null) return;
     final rawCreatedAt = firstPublication.serverContent?['createdAt'];
-    final after = firstPublication.createdAt ??
+    final after =
+        firstPublication.createdAt ??
         (rawCreatedAt is String ? DateTime.tryParse(rawCreatedAt) : null);
     if (after == null) return;
     try {

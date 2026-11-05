@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for BattleVideoTokenResponse
 void main() {
-  final BattleVideoTokenResponse? instance = /* BattleVideoTokenResponse(...) */ null;
+  final BattleVideoTokenResponse? instance = /* BattleVideoTokenResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(BattleVideoTokenResponse, () {
@@ -36,6 +37,5 @@ void main() {
     test('to test the property `expiresAt`', () async {
       // TODO
     });
-
   });
 }

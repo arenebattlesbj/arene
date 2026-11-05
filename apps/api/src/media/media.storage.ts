@@ -152,6 +152,7 @@ export class S3MediaStorage implements MediaStorage, OnApplicationShutdown {
 @Injectable()
 export class InMemoryMediaStorage implements MediaStorage {
   private readonly objects = new Map<string, StoredObjectMetadata>();
+  readonly readUrlRequests: Array<{ key: string; expiresSeconds: number }> = [];
 
   async createUploadUrl(key: string, contentType: string, sizeBytes: number): Promise<string> {
     return `https://storage.test/upload/${encodeURIComponent(key)}?type=${encodeURIComponent(contentType)}&size=${sizeBytes}`;
@@ -170,8 +171,9 @@ export class InMemoryMediaStorage implements MediaStorage {
     this.objects.set(key, { sizeBytes: file.size, contentType });
   }
 
-  async createReadUrl(key: string): Promise<string> {
+  async createReadUrl(key: string, expiresSeconds: number): Promise<string> {
     if (!this.objects.has(key)) throw new Error("Objet de test introuvable.");
+    this.readUrlRequests.push({ key, expiresSeconds });
     return `https://storage.test/read/${encodeURIComponent(key)}`;
   }
 

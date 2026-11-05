@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for CreateSponsorCampaignDto
 void main() {
-  final CreateSponsorCampaignDto? instance = /* CreateSponsorCampaignDto(...) */ null;
+  final CreateSponsorCampaignDto? instance = /* CreateSponsorCampaignDto(...) */
+      null;
   // TODO add properties to the entity
 
   group(CreateSponsorCampaignDto, () {
@@ -26,6 +27,5 @@ void main() {
     test('to test the property `endsAt`', () async {
       // TODO
     });
-
   });
 }

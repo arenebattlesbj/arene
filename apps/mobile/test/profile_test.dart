@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/state/home_refresh.dart';
 import 'package:arene_mobile/core/widgets/arene_card.dart';
 import 'package:arene_mobile/core/widgets/badge_earned_overlay.dart';
 import 'package:arene_mobile/core/widgets/glow_image.dart';
@@ -10,7 +13,12 @@ import 'package:arene_mobile/features/profile/data/profile_repository.dart';
 import 'package:arene_mobile/features/profile/domain/profile.dart';
 import 'package:arene_mobile/features/profile/presentation/creator_profile_page.dart';
 import 'package:arene_mobile/features/profile/presentation/profile_page.dart';
+import 'package:arene_mobile/features/profile/presentation/profile_photo_caption_page.dart';
+import 'package:arene_mobile/features/profile/presentation/profile_photo_viewer_page.dart';
 import 'package:arene_mobile/features/profile/presentation/profile_providers.dart';
+import 'package:arene_mobile/features/posts/data/fake_post_repository.dart';
+import 'package:arene_mobile/features/posts/domain/post.dart';
+import 'package:arene_mobile/features/posts/data/post_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -313,6 +321,122 @@ void main() {
     );
   });
 
+  testWidgets('les photos du profil s’ouvrent en grand ou proposent un ajout', (
+    tester,
+  ) async {
+    await HttpOverrides.runZoned(() async {
+      await _pumpProfile(tester, _ServerProfileRepository(withPhotos: true));
+
+      await tester.tap(find.byKey(const ValueKey('profile-avatar')));
+      await tester.pumpAndSettle();
+      expect(find.text('Voir la photo de profil'), findsOneWidget);
+      await tester.tap(find.text('Voir la photo de profil'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePhotoViewerPage), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Fermer la photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('profile-cover')));
+      await tester.pumpAndSettle();
+      expect(find.text('Voir la couverture'), findsOneWidget);
+      await tester.tap(find.text('Voir la couverture'));
+      await tester.pumpAndSettle();
+      expect(find.text('Photo de couverture'), findsOneWidget);
+      await tester.tap(find.byTooltip('Fermer la photo'));
+      await tester.pumpAndSettle();
+
+      await _pumpProfile(tester, _ServerProfileRepository());
+      await tester.tap(find.byKey(const ValueKey('profile-avatar')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ajouter la photo de profil'), findsOneWidget);
+      expect(find.text('Voir la photo de profil'), findsNothing);
+    }, createHttpClient: (_) => _ImageHttpClient());
+  });
+
+  test(
+    'un changement de photo déclenche le rafraîchissement du profil',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final initialRequest = container.read(homeRefreshRequestProvider);
+
+      await updateProfileMediaAndRefresh(
+        repository: FakeProfileRepository(),
+        avatar: XFile('avatar.jpg'),
+        onUpdated: () =>
+            container.read(homeRefreshRequestProvider.notifier).state++,
+      );
+
+      expect(container.read(homeRefreshRequestProvider), initialRequest + 1);
+    },
+  );
+
+  test(
+    'publie la photo après la mise à jour du profil et rafraîchit ensuite',
+    () async {
+      final events = <String>[];
+      await updateProfileMediaAndRefresh(
+        repository: _OrderedProfileRepository(events),
+        postRepository: _OrderedPostRepository(events),
+        avatar: XFile('avatar.jpg'),
+        caption: 'Mon nouveau portrait',
+        shareInFeed: true,
+        onUpdated: () => events.add('refresh'),
+      );
+
+      expect(events, [
+        'profile update',
+        'media pending_moderation',
+        'post avatarUpdate Mon nouveau portrait avatar-media',
+        'refresh',
+      ]);
+    },
+  );
+
+  testWidgets('la légende est facultative et le partage est coché par défaut', (
+    tester,
+  ) async {
+    ProfilePhotoShare? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await Navigator.of(context).push<ProfilePhotoShare>(
+                  MaterialPageRoute(
+                    builder: (_) => const ProfilePhotoCaptionPage(),
+                  ),
+                );
+              },
+              child: const Text('Ouvrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Ouvrir'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Dis quelque chose sur ta nouvelle photo…'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('profile-photo-caption')),
+      'Mon nouveau portrait',
+    );
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(result?.caption, 'Mon nouveau portrait');
+    expect(result?.shareInFeed, isTrue);
+  });
+
   testWidgets('GlowImage ne s’anime pas si disableAnimations est actif', (
     tester,
   ) async {
@@ -406,10 +530,13 @@ Future<void> _pumpCreator(
 }
 
 class _ServerProfileRepository implements ProfileRepository {
+  _ServerProfileRepository({this.withPhotos = false});
+
+  final bool withPhotos;
   var isFollowing = false;
 
   @override
-  Future<UserProfile> fetchMyProfile() async => const UserProfile(
+  Future<UserProfile> fetchMyProfile() async => UserProfile(
     name: 'Compte de test',
     initial: 'C',
     title: EarnedTitle(name: 'Titre indisponible', isSeasonChampion: false),
@@ -420,6 +547,8 @@ class _ServerProfileRepository implements ProfileRepository {
     badges: [],
     votes: [],
     isServerData: true,
+    avatarUrl: withPhotos ? 'https://images.example.test/avatar.jpg' : null,
+    coverUrl: withPhotos ? 'https://images.example.test/cover.jpg' : null,
   );
 
   @override
@@ -453,14 +582,133 @@ class _ServerProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<UserProfile> updateProfileMedia({XFile? avatar, XFile? cover}) async =>
-      fetchMyProfile();
+  Future<ProfileMediaUpdate> updateProfileMedia({
+    XFile? avatar,
+    XFile? cover,
+  }) async => ProfileMediaUpdate(profile: await fetchMyProfile());
 
   @override
   Future<UserProfile> updateCampIdentity({
     required String campName,
     required String campColorId,
   }) async => (await fetchMyProfile());
+}
+
+class _OrderedProfileRepository extends FakeProfileRepository {
+  _OrderedProfileRepository(this.events);
+
+  final List<String> events;
+
+  @override
+  Future<ProfileMediaUpdate> updateProfileMedia({
+    XFile? avatar,
+    XFile? cover,
+  }) async {
+    events.add('profile update');
+    return ProfileMediaUpdate(
+      profile: await fetchMyProfile(),
+      avatarMediaId: avatar == null ? null : 'avatar-media',
+      coverMediaId: cover == null ? null : 'cover-media',
+    );
+  }
+}
+
+class _OrderedPostRepository extends FakePostRepository {
+  _OrderedPostRepository(this.events);
+
+  final List<String> events;
+
+  @override
+  Future<UploadedMedia> refreshMedia(String mediaId) async {
+    events.add('media pending_moderation');
+    return UploadedMedia(id: mediaId, status: 'pending_moderation');
+  }
+
+  @override
+  Future<Post> publish({
+    required String description,
+    required PostVisibility visibility,
+    required List<String> mediaIds,
+    PostKind kind = PostKind.normal,
+  }) {
+    events.add('post ${kind.name} $description ${mediaIds.join(',')}');
+    return super.publish(
+      description: description,
+      visibility: visibility,
+      mediaIds: mediaIds,
+      kind: kind,
+    );
+  }
+}
+
+class _ImageHttpClient implements HttpClient {
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _ImageHttpClientRequest();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ImageHttpClientRequest implements HttpClientRequest {
+  @override
+  HttpHeaders get headers => _ImageHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _ImageHttpClientResponse(
+    base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=',
+    ),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ImageHttpClientResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  _ImageHttpClientResponse(this._bytes);
+
+  final List<int> _bytes;
+
+  @override
+  int get statusCode => HttpStatus.ok;
+
+  @override
+  int get contentLength => _bytes.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  HttpHeaders get headers => _ImageHttpHeaders();
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream<List<int>>.value(_bytes).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ImageHttpHeaders implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void _setViewport(WidgetTester tester) {

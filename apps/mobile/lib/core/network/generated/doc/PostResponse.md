@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **ownerVerified** | **bool** |  | 
 **isMine** | **bool** |  | 
 **body** | **String** |  | 
+**kind** | **String** |  | 
 **visibility** | **String** |  | 
 **status** | **String** |  | 
 **createdAt** | [**DateTime**](DateTime.md) |  | 

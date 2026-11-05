@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for VerdictControllerGetBySource200Response
 void main() {
-  final VerdictControllerGetBySource200Response? instance = /* VerdictControllerGetBySource200Response(...) */ null;
+  final VerdictControllerGetBySource200Response?
+  instance = /* VerdictControllerGetBySource200Response(...) */ null;
   // TODO add properties to the entity
 
   group(VerdictControllerGetBySource200Response, () {
@@ -51,6 +52,5 @@ void main() {
     test('to test the property `result`', () async {
       // TODO
     });
-
   });
 }

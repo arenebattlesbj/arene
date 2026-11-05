@@ -255,6 +255,10 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
     assert.ok(imagePreview.previewUrl.includes(encodeURIComponent(imageKey)));
     assert.equal(videoPreview.mediaType, "video");
     assert.ok(videoPreview.previewUrl.includes(encodeURIComponent(videoKey)));
+    assert.equal(
+      storage.readUrlRequests.find((request) => request.key === imageKey)?.expiresSeconds,
+      300,
+    );
   });
 
   it("renvoie l’aperçu d’une vidéo approuvée comme poster sans exposer preview", async () => {
@@ -278,5 +282,35 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
     assert.ok(approved.variants["360p"]?.includes(encodeURIComponent(videoKey)));
     assert.ok(approved.variants.poster?.includes(encodeURIComponent(previewKey)));
     assert.equal(approved.variants.preview, undefined);
+    assert.equal(
+      storage.readUrlRequests.find((request) => request.key === videoKey)?.expiresSeconds,
+      3600,
+    );
+    assert.equal(
+      storage.readUrlRequests.find((request) => request.key === previewKey)?.expiresSeconds,
+      3600,
+    );
+  });
+
+  it("signe les photos approuvées pour une heure", async () => {
+    const mediaId = randomUUID();
+    const imageKey = `processed/${mediaId}/image`;
+    await db.query(
+      `insert into media_assets
+        (id, owner_id, idempotency_key, media_type, declared_content_type, declared_size_bytes,
+         variant_keys, status, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 1, $4, 'ready', now() + interval '1 day')`,
+      [mediaId, ownerId, `approved-image-${mediaId}`, JSON.stringify({ image: imageKey })],
+    );
+    storage.seed(imageKey, { sizeBytes: 123, contentType: "image/jpeg" });
+
+    const [approved] = await app.get(MediaService).approvedVariants([mediaId]);
+
+    assert.ok(approved);
+    assert.ok(approved.variants.image?.includes(encodeURIComponent(imageKey)));
+    assert.equal(
+      storage.readUrlRequests.find((request) => request.key === imageKey)?.expiresSeconds,
+      3600,
+    );
   });
 });

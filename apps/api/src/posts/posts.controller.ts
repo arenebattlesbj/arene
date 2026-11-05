@@ -27,7 +27,7 @@ import {
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
 import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
-import { MAX_POST_MEDIA, STORY_REACTIONS } from "./posts.ts";
+import { MAX_POST_MEDIA, STORY_REACTIONS, type PostKind } from "./posts.ts";
 import { PostsService } from "./posts.service.ts";
 
 class CreatePostDto {
@@ -46,6 +46,11 @@ class CreatePostDto {
   @ApiProperty({ enum: ["public", "followers"] })
   @IsIn(["public", "followers"])
   visibility!: "public" | "followers";
+
+  @ApiPropertyOptional({ enum: ["normal", "avatar_update", "cover_update"] })
+  @IsOptional()
+  @IsIn(["normal", "avatar_update", "cover_update"])
+  kind?: PostKind;
 }
 
 class CreateStoryDto {
@@ -115,6 +120,7 @@ class PostResponse {
   @ApiProperty() ownerVerified!: boolean;
   @ApiProperty() isMine!: boolean;
   @ApiProperty({ type: "string", nullable: true, maxLength: 500 }) body!: string | null;
+  @ApiProperty({ enum: ["normal", "avatar_update", "cover_update"] }) kind!: PostKind;
   @ApiProperty({ enum: ["public", "followers"] }) visibility!: string;
   @ApiProperty({ enum: ["pending_moderation", "published", "rejected", "withdrawn"] }) status!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: Date;
@@ -200,6 +206,7 @@ export class PostsController {
       body: body.body ?? null,
       visibility: body.visibility,
       mediaIds: body.mediaIds ?? [],
+      kind: body.kind ?? "normal",
     });
   }
 

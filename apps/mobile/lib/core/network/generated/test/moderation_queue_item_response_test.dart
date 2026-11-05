@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for ModerationQueueItemResponse
 void main() {
-  final ModerationQueueItemResponse? instance = /* ModerationQueueItemResponse(...) */ null;
+  final ModerationQueueItemResponse?
+  instance = /* ModerationQueueItemResponse(...) */ null;
   // TODO add properties to the entity
 
   group(ModerationQueueItemResponse, () {
@@ -46,6 +47,5 @@ void main() {
     test('to test the property `authorVerified`', () async {
       // TODO
     });
-
   });
 }

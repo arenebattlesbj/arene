@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for PublicLiveCampResponse
 void main() {
-  final PublicLiveCampResponse? instance = /* PublicLiveCampResponse(...) */ null;
+  final PublicLiveCampResponse? instance = /* PublicLiveCampResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(PublicLiveCampResponse, () {
@@ -21,6 +22,5 @@ void main() {
     test('to test the property `campColorId`', () async {
       // TODO
     });
-
   });
 }

@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for StoriesApi
 void main() {
   final instance = AreneApiClient().getStoriesApi();
@@ -41,6 +40,5 @@ void main() {
     test('test storiesControllerWithdrawComment', () async {
       // TODO
     });
-
   });
 }

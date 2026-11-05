@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for TitleCatalogItemResponse
 void main() {
-  final TitleCatalogItemResponse? instance = /* TitleCatalogItemResponse(...) */ null;
+  final TitleCatalogItemResponse? instance = /* TitleCatalogItemResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(TitleCatalogItemResponse, () {
@@ -26,6 +27,5 @@ void main() {
     test('to test the property `selected`', () async {
       // TODO
     });
-
   });
 }

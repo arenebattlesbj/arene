@@ -181,6 +181,5 @@ void main() {
     test('to test the property `label`', () async {
       // TODO
     });
-
   });
 }

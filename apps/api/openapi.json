@@ -12256,6 +12256,14 @@
             "nullable": true,
             "maxLength": 500
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "avatar_update",
+              "cover_update"
+            ]
+          },
           "visibility": {
             "type": "string",
             "enum": [
@@ -12306,6 +12314,7 @@
           "ownerVerified",
           "isMine",
           "body",
+          "kind",
           "visibility",
           "status",
           "createdAt",
@@ -12452,6 +12461,14 @@
             "enum": [
               "public",
               "followers"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "avatar_update",
+              "cover_update"
             ]
           }
         },

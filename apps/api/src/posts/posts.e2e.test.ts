@@ -135,6 +135,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       ownerFollowed: boolean;
       ownerVerified: boolean;
       isMine: boolean;
+      kind: string;
     };
     assert.equal(post.body, "Un texte libre");
     assert.equal(post.status, "pending_moderation");
@@ -142,6 +143,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.equal(post.ownerFollowed, false);
     assert.equal(post.ownerVerified, true);
     assert.equal(post.isMine, true);
+    assert.equal(post.kind, "normal");
     const repeated = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
     assert.equal((await repeated.json() as { id: string }).id, post.id);
 
@@ -153,6 +155,121 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       "post-idempotency-key",
     );
     assert.equal(conflict.status, 409);
+
+    const pendingProfileMediaId = randomUUID();
+    const pendingProfileImageKey = `processed/${pendingProfileMediaId}/image`;
+    await db.query(
+      `insert into media_assets
+         (id, owner_id, idempotency_key, media_type, declared_content_type,
+          declared_size_bytes, variant_keys, status, width, height, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 123, $4, 'pending_moderation',
+               640, 480, now() + interval '1 day')`,
+      [
+        pendingProfileMediaId,
+        ownerId,
+        `profile-media-${pendingProfileMediaId}`,
+        JSON.stringify({ image: pendingProfileImageKey }),
+      ],
+    );
+    storage.seed(pendingProfileImageKey, {
+      sizeBytes: 123,
+      contentType: "image/jpeg",
+    });
+    const profileMediaUpdate = await request(
+      "/profiles/me",
+      "PATCH",
+      ownerToken,
+      {
+        avatarMediaId: pendingProfileMediaId,
+        coverMediaId: pendingProfileMediaId,
+      },
+    );
+    assert.equal(profileMediaUpdate.status, 200);
+    const avatarPost = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      {
+        body: "Nouvelle photo de profil",
+        mediaIds: [pendingProfileMediaId],
+        visibility: "public",
+        kind: "avatar_update",
+      },
+      "avatar-update-idempotency-key",
+    );
+    assert.equal(avatarPost.status, 201);
+    const avatarPostBody = await avatarPost.json() as {
+      id: string;
+      kind: string;
+      status: string;
+      media: Array<{ mediaId: string; variants: Record<string, string> }>;
+    };
+    assert.equal(avatarPostBody.kind, "avatar_update");
+    assert.equal(avatarPostBody.status, "pending_moderation");
+    assert.equal(avatarPostBody.media[0]?.mediaId, pendingProfileMediaId);
+    assert.ok(avatarPostBody.media[0]?.variants.image);
+    const repeatedAvatarPost = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      {
+        body: "Nouvelle photo de profil",
+        mediaIds: [pendingProfileMediaId],
+        visibility: "public",
+        kind: "avatar_update",
+      },
+      "avatar-update-idempotency-key",
+    );
+    assert.equal((await repeatedAvatarPost.json() as { id: string }).id, avatarPostBody.id);
+    const changedKindConflict = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      {
+        body: "Nouvelle photo de profil",
+        mediaIds: [pendingProfileMediaId],
+        visibility: "public",
+        kind: "cover_update",
+      },
+      "avatar-update-idempotency-key",
+    );
+    assert.equal(changedKindConflict.status, 409);
+    assert.equal(
+      (await request("/posts", "POST", ownerToken, {
+        body: "Type invalide",
+        mediaIds: [],
+        visibility: "public",
+        kind: "unknown",
+      }, `invalid-kind-${randomUUID()}`)).status,
+      400,
+    );
+    assert.equal(
+      (await request("/posts", "POST", ownerToken, {
+        body: "Photo de profil non liée",
+        mediaIds: [],
+        visibility: "public",
+        kind: "avatar_update",
+      }, `unlinked-avatar-${randomUUID()}`)).status,
+      400,
+    );
+    assert.equal(
+      (
+        await moderate("posts", avatarPostBody.id, true)
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await request(
+          `/media/${pendingProfileMediaId}/moderation`,
+          "POST",
+          moderatorToken,
+          { approved: true },
+        )
+      ).status,
+      200,
+    );
+    assert.equal((await moderate("posts", avatarPostBody.id, true)).status, 200);
     assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 404);
     assert.equal((await request(`/posts/${post.id}`, "GET")).status, 401);
 

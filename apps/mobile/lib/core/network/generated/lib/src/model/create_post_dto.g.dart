@@ -13,6 +13,8 @@ abstract class _$CreatePostDtoCWProxy {
 
   CreatePostDto visibility(CreatePostDtoVisibilityEnum visibility);
 
+  CreatePostDto kind(CreatePostDtoKindEnum? kind);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `CreatePostDto(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -23,6 +25,7 @@ abstract class _$CreatePostDtoCWProxy {
     Object? body,
     Set<String> mediaIds,
     CreatePostDtoVisibilityEnum visibility,
+    CreatePostDtoKindEnum? kind,
   });
 }
 
@@ -43,6 +46,9 @@ class _$CreatePostDtoCWProxyImpl implements _$CreatePostDtoCWProxy {
       this(visibility: visibility);
 
   @override
+  CreatePostDto kind(CreatePostDtoKindEnum? kind) => this(kind: kind);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `CreatePostDto(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -53,6 +59,7 @@ class _$CreatePostDtoCWProxyImpl implements _$CreatePostDtoCWProxy {
     Object? body = const $CopyWithPlaceholder(),
     Object? mediaIds = const $CopyWithPlaceholder(),
     Object? visibility = const $CopyWithPlaceholder(),
+    Object? kind = const $CopyWithPlaceholder(),
   }) {
     return CreatePostDto(
       body: body == const $CopyWithPlaceholder()
@@ -67,6 +74,10 @@ class _$CreatePostDtoCWProxyImpl implements _$CreatePostDtoCWProxy {
           ? _value.visibility
           // ignore: cast_nullable_to_non_nullable
           : visibility as CreatePostDtoVisibilityEnum,
+      kind: kind == const $CopyWithPlaceholder()
+          ? _value.kind
+          // ignore: cast_nullable_to_non_nullable
+          : kind as CreatePostDtoKindEnum?,
     );
   }
 }
@@ -94,6 +105,10 @@ CreatePostDto _$CreatePostDtoFromJson(Map<String, dynamic> json) =>
           'visibility',
           (v) => $enumDecode(_$CreatePostDtoVisibilityEnumEnumMap, v),
         ),
+        kind: $checkedConvert(
+          'kind',
+          (v) => $enumDecodeNullable(_$CreatePostDtoKindEnumEnumMap, v),
+        ),
       );
       return val;
     });
@@ -103,9 +118,16 @@ Map<String, dynamic> _$CreatePostDtoToJson(CreatePostDto instance) =>
       'body': ?instance.body,
       'mediaIds': instance.mediaIds.toList(),
       'visibility': _$CreatePostDtoVisibilityEnumEnumMap[instance.visibility]!,
+      'kind': ?_$CreatePostDtoKindEnumEnumMap[instance.kind],
     };
 
 const _$CreatePostDtoVisibilityEnumEnumMap = {
   CreatePostDtoVisibilityEnum.public: 'public',
   CreatePostDtoVisibilityEnum.followers: 'followers',
+};
+
+const _$CreatePostDtoKindEnumEnumMap = {
+  CreatePostDtoKindEnum.normal: 'normal',
+  CreatePostDtoKindEnum.avatarUpdate: 'avatar_update',
+  CreatePostDtoKindEnum.coverUpdate: 'cover_update',
 };

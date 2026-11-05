@@ -36,6 +36,5 @@ void main() {
     test('to test the property `sealed_`', () async {
       // TODO
     });
-
   });
 }

@@ -12,6 +12,8 @@ import '../../../core/design/arene_colors.dart';
 import '../../../core/design/camp_palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/my_profile_avatar_provider.dart';
+import '../../../core/state/home_refresh.dart';
 import '../../../core/widgets/toujours_nuit.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/badge_earned_overlay.dart';
@@ -23,6 +25,8 @@ import '../../posts/posts.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile.dart';
 import 'profile_image_crop_page.dart';
+import 'profile_photo_caption_page.dart';
+import 'profile_photo_viewer_page.dart';
 import 'profile_providers.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
@@ -115,6 +119,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           onChooseTitle: () => _chooseTitle(profile),
           onEditAvatar: () => _pickProfileMedia(profile, avatar: true),
           onEditCover: () => _pickProfileMedia(profile, cover: true),
+          onViewAvatar: () =>
+              _viewProfilePhoto(profile.avatarUrl, 'Photo de profil'),
+          onViewCover: () =>
+              _viewProfilePhoto(profile.coverUrl, 'Photo de couverture'),
         ),
         _ProfileTabs(
           selected: _selectedTab,
@@ -144,6 +152,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     bool avatar = false,
     bool cover = false,
   }) async {
+    var profileUpdated = false;
     try {
       final picker = ImagePicker();
       final selected = await picker.pickImage(source: ImageSource.gallery);
@@ -156,25 +165,59 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ),
       );
       if (image == null || !mounted) return;
-      await ref
-          .read(profileRepositoryProvider)
-          .updateProfileMedia(
-            avatar: avatar ? image : null,
-            cover: cover ? image : null,
-          );
-      ref.invalidate(myProfileProvider);
+      final share = await Navigator.of(context).push<ProfilePhotoShare>(
+        MaterialPageRoute<ProfilePhotoShare>(
+          fullscreenDialog: true,
+          builder: (_) => const ProfilePhotoCaptionPage(),
+        ),
+      );
+      if (share == null || !mounted) return;
+      await updateProfileMediaAndRefresh(
+        repository: ref.read(profileRepositoryProvider),
+        postRepository: ref.read(postRepositoryProvider),
+        avatar: avatar ? image : null,
+        cover: cover ? image : null,
+        caption: share.caption,
+        shareInFeed: share.shareInFeed,
+        onUpdated: () {
+          profileUpdated = true;
+          ref.invalidate(myProfileProvider);
+          ref.invalidate(myProfileAvatarProvider);
+          ref.read(homeRefreshRequestProvider.notifier).state++;
+        },
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('En attente de validation')),
+          SnackBar(
+            content: Text(
+              share.shareInFeed
+                  ? 'Photo et publication en attente de validation.'
+                  : 'Photo en attente de validation.',
+            ),
+          ),
         );
       }
     } catch (error, stackTrace) {
       debugPrint('Échec de la modification de la photo : $error\n$stackTrace');
       if (mounted) {
+        final message = profileUpdated
+            ? 'Photo mise à jour, mais publication non envoyée : ${areneErrorMessage(error)}'
+            : areneErrorMessage(error);
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(areneErrorMessage(error))));
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     }
+  }
+
+  Future<void> _viewProfilePhoto(String? imageUrl, String title) async {
+    if (imageUrl == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            ProfilePhotoViewerPage(imageUrl: imageUrl, title: title),
+      ),
+    );
   }
 
   Future<void> _chooseTitle(UserProfile profile) async {
@@ -337,18 +380,125 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 }
 
+Future<void> updateProfileMediaAndRefresh({
+  required ProfileRepository repository,
+  required VoidCallback onUpdated,
+  PostRepository? postRepository,
+  XFile? avatar,
+  XFile? cover,
+  String caption = '',
+  bool shareInFeed = false,
+}) async {
+  final update = await repository.updateProfileMedia(
+    avatar: avatar,
+    cover: cover,
+  );
+  try {
+    if (shareInFeed) {
+      final posts = postRepository;
+      if (posts == null) {
+        throw const ProfileRepositoryException(
+          'Le partage dans le fil est indisponible.',
+        );
+      }
+      final mediaId = avatar != null
+          ? update.avatarMediaId
+          : update.coverMediaId;
+      if (mediaId == null) {
+        throw const ProfileRepositoryException(
+          'Le média de profil téléversé est introuvable.',
+        );
+      }
+      await _waitForProfileMedia(posts, mediaId);
+      await posts.publish(
+        description: caption,
+        visibility: PostVisibility.everyone,
+        mediaIds: [mediaId],
+        kind: avatar != null ? PostKind.avatarUpdate : PostKind.coverUpdate,
+      );
+    }
+  } finally {
+    onUpdated();
+  }
+}
+
+Future<void> _waitForProfileMedia(
+  PostRepository repository,
+  String mediaId,
+) async {
+  final timeout = Stopwatch()..start();
+  while (true) {
+    final media = await repository.refreshMedia(mediaId);
+    if (media.status == 'ready' || media.status == 'pending_moderation') {
+      return;
+    }
+    if (const {'rejected', 'failed', 'expired'}.contains(media.status)) {
+      final reason = media.rejectionReason;
+      throw PostRepositoryException(
+        'La photo n’a pas pu être préparée${reason == null ? '.' : ' : $reason'}',
+      );
+    }
+    if (!const {'uploading', 'queued', 'processing'}.contains(media.status)) {
+      throw const PostRepositoryException(
+        'Le serveur a renvoyé un état de photo inconnu.',
+      );
+    }
+    if (timeout.elapsed >= const Duration(seconds: 30)) {
+      throw const PostRepositoryException(
+        'La préparation de la photo prend trop de temps. La photo est enregistrée, mais la publication n’a pas été envoyée.',
+      );
+    }
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
+}
+
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({
     required this.profile,
     required this.onChooseTitle,
     required this.onEditAvatar,
     required this.onEditCover,
+    required this.onViewAvatar,
+    required this.onViewCover,
   });
 
   final UserProfile profile;
   final VoidCallback onChooseTitle;
   final VoidCallback onEditAvatar;
   final VoidCallback onEditCover;
+  final VoidCallback onViewAvatar;
+  final VoidCallback onViewCover;
+
+  Future<void> _showPhotoMenu(
+    BuildContext context, {
+    required String title,
+    required bool hasPhoto,
+    required VoidCallback onView,
+    required VoidCallback onEdit,
+  }) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: context.palette.card,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasPhoto)
+              ListTile(
+                title: Text('Voir $title'),
+                onTap: () => Navigator.pop(context, 'view'),
+              ),
+            ListTile(
+              title: Text(hasPhoto ? 'Changer $title' : 'Ajouter $title'),
+              onTap: () => Navigator.pop(context, 'edit'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == 'view') onView();
+    if (action == 'edit') onEdit();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -376,28 +526,40 @@ class _ProfileHeader extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        profile.coverUrl == null
-                            ? DuelMedia(
-                                initial: '',
-                                camp: DuelCamp.a,
-                                height: 160,
-                              )
-                            : Image.network(
-                                profile.coverUrl!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stack) =>
-                                    DuelMedia(
-                                      initial: '',
-                                      camp: DuelCamp.a,
-                                      height: 160,
-                                    ),
+                        GestureDetector(
+                          key: const ValueKey('profile-cover'),
+                          onTap: () => _showPhotoMenu(
+                            context,
+                            title: 'la couverture',
+                            hasPhoto: profile.coverUrl != null,
+                            onView: onViewCover,
+                            onEdit: onEditCover,
+                          ),
+                          child: profile.coverUrl == null
+                              ? DuelMedia(
+                                  initial: '',
+                                  camp: DuelCamp.a,
+                                  height: 160,
+                                )
+                              : Image.network(
+                                  profile.coverUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stack) =>
+                                      DuelMedia(
+                                        initial: '',
+                                        camp: DuelCamp.a,
+                                        height: 160,
+                                      ),
+                                ),
+                        ),
+                        const IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.center,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, AreneColors.abyss],
                               ),
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.center,
-                              end: Alignment.bottomCenter,
-                              colors: [Colors.transparent, AreneColors.abyss],
                             ),
                           ),
                         ),
@@ -418,7 +580,14 @@ class _ProfileHeader extends StatelessWidget {
                   left: AreneTokens.space16,
                   top: 108,
                   child: GestureDetector(
-                    onTap: onEditAvatar,
+                    key: const ValueKey('profile-avatar'),
+                    onTap: () => _showPhotoMenu(
+                      context,
+                      title: 'la photo de profil',
+                      hasPhoto: profile.avatarUrl != null,
+                      onView: onViewAvatar,
+                      onEdit: onEditAvatar,
+                    ),
                     child: Container(
                       padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(

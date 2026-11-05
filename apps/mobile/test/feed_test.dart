@@ -1,4 +1,5 @@
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/network/my_profile_avatar_provider.dart';
 import 'package:arene_mobile/features/duels/data/feed_repository.dart';
 import 'package:arene_mobile/features/duels/presentation/duel_feed.dart';
 import 'package:arene_mobile/features/duels/presentation/feed_controller.dart';
@@ -125,6 +126,26 @@ void main() {
     controller.dispose();
   });
 
+  test('reprend le fil après plus de 45 minutes en arrière-plan', () async {
+    final repository = _MemoryFeedRepository(items: _publications(3));
+    var now = DateTime.utc(2027, 1, 1, 12);
+    final controller = FeedController(repository, clock: () => now);
+    await controller.initialize();
+
+    controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+    now = now.add(const Duration(minutes: 45));
+    controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.calls, 1);
+
+    controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+    now = now.add(const Duration(minutes: 46));
+    controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.calls, 2);
+    controller.dispose();
+  });
+
   testWidgets('charge le paquet suivant quand il reste trois éléments', (
     tester,
   ) async {
@@ -171,6 +192,30 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Publication indisponible'), findsNothing);
+  });
+
+  testWidgets('une image expirée ne déclenche qu’un seul rafraîchissement', (
+    tester,
+  ) async {
+    final repository = _MemoryFeedRepository(
+      items: [
+        _publication(
+          id: 'expired-image',
+          body: 'Image à renouveler',
+          media: [
+            {
+              'mediaId': 'expired-1',
+              'mediaType': 'image',
+              'variants': {'image': 'https://media.example/expired.jpg'},
+            },
+          ],
+        ),
+      ],
+    );
+    await _pumpHome(tester, repository);
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, 2);
   });
 
   testWidgets('ne charge pas une vidéo du fil avant le toucher', (
@@ -520,6 +565,9 @@ Future<void> _pumpHome(
     ProviderScope(
       overrides: [
         feedRepositoryProvider.overrideWithValue(repository),
+        myProfileAvatarProvider.overrideWith(
+          (ref) async => const MyProfileAvatar(initial: '?'),
+        ),
         postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
       ],
       child: MaterialApp(theme: areneTheme(), home: const HomePage()),

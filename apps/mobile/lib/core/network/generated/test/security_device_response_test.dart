@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for SecurityDeviceResponse
 void main() {
-  final SecurityDeviceResponse? instance = /* SecurityDeviceResponse(...) */ null;
+  final SecurityDeviceResponse? instance = /* SecurityDeviceResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(SecurityDeviceResponse, () {
@@ -36,6 +37,5 @@ void main() {
     test('to test the property `current`', () async {
       // TODO
     });
-
   });
 }

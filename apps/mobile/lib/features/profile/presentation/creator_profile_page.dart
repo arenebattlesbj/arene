@@ -15,6 +15,7 @@ import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
 import '../data/profile_repository.dart';
 import '../domain/profile.dart';
+import 'profile_photo_viewer_page.dart';
 import 'profile_providers.dart';
 
 enum _CreatorTab { publications, duels, badges, showcase, about }
@@ -332,17 +333,36 @@ class _CreatorHeader extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    profile.coverUrl == null
-                        ? DuelMedia(initial: '', camp: DuelCamp.a, height: 160)
-                        : Image.network(
-                            profile.coverUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) => DuelMedia(
+                    GestureDetector(
+                      key: const ValueKey('creator-profile-cover'),
+                      onTap: profile.coverUrl == null
+                          ? null
+                          : () => Navigator.of(context).push<void>(
+                              MaterialPageRoute<void>(
+                                fullscreenDialog: true,
+                                builder: (_) => ProfilePhotoViewerPage(
+                                  imageUrl: profile.coverUrl!,
+                                  title: 'Photo de couverture',
+                                ),
+                              ),
+                            ),
+                      child: profile.coverUrl == null
+                          ? DuelMedia(
                               initial: '',
                               camp: DuelCamp.a,
                               height: 160,
+                            )
+                          : Image.network(
+                              profile.coverUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stack) =>
+                                  DuelMedia(
+                                    initial: '',
+                                    camp: DuelCamp.a,
+                                    height: 160,
+                                  ),
                             ),
-                          ),
+                    ),
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
@@ -358,27 +378,41 @@ class _CreatorHeader extends StatelessWidget {
               Positioned(
                 left: AreneTokens.space16,
                 top: 108,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [AreneColors.gold, AreneColors.action],
+                child: GestureDetector(
+                  key: const ValueKey('creator-profile-avatar'),
+                  onTap: profile.avatarUrl == null
+                      ? null
+                      : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            fullscreenDialog: true,
+                            builder: (_) => ProfilePhotoViewerPage(
+                              imageUrl: profile.avatarUrl!,
+                              title: 'Photo de profil',
+                            ),
+                          ),
+                        ),
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [AreneColors.gold, AreneColors.action],
+                      ),
                     ),
-                  ),
-                  child: CircleAvatar(
-                    radius: 48,
-                    backgroundColor: context.palette.cardRelief,
-                    backgroundImage: profile.avatarUrl == null
-                        ? null
-                        : NetworkImage(profile.avatarUrl!),
-                    child: profile.avatarUrl == null
-                        ? Text(
-                            profile.initial,
-                            style: Theme.of(context).textTheme.headlineLarge
-                                ?.copyWith(color: context.palette.text),
-                          )
-                        : null,
+                    child: CircleAvatar(
+                      radius: 48,
+                      backgroundColor: context.palette.cardRelief,
+                      backgroundImage: profile.avatarUrl == null
+                          ? null
+                          : NetworkImage(profile.avatarUrl!),
+                      child: profile.avatarUrl == null
+                          ? Text(
+                              profile.initial,
+                              style: Theme.of(context).textTheme.headlineLarge
+                                  ?.copyWith(color: context.palette.text),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
               ),

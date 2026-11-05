@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Pool } from "pg";
 import { DB_POOL, type DatabaseTransaction } from "../db/database.ts";
-import type { ContentCursor, PostVisibility } from "./posts.ts";
+import type { ContentCursor, PostKind, PostVisibility } from "./posts.ts";
 import type { ReportTargetType } from "../moderation/moderation.ts";
 
 export interface PostRecord {
@@ -14,6 +14,7 @@ export interface PostRecord {
   ownerVerified: boolean;
   isMine: boolean;
   body: string | null;
+  kind: PostKind;
   visibility: PostVisibility;
   status: string;
   createdAt: Date;
@@ -70,6 +71,7 @@ export class PostsRepository {
     ownerId: string;
     key: string;
     body: string | null;
+    kind: PostKind;
     visibility: PostVisibility;
     mediaIds: string[];
   }): Promise<PostRecord> {
@@ -77,20 +79,20 @@ export class PostsRepository {
     try {
       await client.query("begin");
       const inserted = await client.query<{ id: string }>(
-        `insert into posts (owner_id, idempotency_key, body, visibility)
-         values ($1, $2, $3, $4)
+        `insert into posts (owner_id, idempotency_key, body, visibility, kind)
+         values ($1, $2, $3, $4, $5)
          on conflict (owner_id, idempotency_key) do nothing
          returning id`,
-        [input.ownerId, input.key, input.body, input.visibility],
+        [input.ownerId, input.key, input.body, input.visibility, input.kind],
       );
       let id = inserted.rows[0]?.id;
       if (!id) {
-        const existing = await client.query<{ id: string; body: string | null; visibility: PostVisibility }>(
-          "select id, body, visibility from posts where owner_id = $1 and idempotency_key = $2 for update",
+        const existing = await client.query<{ id: string; body: string | null; visibility: PostVisibility; kind: PostKind }>(
+          "select id, body, visibility, kind from posts where owner_id = $1 and idempotency_key = $2 for update",
           [input.ownerId, input.key],
         );
         const row = existing.rows[0];
-        if (!row || row.body !== input.body || row.visibility !== input.visibility) {
+        if (!row || row.body !== input.body || row.visibility !== input.visibility || row.kind !== input.kind) {
           throw new ConflictException("Cette clé a déjà servi avec un contenu différent.");
         }
         id = row.id;
@@ -689,6 +691,7 @@ interface PostRow {
   owner_verified: boolean;
   is_mine: boolean;
   body: string | null;
+  kind: PostKind;
   visibility: PostVisibility;
   status: string;
   created_at: Date;
@@ -736,7 +739,7 @@ const POST_SELECT = `select p.id, p.owner_id, max(u.pseudo) as owner_name,
   (select pr.avatar_media_id from profiles pr where pr.user_id = p.owner_id) as owner_avatar_media_id,
   exists(select 1 from follows f where f.follower_id = $1 and f.followed_id = p.owner_id) as owner_followed,
   exists(select 1 from user_roles r where r.user_id = p.owner_id and r.role = 'createur_verifie') as owner_verified,
-  p.owner_id = $1 as is_mine, p.body, p.visibility, p.status, p.created_at,
+  p.owner_id = $1 as is_mine, p.body, p.kind, p.visibility, p.status, p.created_at,
   coalesce(array_agg(pm.media_id order by pm.position) filter (where pm.media_id is not null), '{}') as media_ids,
   (select count(*)::int from post_likes l where l.post_id = p.id) as like_count,
   (select count(*)::int from post_comments c
@@ -767,6 +770,7 @@ function toPost(row: PostRow): PostRecord {
     ownerVerified: row.owner_verified,
     isMine: row.is_mine,
     body: row.body,
+    kind: row.kind,
     visibility: row.visibility,
     status: row.status,
     createdAt: row.created_at,

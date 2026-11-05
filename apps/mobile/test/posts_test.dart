@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:arene_mobile/app/router.dart';
@@ -5,6 +6,8 @@ import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/widgets/neon_button.dart';
 import 'package:arene_mobile/core/widgets/creator_emblem.dart';
+import 'package:arene_mobile/core/network/my_profile_avatar_provider.dart';
+import 'package:arene_mobile/core/state/home_refresh.dart';
 import 'package:arene_mobile/features/duels/data/feed_repository.dart';
 import 'package:arene_mobile/features/duels/presentation/feed_controller.dart';
 import 'package:arene_mobile/features/home/presentation/home_page.dart';
@@ -35,6 +38,69 @@ void main() {
     expect(repository.findPost(post.id)?.likeCount, originalCount);
   });
 
+  testWidgets('Mon story utilise la photo du profil courant', (tester) async {
+    final repository = FakePostRepository(
+      myAvatarUrlOverride: 'https://images.example.test/avatar.jpg',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          postRepositoryProvider.overrideWith((ref) => repository),
+          myProfileAvatarProvider.overrideWith(
+            (ref) async => const MyProfileAvatar(initial: '?'),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: StoriesStrip())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final avatar = find
+        .descendant(
+          of: find.byKey(const ValueKey('story-my-story')),
+          matching: find.byType(CircleAvatar),
+        )
+        .first;
+    expect(tester.widget<CircleAvatar>(avatar).backgroundImage, isNull);
+    final image = tester.widget<Image>(
+      find.descendant(of: avatar, matching: find.byType(Image)),
+    );
+    expect(
+      (image.image as NetworkImage).url,
+      'https://images.example.test/avatar.jpg',
+    );
+  });
+
+  testWidgets('le rafraîchissement du fil recharge aussi les stories', (
+    tester,
+  ) async {
+    final repository = _RefreshCountingPostRepository();
+    final container = ProviderContainer(
+      overrides: [
+        postRepositoryProvider.overrideWith((ref) => repository),
+        feedRepositoryProvider.overrideWithValue(_EmptyFeedRepository()),
+        myProfileAvatarProvider.overrideWith(
+          (ref) async => const MyProfileAvatar(initial: '?'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.storyLoads, 1);
+
+    container.read(homeRefreshRequestProvider.notifier).state++;
+    await tester.pumpAndSettle();
+
+    expect(repository.storyLoads, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+  });
+
   test('enregistrer puis retrouver une publication dans les favoris', () async {
     final repository = FakePostRepository();
     final post = repository.posts.first;
@@ -60,7 +126,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: const ValueKey('shared-post-repository'),
-        overrides: [postRepositoryProvider.overrideWith((ref) => repository)],
+        overrides: [
+          postRepositoryProvider.overrideWith((ref) => repository),
+          myProfileAvatarProvider.overrideWith(
+            (ref) async => const MyProfileAvatar(initial: '?'),
+          ),
+        ],
         child: MaterialApp(theme: areneTheme(), home: const SavedPostsPage()),
       ),
     );
@@ -166,6 +237,49 @@ void main() {
 
     expect(find.text('Très belle publication !'), findsOneWidget);
     expect(repository.findPost(post.id)?.commentCount, post.commentCount + 1);
+  });
+
+  testWidgets('répondre à une réponse garde le commentaire d’origine', (
+    tester,
+  ) async {
+    final repository = FakePostRepository();
+    final post = repository.posts.firstWhere((item) => item.id == 'user-1');
+    await _pump(
+      tester: tester,
+      child: PostDetailPage(postId: post.id, initialPost: post),
+      repository: repository,
+    );
+    final repliesButton = find.byKey(
+      const ValueKey('comment-replies-comment-user-1'),
+    );
+    await tester.scrollUntilVisible(
+      repliesButton,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(repliesButton);
+    await tester.pumpAndSettle();
+    final replyButton = find.byKey(
+      const ValueKey('comment-reply-reply-user-1'),
+    );
+    await tester.tap(replyButton);
+    await tester.pump();
+
+    final input = tester.widget<TextField>(
+      find.byKey(const ValueKey('post-comment-input')),
+    );
+    expect(input.controller!.text, '@Toi ');
+
+    await tester.enterText(
+      find.byKey(const ValueKey('post-comment-input')),
+      '@Toi Encore merci !',
+    );
+    await tester.tap(find.byTooltip('Envoyer le commentaire'));
+    await tester.pumpAndSettle();
+
+    final reply = repository.repliesFor('user-1', 'comment-user-1').first;
+    expect(reply.parentId, 'comment-user-1');
+    expect(reply.text, '@Toi Encore merci !');
   });
 
   testWidgets(
@@ -291,6 +405,9 @@ void main() {
         overrides: [
           feedRepositoryProvider.overrideWithValue(_StoriesFeedRepository()),
           postRepositoryProvider.overrideWith((ref) => postRepository),
+          myProfileAvatarProvider.overrideWith(
+            (ref) async => const MyProfileAvatar(initial: '?'),
+          ),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -317,6 +434,9 @@ void main() {
         key: UniqueKey(),
         overrides: [
           postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+          myProfileAvatarProvider.overrideWith(
+            (ref) async => const MyProfileAvatar(initial: '?'),
+          ),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -363,12 +483,21 @@ void main() {
         key: UniqueKey(),
         overrides: [
           postRepositoryProvider.overrideWith((ref) => FakePostRepository()),
+          myProfileAvatarProvider.overrideWith(
+            (ref) async => const MyProfileAvatar(initial: '?'),
+          ),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: areneTheme(),
           home: PostDetailPage(postId: post.id, initialPost: post),
         ),
+      ),
+    );
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage(AreneImages.logo),
+        tester.element(find.byType(PostDetailPage)),
       ),
     );
     await tester.pumpAndSettle();
@@ -565,6 +694,193 @@ void main() {
     );
   });
 
+  testWidgets(
+    'golden des réponses et actions de commentaire dans les deux thèmes',
+    (tester) async {
+      await _setViewport(tester);
+      final images = _commentGoldenImages();
+      final imageClient = _CommentImageHttpClient(images);
+      final previousHttpClientProvider = debugNetworkImageHttpClientProvider;
+      debugNetworkImageHttpClientProvider = () => imageClient;
+      try {
+        for (final themeCase in <({ThemeData theme, String suffix})>[
+          (theme: areneTheme(), suffix: ''),
+          (theme: areneThemeClair(), suffix: '-clair'),
+        ]) {
+          final repository = _CommentsGoldenRepository();
+          final post = repository.goldenPost;
+          await _pump(
+            tester: tester,
+            child: PostDetailPage(postId: post.id, initialPost: post),
+            repository: repository,
+            theme: themeCase.theme,
+            myAvatar: MyProfileAvatar(
+              initial: 'M',
+              url: _commentGoldenUrl('/commentaires-avatar-moi'),
+            ),
+          );
+          final pageContext = tester.element(find.byType(PostDetailPage));
+          for (final url in _commentGoldenUrls) {
+            unawaited(precacheImage(NetworkImage(url), pageContext));
+          }
+          await tester.pumpAndSettle();
+          await tester.runAsync(() async {
+            await imageClient.allImagesLoaded.future.timeout(
+              const Duration(seconds: 5),
+              onTimeout: () => throw StateError(
+                'Images reçues : ${imageClient.loadedPaths.join(', ')}',
+              ),
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          });
+          await tester.pumpAndSettle();
+
+          final repliesButton = find.byKey(
+            const ValueKey('comment-replies-comment-1'),
+          );
+          await tester.scrollUntilVisible(
+            repliesButton,
+            120,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(repliesButton);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Merci beaucoup !'), findsOneWidget);
+          expect(find.text('par MayaStyle'), findsOneWidget);
+          expect(
+            tester
+                .widget<Semantics>(
+                  find.byKey(
+                    const ValueKey('comment-liked-by-author-maya-reply-1'),
+                  ),
+                )
+                .properties
+                .label,
+            '❤ par MayaStyle',
+          );
+          expect(find.text('Cette tenue est magnifique.'), findsOneWidget);
+          _postDetailScrollable(tester).position.jumpTo(0);
+          await tester.pumpAndSettle();
+          expect(_postDetailScrollable(tester).position.pixels, 0);
+          expect(
+            tester.getTopLeft(find.byType(PageView).first).dy,
+            kToolbarHeight,
+          );
+          expect(tester.getSize(find.byType(PageView).first).height, 180);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              'goldens/commentaires-reponses${themeCase.suffix}.png',
+            ),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+        }
+      } finally {
+        debugNetworkImageHttpClientProvider = previousHttpClientProvider;
+      }
+    },
+  );
+
+  testWidgets(
+    'affiche le motif des publications de photo de profil et couverture',
+    (tester) async {
+      for (final (kind, label) in [
+        (PostKind.avatarUpdate, 'a changé sa photo de profil'),
+        (PostKind.coverUpdate, 'a changé sa photo de couverture'),
+      ]) {
+        final post = Post(
+          id: 'profile-photo-${kind.name}',
+          creatorId: 'creator',
+          creatorName: 'Créatrice',
+          initial: 'C',
+          description: 'Une légende',
+          media: const ['C'],
+          likeCount: 0,
+          commentCount: 0,
+          createdAt: DateTime.utc(2026),
+          kind: kind,
+        );
+        await _pump(
+          tester: tester,
+          child: Scaffold(
+            body: ListView(children: [PublicationCard(post: post)]),
+          ),
+          repository: FakePostRepository(),
+        );
+        expect(find.text(label), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
+
+  testWidgets('répond, aime et épingle un commentaire de son propre post', (
+    tester,
+  ) async {
+    final repository = FakePostRepository();
+    final post = repository.posts.firstWhere((item) => item.id == 'user-1');
+    await _pump(
+      tester: tester,
+      child: PostDetailPage(postId: post.id, initialPost: post),
+      repository: repository,
+    );
+    final likeButton = find.byKey(
+      const ValueKey('comment-like-comment-user-1'),
+    );
+    await tester.scrollUntilVisible(
+      likeButton,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('par Toi'), findsOneWidget);
+    expect(
+      tester
+          .widget<Semantics>(
+            find.byKey(
+              const ValueKey('comment-liked-by-author-comment-user-1'),
+            ),
+          )
+          .properties
+          .label,
+      '❤ par Toi',
+    );
+    expect(find.text('12'), findsOneWidget);
+    await tester.tap(likeButton);
+    await tester.pumpAndSettle();
+    expect(repository.commentsFor(post.id).first.likeCount, 13);
+    expect(repository.commentsFor(post.id).first.likedByMe, isTrue);
+
+    final actions = find.byKey(
+      const ValueKey('comment-actions-comment-user-1'),
+    );
+    await tester.tap(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Désépingler'));
+    await tester.pumpAndSettle();
+    expect(repository.commentsFor(post.id).first.pinned, isFalse);
+    expect(find.text('Épinglé'), findsNothing);
+
+    await tester.tap(actions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Épingler'));
+    await tester.pumpAndSettle();
+    expect(repository.commentsFor(post.id).first.pinned, isTrue);
+    expect(find.text('Épinglé'), findsOneWidget);
+
+    final replyButton = find.byKey(
+      const ValueKey('comment-reply-comment-user-1'),
+    );
+    await tester.tap(replyButton);
+    await tester.pumpAndSettle();
+    final input = tester.widget<TextField>(
+      find.byKey(const ValueKey('post-comment-input')),
+    );
+    expect(input.controller?.text, '@Koffi_Style ');
+    expect(find.text('Réponse à Koffi_Style'), findsOneWidget);
+  });
+
   testWidgets('golden du commentaire en attente dans les deux thèmes', (
     tester,
   ) async {
@@ -597,12 +913,18 @@ Future<void> _pump({
   bool settle = true,
   ThemeData? theme,
   Key? scopeKey,
+  MyProfileAvatar? myAvatar,
 }) async {
   await _setViewport(tester);
   await tester.pumpWidget(
     ProviderScope(
       key: scopeKey ?? UniqueKey(),
-      overrides: [postRepositoryProvider.overrideWith((ref) => repository)],
+      overrides: [
+        postRepositoryProvider.overrideWith((ref) => repository),
+        myProfileAvatarProvider.overrideWith(
+          (ref) async => myAvatar ?? const MyProfileAvatar(initial: '?'),
+        ),
+      ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: theme ?? areneTheme(),
@@ -610,6 +932,14 @@ Future<void> _pump({
       ),
     ),
   );
+  if (find.byType(PostDetailPage).evaluate().isNotEmpty) {
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage(AreneImages.logo),
+        tester.element(find.byType(PostDetailPage).first),
+      ),
+    );
+  }
   if (settle) {
     await tester.pumpAndSettle();
   } else {
@@ -685,6 +1015,208 @@ class _PendingCommentPostRepository extends FakePostRepository {
   ];
 }
 
+class _CommentsGoldenRepository extends FakePostRepository {
+  final goldenPost = Post(
+    id: 'maya-1',
+    creatorId: 'maya',
+    creatorName: 'MayaStyle',
+    initial: 'M',
+    description: 'Un look simple mais qui fait toute la différence ! #Mode #Style #Afrique',
+    media: const ['M'],
+    likeCount: 4200,
+    commentCount: 312,
+    createdAt: DateTime(2026, 11, 4, 10),
+    creatorVerified: true,
+    ownerAvatarUrl: _commentGoldenUrl('/commentaires-avatar-maya'),
+    mediaAssets: [
+      PostMedia(
+        id: 'comments-photo',
+        kind: PostMediaKind.photo,
+        imageUrl: _commentGoldenUrl('/commentaires-media'),
+      ),
+    ],
+  );
+
+  @override
+  Post? findPost(String id) =>
+      id == goldenPost.id ? goldenPost : super.findPost(id);
+
+  @override
+  void ensurePost(Post post) {}
+
+  @override
+  List<PostComment> commentsFor(String postId) {
+    final comments = super.commentsFor(postId);
+    if (postId != goldenPost.id) return comments;
+    return comments.map(_withCommentGoldenAvatar).toList(growable: false);
+  }
+
+  @override
+  List<PostComment> repliesFor(String postId, String commentId) {
+    final replies = super.repliesFor(postId, commentId);
+    if (postId != goldenPost.id) return replies;
+    return replies.map(_withCommentGoldenAvatar).toList(growable: false);
+  }
+}
+
+PostComment _withCommentGoldenAvatar(PostComment comment) {
+  final imagePath = switch (comment.id) {
+    'comment-1' => '/commentaires-avatar-lina',
+    'comment-2' => '/commentaires-avatar-koffi',
+    'comment-3' => '/commentaires-avatar-aicha',
+    'maya-reply-1' => '/commentaires-avatar-maya',
+    'maya-reply-2' => '/commentaires-avatar-koffi',
+    _ => null,
+  };
+  return PostComment(
+    id: comment.id,
+    author: comment.author,
+    initial: comment.initial,
+    text: comment.text,
+    createdAt: comment.createdAt,
+    isMine: comment.isMine,
+    status: comment.status,
+    avatarUrl: imagePath == null ? null : _commentGoldenUrl(imagePath),
+    parentId: comment.parentId,
+    replyCount: comment.replyCount,
+    likeCount: comment.likeCount,
+    likedByMe: comment.likedByMe,
+    likedByPostAuthor: comment.likedByPostAuthor,
+    pinned: comment.pinned,
+  );
+}
+
+const _commentGoldenUrls = [
+  'https://images.example.test/commentaires-media',
+  'https://images.example.test/commentaires-avatar-maya',
+  'https://images.example.test/commentaires-avatar-lina',
+  'https://images.example.test/commentaires-avatar-koffi',
+  'https://images.example.test/commentaires-avatar-aicha',
+  'https://images.example.test/commentaires-avatar-moi',
+];
+
+String _commentGoldenUrl(String path) => 'https://images.example.test$path';
+
+Map<String, List<int>> _commentGoldenImages() {
+  const fixtures = {
+    '/commentaires-media': 'commentaires-media.png',
+    '/commentaires-avatar-maya': 'commentaires-avatar-maya.png',
+    '/commentaires-avatar-lina': 'commentaires-avatar-lina.png',
+    '/commentaires-avatar-koffi': 'commentaires-avatar-koffi.png',
+    '/commentaires-avatar-aicha': 'commentaires-avatar-aicha.png',
+    '/commentaires-avatar-moi': 'commentaires-avatar-moi.png',
+  };
+  return {
+    for (final entry in fixtures.entries)
+      entry.key: File('test/fixtures/${entry.value}').readAsBytesSync(),
+  };
+}
+
+class _CommentImageHttpClient implements HttpClient {
+  _CommentImageHttpClient(this.images);
+
+  final Map<String, List<int>> images;
+  final Set<String> _loadedPaths = {};
+  final Completer<void> allImagesLoaded = Completer<void>();
+  Set<String> get loadedPaths => _loadedPaths;
+
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    final bytes = images[url.path];
+    if (bytes == null) {
+      throw HttpException('Image de test inconnue : ${url.path}', uri: url);
+    }
+    return _CommentImageHttpClientRequest(bytes, () {
+      _loadedPaths.add(url.path);
+      if (_loadedPaths.length == images.length &&
+          !allImagesLoaded.isCompleted) {
+        allImagesLoaded.complete();
+      }
+    });
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CommentImageHttpClientRequest implements HttpClientRequest {
+  _CommentImageHttpClientRequest(this.bytes, this.onLoaded);
+
+  final List<int> bytes;
+  final VoidCallback onLoaded;
+
+  @override
+  HttpHeaders get headers => _CommentImageHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async =>
+      _CommentImageHttpClientResponse(bytes, onLoaded);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CommentImageHttpClientResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  _CommentImageHttpClientResponse(this.bytes, this.onLoaded);
+
+  final List<int> bytes;
+  final VoidCallback onLoaded;
+
+  @override
+  int get statusCode => HttpStatus.ok;
+
+  @override
+  int get contentLength => bytes.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  HttpHeaders get headers => _CommentImageHttpHeaders();
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream<List<int>>.value(bytes).listen(
+    onData,
+    onError: onError,
+    onDone: () {
+      onLoaded();
+      onDone?.call();
+    },
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CommentImageHttpHeaders implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RefreshCountingPostRepository extends FakePostRepository {
+  var storyLoads = 0;
+
+  @override
+  Future<void> loadStories() async {
+    storyLoads++;
+    await super.loadStories();
+  }
+}
+
 class _EmptyFeedRepository implements FeedRepository {
   @override
   Future<int> countNewPosts(DateTime after) async => 0;
@@ -706,6 +1238,9 @@ Future<void> _pumpHome(
       overrides: [
         postRepositoryProvider.overrideWith((ref) => repository),
         feedRepositoryProvider.overrideWithValue(feedRepository),
+        myProfileAvatarProvider.overrideWith(
+          (ref) async => const MyProfileAvatar(initial: '?'),
+        ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

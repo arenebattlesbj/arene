@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for RgieDesDfisApi
 void main() {
   final instance = AreneApiClient().getRgieDesDfisApi();
@@ -16,6 +15,5 @@ void main() {
     test('test challengesRegieControllerCreateWeeklyCamp', () async {
       // TODO
     });
-
   });
 }

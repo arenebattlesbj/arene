@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for SecurityOverviewResponse
 void main() {
-  final SecurityOverviewResponse? instance = /* SecurityOverviewResponse(...) */ null;
+  final SecurityOverviewResponse? instance = /* SecurityOverviewResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(SecurityOverviewResponse, () {
@@ -56,6 +57,5 @@ void main() {
     test('to test the property `creatorVerification`', () async {
       // TODO
     });
-
   });
 }

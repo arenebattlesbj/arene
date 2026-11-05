@@ -4,6 +4,10 @@ import 'post_repository.dart';
 import 'package:image_picker/image_picker.dart';
 
 class FakePostRepository extends PostRepository {
+  FakePostRepository({this.myAvatarUrlOverride});
+
+  final String? myAvatarUrlOverride;
+
   final Map<String, Post> _posts = {
     'maya-1': Post(
       id: 'maya-1',
@@ -46,22 +50,36 @@ class FakePostRepository extends PostRepository {
   };
 
   final Map<String, List<PostComment>> _comments = {
-    'user-1': const [
-      PostComment(
+    'user-1': [
+      const PostComment(
         id: 'comment-user-1',
         author: 'Koffi_Style',
         initial: 'K',
         text: 'Belle publication !',
         createdAt: '10 min',
+        replyCount: 2,
+        likeCount: 12,
+        likedByPostAuthor: true,
+        pinned: true,
+      ),
+      const PostComment(
+        id: 'comment-user-2',
+        author: 'Yasmine',
+        initial: 'Y',
+        text: 'Très belle journée !',
+        createdAt: '6 min',
+        likeCount: 3,
       ),
     ],
     'maya-1': [
       const PostComment(
         id: 'comment-1',
-        author: 'Yasmine',
-        initial: 'Y',
-        text: 'J’adore ! Tu es magnifique 😍',
+        author: 'Lina_Off',
+        initial: 'L',
+        text: 'Trop belle ! Tu inspires vraiment 👏',
         createdAt: '1 h',
+        replyCount: 2,
+        likeCount: 28,
       ),
       const PostComment(
         id: 'comment-2',
@@ -69,6 +87,7 @@ class FakePostRepository extends PostRepository {
         initial: 'K',
         text: 'J’adore ce look ! Le style africain est unique.',
         createdAt: '50 min',
+        likeCount: 17,
       ),
       const PostComment(
         id: 'comment-3',
@@ -76,6 +95,8 @@ class FakePostRepository extends PostRepository {
         initial: 'A',
         text: 'Tu es incroyable ! Continue comme ça 💙',
         createdAt: '32 min',
+        likeCount: 12,
+        likedByMe: true,
       ),
     ],
   };
@@ -130,12 +151,72 @@ class FakePostRepository extends PostRepository {
   );
 
   @override
+  String? get myAvatarUrl => myAvatarUrlOverride ?? _stories['mine']?.avatarUrl;
+
+  @override
   List<Post> get savedPosts =>
       List.unmodifiable(_posts.values.where((post) => post.isSaved));
 
   @override
   List<PostComment> commentsFor(String postId) =>
       List.unmodifiable(_comments[postId] ?? const []);
+
+  final Map<String, List<PostComment>> _replies = {
+    'maya-1:comment-1': [
+      const PostComment(
+        id: 'maya-reply-1',
+        author: 'MayaStyle',
+        initial: 'M',
+        text: 'Merci beaucoup !',
+        createdAt: '55 min',
+        parentId: 'comment-1',
+        likedByPostAuthor: true,
+      ),
+      const PostComment(
+        id: 'maya-reply-2',
+        author: 'Orion',
+        initial: 'O',
+        text: 'Cette tenue est magnifique.',
+        createdAt: '52 min',
+        parentId: 'comment-1',
+      ),
+    ],
+    'user-1:comment-user-1': [
+      const PostComment(
+        id: 'reply-user-1',
+        author: 'Toi',
+        initial: 'T',
+        text: 'Merci beaucoup !',
+        createdAt: '8 min',
+        parentId: 'comment-user-1',
+      ),
+      const PostComment(
+        id: 'reply-user-2',
+        author: 'Orion',
+        initial: 'O',
+        text: 'Elle est superbe.',
+        createdAt: '5 min',
+        parentId: 'comment-user-1',
+      ),
+    ],
+  };
+  final Set<String> _loadedReplies = {};
+
+  String _replyKey(String postId, String commentId) => '$postId:$commentId';
+
+  @override
+  List<PostComment> repliesFor(String postId, String commentId) =>
+      List.unmodifiable(_replies[_replyKey(postId, commentId)] ?? const []);
+
+  @override
+  bool hasLoadedReplies(String postId, String commentId) =>
+      _loadedReplies.contains(_replyKey(postId, commentId));
+
+  @override
+  bool hasMoreReplies(String postId, String commentId) => false;
+
+  @override
+  bool hasMoreComments(String postId) => false;
 
   @override
   Post? findPost(String id) => _posts[id];
@@ -226,6 +307,19 @@ class FakePostRepository extends PostRepository {
   Future<void> loadComments(String postId) async {}
 
   @override
+  Future<void> loadMoreComments(String postId) async {}
+
+  @override
+  Future<void> loadReplies(String postId, String commentId) async {
+    _loadedReplies.add(_replyKey(postId, commentId));
+    _replies.putIfAbsent(_replyKey(postId, commentId), () => []);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> loadMoreReplies(String postId, String commentId) async {}
+
+  @override
   void ensurePost(Post post) {
     _posts.putIfAbsent(post.id, () => post);
   }
@@ -281,40 +375,126 @@ class FakePostRepository extends PostRepository {
     final comments = _comments[postId];
     if (comments == null) return;
     var wasPublished = false;
-    for (final comment in comments) {
-      if (comment.id == commentId) {
-        wasPublished = comment.status == 'published';
+    final rootIndex = comments.indexWhere((comment) => comment.id == commentId);
+    if (rootIndex != -1) {
+      wasPublished = comments[rootIndex].status == 'published';
+      comments.removeAt(rootIndex);
+    } else {
+      for (var index = 0; index < comments.length; index++) {
+        final root = comments[index];
+        final replies = [...repliesFor(postId, root.id)];
+        final replyIndex = replies.indexWhere((reply) => reply.id == commentId);
+        if (replyIndex == -1) continue;
+        wasPublished = replies[replyIndex].status == 'published';
+        replies.removeAt(replyIndex);
+        _replies[_replyKey(postId, root.id)] = replies;
+        if (wasPublished && root.replyCount > 0) {
+          comments[index] = root.copyWith(replyCount: root.replyCount - 1);
+        }
         break;
       }
     }
-    comments.removeWhere((comment) => comment.id == commentId);
     final post = _requirePost(postId);
-    if (wasPublished && post.commentCount > 0) {
+    if (rootIndex != -1 && wasPublished && post.commentCount > 0) {
       _posts[postId] = post.copyWith(commentCount: post.commentCount - 1);
     }
     notifyListeners();
   }
 
   @override
-  Future<void> addComment(String postId, String text) async {
+  Future<void> addComment(
+    String postId,
+    String text, {
+    String? parentId,
+  }) async {
     final content = text.trim();
     if (content.isEmpty) {
       throw ArgumentError.value(text, 'text', 'Le commentaire est vide.');
     }
     final post = _requirePost(postId);
-    final comments = _comments.putIfAbsent(postId, () => []);
-    comments.insert(
-      0,
-      PostComment(
-        id: 'comment-${DateTime.now().microsecondsSinceEpoch}',
-        author: 'Toi',
-        initial: 'T',
-        text: content,
-        createdAt: 'À l’instant',
+    final comment = PostComment(
+      id: 'comment-${DateTime.now().microsecondsSinceEpoch}',
+      author: 'Toi',
+      initial: 'T',
+      text: content,
+      createdAt: 'À l’instant',
+      parentId: parentId,
+    );
+    if (parentId == null) {
+      _comments[postId] = [comment, ...commentsFor(postId)];
+      _posts[postId] = post.copyWith(commentCount: post.commentCount + 1);
+    } else {
+      _replies[_replyKey(postId, parentId)] = [
+        comment,
+        ...repliesFor(postId, parentId),
+      ];
+      final comments = [...commentsFor(postId)];
+      final index = comments.indexWhere((item) => item.id == parentId);
+      if (index != -1) {
+        comments[index] = comments[index].copyWith(
+          replyCount: comments[index].replyCount + 1,
+        );
+        _comments[postId] = comments;
+      }
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> toggleCommentLike(String postId, String commentId) async {
+    final comment = _findComment(postId, commentId);
+    _replaceComment(
+      postId,
+      commentId,
+      comment.copyWith(
+        likedByMe: !comment.likedByMe,
+        likeCount: comment.likeCount + (comment.likedByMe ? -1 : 1),
       ),
     );
-    _posts[postId] = post.copyWith(commentCount: post.commentCount + 1);
     notifyListeners();
+    return !comment.likedByMe;
+  }
+
+  @override
+  Future<void> pinComment(String postId, String commentId, bool pinned) async {
+    final comments = commentsFor(postId)
+        .map(
+          (comment) =>
+              comment.copyWith(pinned: pinned && comment.id == commentId),
+        )
+        .toList();
+    comments.sort((a, b) => (b.pinned ? 1 : 0).compareTo(a.pinned ? 1 : 0));
+    _comments[postId] = comments;
+    notifyListeners();
+  }
+
+  PostComment _findComment(String postId, String commentId) {
+    for (final comment in commentsFor(postId)) {
+      if (comment.id == commentId) return comment;
+      for (final reply in repliesFor(postId, comment.id)) {
+        if (reply.id == commentId) return reply;
+      }
+    }
+    throw const PostRepositoryException('Ce commentaire est introuvable.');
+  }
+
+  void _replaceComment(String postId, String commentId, PostComment value) {
+    final comments = [...commentsFor(postId)];
+    final index = comments.indexWhere((comment) => comment.id == commentId);
+    if (index != -1) {
+      comments[index] = value;
+      _comments[postId] = comments;
+      return;
+    }
+    for (final comment in comments) {
+      final replies = [...repliesFor(postId, comment.id)];
+      final replyIndex = replies.indexWhere((reply) => reply.id == commentId);
+      if (replyIndex != -1) {
+        replies[replyIndex] = value;
+        _replies[_replyKey(postId, comment.id)] = replies;
+        return;
+      }
+    }
   }
 
   @override
@@ -335,6 +515,7 @@ class FakePostRepository extends PostRepository {
     required String description,
     required PostVisibility visibility,
     required List<String> mediaIds,
+    PostKind kind = PostKind.normal,
   }) async {
     if (description.trim().isEmpty && mediaIds.isEmpty) {
       throw ArgumentError.value(
@@ -355,6 +536,7 @@ class FakePostRepository extends PostRepository {
       createdAt: DateTime.now(),
       isMine: true,
       visibility: visibility,
+      kind: kind,
     );
     _posts[post.id] = post;
     notifyListeners();

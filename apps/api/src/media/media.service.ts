@@ -23,6 +23,7 @@ import { InvalidMediaError, isInvalidMediaError, processMediaFiles } from "./med
 import { withProcessingLease } from "./media.lease.ts";
 
 const READ_URL_TTL_SECONDS = 300;
+const APPROVED_READ_URL_TTL_SECONDS = 3600;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 const MAX_REJECTION_REASON_LENGTH = 500;
 
@@ -130,7 +131,11 @@ export class MediaService {
     const media = await this.ownedMedia(ownerId, id);
     const result = publicMediaStatus(media);
     if (media.status === "ready") {
-      result.variants = await this.signedVariants(media.variantKeys, media.mediaType);
+      result.variants = await this.signedVariants(
+        media.variantKeys,
+        media.mediaType,
+        APPROVED_READ_URL_TTL_SECONDS,
+      );
     }
     return result;
   }
@@ -166,6 +171,21 @@ export class MediaService {
     }
   }
 
+  async requireOwnedReadyOrPendingModeration(ownerId: string, ids: string[]): Promise<void> {
+    const assets = await this.repository.findMany(ids);
+    if (
+      assets.length !== ids.length ||
+      assets.some(
+        (asset) =>
+          asset.ownerId !== ownerId ||
+          asset.mediaType !== "image" ||
+          !["ready", "pending_moderation"].includes(asset.status),
+      )
+    ) {
+      throw new BadRequestException("La photo doit appartenir à l’auteur et être disponible pour modération.");
+    }
+  }
+
   async approvedVariants(ids: string[]) {
     const variants = await this.displayVariants(ids);
     if (variants.some((asset) => asset === null)) {
@@ -186,7 +206,11 @@ export class MediaService {
         width: asset.width,
         height: asset.height,
         durationSeconds: asset.durationSeconds,
-        variants: await this.signedVariants(asset.variantKeys, asset.mediaType),
+        variants: await this.signedVariants(
+          asset.variantKeys,
+          asset.mediaType,
+          APPROVED_READ_URL_TTL_SECONDS,
+        ),
       };
     }));
   }
@@ -261,7 +285,13 @@ export class MediaService {
     const media = await this.repository.moderate(id, approved, normalizedReason, moderatorId);
     if (!media) throw new ConflictException("Une autre décision de modération vient d’être enregistrée.");
     const result = publicMediaStatus(media);
-    if (media.status === "ready") result.variants = await this.signedVariants(media.variantKeys, media.mediaType);
+    if (media.status === "ready") {
+      result.variants = await this.signedVariants(
+        media.variantKeys,
+        media.mediaType,
+        APPROVED_READ_URL_TTL_SECONDS,
+      );
+    }
     return result;
   }
 
@@ -305,15 +335,19 @@ export class MediaService {
     return expired.length + readySources.length;
   }
 
-  private async signedVariants(keys: Record<string, string>, mediaType: MediaAsset["mediaType"]) {
+  private async signedVariants(
+    keys: Record<string, string>,
+    mediaType: MediaAsset["mediaType"],
+    expiresSeconds = READ_URL_TTL_SECONDS,
+  ) {
     const variants: Record<string, string> = {};
     for (const [name, key] of Object.entries(keys)) {
       if (name === "preview") {
         if (mediaType === "video") {
-          variants.poster = await this.storage.createReadUrl(key, READ_URL_TTL_SECONDS);
+          variants.poster = await this.storage.createReadUrl(key, expiresSeconds);
         }
       } else {
-        variants[name] = await this.storage.createReadUrl(key, READ_URL_TTL_SECONDS);
+        variants[name] = await this.storage.createReadUrl(key, expiresSeconds);
       }
     }
     return variants;

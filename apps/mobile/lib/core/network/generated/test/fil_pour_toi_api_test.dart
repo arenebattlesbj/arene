@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:arene_api_client/arene_api_client.dart';
 
-
 /// tests for FilPourToiApi
 void main() {
   final instance = AreneApiClient().getFilPourToiApi();
@@ -11,6 +10,5 @@ void main() {
     test('test feedControllerPage', () async {
       // TODO
     });
-
   });
 }

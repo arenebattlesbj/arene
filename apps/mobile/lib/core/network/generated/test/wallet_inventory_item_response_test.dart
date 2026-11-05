@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for WalletInventoryItemResponse
 void main() {
-  final WalletInventoryItemResponse? instance = /* WalletInventoryItemResponse(...) */ null;
+  final WalletInventoryItemResponse?
+  instance = /* WalletInventoryItemResponse(...) */ null;
   // TODO add properties to the entity
 
   group(WalletInventoryItemResponse, () {
@@ -16,6 +17,5 @@ void main() {
     test('to test the property `quantity`', () async {
       // TODO
     });
-
   });
 }

@@ -91,28 +91,24 @@ void main() {
     );
   });
 
-  testWidgets('les abonnements sont paginés et le désabonnement est confirmé', (
-    tester,
-  ) async {
-    final repository = _TestFollowRepository();
-    await _pump(tester, const FollowersPage(), followRepository: repository);
+  testWidgets(
+    'les abonnements se chargent en continu et le désabonnement est confirmé',
+    (tester) async {
+      final repository = _TestFollowRepository();
+      await _pump(tester, const FollowersPage(), followRepository: repository);
 
-    expect(find.text('Maya'), findsOneWidget);
-    await tester.tap(find.text('Abonnements'));
-    await tester.pumpAndSettle();
-    expect(find.text('Nova'), findsOneWidget);
-    await tester.tap(find.text('Suivant'));
-    await tester.pumpAndSettle();
-    expect(find.text('Afi'), findsOneWidget);
+      expect(find.text('Maya'), findsOneWidget);
+      await tester.tap(find.text('Abonnements'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nova'), findsOneWidget);
+      expect(find.text('Afi'), findsOneWidget);
 
-    await tester.tap(find.text('Précédent'));
-    await tester.pumpAndSettle();
-    expect(find.text('Nova'), findsOneWidget);
-    await tester.tap(find.text('Suivi'));
-    await tester.pumpAndSettle();
-    expect(repository.isFollowing, isFalse);
-    expect(find.text('Aucun membre dans cette liste.'), findsOneWidget);
-  });
+      await tester.tap(find.text('Suivi').first);
+      await tester.pumpAndSettle();
+      expect(repository.isFollowing, isFalse);
+      expect(find.text('Aucun membre dans cette liste.'), findsOneWidget);
+    },
+  );
 
   testWidgets('goldens des abonnés en Nuit et Clair à 390 × 844', (
     tester,

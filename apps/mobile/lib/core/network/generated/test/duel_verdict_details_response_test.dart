@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for DuelVerdictDetailsResponse
 void main() {
-  final DuelVerdictDetailsResponse? instance = /* DuelVerdictDetailsResponse(...) */ null;
+  final DuelVerdictDetailsResponse?
+  instance = /* DuelVerdictDetailsResponse(...) */ null;
   // TODO add properties to the entity
 
   group(DuelVerdictDetailsResponse, () {
@@ -31,6 +32,5 @@ void main() {
     test('to test the property `candidates`', () async {
       // TODO
     });
-
   });
 }

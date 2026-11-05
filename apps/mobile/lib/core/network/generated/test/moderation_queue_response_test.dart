@@ -3,7 +3,8 @@ import 'package:arene_api_client/arene_api_client.dart';
 
 // tests for ModerationQueueResponse
 void main() {
-  final ModerationQueueResponse? instance = /* ModerationQueueResponse(...) */ null;
+  final ModerationQueueResponse? instance = /* ModerationQueueResponse(...) */
+      null;
   // TODO add properties to the entity
 
   group(ModerationQueueResponse, () {
@@ -16,6 +17,5 @@ void main() {
     test('to test the property `nextCursor`', () async {
       // TODO
     });
-
   });
 }

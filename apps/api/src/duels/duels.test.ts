@@ -9,6 +9,7 @@ import {
   isVerdictHourReached,
   validSponsorCampaign,
   validDuelContent,
+  resolveDuelCampColors,
 } from "./duels.ts";
 
 describe("règles des duels quotidiens", () => {
@@ -17,6 +18,12 @@ describe("règles des duels quotidiens", () => {
     assert.equal(validDuelContent("   ", "Danse"), false);
     assert.equal(validDuelContent("x".repeat(201), "Danse"), false);
     assert.equal(validDuelContent("Question", " "), false);
+  });
+
+  it("sépare les couleurs de deux créateurs qui ont choisi la même", () => {
+    assert.deepEqual(resolveDuelCampColors("lagoon", "lagoon", true), ["lagoon", "electric_blue"]);
+    assert.deepEqual(resolveDuelCampColors("lagoon", "lagoon", false), ["electric_blue", "lagoon"]);
+    assert.deepEqual(resolveDuelCampColors("rose", "citron", true), ["rose", "citron"]);
   });
 
   it("calcule le verdict à 21 h au Bénin et rejette une fermeture après 20 h 55", () => {

@@ -10,10 +10,8 @@ export interface ProfileFieldsUpdate {
 export const CREATOR_CAMP_COLOR_IDS = [
   "lagoon",
   "electric_blue",
-  "jade",
   "violet",
   "rose",
-  "coral",
   "turquoise",
   "citron",
 ] as const;
@@ -56,7 +54,21 @@ export function isValidProfilePresentation(value: string): boolean {
 
 export function isValidCampName(value: string): boolean {
   const normalized = value.trim();
-  return normalized.length >= 1 && normalized.length <= 30;
+  if (normalized.length < 1 || normalized.length > 30) return false;
+  const words = normalized
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .match(/[\p{Letter}\p{Number}]+/gu) ?? [];
+  const forbidden = new Set([
+    "benin", "togo", "nigeria", "ghana", "niger", "france", "cameroun",
+    "burkina", "senegal", "ethnie", "ethnique", "religion", "pays",
+    "fon", "yoruba", "bariba", "dendi", "adja", "mina", "peul",
+    "islam", "musulman", "musulmane", "christianisme", "chretien",
+    "chretienne", "catholique", "protestant", "protestante", "vodun",
+    "vaudou", "officiel", "arene", "admin", "admins", "insulte",
+  ]);
+  return !words.some((word) => forbidden.has(word));
 }
 
 export function isValidCampColorId(value: string): value is CreatorCampColorId {

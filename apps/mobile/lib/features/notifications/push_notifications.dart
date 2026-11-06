@@ -418,6 +418,10 @@ String? notificationDestinationForPush({
   required String routeId,
 }) {
   if (routeType == 'challenge') return '/defis';
+  if (routeType == 'creator_challenge') return '/defis-createurs';
+  if (routeType == 'challenge_results' && routeId.isNotEmpty) {
+    return '/defis/vote/${Uri.encodeComponent(routeId)}';
+  }
   if (routeId.isEmpty) return null;
   if (routeType == 'moderation') {
     final separator = routeId.indexOf(':');

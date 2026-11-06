@@ -1,3 +1,5 @@
+import { CREATOR_CAMP_COLOR_IDS, type CreatorCampColorId } from "../profiles/profiles.ts";
+
 export const MAX_DUEL_QUESTION_LENGTH = 200;
 export const MAX_DUEL_CATEGORY_LENGTH = 80;
 export const BENIN_VERDICT_UTC_HOUR = 20;
@@ -18,6 +20,17 @@ export interface DuelCursor {
 }
 
 export type SponsorCampaignStatus = "planned" | "active" | "paused" | "ended";
+
+export function resolveDuelCampColors(
+  colorA: CreatorCampColorId,
+  colorB: CreatorCampColorId,
+  keepAWhenTied: boolean,
+): [CreatorCampColorId, CreatorCampColorId] {
+  if (colorA !== colorB) return [colorA, colorB];
+  const replacement = CREATOR_CAMP_COLOR_IDS.find((color) => color !== colorA);
+  if (!replacement) throw new Error("La palette doit contenir au moins deux couleurs.");
+  return keepAWhenTied ? [colorA, replacement] : [replacement, colorB];
+}
 
 export function validDuelContent(question: string, category: string): boolean {
   return question.trim().length > 0 &&

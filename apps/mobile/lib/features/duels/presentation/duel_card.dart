@@ -19,6 +19,7 @@ import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
+import '../../../core/widgets/moderation_actions_menu.dart';
 import '../../../core/widgets/vs_badge.dart';
 import '../domain/duel.dart';
 import '../domain/vote_state.dart';
@@ -99,20 +100,29 @@ class _DuelCardState extends ConsumerState<DuelCard> {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Plus d’options',
-                onSelected: (value) {
-                  if (value == 'share') {
-                    SharePlus.instance.share(
-                      ShareParams(text: _shareText(duel)),
-                    );
-                  } else if (value == 'rules') {
-                    _showRules(context);
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'share', child: Text('Partager')),
-                  PopupMenuItem(value: 'rules', child: Text('Règles du duel')),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ModerationActionsMenu(
+                    targetType: 'duel',
+                    targetId: duel.id,
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Plus d’options',
+                    onSelected: (value) {
+                      if (value == 'share') {
+                        SharePlus.instance.share(
+                          ShareParams(text: _shareText(duel)),
+                        );
+                      } else if (value == 'rules') {
+                        _showRules(context);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'share', child: Text('Partager')),
+                      PopupMenuItem(value: 'rules', child: Text('Règles du duel')),
+                    ],
+                  ),
                 ],
               ),
             ],

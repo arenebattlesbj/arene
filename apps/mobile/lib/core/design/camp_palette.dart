@@ -20,10 +20,8 @@ abstract final class CampPalette {
       name: 'Bleu électrique',
       color: Color(0xFF4D8DFF),
     ),
-    CampColorOption(id: 'jade', name: 'Jade', color: Color(0xFF54D6A4)),
     CampColorOption(id: 'violet', name: 'Violet', color: Color(0xFFC084FC)),
     CampColorOption(id: 'rose', name: 'Rose', color: Color(0xFFFF74B8)),
-    CampColorOption(id: 'coral', name: 'Corail', color: Color(0xFFFF7474)),
     CampColorOption(
       id: 'turquoise',
       name: 'Turquoise',

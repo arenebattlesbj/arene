@@ -436,6 +436,13 @@ void main() {
         '/defis',
       );
       expect(
+        notificationDestination(
+          routeType: 'challenge_results',
+          routeId: 'challenge-1',
+        ),
+        '/defis/vote/challenge-1',
+      );
+      expect(
         notificationDestination(routeType: 'battle', routeId: 'battle-1'),
         '/direct/battle-1',
       );

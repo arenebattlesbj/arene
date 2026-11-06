@@ -400,7 +400,7 @@ void main() {
     await tester.tap(find.text('Autre'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Merci, la modération va regarder.'), findsOneWidget);
+    expect(find.text('Merci, notre équipe va regarder.'), findsOneWidget);
   });
 
   testWidgets('la carte n’invente ni tribu ni hashtags', (tester) async {

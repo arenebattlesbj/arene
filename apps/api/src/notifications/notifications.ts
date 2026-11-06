@@ -20,6 +20,8 @@ export type NotificationRouteType =
   | "profile"
   | "post"
   | "challenge"
+  | "creator_challenge"
+  | "challenge_results"
   | "battle"
   | "moderation"
   | "story"
@@ -52,6 +54,8 @@ export function isNotificationRouteType(value: string): value is NotificationRou
     "profile",
     "post",
     "challenge",
+    "creator_challenge",
+    "challenge_results",
     "battle",
     "moderation",
     "story",

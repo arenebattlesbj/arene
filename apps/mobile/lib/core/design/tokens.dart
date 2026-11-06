@@ -22,6 +22,10 @@ abstract final class AreneTokens {
   static const buttonGlowBlur = 30.0;
   static const publishButtonSize = 56.0;
   static const publishGlowBlur = 28.0;
+  static const challengeHeroHeight = 320.0;
+  static const weeklyCampCardHeight = 126.0;
+  static const weeklyCampIconSize = 28.0;
+  static const weeklyCampVsBadgeSize = 44.0;
 
   static const motionFast = Duration(milliseconds: 150);
   static const motionStandard = Duration(milliseconds: 250);

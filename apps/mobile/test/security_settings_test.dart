@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/features/profile/presentation/creator_profile_page.dart';
+import 'package:arene_mobile/features/profile/presentation/creator_feature_pages.dart';
 import 'package:arene_mobile/features/settings/presentation/security_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +33,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AccountSecurityPage), findsNothing);
-    expect(find.text('Bientôt'), findsNWidgets(2));
+    expect(find.text('Bientôt'), findsOneWidget);
   });
 
   testWidgets('les changements de sécurité restent indisponibles', (
@@ -167,7 +168,7 @@ void main() {
     );
   });
 
-  testWidgets('la demande de vérification reste annoncée comme bientôt', (
+  testWidgets('un créateur vérifié peut ouvrir le formulaire de défi', (
     tester,
   ) async {
     final router = createAreneRouter(initialLocation: '/createur/nova');
@@ -183,11 +184,9 @@ void main() {
     expect(find.byType(CreatorProfilePage), findsOneWidget);
     expect(find.text('Défier'), findsOneWidget);
     await tester.tap(find.text('Défier'));
-    await tester.pump();
-    expect(
-      find.text('Bientôt : tu pourras défier ce créateur en duel.'),
-      findsOneWidget,
-    );
+    await tester.pumpAndSettle();
+    expect(find.byType(CreatorChallengeCreatePage), findsOneWidget);
+    expect(find.text('Défier un créateur'), findsOneWidget);
     expect(find.byType(CreatorVerificationPage), findsNothing);
   });
 

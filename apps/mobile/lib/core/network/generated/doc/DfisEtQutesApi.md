@@ -12,7 +12,9 @@ Method | HTTP request | Description
 [**challengesControllerActive**](DfisEtQutesApi.md#challengescontrolleractive) | **GET** /challenges/active | 
 [**challengesControllerCamp**](DfisEtQutesApi.md#challengescontrollercamp) | **GET** /challenges/camps/{weekStart} | 
 [**challengesControllerCreateShare**](DfisEtQutesApi.md#challengescontrollercreateshare) | **POST** /challenges/shares | 
+[**challengesControllerCurrentCamp**](DfisEtQutesApi.md#challengescontrollercurrentcamp) | **GET** /challenges/camps/current | 
 [**challengesControllerDaily**](DfisEtQutesApi.md#challengescontrollerdaily) | **GET** /challenges/daily | 
+[**challengesControllerEntries**](DfisEtQutesApi.md#challengescontrollerentries) | **GET** /challenges/{id}/entries | 
 [**challengesControllerJoinCamp**](DfisEtQutesApi.md#challengescontrollerjoincamp) | **POST** /challenges/camps/{weekStart}/join | 
 [**challengesControllerOpenShare**](DfisEtQutesApi.md#challengescontrolleropenshare) | **POST** /challenges/shares/open | 
 [**challengesControllerSubmit**](DfisEtQutesApi.md#challengescontrollersubmit) | **POST** /challenges/{id}/submissions | 
@@ -132,6 +134,42 @@ void (empty response body)
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
+# **challengesControllerCurrentCamp**
+> challengesControllerCurrentCamp()
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getDfisEtQutesApi();
+
+try {
+    api.challengesControllerCurrentCamp();
+} on DioException catch (e) {
+    print('Exception when calling DfisEtQutesApi->challengesControllerCurrentCamp: $e\n');
+}
+```
+
+### Parameters
+This endpoint does not need any parameter.
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
 # **challengesControllerDaily**
 > challengesControllerDaily()
 
@@ -152,6 +190,46 @@ try {
 
 ### Parameters
 This endpoint does not need any parameter.
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
+
+# **challengesControllerEntries**
+> challengesControllerEntries(id)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getDfisEtQutesApi();
+final String id = id_example; // String | 
+
+try {
+    api.challengesControllerEntries(id);
+} on DioException catch (e) {
+    print('Exception when calling DfisEtQutesApi->challengesControllerEntries: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **String**|  | 
 
 ### Return type
 

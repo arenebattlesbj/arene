@@ -1,6 +1,6 @@
 # L-008 — Lot 8 : créateurs et communautés
 
-- **Statut :** À faire, **après la relecture du lot 7**. Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Statut :** Relu par Claude (6 novembre 2026), essai du fondateur.
 - **Outil :** Copilot
 - **Plan :** lot 8 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que n'importe qui puisse devenir créateur, défier un autre créateur et rassembler sa tribu, **pour qu'il y ait toujours de nouveaux duels à voter**.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) :
@@ -84,3 +84,11 @@ Vérifie chaque route, complète ce qui manque, et ajoute un test pour chaque r�
 4. **Ton camp** : nom et couleur, puis l'aperçu du bouton de vote.
 5. **Tribus :** rejoindre et quitter la tribu de Nova ; le nombre de membres change.
 6. **Bloquer** Votant_Essai : il disparaît de ton fil et de la recherche ; **signaler** une publication.
+
+## Compte rendu
+
+- Lot 8 terminé : parcours créateur, défis, personnalisation du camp, communautés, signalement et blocage ; régie limitée aux demandes de créateur et aux défis acceptés.
+- Goldens vérifiés dans les deux thèmes. Écarts restants : le profil créateur utilise un dégradé et un avatar initial à la place des photos de la maquette ; les compositions du profil diffèrent aussi. Communautés affiche un camp de la semaine et une tribu, au lieu de plusieurs communautés illustrées. Le golden `signaler` montre la feuille des motifs, pas le centre d’aide complet ; ce dernier est couvert par `centre-aide`. Aucune maquette séparée identifiée pour les autres écrans.
+- API avec PostgreSQL : `ℹ tests 220`, `ℹ pass 220`, `ℹ fail 0`, `ℹ skipped 0`.
+- Flutter : `03:11 +365 ~3: All tests passed!` ; `flutter analyze` : `No issues found!`. Build de la régie réussi.
+- Proposition pour « État actuel » de REPRISE.md : lot 7 validé ; lot 8 terminé, en attente de relecture ; prochaine action, relire le lot 8. REPRISE.md n’a pas été modifié.

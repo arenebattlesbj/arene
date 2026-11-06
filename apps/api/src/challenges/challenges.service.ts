@@ -6,6 +6,8 @@ import {
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
+  type OnModuleDestroy,
+  type OnModuleInit,
 } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import { CLOCK, type Clock } from "../clock.ts";
@@ -13,10 +15,15 @@ import type { DatabaseTransaction } from "../db/database.ts";
 import { beninActivityDay } from "../glory/glory.ts";
 import { GloryService } from "../glory/glory.service.ts";
 import { MediaService } from "../media/media.service.ts";
+import { NotificationsService } from "../notifications/push-sender.ts";
 import { PostsService } from "../posts/posts.service.ts";
 import {
   DAILY_QUEST_GOALS,
   advanceDailyQuestProgress,
+  challengeSubmissionEndsAt,
+  challengeSubmissionIsOpen,
+  challengeVoteIsOpen,
+  challengeVotingStartsAt,
   completedDailyQuestCount,
   mayJoinWeeklyCamp,
   rankFlashEntries,
@@ -25,30 +32,51 @@ import {
 import { ChallengesRepository } from "./challenges.repository.ts";
 
 @Injectable()
-export class ChallengesService {
+export class ChallengesService implements OnModuleInit, OnModuleDestroy {
   private readonly repository: ChallengesRepository;
   private readonly glory: GloryService;
   private readonly media: MediaService;
   private readonly posts: PostsService;
+  private readonly notifications: NotificationsService;
   private readonly clock: Clock;
+  private streakReminderTimer: NodeJS.Timeout | undefined;
 
   constructor(
     repository: ChallengesRepository,
     glory: GloryService,
     media: MediaService,
     posts: PostsService,
+    notifications: NotificationsService,
     @Inject(CLOCK) clock: Clock,
   ) {
     this.repository = repository;
     this.glory = glory;
     this.media = media;
     this.posts = posts;
+    this.notifications = notifications;
     this.clock = clock;
   }
 
+  onModuleInit(): void {
+    this.streakReminderTimer = setInterval(() => {
+      void this.notifyStreaksAtRisk().catch((error: unknown) => {
+        console.error("Les rappels de série n’ont pas pu être envoyés.", error);
+      });
+    }, 60_000);
+    this.streakReminderTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.streakReminderTimer);
+  }
+
   async dailyQuests(userId: string) {
-    const day = beninActivityDay(this.clock.now());
-    const stored = await this.repository.dailyQuestProgress(userId, day);
+    const now = this.clock.now();
+    const day = beninActivityDay(now);
+    const [stored, streak] = await Promise.all([
+      this.repository.dailyQuestProgress(userId, day),
+      this.repository.dailyChallengeStatus(userId, beninWeekStart(day)),
+    ]);
     const values: Record<DailyQuestKind, number> = { vote: 0, prediction: 0, share_open: 0 };
     for (const quest of stored) values[quest.kind] = quest.progress;
     return {
@@ -61,6 +89,9 @@ export class ChallengesService {
       })),
       completedCount: completedDailyQuestCount(values),
       freezeAvailableAfterAllQuests: completedDailyQuestCount(values) === 3,
+      streakDays: streak.streakDays,
+      streakHistory: streak.streakHistory,
+      freezeCount: streak.freezeCount,
     };
   }
 
@@ -168,7 +199,7 @@ export class ChallengesService {
     }
     const summary = await this.repository.weeklyCampSummary(weekStart, userId);
     if (!summary) throw new NotFoundException("Ce camp hebdomadaire est introuvable.");
-    return { ...summary, joined: result === "joined" };
+    return { ...this.withWeeklyCampWinner(summary), joined: result === "joined" };
   }
 
   async weeklyCamp(weekStart: string, userId: string) {
@@ -177,11 +208,52 @@ export class ChallengesService {
     }
     const summary = await this.repository.weeklyCampSummary(weekStart, userId);
     if (!summary) throw new NotFoundException("Ce camp hebdomadaire est introuvable.");
-    return summary;
+    return this.withWeeklyCampWinner(summary);
+  }
+
+  async currentWeeklyCamp(userId: string) {
+    const weekStart = beninWeekStart(beninActivityDay(this.clock.now()));
+    const summary = await this.repository.weeklyCampSummary(weekStart, userId);
+    return summary ? this.withWeeklyCampWinner(summary) : null;
   }
 
   async activeChallenges() {
-    return this.repository.communityChallenges(this.clock.now());
+    const now = this.clock.now();
+    const challenges = await this.repository.communityChallenges(now);
+    return challenges.map((challenge) => {
+      const submissionEndsAt = challengeSubmissionEndsAt(challenge);
+      return {
+        ...challenge,
+        submissionEndsAt,
+        votingStartsAt: challengeVotingStartsAt(challenge),
+        phase: now < submissionEndsAt
+          ? "submission"
+          : now < challenge.endsAt
+            ? "voting"
+            : "results",
+      };
+    });
+  }
+
+  async notifyStreaksAtRisk(): Promise<number> {
+    const now = this.clock.now();
+    if (!isBeninEvening(now)) return 0;
+    const day = beninActivityDay(now);
+    const atRisk = await this.repository.streaksAtRisk(day);
+    await Promise.all(
+      atRisk.map(({ userId, streakDays }) =>
+        this.notifications.notify({
+          recipientId: userId,
+          eventKey: `challenge-streak:${day}`,
+          category: "challenge",
+          title: "Ta série t’attend",
+          body: `Ta série de ${streakDays} jours t’attend : un vote suffit.`,
+          routeType: "challenge",
+          routeId: day,
+        }),
+      ),
+    );
+    return atRisk.length;
   }
 
   async createCommunityChallenge(input: {
@@ -217,6 +289,9 @@ export class ChallengesService {
     input: { body: string | null; mediaIds: string[] },
   ) {
     const challenge = await this.requireOpenChallenge(challengeId);
+    if (!challengeSubmissionIsOpen(challenge, this.clock.now())) {
+      throw new ConflictException("La période pour envoyer une réponse est terminée.");
+    }
     const media = await this.media.approvedVariants(input.mediaIds);
     if (
       challenge.kind === "sunday_photo" &&
@@ -250,7 +325,10 @@ export class ChallengesService {
     if (!accountVerified) {
       throw new ForbiddenException("Un compte vérifié est nécessaire pour voter.");
     }
-    await this.requireOpenChallenge(challengeId);
+    const challenge = await this.requireOpenChallenge(challengeId);
+    if (!challengeVoteIsOpen(challenge, this.clock.now())) {
+      throw new ConflictException("Le vote du public n’est pas ouvert pour ce défi.");
+    }
     const submission = await this.repository.submission(challengeId, submissionId);
     if (!submission) throw new NotFoundException("Cette réponse au défi est introuvable.");
     if (submission.userId === userId) throw new ConflictException("Tu ne peux pas voter pour ta propre réponse.");
@@ -260,6 +338,38 @@ export class ChallengesService {
       throw new ConflictException("Ton vote pour ce défi est déjà enregistré et ne peut pas être modifié.");
     }
     return { recorded: result === "recorded" };
+  }
+
+  async challengeEntries(challengeId: string, viewerId: string) {
+    const challenge = await this.repository.communityChallenge(challengeId, this.clock.now());
+    if (!challenge) throw new NotFoundException("Ce défi est introuvable.");
+    if (challenge.status === "cancelled") {
+      throw new ConflictException("Ce défi a été annulé.");
+    }
+    if (!challengeVoteIsOpen(challenge, this.clock.now())) {
+      throw new ConflictException("Les réponses seront proposées au vote après la participation.");
+    }
+    const entries = await this.repository.challengeEntries(challengeId);
+    const visible = [];
+    for (const entry of entries) {
+      try {
+        const post = await this.posts.getPost(viewerId, entry.postId);
+        visible.push({
+          submissionId: entry.id,
+          post,
+          canVote: entry.userId !== viewerId,
+        });
+      } catch (error) {
+        if (!(error instanceof NotFoundException)) throw error;
+      }
+    }
+    return {
+      items: visible,
+      votedSubmissionId: await this.repository.challengeVoteForUser(
+        challengeId,
+        viewerId,
+      ),
+    };
   }
 
   async challengeWinners(challengeId: string, viewerId: string) {
@@ -274,20 +384,38 @@ export class ChallengesService {
     }
     const entries = await this.repository.challengeEntries(challengeId);
     const visible = [];
+    const postsBySubmission = new Map<string, Awaited<ReturnType<PostsService["getPost"]>>>();
     for (const entry of entries) {
       try {
-        await this.posts.getPost(viewerId, entry.postId);
+        const post = await this.posts.getPost(viewerId, entry.postId);
         visible.push(entry);
+        postsBySubmission.set(entry.id, post);
       } catch (error) {
         if (!(error instanceof NotFoundException)) throw error;
       }
     }
 
-    return rankFlashEntries(visible).map((entry) => ({
+    const winners = rankFlashEntries(visible).map((entry) => ({
       submissionId: entry.id,
       postId: entry.postId,
       votes: entry.votes,
+      post: postsBySubmission.get(entry.id),
     }));
+    const participants = await this.repository.challengeParticipants(challengeId);
+    await Promise.all(
+      participants.map((recipientId) =>
+        this.notifications.notify({
+          recipientId,
+          eventKey: `challenge-winners:${challengeId}`,
+          category: "challenge",
+          title: "Les réponses du défi sont dévoilées",
+          body: `Les résultats de « ${challenge.title} » sont disponibles.`,
+          routeType: "challenge_results",
+          routeId: challengeId,
+        }),
+      ),
+    );
+    return winners;
   }
 
   private async requireOpenChallenge(challengeId: string) {
@@ -299,9 +427,41 @@ export class ChallengesService {
     }
     return challenge;
   }
+
+  private withWeeklyCampWinner<T extends { endsAt: Date; votesA: number; votesB: number }>(
+    camp: T,
+  ) {
+    const winnerSide =
+      this.clock.now() < camp.endsAt || camp.votesA === camp.votesB
+        ? null
+        : camp.votesA > camp.votesB
+          ? "A"
+          : "B";
+    return { ...camp, winnerSide };
+  }
 }
 
 function isValidWeekStart(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(value) || !Number.isFinite(Date.parse(value))) return false;
   return new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+}
+
+function beninWeekStart(activityDay: string): string {
+  const date = new Date(`${activityDay}T00:00:00.000Z`);
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - daysSinceMonday);
+  return date.toISOString().slice(0, 10);
+}
+
+function isBeninEvening(now: Date): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Porto-Novo",
+      hour: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(now)
+      .find(({ type }) => type === "hour")?.value,
+  );
+  return hour >= 18 && hour < 21;
 }

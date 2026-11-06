@@ -52,6 +52,14 @@ export class ModerationService {
     if (comment && comment.length > 500) throw new BadRequestException("Le commentaire est limité à 500 caractères.");
     if (input.targetType === "account") {
       await this.profiles.getProfile(input.targetId, reporterId);
+    } else if (input.targetType === "duel") {
+      if (!(await this.repository.duelReportTargetExists(input.targetId))) {
+        throw new NotFoundException("Ce contenu est introuvable.");
+      }
+    } else if (input.targetType === "challenge") {
+      if (!(await this.repository.challengeReportTargetExists(input.targetId))) {
+        throw new NotFoundException("Ce contenu est introuvable.");
+      }
     } else if (!(await this.posts.reportTargetExists(input.targetType, input.targetId))) {
       throw new NotFoundException("Ce contenu est introuvable.");
     }
@@ -95,8 +103,8 @@ export class ModerationService {
       const report = await this.repository.reportInTransaction(tx, reportId);
       if (!report || report.status !== "open") throw new NotFoundException("Ce signalement est introuvable ou déjà traité.");
       if (decision === "hide" || decision === "restore") {
-        if (report.targetType === "account") {
-          throw new BadRequestException("Masquer ou restaurer un compte n’est pas une décision disponible.");
+        if (report.targetType === "account" || report.targetType === "duel" || report.targetType === "challenge") {
+          throw new BadRequestException("Cette cible ne peut pas être masquée depuis cette action.");
         }
         await this.posts.setModerationVisibilityInTransaction(
           tx,

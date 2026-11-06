@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/format/nombres.dart';
 import '../../../core/design/arene_palette.dart';
@@ -11,9 +12,11 @@ import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
+import '../../../core/widgets/moderation_actions_menu.dart';
 import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
 import '../data/profile_repository.dart';
+import '../data/creator_features_repository.dart';
 import '../domain/profile.dart';
 import 'profile_photo_viewer_page.dart';
 import 'profile_providers.dart';
@@ -32,6 +35,7 @@ class CreatorProfilePage extends ConsumerStatefulWidget {
 class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
   _CreatorTab _selectedTab = _CreatorTab.publications;
   var _followBusy = false;
+  var _tribeBusy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +44,14 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
       backgroundColor: context.palette.background,
       appBar: AppBar(
         title: const Text('Profil créateur'),
+        actions: [
+          ModerationActionsMenu(
+            targetType: 'account',
+            targetId: widget.creatorId,
+            blockedUserId: widget.creatorId,
+            blockedUserName: creator.asData?.value?.name,
+          ),
+        ],
         leading: IconButton(
           tooltip: 'Retour',
           onPressed: () => Navigator.of(context).maybePop(),
@@ -72,6 +84,7 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
   }
 
   Widget _buildCreator(BuildContext context, CreatorProfile profile) {
+    final isVerifiedCreator = ref.watch(myProfileProvider).asData?.value.verified ?? false;
     return Column(
       children: [
         Expanded(
@@ -99,23 +112,52 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
                           ),
                         ),
                         const SizedBox(width: AreneTokens.space8),
-                        Expanded(
-                          child: OutlineNeonButton(
-                            label: 'Défier',
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Bientôt : tu pourras défier ce créateur en duel.',
-                                  ),
-                                ),
-                              );
-                            },
+                        if (isVerifiedCreator) ...[
+                          const SizedBox(width: AreneTokens.space8),
+                          Expanded(
+                            child: OutlineNeonButton(
+                              label: 'Défier',
+                              onPressed: () => context.push(
+                                '/creator-challenges/${profile.id}',
+                                extra: profile.name,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: AreneTokens.space16),
+                    if (profile.tribeName != null) ...[
+                      AreneCard(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () => context.push('/tribu/${profile.id}'),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(profile.tribeName!, style: Theme.of(context).textTheme.titleSmall),
+                                    Text(
+                                      '${profile.tribeMemberCount ?? 0} membres',
+                                      style: Theme.of(context).textTheme.bodySmall
+                                          ?.copyWith(color: context.palette.secondaryText),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            OutlinedButton(
+                              onPressed: _tribeBusy ? null : () => _toggleTribe(profile),
+                              child: Text(
+                                profile.isTribeMember ? 'Quitter' : 'Rejoindre sa tribu',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AreneTokens.space12),
+                    ],
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AreneTokens.space12,
@@ -309,6 +351,27 @@ class _CreatorProfilePageState extends ConsumerState<CreatorProfilePage> {
       }
     } finally {
       if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
+  Future<void> _toggleTribe(CreatorProfile profile) async {
+    setState(() => _tribeBusy = true);
+    try {
+      await ref.read(creatorFeaturesRepositoryProvider).setTribeMembership(
+        profile.id,
+        join: !profile.isTribeMember,
+      );
+      ref.invalidate(creatorProfileProvider(widget.creatorId));
+      ref.invalidate(creatorCommunitiesProvider);
+    } catch (error, stackTrace) {
+      debugPrint('Échec de l’adhésion à la tribu : $error\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(areneErrorMessage(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _tribeBusy = false);
     }
   }
 }

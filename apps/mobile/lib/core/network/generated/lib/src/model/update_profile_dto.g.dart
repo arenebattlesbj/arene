@@ -148,10 +148,8 @@ Map<String, dynamic> _$UpdateProfileDtoToJson(UpdateProfileDto instance) =>
 const _$UpdateProfileDtoCampColorIdEnumEnumMap = {
   UpdateProfileDtoCampColorIdEnum.lagoon: 'lagoon',
   UpdateProfileDtoCampColorIdEnum.electricBlue: 'electric_blue',
-  UpdateProfileDtoCampColorIdEnum.jade: 'jade',
   UpdateProfileDtoCampColorIdEnum.violet: 'violet',
   UpdateProfileDtoCampColorIdEnum.rose: 'rose',
-  UpdateProfileDtoCampColorIdEnum.coral: 'coral',
   UpdateProfileDtoCampColorIdEnum.turquoise: 'turquoise',
   UpdateProfileDtoCampColorIdEnum.citron: 'citron',
 };

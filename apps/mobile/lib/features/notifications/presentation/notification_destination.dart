@@ -37,6 +37,8 @@ String? notificationDestination({
     'post' => '/publication/$id',
     'moderation' => _moderationDestination(routeId),
     'challenge' => '/defis',
+    'creator_challenge' => '/defis-createurs',
+    'challenge_results' => '/defis/vote/$id',
     'battle' => '/direct/$id',
     'ceremony' => '/ceremonie/$id',
     'verdict_today' => '/verdict',

@@ -170,6 +170,7 @@ describe(
       assert.equal(joined.membersB, 0);
       assert.equal(joined.selectedSide, "A");
       assert.equal((await challenges.weeklyCamp("2026-11-02", member)).membersA, 1);
+      assert.equal((await challenges.currentWeeklyCamp(member))?.weekStart, "2026-11-02");
       await assert.rejects(
         challenges.joinWeeklyCamp("2026-11-02", member, "B"),
         (error: unknown) =>

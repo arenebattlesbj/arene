@@ -12,6 +12,55 @@ export interface FlashEntryVoteCount {
   submittedAt: Date;
 }
 
+export interface ChallengeWindow {
+  kind: "flash" | "sunday_photo";
+  startsAt: Date;
+  endsAt: Date;
+}
+
+export function challengeSubmissionEndsAt(challenge: ChallengeWindow): Date {
+  if (challenge.kind === "flash") {
+    return new Date(Math.min(
+      challenge.startsAt.getTime() + 10 * 60_000,
+      challenge.endsAt.getTime(),
+    ));
+  }
+  return sundayVoteStartsAt(challenge.endsAt);
+}
+
+export function challengeVotingStartsAt(challenge: ChallengeWindow): Date {
+  return challengeSubmissionEndsAt(challenge);
+}
+
+export function challengeVoteIsOpen(challenge: ChallengeWindow, now: Date): boolean {
+  const startsAt = challengeVotingStartsAt(challenge);
+  return startsAt < challenge.endsAt && now >= startsAt && now < challenge.endsAt;
+}
+
+export function challengeSubmissionIsOpen(challenge: ChallengeWindow, now: Date): boolean {
+  const submissionEndsAt = challengeSubmissionEndsAt(challenge);
+  return now >= challenge.startsAt && now < submissionEndsAt;
+}
+
+function sundayVoteStartsAt(endsAt: Date): Date {
+  if (!Number.isFinite(endsAt.getTime())) {
+    throw new RangeError("La période du défi du dimanche est invalide.");
+  }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Porto-Novo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(endsAt);
+  const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const localDay = `${date.year}-${date.month}-${date.day}`;
+  const weekday = new Date(`${localDay}T12:00:00Z`).getUTCDay();
+  if (weekday !== 0) {
+    throw new RangeError("Le rendez-vous photo doit se terminer un dimanche au Bénin.");
+  }
+  return new Date(`${localDay}T17:00:00.000Z`);
+}
+
 export function advanceDailyQuestProgress(
   kind: DailyQuestKind,
   currentProgress: number,

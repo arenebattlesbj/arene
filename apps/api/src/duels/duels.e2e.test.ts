@@ -9,6 +9,7 @@ import { AppModule } from "../app.module.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import type { AppConfig } from "../config.ts";
 import { createPool, migrate } from "../db/database.ts";
+import { ChallengesService } from "../challenges/challenges.service.ts";
 import { DuelsRepository } from "./duels.repository.ts";
 import { DuelsService } from "./duels.service.ts";
 import { InMemoryMediaStorage, MEDIA_STORAGE } from "../media/media.storage.ts";
@@ -21,6 +22,7 @@ describe("équité des votes et pronostics PostgreSQL", { skip: databaseUrl ? fa
   const db = createPool({ databaseUrl: databaseUrl ?? "", databaseSchema: schema });
   let repository: DuelsRepository;
   let service: DuelsService;
+  let challenges: ChallengesService;
   let app: INestApplication;
 
   before(async () => {
@@ -45,6 +47,7 @@ describe("équité des votes et pronostics PostgreSQL", { skip: databaseUrl ? fa
     app = moduleRef.createNestApplication({ logger: false });
     await app.init();
     service = app.get(DuelsService);
+    challenges = app.get(ChallengesService);
   });
 
   after(async () => {
@@ -94,6 +97,76 @@ describe("équité des votes et pronostics PostgreSQL", { skip: databaseUrl ? fa
       accountCreatedAt: new Date(Date.now() - 60_000),
       accountVerified: true,
       roles: ["membre"],
+    });
+
+    it("compte une seule fois les votes des membres dans le score de leur camp", async () => {
+      const now = new Date();
+      const beninDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Africa/Porto-Novo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(now);
+      const parts = Object.fromEntries(beninDate.map(({ type, value }) => [type, value]));
+      const activityDate = new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00Z`);
+      const daysSinceMonday = (activityDate.getUTCDay() + 6) % 7;
+      activityDate.setUTCDate(activityDate.getUTCDate() - daysSinceMonday);
+      const weekStart = activityDate.toISOString().slice(0, 10);
+      const creator = await createDuel();
+      const campStartsAt = new Date(now.getTime() - 24 * 60 * 60_000);
+      const campEndsAt = new Date(now.getTime() + 24 * 60 * 60_000);
+      await challenges.createWeeklyCamp({
+        weekStart,
+        startsAt: campStartsAt.toISOString(),
+        endsAt: campEndsAt.toISOString(),
+        nameA: "Team Afrobeats",
+        nameB: "Team Zinli",
+        createdBy: creator.creatorAId,
+      });
+      await challenges.joinWeeklyCamp(weekStart, creator.viewerId, "A");
+
+      const identity = (userId: string): AuthenticatedIdentity => ({
+        userId,
+        deviceId: `device-${randomUUID()}`,
+        accountCreatedAt: new Date(Date.now() - 60_000),
+        accountVerified: true,
+        roles: ["membre"],
+      });
+      const idempotencyKey = `camp-vote-${randomUUID()}`;
+      const firstVote = await service.vote(
+        identity(creator.viewerId),
+        creator.duelId,
+        creator.creatorAId,
+        idempotencyKey,
+      );
+      assert.equal(firstVote.selectedCandidateId, creator.creatorAId);
+      assert.equal((await challenges.weeklyCamp(weekStart, creator.viewerId)).votesA, 1);
+      await service.vote(
+        identity(creator.viewerId),
+        creator.duelId,
+        creator.creatorAId,
+        idempotencyKey,
+      );
+      assert.equal((await challenges.weeklyCamp(weekStart, creator.viewerId)).votesA, 1);
+      await assert.rejects(
+        service.vote(
+          identity(creator.viewerId),
+          creator.duelId,
+          creator.creatorBId,
+          `second-choice-${randomUUID()}`,
+        ),
+        ConflictException,
+      );
+      assert.equal((await challenges.weeklyCamp(weekStart, creator.viewerId)).votesA, 1);
+
+      const outsider = await createDuel();
+      await service.vote(
+        identity(outsider.viewerId),
+        outsider.duelId,
+        outsider.creatorAId,
+        `outside-camp-${randomUUID()}`,
+      );
+      assert.equal((await challenges.weeklyCamp(weekStart, creator.viewerId)).votesA, 1);
     });
 
     await assert.rejects(

@@ -259,6 +259,26 @@ button:disabled { cursor: not-allowed; opacity: .5; filter: none; }
 .author svg { width: 16px; height: 16px; color: var(--color-lagon); }
 .media-body .when { color: var(--color-gris); font-size: 12px; }
 .media-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.application-preview-link { width: 100%; height: 100%; }
+.application-preview-link img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Demandes et défis de créateurs ---------- */
+.challenge-card { display: grid; gap: 16px; }
+.challenge-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.challenge-heading > div { display: grid; justify-items: start; gap: 6px; }
+.challenge-question { font-size: 24px; }
+.challenge-versus { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.challenge-versus > div { display: grid; gap: 4px; min-width: 0; padding: 12px; border: 1px solid var(--color-ligne); border-radius: 14px; background: rgba(2, 12, 24, .45); }
+.challenge-versus > div:last-child { text-align: right; }
+.challenge-versus > div span { color: var(--color-gris); font-size: 12px; }
+.challenge-versus > div strong { overflow-wrap: anywhere; }
+.challenge-media-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.challenge-media-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-ligne); border-radius: 12px; background: rgba(13, 37, 64, .5); color: var(--color-ivoire); }
+.challenge-media-link span { overflow-wrap: anywhere; }
+.challenge-media-link svg { width: 16px; height: 16px; flex: none; color: var(--color-lagon); }
+.challenge-media-link.unavailable { color: var(--color-gris); }
+.challenge-schedule { padding-top: 16px; border-top: 1px solid var(--color-ligne); }
+.challenge-schedule-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 
 /* ---------- Tableau de bord ---------- */
 .hero {
@@ -360,6 +380,7 @@ tr:last-child td { border-bottom: 0; }
   .battle-controls, .form-grid-3 { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) { .camp-grid, .stats { grid-template-columns: 1fr; } .page-title { font-size: 30px; } .hero h2 { font-size: 34px; } }
+@media (max-width: 640px) { .challenge-media-links, .challenge-schedule-fields { grid-template-columns: 1fr; } .challenge-versus { grid-template-columns: 1fr; } .challenge-versus .vs-badge { justify-self: center; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 select { font-size: 15px; }

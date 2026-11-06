@@ -52,10 +52,17 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     return { id, token };
   }
 
-  async function request(path: string, method: string, token?: string, body?: unknown) {
+  async function request(
+    path: string,
+    method: string,
+    token?: string,
+    body?: unknown,
+    additionalHeaders: Record<string, string> = {},
+  ) {
     const headers: Record<string, string> = {};
     if (token) headers.authorization = `Bearer ${token}`;
     if (body !== undefined) headers["content-type"] = "application/json";
+    Object.assign(headers, additionalHeaders);
     return fetch(`${url}${path}`, {
       method,
       headers,
@@ -144,7 +151,7 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
       coverMediaId: null,
       coverUrl: null,
       isFollowing: false,
-      tribe: { name: "Tribu ProfileCreator" },
+      tribe: { name: "Tribu ProfileCreator", memberCount: 0, isMember: false },
     });
   });
 
@@ -328,5 +335,138 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     const membership = await left.json() as { memberCount: number; isMember: boolean };
     assert.equal(membership.memberCount, 0);
     assert.equal(membership.isMember, false);
+  });
+
+  it("traite une demande de créateur une seule fois et retourne une raison de refus", async () => {
+    const applicationMediaId = randomUUID();
+    const rejectionMediaId = randomUUID();
+    await db.query(
+      `insert into media_assets
+         (id, owner_id, idempotency_key, media_type, declared_content_type,
+          declared_size_bytes, variant_keys, status, width, height, delete_after)
+       values ($1, $2, $3, 'image', 'image/jpeg', 100, '{"image":"application.jpg"}',
+                 'ready', 640, 640, now() + interval '1 day'),
+              ($4, $5, $6, 'image', 'image/jpeg', 100, '{"image":"rejection.jpg"}',
+                 'ready', 640, 640, now() + interval '1 day')`,
+      [
+        applicationMediaId,
+        followerOneId,
+        `application-${applicationMediaId}`,
+        rejectionMediaId,
+        followerTwoId,
+        `application-${rejectionMediaId}`,
+      ],
+    );
+    const seedFile = fileURLToPath(new URL("../../package.json", import.meta.url));
+    await storage.upload("application.jpg", seedFile, "image/jpeg");
+    await storage.upload("rejection.jpg", seedFile, "image/jpeg");
+
+    const key = `application-${randomUUID()}`;
+    const payload = {
+      creatorName: "NouveauCreateur",
+      category: "Danse",
+      mediaId: applicationMediaId,
+      rulesAccepted: true,
+    };
+    const submitted = await request(
+      "/profiles/me/creator-application",
+      "POST",
+      followerOneToken,
+      payload,
+      { "idempotency-key": key },
+    );
+    assert.equal(submitted.status, 201);
+    const first = await submitted.json() as { id: string; status: string };
+    assert.equal(first.status, "pending");
+    const replay = await request(
+      "/profiles/me/creator-application",
+      "POST",
+      followerOneToken,
+      payload,
+      { "idempotency-key": key },
+    );
+    assert.equal((await replay.json() as { id: string }).id, first.id);
+    const duplicate = await request(
+      "/profiles/me/creator-application",
+      "POST",
+      followerOneToken,
+      { ...payload, creatorName: "AutrePseudo" },
+      { "idempotency-key": `application-${randomUUID()}` },
+    );
+    assert.equal(duplicate.status, 409);
+
+    const queue = await request("/regie/createurs/demandes", "GET", regieToken);
+    assert.equal(queue.status, 200);
+    assert.ok((await queue.json() as { items: Array<{ id: string }> }).items.some((item) => item.id === first.id));
+    const decisionKey = `decision-${randomUUID()}`;
+    const accepted = await request(
+      `/regie/createurs/demandes/${first.id}/decision`,
+      "POST",
+      regieToken,
+      { decision: "accept" },
+      { "idempotency-key": decisionKey },
+    );
+    assert.equal(accepted.status, 200);
+    const repeatedDecision = await request(
+      `/regie/createurs/demandes/${first.id}/decision`,
+      "POST",
+      regieToken,
+      { decision: "accept" },
+      { "idempotency-key": decisionKey },
+    );
+    assert.equal(repeatedDecision.status, 200);
+    const creatorProfile = await request("/profiles/me", "GET", followerOneToken).then((response) => response.json()) as {
+      verified: boolean;
+      tribe: { name: string };
+    };
+    assert.equal(creatorProfile.verified, true);
+    assert.equal(creatorProfile.tribe.name, "Tribu NouveauCreateur");
+
+    const rejected = await request(
+      "/profiles/me/creator-application",
+      "POST",
+      followerTwoToken,
+      {
+        creatorName: "CreateurRefuse",
+        category: "Cuisine",
+        mediaId: rejectionMediaId,
+        rulesAccepted: true,
+      },
+      { "idempotency-key": `application-${randomUUID()}` },
+    );
+    const rejectedApplication = await rejected.json() as { id: string };
+    const refusal = await request(
+      `/regie/createurs/demandes/${rejectedApplication.id}/decision`,
+      "POST",
+      regieToken,
+      { decision: "reject", reason: "Ta présentation doit être plus claire." },
+      { "idempotency-key": `decision-${randomUUID()}` },
+    );
+    assert.equal(refusal.status, 200);
+    const mine = await request("/profiles/me/creator-application", "GET", followerTwoToken).then((response) => response.json()) as {
+      status: string;
+      application: { reason: string };
+    };
+    assert.equal(mine.status, "rejected");
+    assert.equal(mine.application.reason, "Ta présentation doit être plus claire.");
+  });
+
+  it("signale un profil et bloque/débloque un compte avec un nom lisible", async () => {
+    const report = await request(
+      "/moderation/reports",
+      "POST",
+      followerTwoToken,
+      { targetType: "account", targetId: creatorId, category: "harassment" },
+    );
+    assert.equal(report.status, 201);
+    const blocked = await request(`/moderation/blocks/${creatorId}`, "POST", followerTwoToken);
+    assert.equal(blocked.status, 204);
+    const hiddenProfile = await request(`/profiles/${creatorId}`, "GET", followerTwoToken);
+    assert.equal(hiddenProfile.status, 404);
+    const list = await request("/moderation/blocks", "GET", followerTwoToken);
+    const blockedItems = await list.json() as Array<{ userId: string; name: string }>;
+    assert.ok(blockedItems.some((item) => item.userId === creatorId && item.name === "ProfileCreator"));
+    const unblocked = await request(`/moderation/blocks/${creatorId}/unblock`, "POST", followerTwoToken);
+    assert.equal(unblocked.status, 204);
   });
 });

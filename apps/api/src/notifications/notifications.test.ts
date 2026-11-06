@@ -45,5 +45,6 @@ test("les filtres de la boîte regroupent les catégories serveur", () => {
 
 test("la notification quotidienne ouvre la page des verdicts du jour", () => {
   assert.equal(isNotificationRouteType("verdict_today"), true);
+  assert.equal(isNotificationRouteType("challenge_results"), true);
   assert.equal(isNotificationRouteType("unknown"), false);
 });

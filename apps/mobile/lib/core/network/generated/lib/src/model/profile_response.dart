@@ -306,14 +306,10 @@ enum ProfileResponseCampColorIdEnum {
 lagoon(r'lagoon'),
 @JsonValue(r'electric_blue')
 electricBlue(r'electric_blue'),
-@JsonValue(r'jade')
-jade(r'jade'),
 @JsonValue(r'violet')
 violet(r'violet'),
 @JsonValue(r'rose')
 rose(r'rose'),
-@JsonValue(r'coral')
-coral(r'coral'),
 @JsonValue(r'turquoise')
 turquoise(r'turquoise'),
 @JsonValue(r'citron')

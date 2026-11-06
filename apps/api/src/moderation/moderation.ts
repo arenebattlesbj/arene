@@ -10,7 +10,7 @@ export const REPORT_CATEGORIES = [
 ] as const;
 
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
-export type ReportTargetType = "account" | "post" | "story" | "comment";
+export type ReportTargetType = "account" | "post" | "story" | "comment" | "duel" | "challenge";
 export type ModerationDecision = "dismiss" | "hide" | "restore" | "suspend_7_days";
 
 export function isReportCategory(value: string): value is ReportCategory {
@@ -18,7 +18,7 @@ export function isReportCategory(value: string): value is ReportCategory {
 }
 
 export function isReportTargetType(value: string): value is ReportTargetType {
-  return ["account", "post", "story", "comment"].includes(value);
+  return ["account", "post", "story", "comment", "duel", "challenge"].includes(value);
 }
 
 export function isModerationDecision(value: string): value is ModerationDecision {

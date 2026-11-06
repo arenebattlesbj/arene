@@ -128,6 +128,8 @@ const _$CreateReportDtoTargetTypeEnumEnumMap = {
   CreateReportDtoTargetTypeEnum.post: 'post',
   CreateReportDtoTargetTypeEnum.story: 'story',
   CreateReportDtoTargetTypeEnum.comment: 'comment',
+  CreateReportDtoTargetTypeEnum.duel: 'duel',
+  CreateReportDtoTargetTypeEnum.challenge: 'challenge',
 };
 
 const _$CreateReportDtoCategoryEnumEnumMap = {

@@ -310,10 +310,8 @@ Map<String, dynamic> _$ProfileResponseToJson(
 const _$ProfileResponseCampColorIdEnumEnumMap = {
   ProfileResponseCampColorIdEnum.lagoon: 'lagoon',
   ProfileResponseCampColorIdEnum.electricBlue: 'electric_blue',
-  ProfileResponseCampColorIdEnum.jade: 'jade',
   ProfileResponseCampColorIdEnum.violet: 'violet',
   ProfileResponseCampColorIdEnum.rose: 'rose',
-  ProfileResponseCampColorIdEnum.coral: 'coral',
   ProfileResponseCampColorIdEnum.turquoise: 'turquoise',
   ProfileResponseCampColorIdEnum.citron: 'citron',
 };

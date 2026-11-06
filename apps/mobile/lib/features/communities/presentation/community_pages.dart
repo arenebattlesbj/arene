@@ -12,6 +12,8 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../data/community_repository.dart';
+import '../../profile/data/creator_features_repository.dart';
+import '../../profile/presentation/profile_providers.dart';
 
 class CommunitiesPage extends ConsumerStatefulWidget {
   const CommunitiesPage({super.key});
@@ -28,6 +30,7 @@ class _CommunitiesPageState extends ConsumerState<CommunitiesPage> {
   @override
   Widget build(BuildContext context) {
     final camp = ref.watch(weeklyCampProvider);
+    final communities = ref.watch(creatorCommunitiesProvider);
     return Scaffold(
       backgroundColor: context.palette.background,
       appBar: AppBar(
@@ -66,11 +69,82 @@ class _CommunitiesPageState extends ConsumerState<CommunitiesPage> {
           ),
           const SizedBox(height: AreneTokens.space12),
           Text(
-            _selectedTab == 0 ? 'Mes communautés' : 'Découvrir',
+            _selectedTab == 0 ? 'Mes tribus' : 'Tribus à découvrir',
             style: _sectionStyle(context),
           ),
           const SizedBox(height: AreneTokens.space8),
-          const Text('Les communautés arrivent bientôt.'),
+          communities.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(AreneTokens.space24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (error, stackTrace) => Column(
+              children: [
+                const Text('Impossible de charger les tribus.'),
+                TextButton(
+                  onPressed: () => ref.invalidate(creatorCommunitiesProvider),
+                  child: const Text('Réessayer'),
+                ),
+              ],
+            ),
+            data: (value) {
+              final items = _selectedTab == 0 ? value.joined : value.discover;
+              if (items.isEmpty) {
+                return Text(
+                  _selectedTab == 0
+                      ? 'Tu n’as pas encore rejoint de tribu.'
+                      : 'Aucune tribu à découvrir pour le moment.',
+                  textAlign: TextAlign.center,
+                );
+              }
+              return Column(
+                children: [
+                  for (final community in items)
+                    _CreatorCommunityCard(
+                      community: community,
+                      onOpen: () =>
+                          context.push('/tribu/${community.creatorId}'),
+                      onMembershipChanged: (join) async {
+                        try {
+                          await ref
+                              .read(creatorFeaturesRepositoryProvider)
+                              .setTribeMembership(
+                                community.creatorId,
+                                join: join,
+                              );
+                          ref.invalidate(creatorCommunitiesProvider);
+                          ref.invalidate(
+                            creatorProfileProvider(community.creatorId),
+                          );
+                        } on CreatorFeaturesException catch (
+                          error,
+                          stackTrace
+                        ) {
+                          debugPrint(
+                            'Échec de la modification de la tribu : $error\n$stackTrace',
+                          );
+                          if (context.mounted) {
+                            setState(
+                              () => _errorMessage =
+                                  'Une erreur est survenue. Réessaie.',
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  if (_errorMessage case final message?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AreneTokens.space8),
+                      child: Text(
+                        message,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: AreneColors.error),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -92,6 +166,173 @@ class _CommunitiesPageState extends ConsumerState<CommunitiesPage> {
     } finally {
       if (mounted) setState(() => _joiningSide = null);
     }
+  }
+}
+
+class _CreatorCommunityCard extends StatelessWidget {
+  const _CreatorCommunityCard({
+    required this.community,
+    required this.onOpen,
+    required this.onMembershipChanged,
+  });
+
+  final CreatorCommunity community;
+  final VoidCallback onOpen;
+  final ValueChanged<bool> onMembershipChanged;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AreneTokens.space8),
+    child: AreneCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: ListTile(
+              onTap: onOpen,
+              leading: CircleAvatar(
+                backgroundColor: context.palette.cardRelief,
+                backgroundImage: community.avatarUrl == null
+                    ? null
+                    : NetworkImage(community.avatarUrl!),
+                child: community.avatarUrl == null
+                    ? Text(
+                        community.creatorName.isEmpty
+                            ? '?'
+                            : community.creatorName[0],
+                      )
+                    : null,
+              ),
+              title: Text(community.name),
+              subtitle: Text(
+                '${community.creatorName} · ${formatNumber(community.memberCount)} membres',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AreneTokens.space12,
+              0,
+              AreneTokens.space12,
+              AreneTokens.space12,
+            ),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: community.isMember
+                  ? OutlinedButton(
+                      onPressed: () => onMembershipChanged(false),
+                      child: const Text('Quitter la tribu'),
+                    )
+                  : FilledButton(
+                      onPressed: () => onMembershipChanged(true),
+                      child: const Text('Rejoindre sa tribu'),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class CreatorTribeScreen extends ConsumerWidget {
+  const CreatorTribeScreen({required this.creatorId, super.key});
+
+  final String creatorId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tribe = ref.watch(creatorTribeProvider(creatorId));
+    return Scaffold(
+      backgroundColor: context.palette.background,
+      appBar: AppBar(leading: const BackButton(), title: const Text('Tribu')),
+      body: tribe.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Impossible de charger cette tribu.'),
+              TextButton(
+                onPressed: () =>
+                    ref.invalidate(creatorTribeProvider(creatorId)),
+                child: const Text('Réessayer'),
+              ),
+            ],
+          ),
+        ),
+        data: (value) => ListView(
+          padding: const EdgeInsets.all(AreneTokens.space16),
+          children: [
+            AreneCard(
+              child: Column(
+                children: [
+                  const CreatorEmblem(rank: CreatorRank.creator),
+                  const SizedBox(height: AreneTokens.space8),
+                  Text(
+                    value.creatorName,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text('${formatNumber(value.memberCount)} membres'),
+                  const SizedBox(height: AreneTokens.space8),
+                  FilledButton(
+                    onPressed: () async {
+                      try {
+                        await ref
+                            .read(creatorFeaturesRepositoryProvider)
+                            .setTribeMembership(
+                              creatorId,
+                              join: !value.isMember,
+                            );
+                        ref.invalidate(creatorTribeProvider(creatorId));
+                        ref.invalidate(creatorCommunitiesProvider);
+                      } on CreatorFeaturesException catch (error, stackTrace) {
+                        debugPrint(
+                          'Échec de la modification de la tribu : $error\n$stackTrace',
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Impossible de modifier la tribu. Réessaie.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    child: Text(
+                      value.isMember
+                          ? 'Quitter la tribu'
+                          : 'Rejoindre sa tribu',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AreneTokens.space16),
+            Text('Prochains duels', style: _sectionStyle(context)),
+            for (final duel in value.upcomingDuels)
+              ListTile(leading: const Icon(Icons.bolt), title: Text(duel)),
+            if (value.upcomingDuels.isEmpty)
+              const ListTile(
+                title: Text('Aucun duel programmé pour le moment.'),
+              ),
+            const SizedBox(height: AreneTokens.space12),
+            Text('Dernières publications', style: _sectionStyle(context)),
+            for (final post in value.recentPosts)
+              ListTile(
+                leading: const Icon(Icons.photo_outlined),
+                title: Text(post),
+              ),
+            if (value.recentPosts.isEmpty)
+              const ListTile(title: Text('Aucune publication récente.')),
+          ],
+        ),
+      ),
+    );
   }
 }
 

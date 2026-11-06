@@ -112,7 +112,11 @@ post(r'post'),
 @JsonValue(r'story')
 story(r'story'),
 @JsonValue(r'comment')
-comment(r'comment');
+comment(r'comment'),
+@JsonValue(r'duel')
+duel(r'duel'),
+@JsonValue(r'challenge')
+challenge(r'challenge');
 
 const CreateReportDtoTargetTypeEnum(this.value);
 

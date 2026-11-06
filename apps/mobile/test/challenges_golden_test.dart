@@ -1,19 +1,21 @@
-import 'dart:io';
-
 import 'package:arene_mobile/core/design/arene_images.dart';
+import 'package:arene_mobile/core/design/arene_text.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/core/widgets/arene_bottom_bar.dart';
 import 'package:arene_mobile/features/challenges/data/fake_challenge_repository.dart';
 import 'package:arene_mobile/features/challenges/presentation/challenges_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/monde_essai.dart';
+import 'support/polices.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(chargerPolicesArene);
+
   testWidgets('golden clair de l’onglet Défis à 390 × 844', (tester) async {
-    await _loadFonts();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -28,14 +30,13 @@ void main() {
             flashEndsAt: now.add(const Duration(minutes: 7)),
           ),
         ),
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: areneThemeClair(),
-          home: ChallengesPage(clock: () => now),
-        ),
+        child: _goldenApp(areneThemeClair(), ChallengesPage(clock: () => now)),
       ),
     );
     await tester.pumpAndSettle();
+    await _precache(tester, AreneImages.icones.defiFlash);
+    await _precache(tester, AreneImages.icones.vote);
+    await _precache(tester, AreneImages.icones.flair);
     await _precache(tester, AreneImages.icones.serie);
     await _precache(tester, AreneImages.icones.gelDeSerie);
     await expectLater(
@@ -45,7 +46,6 @@ void main() {
   });
 
   testWidgets('les deux vues de l’onglet Défis à 390 × 844', (tester) async {
-    await _loadFonts();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -59,17 +59,32 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: mondeEssai(challenges: repository),
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: areneTheme(),
-          home: ChallengesPage(clock: () => now),
-        ),
+        child: _goldenApp(areneTheme(), ChallengesPage(clock: () => now)),
       ),
     );
     await tester.pumpAndSettle();
+    await _precache(tester, AreneImages.icones.defiFlash);
+    await _precache(tester, AreneImages.icones.vote);
+    await _precache(tester, AreneImages.icones.flair);
     await _precache(tester, AreneImages.icones.serie);
     await _precache(tester, AreneImages.icones.gelDeSerie);
     expect(find.text('Défi flash · 7 min'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Défis')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(AppBar),
+              matching: find.text('Défis'),
+            ),
+          )
+          .style
+          ?.fontFamily,
+      AreneText.family,
+    );
     expect(find.text('Quêtes du jour'), findsOneWidget);
     _expectFontSize(tester, 'Ta meilleure danse sur Gbê', 22);
     _expectFontSize(tester, 'Quêtes du jour', 18);
@@ -79,7 +94,49 @@ void main() {
       matchesGoldenFile('goldens/defis.png'),
     );
 
-    final sundayMeetup = find.text('Rendez-vous photo du dimanche');
+    final weekSection = find.text('La suite de la semaine');
+    await tester.scrollUntilVisible(
+      weekSection,
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(weekSection),
+      alignment: 0,
+    );
+    await tester.pumpAndSettle();
+    expect(weekSection, findsOneWidget);
+    expect(find.text('Rendez-vous du dimanche · 18 h'), findsOneWidget);
+    expect(find.text('Ton plus beau coucher de soleil'), findsOneWidget);
+    expect(find.text('Choisis ton camp'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/defis-suite.png'),
+    );
+  });
+
+  testWidgets('golden clair de la suite Défis à 390 × 844', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final now = DateTime(2026, 10, 29, 21);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(
+          challenges: FakeChallengeRepository(
+            clock: () => now,
+            flashEndsAt: now.add(const Duration(minutes: 7)),
+          ),
+        ),
+        child: _goldenApp(areneThemeClair(), ChallengesPage(clock: () => now)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _precache(tester, AreneImages.icones.serie);
+    await _precache(tester, AreneImages.icones.gelDeSerie);
+    final sundayMeetup = find.text('Rendez-vous du dimanche · 18 h');
     await tester.scrollUntilVisible(
       sundayMeetup,
       200,
@@ -87,14 +144,25 @@ void main() {
     );
     await Scrollable.ensureVisible(tester.element(sundayMeetup), alignment: .1);
     await tester.pumpAndSettle();
-    expect(find.text('Rendez-vous photo du dimanche'), findsOneWidget);
-    expect(find.text('Choisis ton camp'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/defis-suite.png'),
+      matchesGoldenFile('goldens/defis-suite-clair.png'),
     );
   });
 }
+
+Widget _goldenApp(ThemeData theme, Widget page) => MaterialApp(
+  debugShowCheckedModeBanner: false,
+  theme: theme,
+  home: Scaffold(
+    body: page,
+    bottomNavigationBar: AreneBottomBar(
+      currentIndex: 2,
+      onDestinationSelected: (_) {},
+      onPublish: () {},
+    ),
+  ),
+);
 
 void _expectFontSize(WidgetTester tester, String text, double size) {
   final finder = find.text(text);
@@ -110,26 +178,4 @@ Future<void> _precache(WidgetTester tester, String image) async {
     ),
   );
   await tester.pump();
-}
-
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
-
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
 }

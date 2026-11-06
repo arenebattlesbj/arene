@@ -25,6 +25,10 @@ test("la catégorie et la présentation respectent leurs limites de longueur", (
 test("les identités de camp respectent la longueur et la palette autorisée", () => {
   assert.equal(isValidCampName("Les Éclairs"), true);
   assert.equal(isValidCampName(" ".repeat(31)), false);
+  assert.equal(isValidCampName("Team Bénin"), false);
+  assert.equal(isValidCampName("Les Admins"), false);
   assert.equal(isValidCampColorId("lagoon"), true);
+  assert.equal(isValidCampColorId("jade"), false);
+  assert.equal(isValidCampColorId("coral"), false);
   assert.equal(isValidCampColorId("#FFFFFF"), false);
 });

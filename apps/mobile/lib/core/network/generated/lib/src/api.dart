@@ -13,6 +13,7 @@ import 'package:arene_api_client/src/api/authentification_api.dart';
 import 'package:arene_api_client/src/api/batailles_api.dart';
 import 'package:arene_api_client/src/api/campagnes_sponsorises_api.dart';
 import 'package:arene_api_client/src/api/compte_api.dart';
+import 'package:arene_api_client/src/api/dfis_entre_crateurs_api.dart';
 import 'package:arene_api_client/src/api/dfis_et_qutes_api.dart';
 import 'package:arene_api_client/src/api/duels_quotidiens_api.dart';
 import 'package:arene_api_client/src/api/fil_pour_toi_api.dart';
@@ -28,6 +29,7 @@ import 'package:arene_api_client/src/api/recherche_api.dart';
 import 'package:arene_api_client/src/api/rgie_crateurs_api.dart';
 import 'package:arene_api_client/src/api/rgie_des_dfis_api.dart';
 import 'package:arene_api_client/src/api/rgie_des_saisons_api.dart';
+import 'package:arene_api_client/src/api/rgie_dfis_crateurs_api.dart';
 import 'package:arene_api_client/src/api/rgie_duels_api.dart';
 import 'package:arene_api_client/src/api/rgie_mdias_des_crateurs_api.dart';
 import 'package:arene_api_client/src/api/saisons_api.dart';
@@ -162,6 +164,12 @@ class AreneApiClient {
     return CompteApi(dio);
   }
 
+  /// Get DfisEntreCrateursApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  DfisEntreCrateursApi getDfisEntreCrateursApi() {
+    return DfisEntreCrateursApi(dio);
+  }
+
   /// Get DfisEtQutesApi instance, base route and serializer can be overridden by a given but be careful,
   /// by doing that all interceptors will not be executed
   DfisEtQutesApi getDfisEtQutesApi() {
@@ -250,6 +258,12 @@ class AreneApiClient {
   /// by doing that all interceptors will not be executed
   RgieDesSaisonsApi getRgieDesSaisonsApi() {
     return RgieDesSaisonsApi(dio);
+  }
+
+  /// Get RgieDfisCrateursApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  RgieDfisCrateursApi getRgieDfisCrateursApi() {
+    return RgieDfisCrateursApi(dio);
   }
 
   /// Get RgieDuelsApi instance, base route and serializer can be overridden by a given but be careful,

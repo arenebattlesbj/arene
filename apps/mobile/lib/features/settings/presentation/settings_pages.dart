@@ -78,8 +78,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                   _SettingsLink(
                     icon: Icons.shield_outlined,
-                    label: 'Confidentialité',
-                    available: false,
+                    label: 'Comptes bloqués',
+                    onTap: () => context.push('/comptes-bloques'),
                   ),
                   _SettingsLink(
                     icon: Icons.account_balance_wallet_outlined,

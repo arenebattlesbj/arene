@@ -103,10 +103,15 @@ Class | Method | HTTP request | Description
 [*CampagnesSponsorisesApi*](doc/CampagnesSponsorisesApi.md) | [**sponsorCampaignsRegieControllerList**](doc/CampagnesSponsorisesApi.md#sponsorcampaignsregiecontrollerlist) | **GET** /regie/campagnes | 
 [*CampagnesSponsorisesApi*](doc/CampagnesSponsorisesApi.md) | [**sponsorCampaignsRegieControllerUpdate**](doc/CampagnesSponsorisesApi.md#sponsorcampaignsregiecontrollerupdate) | **PATCH** /regie/campagnes | 
 [*CompteApi*](doc/CompteApi.md) | [**meControllerMe**](doc/CompteApi.md#mecontrollerme) | **GET** /moi | 
+[*DfisEntreCrateursApi*](doc/DfisEntreCrateursApi.md) | [**creatorChallengesControllerCreate**](doc/DfisEntreCrateursApi.md#creatorchallengescontrollercreate) | **POST** /creator-challenges/{targetId} | 
+[*DfisEntreCrateursApi*](doc/DfisEntreCrateursApi.md) | [**creatorChallengesControllerMine**](doc/DfisEntreCrateursApi.md#creatorchallengescontrollermine) | **GET** /creator-challenges | 
+[*DfisEntreCrateursApi*](doc/DfisEntreCrateursApi.md) | [**creatorChallengesControllerRespond**](doc/DfisEntreCrateursApi.md#creatorchallengescontrollerrespond) | **POST** /creator-challenges/{id}/response | 
 [*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerActive**](doc/DfisEtQutesApi.md#challengescontrolleractive) | **GET** /challenges/active | 
 [*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerCamp**](doc/DfisEtQutesApi.md#challengescontrollercamp) | **GET** /challenges/camps/{weekStart} | 
 [*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerCreateShare**](doc/DfisEtQutesApi.md#challengescontrollercreateshare) | **POST** /challenges/shares | 
+[*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerCurrentCamp**](doc/DfisEtQutesApi.md#challengescontrollercurrentcamp) | **GET** /challenges/camps/current | 
 [*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerDaily**](doc/DfisEtQutesApi.md#challengescontrollerdaily) | **GET** /challenges/daily | 
+[*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerEntries**](doc/DfisEtQutesApi.md#challengescontrollerentries) | **GET** /challenges/{id}/entries | 
 [*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerJoinCamp**](doc/DfisEtQutesApi.md#challengescontrollerjoincamp) | **POST** /challenges/camps/{weekStart}/join | 
 [*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerOpenShare**](doc/DfisEtQutesApi.md#challengescontrolleropenshare) | **POST** /challenges/shares/open | 
 [*DfisEtQutesApi*](doc/DfisEtQutesApi.md) | [**challengesControllerSubmit**](doc/DfisEtQutesApi.md#challengescontrollersubmit) | **POST** /challenges/{id}/submissions | 
@@ -148,13 +153,17 @@ Class | Method | HTTP request | Description
 [*PortefeuilleApi*](doc/PortefeuilleApi.md) | [**walletControllerPurchaseGift**](doc/PortefeuilleApi.md#walletcontrollerpurchasegift) | **POST** /wallet/gifts | 
 [*PortefeuilleApi*](doc/PortefeuilleApi.md) | [**walletControllerRechargeWithGooglePlay**](doc/PortefeuilleApi.md#walletcontrollerrechargewithgoogleplay) | **POST** /wallet/recharges/google-play | 
 [*PortefeuilleApi*](doc/PortefeuilleApi.md) | [**walletControllerSnapshot**](doc/PortefeuilleApi.md#walletcontrollersnapshot) | **GET** /wallet | 
+[*ProfilsApi*](doc/ProfilsApi.md) | [**creatorApplicationControllerMine**](doc/ProfilsApi.md#creatorapplicationcontrollermine) | **GET** /profiles/me/creator-application | 
+[*ProfilsApi*](doc/ProfilsApi.md) | [**creatorApplicationControllerSubmit**](doc/ProfilsApi.md#creatorapplicationcontrollersubmit) | **POST** /profiles/me/creator-application | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerById**](doc/ProfilsApi.md#profilescontrollerbyid) | **GET** /profiles/{id} | 
+[*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerCommunities**](doc/ProfilsApi.md#profilescontrollercommunities) | **GET** /profiles/communities | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerFollow**](doc/ProfilsApi.md#profilescontrollerfollow) | **POST** /profiles/{id}/follow | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerFollowers**](doc/ProfilsApi.md#profilescontrollerfollowers) | **GET** /profiles/{id}/followers | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerFollowing**](doc/ProfilsApi.md#profilescontrollerfollowing) | **GET** /profiles/{id}/following | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerJoinTribe**](doc/ProfilsApi.md#profilescontrollerjointribe) | **POST** /profiles/{id}/tribe-membership | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerLeaveTribe**](doc/ProfilsApi.md#profilescontrollerleavetribe) | **DELETE** /profiles/{id}/tribe-membership | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerMe**](doc/ProfilsApi.md#profilescontrollerme) | **GET** /profiles/me | 
+[*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerTribe**](doc/ProfilsApi.md#profilescontrollertribe) | **GET** /profiles/{id}/tribe | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerUnfollow**](doc/ProfilsApi.md#profilescontrollerunfollow) | **DELETE** /profiles/{id}/follow | 
 [*ProfilsApi*](doc/ProfilsApi.md) | [**profilesControllerUpdate**](doc/ProfilsApi.md#profilescontrollerupdate) | **PATCH** /profiles/me | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerAddComment**](doc/PublicationsApi.md#postscontrolleraddcomment) | **POST** /posts/{id}/comments | 
@@ -176,10 +185,14 @@ Class | Method | HTTP request | Description
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerWithdraw**](doc/PublicationsApi.md#postscontrollerwithdraw) | **DELETE** /posts/{id} | 
 [*PublicationsApi*](doc/PublicationsApi.md) | [**postsControllerWithdrawComment**](doc/PublicationsApi.md#postscontrollerwithdrawcomment) | **DELETE** /posts/comments/{id} | 
 [*RechercheApi*](doc/RechercheApi.md) | [**searchControllerPage**](doc/RechercheApi.md#searchcontrollerpage) | **GET** /search | 
+[*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorApplicationsControllerDecide**](doc/RgieCrateursApi.md#regiecreatorapplicationscontrollerdecide) | **POST** /regie/createurs/demandes/{id}/decision | 
+[*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorApplicationsControllerPending**](doc/RgieCrateursApi.md#regiecreatorapplicationscontrollerpending) | **GET** /regie/createurs/demandes | 
 [*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorsControllerList**](doc/RgieCrateursApi.md#regiecreatorscontrollerlist) | **GET** /regie/createurs | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateChallenge**](doc/RgieDesDfisApi.md#challengesregiecontrollercreatechallenge) | **POST** /regie/challenges | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateWeeklyCamp**](doc/RgieDesDfisApi.md#challengesregiecontrollercreateweeklycamp) | **POST** /regie/challenges/weekly-camps | 
 [*RgieDesSaisonsApi*](doc/RgieDesSaisonsApi.md) | [**seasonsRegieControllerCreate**](doc/RgieDesSaisonsApi.md#seasonsregiecontrollercreate) | **POST** /regie/seasons | 
+[*RgieDfisCrateursApi*](doc/RgieDfisCrateursApi.md) | [**regieCreatorChallengesControllerQueue**](doc/RgieDfisCrateursApi.md#regiecreatorchallengescontrollerqueue) | **GET** /regie/creator-challenges | 
+[*RgieDfisCrateursApi*](doc/RgieDfisCrateursApi.md) | [**regieCreatorChallengesControllerSchedule**](doc/RgieDfisCrateursApi.md#regiecreatorchallengescontrollerschedule) | **POST** /regie/creator-challenges/{id}/schedule | 
 [*RgieDuelsApi*](doc/RgieDuelsApi.md) | [**duelsRegieListControllerList**](doc/RgieDuelsApi.md#duelsregielistcontrollerlist) | **GET** /regie/duels | 
 [*RgieMdiasDesCrateursApi*](doc/RgieMdiasDesCrateursApi.md) | [**regieCreatorMediaControllerList**](doc/RgieMdiasDesCrateursApi.md#regiecreatormediacontrollerlist) | **GET** /regie/createurs/{id}/medias | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerCredits**](doc/SaisonsApi.md#seasonscontrollercredits) | **GET** /seasons/{id}/credits | 
@@ -238,12 +251,15 @@ Class | Method | HTTP request | Description
  - [CreateBattleDto](doc/CreateBattleDto.md)
  - [CreateBattleResponse](doc/CreateBattleResponse.md)
  - [CreateCommentDto](doc/CreateCommentDto.md)
+ - [CreateCreatorChallengeDto](doc/CreateCreatorChallengeDto.md)
  - [CreateDuelDto](doc/CreateDuelDto.md)
  - [CreateMediaDto](doc/CreateMediaDto.md)
  - [CreatePostDto](doc/CreatePostDto.md)
  - [CreateReportDto](doc/CreateReportDto.md)
  - [CreateSponsorCampaignDto](doc/CreateSponsorCampaignDto.md)
  - [CreateStoryDto](doc/CreateStoryDto.md)
+ - [CreatorApplicationDecisionDto](doc/CreatorApplicationDecisionDto.md)
+ - [CreatorApplicationResponse](doc/CreatorApplicationResponse.md)
  - [CreatorDecisionDto](doc/CreatorDecisionDto.md)
  - [CreatorVerificationDto](doc/CreatorVerificationDto.md)
  - [CreatorVerificationRequestResponse](doc/CreatorVerificationRequestResponse.md)
@@ -331,6 +347,7 @@ Class | Method | HTTP request | Description
  - [RegisterPushTokenDto](doc/RegisterPushTokenDto.md)
  - [ResendVerificationDto](doc/ResendVerificationDto.md)
  - [ResetPasswordDto](doc/ResetPasswordDto.md)
+ - [RespondCreatorChallengeDto](doc/RespondCreatorChallengeDto.md)
  - [RestoreAccountDto](doc/RestoreAccountDto.md)
  - [RevealedVerdictResponse](doc/RevealedVerdictResponse.md)
  - [RevealedVerdictResponseResult](doc/RevealedVerdictResponseResult.md)
@@ -339,6 +356,7 @@ Class | Method | HTTP request | Description
  - [STREAMCUT](doc/STREAMCUT.md)
  - [SUPPORTERSCUPAWARDED](doc/SUPPORTERSCUPAWARDED.md)
  - [SaveResponse](doc/SaveResponse.md)
+ - [ScheduleCreatorChallengeDto](doc/ScheduleCreatorChallengeDto.md)
  - [SealedPayloadResponse](doc/SealedPayloadResponse.md)
  - [SealedVerdictResponse](doc/SealedVerdictResponse.md)
  - [SearchControllerPage200Response](doc/SearchControllerPage200Response.md)
@@ -353,6 +371,7 @@ Class | Method | HTTP request | Description
  - [StoryPageResponse](doc/StoryPageResponse.md)
  - [StoryReactionDto](doc/StoryReactionDto.md)
  - [StoryResponse](doc/StoryResponse.md)
+ - [SubmitCreatorApplicationDto](doc/SubmitCreatorApplicationDto.md)
  - [TitleCatalogItemResponse](doc/TitleCatalogItemResponse.md)
  - [TitleCatalogResponse](doc/TitleCatalogResponse.md)
  - [TodayVerdictItemResponse](doc/TodayVerdictItemResponse.md)

@@ -29,7 +29,8 @@ void main() {
     await _pump(tester, const CommunitiesPage());
 
     expect(find.text('Team A'), findsOneWidget);
-    expect(find.text('Les communautés arrivent bientôt.'), findsOneWidget);
+    expect(find.text('Les camps de la semaine'), findsOneWidget);
+    expect(find.text('Mes tribus'), findsOneWidget);
     expect(find.text('Gaming'), findsNothing);
   });
 
@@ -190,23 +191,12 @@ void main() {
     expect(find.text('Se déconnecter ?'), findsNothing);
   });
 
-  testWidgets(
-    'la confidentialité, pas encore branchée, est annoncée « Bientôt »',
-    (tester) async {
-      await _pump(tester, const SettingsPage());
-      final ligne = find.ancestor(
-        of: find.text('Confidentialité'),
-        matching: find.byType(ListTile),
-      );
-      expect(
-        find.descendant(of: ligne, matching: find.text('Bientôt')),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Confidentialité'));
-      await tester.pumpAndSettle();
-      expect(find.text('Qui peut voir mes votes'), findsNothing);
-    },
-  );
+  testWidgets('les comptes bloqués sont accessibles depuis les paramètres', (
+    tester,
+  ) async {
+    await _pump(tester, const SettingsPage());
+    expect(find.text('Comptes bloqués'), findsOneWidget);
+  });
 
   testWidgets('le réglage des cris est partagé et enregistré', (tester) async {
     await _setViewport(tester);

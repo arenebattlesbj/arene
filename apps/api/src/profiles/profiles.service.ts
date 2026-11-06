@@ -79,6 +79,40 @@ export class ProfilesService {
     return tribes;
   }
 
+  async communities(viewerId: string) {
+    const communities = await this.repository.communities(
+      viewerId,
+      await this.blocks.blockedIds(viewerId),
+    );
+    const ids = [...new Set(
+      [...communities.joined, ...communities.discover]
+        .map((community) => community.avatarMediaId)
+        .filter((id): id is string => id !== null),
+    )];
+    const variants = ids.length ? await this.media.displayVariants(ids) : [];
+    const avatars = new Map(
+      variants.flatMap((item) => item ? [[item.mediaId, item.variants.image ?? null] as const] : []),
+    );
+    const hydrate = (items: typeof communities.joined) => items.map(({ avatarMediaId, ...item }) => ({
+      ...item,
+      avatarUrl: avatarMediaId ? avatars.get(avatarMediaId) ?? null : null,
+    }));
+    return {
+      joined: hydrate(communities.joined),
+      discover: hydrate(communities.discover),
+    };
+  }
+
+  async creatorTribePage(viewerId: string, creatorId: string) {
+    const creator = await this.getProfile(creatorId, viewerId);
+    if (!creator.verified || !creator.tribe) {
+      throw new NotFoundException("Cette tribu est introuvable.");
+    }
+    const activity = await this.repository.creatorTribeActivity(creatorId, viewerId);
+    if (!activity) throw new NotFoundException("Cette tribu est introuvable.");
+    return { creator, ...activity };
+  }
+
   async joinCreatorTribe(userId: string, creatorId: string) {
     if (userId === creatorId) {
       throw new ConflictException("Tu ne peux pas rejoindre ta propre tribu.");

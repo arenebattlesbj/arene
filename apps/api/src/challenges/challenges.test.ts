@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { ChallengesRepository } from "./challenges.repository.ts";
 import { ChallengesService } from "./challenges.service.ts";
 import { GloryService } from "../glory/glory.service.ts";
@@ -8,6 +8,10 @@ import { MediaService } from "../media/media.service.ts";
 import { PostsService } from "../posts/posts.service.ts";
 import {
   advanceDailyQuestProgress,
+  challengeSubmissionEndsAt,
+  challengeSubmissionIsOpen,
+  challengeVoteIsOpen,
+  challengeVotingStartsAt,
   completedDailyQuestCount,
   mayJoinWeeklyCamp,
   rankFlashEntries,
@@ -38,6 +42,42 @@ test("un membre ne peut changer de camp qu’à la semaine suivante", () => {
   assert.equal(mayJoinWeeklyCamp(startsAt, endsAt, endsAt, "A", "B"), false);
 });
 
+test("le défi flash passe de la participation au vote après dix minutes", () => {
+  const challenge = {
+    kind: "flash" as const,
+    startsAt: new Date("2026-11-05T12:00:00.000Z"),
+    endsAt: new Date("2026-11-05T20:00:00.000Z"),
+  };
+  const voteStartsAt = new Date("2026-11-05T12:10:00.000Z");
+  assert.equal(challengeSubmissionEndsAt(challenge).getTime(), voteStartsAt.getTime());
+  assert.equal(challengeVotingStartsAt(challenge).getTime(), voteStartsAt.getTime());
+  assert.equal(
+    challengeSubmissionIsOpen(challenge, new Date("2026-11-05T12:09:59.999Z")),
+    true,
+  );
+  assert.equal(challengeSubmissionIsOpen(challenge, voteStartsAt), false);
+  assert.equal(challengeVoteIsOpen(challenge, new Date("2026-11-05T12:09:59.999Z")), false);
+  assert.equal(challengeVoteIsOpen(challenge, voteStartsAt), true);
+  assert.equal(challengeVoteIsOpen(challenge, challenge.endsAt), false);
+});
+
+test("le rendez-vous photo ouvre le vote à 18 h au Bénin le dimanche", () => {
+  const challenge = {
+    kind: "sunday_photo" as const,
+    startsAt: new Date("2026-11-08T08:00:00.000Z"),
+    endsAt: new Date("2026-11-08T20:00:00.000Z"),
+  };
+  const voteStartsAt = new Date("2026-11-08T17:00:00.000Z");
+  assert.equal(challengeVotingStartsAt(challenge).getTime(), voteStartsAt.getTime());
+  assert.equal(challengeSubmissionIsOpen(challenge, new Date("2026-11-08T16:59:59.999Z")), true);
+  assert.equal(challengeSubmissionIsOpen(challenge, voteStartsAt), false);
+  assert.equal(challengeVoteIsOpen(challenge, voteStartsAt), true);
+  assert.throws(
+    () => challengeVotingStartsAt({ ...challenge, endsAt: new Date("2026-11-09T20:00:00.000Z") }),
+    /dimanche/u,
+  );
+});
+
 test("les réponses de défi restent soumises à la modération des publications", async () => {
   const now = new Date("2026-10-30T12:00:00.000Z");
   let postCreated = false;
@@ -52,6 +92,7 @@ test("les réponses de défi restent soumises à la modération des publications
       status: "open",
     }),
     addSubmission: async () => ({ id: "submission", inserted: true }),
+    challengeParticipants: async () => [],
     challengeEntries: async () => [
       { id: "submission", userId: "author", postId: "post", votes: 5, submittedAt: now },
     ],
@@ -73,6 +114,7 @@ test("les réponses de défi restent soumises à la modération des publications
     {} as GloryService,
     media,
     posts,
+    { notify: async () => undefined } as never,
     { now: () => now },
   );
 
@@ -100,7 +142,74 @@ test("les réponses de défi restent soumises à la modération des publications
     {} as GloryService,
     media,
     posts,
+    { notify: async () => undefined } as never,
     { now: () => now },
   );
   assert.deepEqual(await results.challengeWinners("challenge", "viewer"), []);
+});
+
+test("le vote public d’un défi est gratuit, unique et interdit sur sa propre réponse", async () => {
+  const now = new Date("2026-11-05T12:11:00.000Z");
+  let submissionOwner = "author";
+  let voteResult: "recorded" | "same" | "different" = "recorded";
+  let voteWrites = 0;
+  const repository = {
+    communityChallenge: async () => ({
+      id: "challenge",
+      kind: "flash",
+      title: "Défi",
+      theme: "Improvisation",
+      startsAt: new Date("2026-11-05T12:00:00.000Z"),
+      endsAt: new Date("2026-11-05T13:00:00.000Z"),
+      status: "open",
+    }),
+    submission: async () => ({
+      id: "submission",
+      userId: submissionOwner,
+      postId: "post",
+    }),
+    voteOnSubmission: async () => {
+      voteWrites += 1;
+      return voteResult;
+    },
+  } as unknown as ChallengesRepository;
+  const posts = {
+    getPost: async () => ({ id: "post" }),
+  } as unknown as PostsService;
+  const service = new ChallengesService(
+    repository,
+    {} as GloryService,
+    {} as MediaService,
+    posts,
+    { notify: async () => undefined } as never,
+    { now: () => now },
+  );
+
+  await assert.rejects(
+    service.voteChallengeEntry("challenge", "submission", "viewer", false),
+    ForbiddenException,
+  );
+  submissionOwner = "viewer";
+  await assert.rejects(
+    service.voteChallengeEntry("challenge", "submission", "viewer", true),
+    ConflictException,
+  );
+  assert.equal(voteWrites, 0);
+
+  submissionOwner = "author";
+  assert.deepEqual(
+    await service.voteChallengeEntry("challenge", "submission", "viewer", true),
+    { recorded: true },
+  );
+  voteResult = "same";
+  assert.deepEqual(
+    await service.voteChallengeEntry("challenge", "submission", "viewer", true),
+    { recorded: false },
+  );
+  voteResult = "different";
+  await assert.rejects(
+    service.voteChallengeEntry("challenge", "submission", "viewer", true),
+    ConflictException,
+  );
+  assert.equal(voteWrites, 3);
 });

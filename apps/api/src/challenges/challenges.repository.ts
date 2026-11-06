@@ -9,6 +9,12 @@ export interface DailyQuestRecord {
   completedAt: Date | null;
 }
 
+export interface DailyChallengeStatus {
+  streakDays: number;
+  streakHistory: boolean[];
+  freezeCount: number;
+}
+
 export interface WeeklyCampRecord {
   id: string;
   weekStart: string;
@@ -21,6 +27,8 @@ export interface WeeklyCampRecord {
 export interface WeeklyCampSummary extends WeeklyCampRecord {
   membersA: number;
   membersB: number;
+  votesA: number;
+  votesB: number;
   selectedSide: "A" | "B" | null;
 }
 
@@ -73,6 +81,61 @@ export class ChallengesRepository {
       kind: row.quest_kind,
       progress: row.progress,
       completedAt: row.completed_at,
+    }));
+  }
+
+  async dailyChallengeStatus(
+    userId: string,
+    weekStart: string,
+  ): Promise<DailyChallengeStatus> {
+    const [streakResult, historyResult, freezesResult] = await Promise.all([
+      this.pool.query<{ vote_streak_days: number }>(
+        "select vote_streak_days from glory_streak_state where user_id = $1",
+        [userId],
+      ),
+      this.pool.query<{ did_vote: boolean }>(
+        `select exists (
+           select 1 from glory_daily_votes v
+           where v.user_id = $1 and v.activity_day = days.day::date
+         ) as did_vote
+         from generate_series($2::date, $2::date + 6, interval '1 day') days(day)
+         order by days.day`,
+        [userId, weekStart],
+      ),
+      this.pool.query<{ freezes: number }>(
+        `select greatest(coalesce(sum(delta), 0), 0)::int as freezes
+         from glory_freeze_ledger where user_id = $1`,
+        [userId],
+      ),
+    ]);
+    return {
+      streakDays: streakResult.rows[0]?.vote_streak_days ?? 0,
+      streakHistory: historyResult.rows.map(({ did_vote }) => did_vote),
+      freezeCount: freezesResult.rows[0]?.freezes ?? 0,
+    };
+  }
+
+  async streaksAtRisk(activityDay: string): Promise<Array<{ userId: string; streakDays: number }>> {
+    const result = await this.pool.query<{ user_id: string; vote_streak_days: number }>(
+      `select s.user_id, s.vote_streak_days
+       from glory_streak_state s
+       where s.vote_streak_days > 0
+         and s.last_activity_day = $1::date - 1
+         and not exists (
+           select 1 from glory_daily_votes v
+           where v.user_id = s.user_id and v.activity_day = $1::date
+         )
+         and not exists (
+           select 1 from glory_freeze_ledger f
+           where f.user_id = s.user_id
+           group by f.user_id
+           having sum(f.delta) > 0
+         )`,
+      [activityDay],
+    );
+    return result.rows.map((row) => ({
+      userId: row.user_id,
+      streakDays: row.vote_streak_days,
     }));
   }
 
@@ -205,15 +268,23 @@ export class ChallengesRepository {
       name_b: string;
       members_a: number;
       members_b: number;
+      votes_a: number;
+      votes_b: number;
       selected_side: "A" | "B" | null;
     }>(
       `select c.id, c.week_start::text, c.starts_at, c.ends_at, c.name_a, c.name_b,
-              count(m.user_id) filter (where m.side = 'A')::int as members_a,
-              count(m.user_id) filter (where m.side = 'B')::int as members_b,
+              count(distinct m.user_id) filter (where m.side = 'A')::int as members_a,
+              count(distinct m.user_id) filter (where m.side = 'B')::int as members_b,
+              count(v.id) filter (where m.side = 'A')::int as votes_a,
+              count(v.id) filter (where m.side = 'B')::int as votes_b,
               (select member.side from weekly_camp_members member
                where member.week_start = c.week_start and member.user_id = $2) as selected_side
        from weekly_camps c
        left join weekly_camp_members m on m.week_start = c.week_start
+       left join duel_votes v
+         on v.voter_id = m.user_id
+        and v.created_at >= greatest(m.joined_at, c.starts_at)
+        and v.created_at < c.ends_at
        where c.week_start = $1::date
        group by c.id`,
       [weekStart, userId],
@@ -224,6 +295,8 @@ export class ChallengesRepository {
           ...mapWeeklyCamp(row),
           membersA: row.members_a,
           membersB: row.members_b,
+          votesA: row.votes_a,
+          votesB: row.votes_b,
           selectedSide: row.selected_side,
         }
       : null;
@@ -295,7 +368,9 @@ export class ChallengesRepository {
     }>(
       `select id, kind, title, theme, starts_at, ends_at, 'open'::text as status
        from community_challenges
-       where status not in ('closed', 'cancelled') and starts_at <= $1 and ends_at > $1
+       where status <> 'cancelled'
+         and starts_at <= $1
+         and ends_at > $1 - interval '7 days'
        order by ends_at, id`,
       [now],
     );
@@ -355,6 +430,19 @@ export class ChallengesRepository {
     return row ? { id: row.id, userId: row.user_id, postId: row.post_id } : null;
   }
 
+  async challengeVoteForUser(
+    challengeId: string,
+    userId: string,
+  ): Promise<string | null> {
+    const result = await this.pool.query<{ submission_id: string }>(
+      `select submission_id
+       from challenge_votes
+       where challenge_id = $1 and user_id = $2`,
+      [challengeId, userId],
+    );
+    return result.rows[0]?.submission_id ?? null;
+  }
+
   async voteOnSubmission(
     challengeId: string,
     submissionId: string,
@@ -397,6 +485,17 @@ export class ChallengesRepository {
       votes: row.vote_count,
       submittedAt: row.created_at,
     }));
+  }
+
+  async challengeParticipants(challengeId: string): Promise<string[]> {
+    const result = await this.pool.query<{ user_id: string }>(
+      `select distinct user_id
+       from challenge_submissions
+       where challenge_id = $1
+       order by user_id`,
+      [challengeId],
+    );
+    return result.rows.map(({ user_id }) => user_id);
   }
 }
 

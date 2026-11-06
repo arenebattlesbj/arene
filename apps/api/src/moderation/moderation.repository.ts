@@ -34,6 +34,16 @@ export class ModerationRepository {
     this.pool = pool;
   }
 
+  async duelReportTargetExists(duelId: string): Promise<boolean> {
+    const result = await this.pool.query("select 1 from duels where id = $1", [duelId]);
+    return result.rowCount !== 0;
+  }
+
+  async challengeReportTargetExists(challengeId: string): Promise<boolean> {
+    const result = await this.pool.query("select 1 from creator_challenges where id = $1", [challengeId]);
+    return result.rowCount !== 0;
+  }
+
   async createReport(input: {
     reporterId: string;
     targetType: ReportTargetType;

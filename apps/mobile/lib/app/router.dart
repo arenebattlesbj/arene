@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/widgets/toujours_nuit.dart';
 import '../features/challenges/presentation/challenges_page.dart';
+import '../features/challenges/presentation/challenge_flow_pages.dart';
 import '../features/duels/presentation/duels_page.dart';
 import '../features/duels/presentation/duel_card.dart';
 import '../features/duels/presentation/pronostic_card.dart';
@@ -18,6 +19,8 @@ import '../features/auth/domain/auth_session.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/profile/domain/profile.dart';
 import '../features/profile/presentation/creator_profile_page.dart';
+import '../features/profile/presentation/creator_feature_pages.dart';
+import '../features/profile/presentation/blocked_accounts_page.dart';
 import '../features/posts/posts.dart';
 import '../features/shop/shop.dart';
 import '../features/publishing/presentation/publishing_page.dart';
@@ -146,7 +149,23 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
             routes: [
               GoRoute(
                 path: '/defis',
-                builder: (context, state) => const ChallengesPage(),
+                builder: (context, state) => ChallengesPage(
+                  shareToken: state.uri.queryParameters['partage'],
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'relever/:challengeId',
+                    builder: (context, state) => ChallengeSubmissionPage(
+                      challengeId: state.pathParameters['challengeId']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'vote/:challengeId',
+                    builder: (context, state) => ChallengeVotePage(
+                      challengeId: state.pathParameters['challengeId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -161,6 +180,33 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
                       : ProfileTab.showcase;
                   return ProfilePage(initialTab: initialTab);
                 },
+              ),
+              GoRoute(
+                path: '/profil/devenir-createur',
+                builder: (context, state) => const CreatorApplicationPage(),
+              ),
+              GoRoute(
+                path: '/defis-createurs',
+                builder: (context, state) => const CreatorChallengesPage(),
+              ),
+              GoRoute(
+                path: '/creator-challenges/:creatorId',
+                builder: (context, state) => CreatorChallengeCreatePage(
+                  creatorId: state.pathParameters['creatorId']!,
+                  creatorName: state.extra is String
+                      ? state.extra! as String
+                      : 'ce créateur',
+                ),
+              ),
+              GoRoute(
+                path: '/tribu/:creatorId',
+                builder: (context, state) => CreatorTribeScreen(
+                  creatorId: state.pathParameters['creatorId']!,
+                ),
+              ),
+              GoRoute(
+                path: '/comptes-bloques',
+                builder: (context, state) => const BlockedAccountsPage(),
               ),
               GoRoute(
                 path: '/portefeuille',

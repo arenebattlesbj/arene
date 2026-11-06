@@ -128,6 +128,12 @@ export class ChallengesController {
     return this.challenges.openShareLink(body.token, identity.userId);
   }
 
+  @Get("camps/current")
+  @ApiOkResponse({ description: "Camp de la semaine courante au Bénin, selon l’horloge serveur." })
+  currentCamp(@CurrentIdentity() identity: AuthenticatedIdentity) {
+    return this.challenges.currentWeeklyCamp(identity.userId);
+  }
+
   @Get("camps/:weekStart")
   @ApiOkResponse({ description: "Deux camps de la semaine, compteurs calculés côté serveur et choix du membre." })
   camp(
@@ -173,6 +179,15 @@ export class ChallengesController {
       identity.userId,
       identity.accountVerified,
     );
+  }
+
+  @Get(":id/entries")
+  @ApiOkResponse({ description: "Réponses approuvées proposées au vote public du défi." })
+  entries(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Param("id", ParseUUIDPipe) challengeId: string,
+  ) {
+    return this.challenges.challengeEntries(challengeId, identity.userId);
   }
 
   @Get(":id/winners")

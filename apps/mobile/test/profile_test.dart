@@ -79,13 +79,13 @@ void main() {
     await tester.tap(find.byTooltip('Personnaliser mon camp'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Les Foudres');
-    await tester.tap(find.text('Jade').last);
+    await tester.tap(find.text('Turquoise').last);
     await tester.tap(find.text('Enregistrer mon camp'));
     await tester.pumpAndSettle();
 
     final profile = await repository.fetchMyProfile();
     expect(profile.campName, 'Les Foudres');
-    expect(profile.campColorId, 'jade');
+    expect(profile.campColorId, 'turquoise');
     expect(find.text('Les Foudres'), findsOneWidget);
   });
 

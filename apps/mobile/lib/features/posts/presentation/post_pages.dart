@@ -3128,12 +3128,10 @@ Future<void> _reportContent(
       children: [
         for (final (value, label) in const [
           ('harassment', 'Harcèlement'),
-          ('hate_discrimination', 'Haine ou discrimination'),
-          ('violence_danger', 'Violence ou danger'),
-          ('sexual_content', 'Contenu sexuel'),
-          ('spam_scam', 'Spam ou fraude'),
-          ('impersonation', 'Usurpation'),
-          ('intellectual_property', 'Droits d’auteur'),
+          ('violence_danger', 'Contenu choquant'),
+          ('spam_scam', 'Arnaque'),
+          ('harassment', 'Se moque du physique'),
+          ('hate_discrimination', 'Pays, ethnie ou religion'),
           ('other', 'Autre'),
         ])
           SimpleDialogOption(
@@ -3153,7 +3151,7 @@ Future<void> _reportContent(
           category: category,
         );
     if (context.mounted) {
-      _showMessage(context, 'Merci, la modération va regarder.');
+      _showMessage(context, 'Merci, notre équipe va regarder.');
     }
   } on PostRepositoryException catch (error) {
     if (context.mounted) {

@@ -36,7 +36,10 @@ ThemeData areneTheme([ArenePalette palette = ArenePalette.nuit]) {
       backgroundColor: palette.background,
       foregroundColor: palette.text,
       iconTheme: IconThemeData(color: palette.icon),
-      titleTextStyle: AreneText.titleLarge.copyWith(color: palette.text),
+      titleTextStyle: AreneText.titleLarge.copyWith(
+        color: palette.text,
+        fontFamily: AreneText.family,
+      ),
     ),
     cardTheme: CardThemeData(
       color: palette.card,

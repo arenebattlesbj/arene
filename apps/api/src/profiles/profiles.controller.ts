@@ -85,8 +85,16 @@ class ProfileResponse {
   @ApiProperty({ type: "string", nullable: true }) avatarUrl!: string | null;
   @ApiProperty({ type: "string", nullable: true }) coverUrl!: string | null;
   @ApiProperty() isFollowing!: boolean;
-  @ApiProperty({ type: "object", nullable: true, properties: { name: { type: "string" } } })
-  tribe!: { name: string } | null;
+  @ApiProperty({
+    type: "object",
+    nullable: true,
+    properties: {
+      name: { type: "string" },
+      memberCount: { type: "integer", minimum: 0 },
+      isMember: { type: "boolean" },
+    },
+  })
+  tribe!: { name: string; memberCount: number; isMember: boolean } | null;
 }
 
 class ProfileConnectionResponse {
@@ -122,6 +130,12 @@ export class ProfilesController {
     return this.profiles.getProfile(identity.userId, identity.userId);
   }
 
+  @Get("communities")
+  @ApiOkResponse({ description: "Tribus rejointes et tribus vérifiées à découvrir." })
+  async communities(@CurrentIdentity() identity: AuthenticatedIdentity) {
+    return this.profiles.communities(identity.userId);
+  }
+
   @Patch("me")
   @ApiOkResponse({ type: ProfileResponse })
   async update(@CurrentIdentity() identity: AuthenticatedIdentity, @Body() body: UpdateProfileDto) {
@@ -135,6 +149,15 @@ export class ProfilesController {
     @Param("id", ParseUUIDPipe) userId: string,
   ) {
     return this.profiles.getProfile(userId, identity.userId);
+  }
+
+  @Get(":id/tribe")
+  @ApiOkResponse({ description: "Profil du créateur et activité récente de sa tribu." })
+  async tribe(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Param("id", ParseUUIDPipe) userId: string,
+  ) {
+    return this.profiles.creatorTribePage(identity.userId, userId);
   }
 
   @Get(":id/followers")

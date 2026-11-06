@@ -131,6 +131,21 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           onViewCover: () =>
               _viewProfilePhoto(profile.coverUrl, 'Photo de couverture'),
         ),
+        if (!profile.verified)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AreneTokens.space16,
+              vertical: AreneTokens.space8,
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => context.push('/profil/devenir-createur'),
+                icon: const Icon(Icons.stars_outlined),
+                label: const Text('Devenir créateur'),
+              ),
+            ),
+          ),
         _ProfileTabs(
           selected: _selectedTab,
           onSelected: (tab) => setState(() => _selectedTab = tab),

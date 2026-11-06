@@ -21,7 +21,7 @@ void main() {
     await tester.pumpWidget(_app(router, controller));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bientôt'), findsNWidgets(2));
+    expect(find.text('Bientôt'), findsOneWidget);
   });
 
   testWidgets('enregistre le choix d’apparence', (tester) async {

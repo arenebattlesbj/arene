@@ -26,7 +26,7 @@ import { BlocksService } from "./blocks.service.ts";
 import { REPORT_CATEGORIES } from "./moderation.ts";
 import { ModerationService } from "./moderation.service.ts";
 
-const TARGET_TYPES = ["account", "post", "story", "comment"] as const;
+const TARGET_TYPES = ["account", "post", "story", "comment", "duel", "challenge"] as const;
 const DECISIONS = ["dismiss", "hide", "restore", "suspend_7_days"] as const;
 
 class CreateReportDto {
@@ -43,6 +43,7 @@ class ModerationDecisionDto {
 
 class BlockResponse {
   @ApiProperty({ format: "uuid" }) userId!: string;
+  @ApiProperty() name!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: Date;
 }
 

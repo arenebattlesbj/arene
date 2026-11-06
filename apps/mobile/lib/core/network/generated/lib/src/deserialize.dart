@@ -18,12 +18,15 @@ import 'package:arene_api_client/src/model/content_page_response.dart';
 import 'package:arene_api_client/src/model/create_battle_dto.dart';
 import 'package:arene_api_client/src/model/create_battle_response.dart';
 import 'package:arene_api_client/src/model/create_comment_dto.dart';
+import 'package:arene_api_client/src/model/create_creator_challenge_dto.dart';
 import 'package:arene_api_client/src/model/create_duel_dto.dart';
 import 'package:arene_api_client/src/model/create_media_dto.dart';
 import 'package:arene_api_client/src/model/create_post_dto.dart';
 import 'package:arene_api_client/src/model/create_report_dto.dart';
 import 'package:arene_api_client/src/model/create_sponsor_campaign_dto.dart';
 import 'package:arene_api_client/src/model/create_story_dto.dart';
+import 'package:arene_api_client/src/model/creator_application_decision_dto.dart';
+import 'package:arene_api_client/src/model/creator_application_response.dart';
 import 'package:arene_api_client/src/model/creator_decision_dto.dart';
 import 'package:arene_api_client/src/model/creator_verification_dto.dart';
 import 'package:arene_api_client/src/model/creator_verification_request_response.dart';
@@ -111,6 +114,7 @@ import 'package:arene_api_client/src/model/register_dto.dart';
 import 'package:arene_api_client/src/model/register_push_token_dto.dart';
 import 'package:arene_api_client/src/model/resend_verification_dto.dart';
 import 'package:arene_api_client/src/model/reset_password_dto.dart';
+import 'package:arene_api_client/src/model/respond_creator_challenge_dto.dart';
 import 'package:arene_api_client/src/model/restore_account_dto.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response.dart';
 import 'package:arene_api_client/src/model/revealed_verdict_response_result.dart';
@@ -119,6 +123,7 @@ import 'package:arene_api_client/src/model/rule_violation_error.dart';
 import 'package:arene_api_client/src/model/streamcut.dart';
 import 'package:arene_api_client/src/model/supporterscupawarded.dart';
 import 'package:arene_api_client/src/model/save_response.dart';
+import 'package:arene_api_client/src/model/schedule_creator_challenge_dto.dart';
 import 'package:arene_api_client/src/model/sealed_payload_response.dart';
 import 'package:arene_api_client/src/model/sealed_verdict_response.dart';
 import 'package:arene_api_client/src/model/search_controller_page200_response.dart';
@@ -133,6 +138,7 @@ import 'package:arene_api_client/src/model/sponsor_campaign_response.dart';
 import 'package:arene_api_client/src/model/story_page_response.dart';
 import 'package:arene_api_client/src/model/story_reaction_dto.dart';
 import 'package:arene_api_client/src/model/story_response.dart';
+import 'package:arene_api_client/src/model/submit_creator_application_dto.dart';
 import 'package:arene_api_client/src/model/title_catalog_item_response.dart';
 import 'package:arene_api_client/src/model/title_catalog_response.dart';
 import 'package:arene_api_client/src/model/today_verdict_item_response.dart';
@@ -213,6 +219,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return CreateBattleResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'CreateCommentDto':
           return CreateCommentDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'CreateCreatorChallengeDto':
+          return CreateCreatorChallengeDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'CreateDuelDto':
           return CreateDuelDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'CreateMediaDto':
@@ -225,6 +233,10 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return CreateSponsorCampaignDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'CreateStoryDto':
           return CreateStoryDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'CreatorApplicationDecisionDto':
+          return CreatorApplicationDecisionDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'CreatorApplicationResponse':
+          return CreatorApplicationResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'CreatorDecisionDto':
           return CreatorDecisionDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'CreatorVerificationDto':
@@ -399,6 +411,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return ResendVerificationDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'ResetPasswordDto':
           return ResetPasswordDto.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'RespondCreatorChallengeDto':
+          return RespondCreatorChallengeDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'RestoreAccountDto':
           return RestoreAccountDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'RevealedVerdictResponse':
@@ -415,6 +429,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return SUPPORTERSCUPAWARDED.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'SaveResponse':
           return SaveResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'ScheduleCreatorChallengeDto':
+          return ScheduleCreatorChallengeDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'SealedPayloadResponse':
           return SealedPayloadResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'SealedVerdictResponse':
@@ -443,6 +459,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return StoryReactionDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'StoryResponse':
           return StoryResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'SubmitCreatorApplicationDto':
+          return SubmitCreatorApplicationDto.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'TitleCatalogItemResponse':
           return TitleCatalogItemResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'TitleCatalogResponse':

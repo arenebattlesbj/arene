@@ -131,6 +131,8 @@ async function fetchApi(path: string, query: string | undefined, request: NextRe
   if (query) url.search = query;
   const headers = new Headers();
   headers.set("authorization", `Bearer ${accessToken}`);
+  const idempotencyKey = request.headers.get("idempotency-key");
+  if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
   if (!["GET", "HEAD"].includes(request.method)) headers.set("content-type", "application/json");
   try {
     return await fetch(url, {

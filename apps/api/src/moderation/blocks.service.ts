@@ -63,13 +63,19 @@ export class BlocksService {
     return result.rows.map((row) => row.user_id);
   }
 
-  async list(userId: string): Promise<Array<{ userId: string; createdAt: Date }>> {
-    const result = await this.pool.query<{ blocked_id: string; created_at: Date }>(
-      `select blocked_id, created_at from blocks where blocker_id = $1
-       order by created_at desc, blocked_id desc`,
+  async list(userId: string): Promise<Array<{ userId: string; name: string; createdAt: Date }>> {
+    const result = await this.pool.query<{ blocked_id: string; pseudo: string; created_at: Date }>(
+      `select b.blocked_id, u.pseudo, b.created_at
+       from blocks b join users u on u.id = b.blocked_id
+       where b.blocker_id = $1
+       order by b.created_at desc, b.blocked_id desc`,
       [userId],
     );
-    return result.rows.map((row) => ({ userId: row.blocked_id, createdAt: row.created_at }));
+    return result.rows.map((row) => ({
+      userId: row.blocked_id,
+      name: row.pseudo,
+      createdAt: row.created_at,
+    }));
   }
 }
 

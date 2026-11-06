@@ -75,6 +75,8 @@ class UserProfile {
     this.verified = false,
     this.tribeName,
     this.tribeSupporters,
+    this.tribeMemberCount,
+    this.isTribeMember = false,
     this.campName,
     this.campColorId,
     this.avatarUrl,
@@ -98,6 +100,8 @@ class UserProfile {
   final bool verified;
   final String? tribeName;
   final int? tribeSupporters;
+  final int? tribeMemberCount;
+  final bool isTribeMember;
   final String? campName;
   final String? campColorId;
   final String? avatarUrl;
@@ -121,6 +125,8 @@ class CreatorProfile {
     this.verified = false,
     this.tribeName,
     this.tribeSupporters,
+    this.tribeMemberCount,
+    this.isTribeMember = false,
     this.campName,
     this.campColorId,
     this.avatarUrl,
@@ -145,6 +151,8 @@ class CreatorProfile {
   final bool verified;
   final String? tribeName;
   final int? tribeSupporters;
+  final int? tribeMemberCount;
+  final bool isTribeMember;
   final String? campName;
   final String? campColorId;
   final String? avatarUrl;

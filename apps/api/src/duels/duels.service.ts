@@ -6,12 +6,13 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { CLOCK, type Clock } from "../clock.ts";
 import { ChallengesService } from "../challenges/challenges.service.ts";
 import { MediaService } from "../media/media.service.ts";
 import { beninActivityDay } from "../glory/glory.ts";
 import { ProfilesService } from "../profiles/profiles.service.ts";
+import { isValidCampColorId } from "../profiles/profiles.ts";
 import { BlocksService } from "../moderation/blocks.service.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import type { DatabaseTransaction } from "../db/database.ts";
@@ -25,6 +26,7 @@ import {
   isDuelVoteOpen,
   isEligibleToVote,
   isVerdictHourReached,
+  resolveDuelCampColors,
   validSponsorCampaign,
   validDuelContent,
   type SponsorCampaignStatus,
@@ -124,6 +126,13 @@ export class DuelsService {
       this.media.requireApprovedOwned(input.creatorAId, [input.mediaAId]),
       this.media.requireApprovedOwned(input.creatorBId, [input.mediaBId]),
     ]);
+    const colorA = creatorA.campColorId ?? "";
+    const colorB = creatorB.campColorId ?? "";
+    const [creatorACampColorId, creatorBCampColorId] = resolveDuelCampColors(
+      isValidCampColorId(colorA) ? colorA : "lagoon",
+      isValidCampColorId(colorB) ? colorB : "electric_blue",
+      randomInt(0, 2) === 0,
+    );
 
     const id = randomUUID();
     await this.repository.create({
@@ -136,11 +145,11 @@ export class DuelsService {
       createdBy,
       creatorAId: input.creatorAId,
       creatorACampName: creatorA.campName ?? `Camp ${creatorA.name}`,
-      creatorACampColorId: creatorA.campColorId ?? "lagoon",
+      creatorACampColorId,
       mediaAId: input.mediaAId,
       creatorBId: input.creatorBId,
       creatorBCampName: creatorB.campName ?? `Camp ${creatorB.name}`,
-      creatorBCampColorId: creatorB.campColorId ?? "electric_blue",
+      creatorBCampColorId,
       mediaBId: input.mediaBId,
     });
     const created = await this.repository.find(id, null);

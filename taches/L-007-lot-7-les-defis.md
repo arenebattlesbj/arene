@@ -1,6 +1,6 @@
 # L-007 — Lot 7 : les défis
 
-- **Statut :** En cours (Copilot), lot 6 validé le 5 novembre 2026. Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 7 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Les défis donnent une raison de revenir chaque jour, et **chaque défi finit en vote**.
 - **Maquettes à reproduire à la lettre :** `__Maquette__/ecrans/p3-01-defis.png` et `p3-02-defis-suite.png`, dans les deux thèmes (D-042).
@@ -77,4 +77,31 @@ Quand le fondateur dit « lot 7 validé », suis la partie « Fin du lot » de l
 
 ## Compte rendu
 
-_À remplir par Copilot à la fin du lot._
+### Réalisé
+
+- Défis, votes, résultats, quêtes, série, camps et notifications reliés au serveur ; reprise possible après la vérification d’un média sans le téléverser une seconde fois.
+- Cartes flash et dimanche : médias facultatifs, dégradés de secours, titre flash sur deux lignes et rendez-vous du dimanche affiché à 18 h.
+- Camps en aplats orange et bleu coupés en biais, avec icônes et « VS » ; le camp rejoint reste marqué « Ton camp ». Texte nuit conservé conformément à D-036.
+- Lien de partage construit depuis l’origine configurée du serveur.
+- Police Poppins chargée pour les goldens ; titres des écrans Défis explicitement liés au style du thème.
+- Goldens des deux thèmes régénérés et ouverts : `defis`, `defis-suite`, `defi-flash-relever` et `defi-vote`.
+
+### Écarts visuels restants
+
+- `defis` (nuit et clair) : la photo de danse de p3-01 reste remplacée par le dégradé, car aucun média n’est fourni par les données actuelles ; le titre est maintenant sur deux lignes.
+- `defis-suite` (nuit et clair) : la photo du coucher de soleil de p3-02 reste remplacée par le dégradé de secours. La capture montre aussi une partie de la série et ne cadre pas entièrement la carte des camps comme la maquette.
+- `defi-flash-relever` et `defi-vote` n’ont pas de maquette dédiée dans p3-01/p3-02 ; leurs goldens ont été vérifiés et leurs titres s’affichent correctement.
+
+### Vérifications
+
+- API : `ℹ tests 215` · `ℹ pass 215` · `ℹ fail 0` · `ℹ skipped 0`.
+- Flutter : `03:14 +363 ~3: All tests passed!` (3 tests ignorés).
+- Analyse : `No issues found! (ran in 17.4s)`.
+
+### Reprise
+
+Proposer dans `REPRISE.md`, section « État actuel » : lot 7 et ses retouches implémentés et testés, en attente de relecture ; les photos de couverture et le cadrage complet de la carte des camps restent à valider avant l’essai du fondateur.
+
+### À confirmer
+
+- Aucun point bloquant. Le vote du dimanche ouvre à 18 h, heure du Bénin, et le lien de partage utilise l’origine publique configurée.

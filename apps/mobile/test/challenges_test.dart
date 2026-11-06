@@ -1,8 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/features/challenges/data/challenge_repository.dart';
 import 'package:arene_mobile/features/challenges/data/fake_challenge_repository.dart';
 import 'package:arene_mobile/features/challenges/domain/challenge.dart';
 import 'package:arene_mobile/features/challenges/presentation/challenge_providers.dart';
+import 'package:arene_mobile/features/challenges/presentation/challenge_flow_pages.dart';
 import 'package:arene_mobile/features/challenges/presentation/challenges_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,12 +68,14 @@ void main() {
 
     expect(find.text('Rejoindre Team Zinli'), findsOneWidget);
     expect(await repository.fetchJoinedCamp(), isNull);
+    expect(find.byIcon(Icons.music_note), findsOneWidget);
+    expect(find.byIcon(Icons.star), findsOneWidget);
 
     await tester.tap(find.text('Rejoindre Team Zinli'));
     await tester.pumpAndSettle();
 
     expect(await repository.fetchJoinedCamp(), ChallengeCamp.zinli);
-    expect(find.text('Tu as rejoint Team Zinli'), findsOneWidget);
+    expect(find.text('Ton camp'), findsOneWidget);
   });
 
   testWidgets(
@@ -97,6 +104,112 @@ void main() {
     },
   );
 
+  testWidgets('la réponse au défi flash est confirmée après son envoi', (
+    tester,
+  ) async {
+    final repository = FakeChallengeRepository(clock: () => now);
+    await _pumpFlowPage(
+      tester,
+      repository,
+      ChallengeSubmissionPage(
+        challengeId: 'flash-demo',
+        pickVideo: ({required source}) async =>
+            XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'danse.mp4'),
+      ),
+    );
+
+    expect(find.text('Filmer une vidéo'), findsOneWidget);
+    await tester.tap(find.text('Filmer une vidéo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Envoyer ma réponse'), findsOneWidget);
+    await tester.tap(find.text('Envoyer ma réponse'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ta réponse est envoyée'), findsOneWidget);
+  });
+
+  testWidgets(
+    'une réponse en attente de vérification peut être reprise sans nouvel envoi',
+    (tester) async {
+      final repository = _PendingChallengeRepository();
+      await _pumpFlowPage(
+        tester,
+        repository,
+        ChallengeSubmissionPage(
+          challengeId: 'flash-demo',
+          pickVideo: ({required source}) async =>
+              XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'danse.mp4'),
+        ),
+      );
+
+      await tester.tap(find.text('Filmer une vidéo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Envoyer ma réponse'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Ta réponse est envoyée à la vérification'),
+        findsOneWidget,
+      );
+      expect(find.text('Vérifier ma réponse'), findsOneWidget);
+      expect(repository.uploadCount, 1);
+
+      await tester.tap(find.text('Vérifier ma réponse'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ta réponse est envoyée'), findsOneWidget);
+      expect(repository.uploadCount, 1);
+    },
+  );
+
+  testWidgets('le titre du défi flash tient sur deux lignes', (tester) async {
+    await _pumpPage(tester, FakeChallengeRepository(clock: () => now));
+
+    final titleFinder = find.text('Ta meilleure danse sur Gbê');
+    final title = tester.widget<Text>(titleFinder);
+    final fontSize = title.style?.fontSize ?? 0;
+    final lineHeight = title.style?.height ?? 1;
+    expect(
+      tester.getSize(titleFinder).height,
+      greaterThan(fontSize * lineHeight * 1.5),
+    );
+  });
+
+  testWidgets('le rendez-vous du dimanche annonce le vote à 18 h', (
+    tester,
+  ) async {
+    await _pumpPage(tester, FakeChallengeRepository(clock: () => now));
+    await tester.scrollUntilVisible(
+      find.text('Rendez-vous du dimanche · 18 h'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Rendez-vous du dimanche · 18 h'), findsOneWidget);
+    expect(find.text('Ton plus beau coucher de soleil'), findsOneWidget);
+  });
+
+  testWidgets('le vote est enregistré sans afficher les voix des réponses', (
+    tester,
+  ) async {
+    await _pumpFlowPage(
+      tester,
+      FakeChallengeRepository(clock: () => now, challengePhase: 'voting'),
+      const ChallengeVotePage(challengeId: 'flash-demo'),
+    );
+
+    expect(find.text('Aïcha'), findsOneWidget);
+    expect(find.text('Koffi'), findsOneWidget);
+    expect(find.text('Voter pour cette réponse'), findsNWidgets(2));
+    expect(find.textContaining('voix'), findsNothing);
+    await tester.tap(find.text('Voter pour cette réponse').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Ton vote est enregistré. Merci d’avoir fait vibrer l’arène.'),
+      findsOneWidget,
+    );
+    expect(find.text('Voter pour cette réponse'), findsNothing);
+  });
+
   testWidgets('un échec de participation ne confirme pas le choix localement', (
     tester,
   ) async {
@@ -117,6 +230,57 @@ void main() {
     expect(find.text('Tu as rejoint Camp A serveur'), findsNothing);
     expect(find.text('Une erreur est survenue. Réessaie.'), findsOneWidget);
   });
+}
+
+class _PendingChallengeRepository extends FakeChallengeRepository {
+  var uploadCount = 0;
+  var _submissionAttempts = 0;
+
+  @override
+  Future<String> uploadMedia(
+    XFile file, {
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    uploadCount += 1;
+    return super.uploadMedia(file, onProgress: onProgress);
+  }
+
+  @override
+  Future<void> submitChallenge(
+    ActiveChallenge challenge, {
+    required List<String> mediaIds,
+    String? body,
+  }) async {
+    _submissionAttempts += 1;
+    if (_submissionAttempts == 1) {
+      throw const ChallengeRepositoryException(
+        'Ta réponse est envoyée à la vérification. Tu pourras terminer l’envoi après son approbation.',
+        canResume: true,
+      );
+    }
+  }
+}
+
+Future<void> _pumpFlowPage(
+  WidgetTester tester,
+  ChallengeRepository repository,
+  Widget page,
+) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(390, 844);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [challengeRepositoryProvider.overrideWithValue(repository)],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: areneTheme(),
+        home: page,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }
 
 Future<void> _pumpPage(
@@ -178,4 +342,35 @@ class _ServerChallengeRepository implements ChallengeRepository {
       throw const ChallengeRepositoryException('refus du serveur.');
     }
   }
+
+  @override
+  Future<String> createShareLink() async => 'https://arene.test/defis';
+
+  @override
+  Future<bool> openShareLink(String token) async => true;
+
+  @override
+  Future<String> uploadMedia(
+    XFile file, {
+    void Function(int sent, int total)? onProgress,
+  }) async => 'media';
+
+  @override
+  Future<void> submitChallenge(
+    ActiveChallenge challenge, {
+    required List<String> mediaIds,
+    String? body,
+  }) async {}
+
+  @override
+  Future<ChallengeEntries> fetchEntries(String challengeId) async =>
+      const ChallengeEntries(items: [], votedSubmissionId: null);
+
+  @override
+  Future<bool> voteForEntry(String challengeId, String submissionId) async =>
+      true;
+
+  @override
+  Future<List<ChallengeWinner>> fetchWinners(String challengeId) async =>
+      const [];
 }

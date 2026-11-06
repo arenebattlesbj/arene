@@ -21,6 +21,10 @@ class ProfileResponseTribe {
   ProfileResponseTribe({
 
      this.name,
+
+     this.memberCount,
+
+     this.isMember,
   });
 
   @JsonKey(
@@ -35,15 +39,44 @@ class ProfileResponseTribe {
 
 
 
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'memberCount',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final int? memberCount;
+
+
+
+  @JsonKey(
+    
+    name: r'isMember',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final bool? isMember;
+
+
+
 
 
     @override
     bool operator ==(Object other) => identical(this, other) || other is ProfileResponseTribe &&
-      other.name == name;
+      other.name == name &&
+      other.memberCount == memberCount &&
+      other.isMember == isMember;
 
     @override
     int get hashCode =>
-        name.hashCode;
+        name.hashCode +
+        memberCount.hashCode +
+        isMember.hashCode;
 
   factory ProfileResponseTribe.fromJson(Map<String, dynamic> json) => _$ProfileResponseTribeFromJson(json);
 

@@ -25,7 +25,7 @@ export interface ProfileSummary {
   avatarUrl: string | null;
   coverUrl: string | null;
   isFollowing: boolean;
-  tribe: { name: string } | null;
+  tribe: { name: string; memberCount: number; isMember: boolean } | null;
 }
 
 export interface RegieCreator {
@@ -46,6 +46,24 @@ export interface CreatorTribeMembership {
   name: string;
   memberCount: number;
   isMember: boolean;
+}
+
+export interface CreatorCommunity {
+  creatorId: string;
+  creatorName: string;
+  name: string;
+  memberCount: number;
+  isMember: boolean;
+  avatarMediaId: string | null;
+  campName: string | null;
+  campColorId: string | null;
+}
+
+export interface CreatorTribeActivity {
+  memberCount: number;
+  isMember: boolean;
+  upcomingDuels: Array<{ id: string; question: string; opensAt: Date }>;
+  recentPosts: Array<{ id: string; body: string | null; createdAt: Date }>;
 }
 
 export interface TrendingCreatorRecord {
@@ -104,6 +122,8 @@ export class ProfilesRepository {
       duel_count: number;
       is_following: boolean;
       tribe_name: string | null;
+      tribe_member_count: number;
+      tribe_is_member: boolean;
       avatar_media_id: string | null;
       cover_media_id: string | null;
     }>(
@@ -114,7 +134,9 @@ export class ProfilesRepository {
               (select count(*)::int from follows f where f.follower_id = u.id) as following,
               (select count(*)::int from posts p where p.owner_id = u.id and p.status = 'published' and not p.moderation_hidden) as publication_count,
               (select count(*)::int from duel_candidates dc join duels d on d.id = dc.duel_id where dc.creator_id = u.id and d.status = 'published') as duel_count,
-              exists (select 1 from follows f where f.follower_id = $2 and f.followed_id = u.id) as is_following
+              exists (select 1 from follows f where f.follower_id = $2 and f.followed_id = u.id) as is_following,
+              (select count(*)::int from creator_tribe_members m where m.creator_id = u.id) as tribe_member_count,
+              exists (select 1 from creator_tribe_members m where m.creator_id = u.id and m.user_id = $2) as tribe_is_member
        from users u
        left join profiles p on p.user_id = u.id
        left join creator_tribes t on t.creator_id = u.id
@@ -141,7 +163,13 @@ export class ProfilesRepository {
       avatarUrl: null,
       coverUrl: null,
       isFollowing: row.is_following,
-      tribe: row.tribe_name ? { name: row.tribe_name } : null,
+      tribe: row.tribe_name
+        ? {
+            name: row.tribe_name,
+            memberCount: row.tribe_member_count,
+            isMember: row.tribe_is_member,
+          }
+        : null,
     };
   }
 
@@ -221,6 +249,81 @@ export class ProfilesRepository {
       : null;
   }
 
+  async communities(viewerId: string, excludedUserIds: string[]): Promise<{
+    joined: CreatorCommunity[];
+    discover: CreatorCommunity[];
+  }> {
+    await this.pool.query(
+      `insert into creator_tribes (creator_id, name)
+       select u.id, 'Tribu ' || u.pseudo
+       from users u
+       where u.status = 'active' and u.email_verified_at is not null
+         and exists (select 1 from user_roles r where r.user_id = u.id and r.role = 'createur_verifie')
+       on conflict (creator_id) do nothing`,
+    );
+    const [joined, discover] = await Promise.all([
+      this.pool.query<CommunityRow>(
+        `${COMMUNITY_SELECT}
+         join creator_tribe_members m on m.creator_id = t.creator_id and m.user_id = $1
+         where not (u.id = any($2::uuid[]))
+         order by m.joined_at desc, u.id
+         limit 50`,
+        [viewerId, excludedUserIds],
+      ),
+      this.pool.query<CommunityRow>(
+        `${COMMUNITY_SELECT}
+         where u.id <> $1 and not (u.id = any($2::uuid[]))
+           and not exists (
+             select 1 from creator_tribe_members m
+             where m.creator_id = t.creator_id and m.user_id = $1
+           )
+         order by member_count desc, t.creator_id
+         limit 50`,
+        [viewerId, excludedUserIds],
+      ),
+    ]);
+    return {
+      joined: joined.rows.map(toCommunity),
+      discover: discover.rows.map(toCommunity),
+    };
+  }
+
+  async creatorTribeActivity(creatorId: string, viewerId: string): Promise<CreatorTribeActivity | null> {
+    const tribe = await this.creatorTribeMembership(creatorId, viewerId);
+    if (!tribe) return null;
+    const [duels, posts] = await Promise.all([
+      this.pool.query<{ id: string; question: string; opens_at: Date }>(
+        `select d.id, d.question, d.opens_at
+         from duels d join duel_candidates dc on dc.duel_id = d.id
+         where dc.creator_id = $1 and d.status = 'published' and d.opens_at > now()
+         order by d.opens_at, d.id limit 3`,
+        [creatorId],
+      ),
+      this.pool.query<{ id: string; body: string | null; created_at: Date }>(
+        `select p.id, p.body, p.created_at
+         from posts p
+         where p.owner_id = $1 and p.status = 'published'
+           and not p.moderation_hidden and p.visibility = 'public'
+         order by p.published_at desc, p.id desc limit 3`,
+        [creatorId],
+      ),
+    ]);
+    return {
+      memberCount: tribe.memberCount,
+      isMember: tribe.isMember,
+      upcomingDuels: duels.rows.map((row) => ({
+        id: row.id,
+        question: row.question,
+        opensAt: row.opens_at,
+      })),
+      recentPosts: posts.rows.map((row) => ({
+        id: row.id,
+        body: row.body,
+        createdAt: row.created_at,
+      })),
+    };
+  }
+
   async trendingCreators(
     viewerId: string | null,
     excludedUserIds: string[],
@@ -281,7 +384,12 @@ export class ProfilesRepository {
       camp_name: string | null;
       camp_color_id: string | null;
     }>(
-      `select u.id, u.pseudo, p.camp_name, p.camp_color_id
+      `select u.id, u.pseudo, p.camp_name,
+              case p.camp_color_id
+                when 'jade' then 'turquoise'
+                when 'coral' then 'rose'
+                else p.camp_color_id
+              end as camp_color_id
        from users u
        left join profiles p on p.user_id = u.id
        where u.id = any($1::uuid[]) and u.status = 'active' and u.email_verified_at is not null
@@ -459,4 +567,41 @@ export class ProfilesRepository {
       nextCursor: hasMore && last ? { createdAt: last.created_at, userId: last.id } : null,
     };
   }
+}
+
+interface CommunityRow {
+  creator_id: string;
+  creator_name: string;
+  name: string;
+  member_count: number;
+  is_member: boolean;
+  avatar_media_id: string | null;
+  camp_name: string | null;
+  camp_color_id: string | null;
+}
+
+const COMMUNITY_SELECT = `select t.creator_id, u.pseudo as creator_name, t.name,
+       (select count(*)::int from creator_tribe_members cm where cm.creator_id = t.creator_id) as member_count,
+       exists (
+         select 1 from creator_tribe_members cm
+         where cm.creator_id = t.creator_id and cm.user_id = $1
+       ) as is_member,
+       p.avatar_media_id, p.camp_name, p.camp_color_id
+       from creator_tribes t
+       join users u on u.id = t.creator_id
+         and u.status = 'active' and u.email_verified_at is not null
+       join user_roles r on r.user_id = u.id and r.role = 'createur_verifie'
+       left join profiles p on p.user_id = u.id`;
+
+function toCommunity(row: CommunityRow): CreatorCommunity {
+  return {
+    creatorId: row.creator_id,
+    creatorName: row.creator_name,
+    name: row.name,
+    memberCount: row.member_count,
+    isMember: row.is_member,
+    avatarMediaId: row.avatar_media_id,
+    campName: row.camp_name,
+    campColorId: row.camp_color_id,
+  };
 }

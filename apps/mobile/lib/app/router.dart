@@ -217,6 +217,10 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
                 builder: (context, state) => const ShopPage(),
               ),
               GoRoute(
+                path: '/revenus-createur',
+                builder: (context, state) => const CreatorEarningsPage(),
+              ),
+              GoRoute(
                 path: '/abonnes',
                 builder: (context, state) => const FollowersPage(),
               ),
@@ -293,9 +297,8 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
       ),
       GoRoute(
         path: '/jury-du-peuple/:battleId',
-        builder: (context, state) => PeopleJuryPage(
-          battleId: state.pathParameters['battleId']!,
-        ),
+        builder: (context, state) =>
+            PeopleJuryPage(battleId: state.pathParameters['battleId']!),
       ),
       GoRoute(
         path: '/createur/:id',

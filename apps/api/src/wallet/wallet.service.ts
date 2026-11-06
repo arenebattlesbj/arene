@@ -49,8 +49,20 @@ export class WalletService {
     const snapshot = await this.repository.snapshot(userId, beninActivityDay(this.clock.now()));
     return {
       ...snapshot,
-      dailyRechargeLimitFcfa: DAILY_RECHARGE_LIMIT_FCFA,
       nextCursor: snapshot.nextCursor ? encodeCursor(snapshot.nextCursor) : null,
+    };
+  }
+
+  async setDailyRechargeLimit(userId: string, limitFcfa: number) {
+    if (!Number.isSafeInteger(limitFcfa) || limitFcfa < 0 || limitFcfa > DAILY_RECHARGE_LIMIT_FCFA) {
+      throw new BadRequestException(`La limite doit être comprise entre 0 et ${DAILY_RECHARGE_LIMIT_FCFA} FCFA.`);
+    }
+    return {
+      dailyRechargeLimitFcfa: await this.repository.setDailyRechargeLimit(
+        userId,
+        beninActivityDay(this.clock.now()),
+        limitFcfa,
+      ),
     };
   }
 
@@ -164,7 +176,6 @@ export class WalletService {
       consumptionState: purchase.consumptionState,
       priceFcfa: pack.priceFcfa,
       credits: pack.credits,
-      dailyLimitFcfa: DAILY_RECHARGE_LIMIT_FCFA,
     });
     if (purchase.consumptionState === 0) {
       await this.publisher.consumePurchase(productId, input.purchaseToken);

@@ -1,6 +1,6 @@
 # L-011 — Lot 11 : l'argent
 
-- **Statut :** En cours (Copilot). Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Statut :** Relu par Claude (6 novembre 2026), grand essai du fondateur à la fin.
 - **Outil :** Copilot
 - **Plan :** lot 11 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que les supporters puissent offrir des cadeaux aux créateurs pendant les directs, et que les créateurs gagnent de l'argent, **sans jamais toucher au vote ni au score**.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) : `p1-10-portefeuille.png`, `p3-10-boutique.png`, `o1-07-portefeuille.png` (revenus du créateur).
@@ -94,3 +94,18 @@ La fiche contredisait trois décisions. Elles priment :
 - **D-029 :** le plafond du jour porte sur les **recharges** (argent réel mis dans la journée, tous moyens confondus), 5 000 FCFA par défaut (réglage serveur) ; chacun peut le baisser. Les cadeaux se paient avec les crédits déjà rechargés. La boutique affiche « Prix tout compris, en FCFA ».
 - **D-030 :** 1 crédit = 1 FCFA.
 - **Google Play dans nos écrans :** aucun logo Google Play ni Google Pay dans nos propres écrans (règles de marque de Google). Sous le bouton « Recharger », une petite ligne grise en texte simple : « Paiement sécurisé par Google Play ». La fenêtre officielle de Google affiche elle-même son logo.
+
+## Compte rendu
+
+- Lot 11 réalisé : portefeuille, plafond, cadeaux, historique et reçus, achats Google Play côté mobile, recharge Mobile Money sur le site, revenus et retraits créateur/régie. Les cadeaux ne génèrent aucun revenu créateur ; ils ne changent ni le score ni le plafond des recharges.
+- Prix des cadeaux affichés en FCFA, selon D-029/D-030. Aucun lien de recharge web dans l'application ; aucun logo Google Play dans ses écrans.
+- Goldens 390 × 844 générés et ouverts dans les thèmes Nuit et Clair. Écarts visuels : les cartes du portefeuille et de la boutique ajoutent les informations et contrôles du lot (plafond, équivalence FCFA, historique) ; les cadeaux utilisent les visuels préparés du projet ; l'écran revenus n'affiche que cachets et prix de saison, conformément à D-014. Aucun texte manquant ni bannière DEBUG constatés.
+- Vérifications : API 229 réussis, 0 échec, `skipped 0` ; Flutter complet réussi (376 réussis, 1 ignoré) ; `flutter analyze` sans diagnostic ; builds régie et recharge réussis.
+- Le paiement réel Google Play/FedaPay reste à valider en environnement de test avec les comptes et clés du fondateur. Aucune construction Android lancée.
+
+## Relecture de Claude (6 novembre 2026)
+
+- **Corrigé :** la notification FedaPay attendait un en-tête inventé (`x-arene-fedapay-secret`) que FedaPay n'envoie jamais : aucune recharge Mobile Money n'aurait été créditée. Le serveur vérifie maintenant la vraie signature `X-FEDAPAY-SIGNATURE` (`t=…,s=…`, HMAC-SHA256 de « t.corps brut », 5 minutes de tolérance), sur le corps brut (`rawBody: true` dans `main.ts`). Tests : bonne signature, mauvaise signature, signature expirée, corps modifié.
+- **Corrigé :** l'historique affichait « Mobile Money » pour une recharge du site, ce qui révèle la recharge web (D-009) : libellé neutre « Recharge ». Plus jamais de code technique brut (D-041).
+- Suites : serveur 229/229 (skipped 0), Flutter 376 (+1 ignoré), analyze propre, régie et site de recharge construits.
+- **À faire au grand essai :** clés FedaPay de test dans `.env` ; dans le tableau de bord FedaPay, l'adresse de notification `https://carrache.tail823b96.ts.net/wallet/recharges/fedapay/webhook` (tunnel) ; compte Google Play.

@@ -6,15 +6,17 @@ import 'package:arene_mobile/core/design/arene_colors.dart';
 import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/widgets/glow_image.dart';
+import 'package:arene_mobile/features/shop/data/fake_wallet_repository.dart';
 import 'package:arene_mobile/features/shop/shop.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/polices.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
+  setUpAll(chargerPolicesArene);
 
   test('aucun type double dans le domaine boutique', () {
     final files = Directory('lib/features/shop/domain')
@@ -33,18 +35,18 @@ void main() {
 
   test('une recharge au-delà du plafond quotidien est refusée', () async {
     final repository = FakeWalletRepository();
+    await repository.setDailyRechargeLimit(limitFcfa: 1000);
 
     await expectLater(
       repository.rechargeCredits(
-        credits: 4501,
-        priceFcfa: 4501,
+        packId: 'credits-1000',
         idempotencyKey: 'recharge-over-limit',
       ),
       throwsA(
         isA<StateError>().having(
           (error) => error.message,
           'message',
-          contains('recharge dépasserait le plafond du jour'),
+          contains('limite du jour'),
         ),
       ),
     );
@@ -52,26 +54,26 @@ void main() {
     final wallet = await repository.load();
     expect(wallet.credits, 4250);
     expect(wallet.dailyRechargedFcfa, 500);
+    expect(wallet.dailyRechargeLimitFcfa, 1000);
     expect(wallet.transactions, hasLength(1));
   });
 
   test('le plafond compte les recharges, jamais les cadeaux', () async {
     final repository = FakeWalletRepository();
     await repository.rechargeCredits(
-      credits: 4500,
-      priceFcfa: 4500,
+      packId: 'credits-1000',
       idempotencyKey: 'recharge-at-limit',
     );
 
     final gift = await repository.purchaseGift(
-      gift: giftCatalog[7],
+      gift: giftCatalog[1],
       idempotencyKey: 'gift-at-limit',
     );
     final wallet = await repository.load();
 
     expect(gift.kind, WalletOperationKind.gift);
-    expect(wallet.dailyRechargedFcfa, 5000);
-    expect(wallet.credits, 3750);
+    expect(wallet.dailyRechargedFcfa, 1500);
+    expect(wallet.credits, 5200);
     expect(wallet.transactions, hasLength(3));
   });
 
@@ -123,7 +125,9 @@ void main() {
       RepaintBoundary(
         key: const Key('shop-golden'),
         child: ProviderScope(
-          overrides: [walletRepositoryProvider.overrideWithValue(repository)],
+          overrides: [
+            walletRepositoryProvider.overrideWith((ref) async => repository),
+          ],
           child: ValueListenableBuilder<bool>(
             valueListenable: tickerMode,
             child: AreneApp(router: shopRouter),
@@ -142,7 +146,7 @@ void main() {
     expect(find.text('4 250 crédits'), findsOneWidget);
     expect(find.text('500 / 5 000 FCFA'), findsOneWidget);
     expect(find.text('Prix tout compris : 1 crédit = 1 FCFA'), findsOneWidget);
-    expect(find.text('50 crédits'), findsOneWidget);
+    expect(find.text('50 FCFA'), findsOneWidget);
     expect(tester.widget<Text>(find.text('Applaudissements')).maxLines, 1);
     expect(find.byType(GiftPurchaseConfirmation), findsNothing);
     final giftImages = tester.widgetList<GlowImage>(find.byType(GlowImage));
@@ -177,7 +181,7 @@ void main() {
     await tester.pump();
     expect(find.byType(GiftPurchaseConfirmation), findsOneWidget);
     expect(
-      find.text('Offrir un Tambour : 50 crédits. Il te restera 4 200 crédits.'),
+      find.text('Offrir un Tambour : 50 FCFA. Il te restera 4 200 crédits.'),
       findsOneWidget,
     );
     expect(
@@ -187,7 +191,7 @@ void main() {
     expect(find.text('+5 % d’énergie pour ton camp'), findsOneWidget);
     await expectLater(
       find.byKey(const Key('shop-golden')),
-      matchesGoldenFile('goldens/achat-confirmation.png'),
+      matchesGoldenFile('goldens/cadeau-confirmation.png'),
     );
     tickerMode.value = true;
     await tester.pump();
@@ -220,7 +224,7 @@ void main() {
     _setViewport(tester);
     final repository = FakeWalletRepository();
 
-    await _pumpLightPage(tester, const WalletPage(), repository);
+    await _pumpLightRoute(tester, '/portefeuille', repository);
     await _precacheShopImages(tester);
     expect(find.text('4 250 crédits'), findsOneWidget);
     expect(find.text('500 / 5 000 FCFA'), findsOneWidget);
@@ -229,7 +233,8 @@ void main() {
       matchesGoldenFile('goldens/portefeuille-clair.png'),
     );
 
-    await _pumpLightPage(tester, const ShopPage(), repository);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpLightRoute(tester, '/boutique', repository);
     await _precacheShopImages(tester);
     expect(find.text('Prix tout compris : 1 crédit = 1 FCFA'), findsOneWidget);
     expect(find.byType(GlowImage), findsNWidgets(9));
@@ -239,13 +244,158 @@ void main() {
     );
   });
 
+  testWidgets('historique et reçu en thème Nuit', (tester) async {
+    _setViewport(tester);
+    final repository = FakeWalletRepository();
+
+    await _pumpApp(tester, '/portefeuille', repository);
+    await tester.tap(find.text('Historique et reçus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recharge de crédits · Google Play'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/historique.png'),
+    );
+
+    await tester.ensureVisible(find.text('Recharge de crédits · Google Play'));
+    await tester.tap(find.text('Recharge de crédits · Google Play'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WalletReceiptDialog), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/recu.png'),
+    );
+  });
+
+  testWidgets('historique et reçu en thème Clair', (tester) async {
+    _setViewport(tester);
+    final repository = FakeWalletRepository();
+    final tickerMode = ValueNotifier(true);
+    addTearDown(tickerMode.dispose);
+
+    await _pumpLightRoute(
+      tester,
+      '/portefeuille',
+      repository,
+      tickerMode: tickerMode,
+    );
+    tickerMode.value = true;
+    await tester.pump();
+    await tester.tap(find.text('Historique et reçus'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    tickerMode.value = false;
+    await tester.pump();
+    expect(find.text('Recharge de crédits · Google Play'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/historique-clair.png'),
+    );
+
+    await tester.ensureVisible(find.text('Recharge de crédits · Google Play'));
+    tickerMode.value = true;
+    await tester.pump();
+    await tester.tap(find.text('Recharge de crédits · Google Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    tickerMode.value = false;
+    await tester.pump();
+    expect(find.byType(WalletReceiptDialog), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/recu-clair.png'),
+    );
+  });
+
+  testWidgets('revenus du créateur dans les deux thèmes', (tester) async {
+    _setViewport(tester);
+    final repository = FakeWalletRepository();
+
+    await _pumpApp(tester, '/revenus-createur', repository);
+    expect(find.text('6 000 FCFA'), findsNWidgets(2));
+    expect(find.text('Cachet de bataille'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/revenus-createur.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpLightRoute(tester, '/revenus-createur', repository);
+    expect(find.text('6 000 FCFA'), findsNWidgets(2));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/revenus-createur-clair.png'),
+    );
+  });
+
+  testWidgets('plafond atteint dans les deux thèmes', (tester) async {
+    _setViewport(tester);
+    final repository = FakeWalletRepository();
+    await repository.setDailyRechargeLimit(limitFcfa: 500);
+
+    await _pumpApp(tester, '/portefeuille', repository);
+    expect(
+      find.text(
+        'Tu as atteint ta limite du jour. Elle se remet à zéro à minuit.',
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/plafond-atteint.png'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpLightRoute(tester, '/portefeuille', repository);
+    expect(
+      find.text(
+        'Tu as atteint ta limite du jour. Elle se remet à zéro à minuit.',
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/plafond-atteint-clair.png'),
+    );
+  });
+
+  testWidgets('confirmation de cadeau en thème Clair', (tester) async {
+    _setViewport(tester);
+    final repository = FakeWalletRepository();
+    final tickerMode = ValueNotifier(true);
+    addTearDown(tickerMode.dispose);
+    await _pumpLightRoute(
+      tester,
+      '/boutique',
+      repository,
+      tickerMode: tickerMode,
+    );
+    await _precacheShopImages(tester);
+    tickerMode.value = false;
+    await tester.pump();
+    tickerMode.value = true;
+    await tester.pump();
+    await tester.tap(find.text('Tambour'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    tickerMode.value = false;
+    await tester.pump();
+    expect(find.byType(GiftPurchaseConfirmation), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/cadeau-confirmation-clair.png'),
+    );
+  });
+
   testWidgets('le bouton du profil ouvre le portefeuille', (tester) async {
     final repository = FakeWalletRepository();
     final router = createAreneRouter(initialLocation: '/profil');
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [walletRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          walletRepositoryProvider.overrideWith((ref) async => repository),
+        ],
         child: AreneApp(router: router),
       ),
     );
@@ -298,26 +448,9 @@ void main() {
     );
   });
 
-  test('une recharge respecte le taux fixe 1 crédit pour 1 FCFA', () async {
-    final repository = FakeWalletRepository();
-    await expectLater(
-      repository.rechargeCredits(
-        credits: 500,
-        priceFcfa: 300,
-        idempotencyKey: 'recharge-mismatched-rate',
-      ),
-      throwsA(
-        isA<ArgumentError>().having(
-          (error) => error.message,
-          'message',
-          '1 crédit vaut 1 FCFA.',
-        ),
-      ),
-    );
-
-    final wallet = await repository.load();
-    expect(wallet.credits, 4250);
-    expect(wallet.dailyRechargedFcfa, 500);
+  test('un pack crédite un crédit pour chaque FCFA payé', () {
+    expect(FakeWalletRepository.rechargePackCredits, 1000);
+    expect(FakeWalletRepository.rechargePackPriceFcfa, 1000);
   });
 }
 
@@ -330,30 +463,39 @@ Future<void> _pumpApp(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [walletRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        walletRepositoryProvider.overrideWith((ref) async => repository),
+      ],
       child: AreneApp(router: router),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpLightPage(
+Future<void> _pumpLightRoute(
   WidgetTester tester,
-  Widget page,
-  WalletRepository repository,
-) async {
-  final tickerMode = ValueNotifier(true);
-  addTearDown(tickerMode.dispose);
+  String location,
+  WalletRepository repository, {
+  ValueNotifier<bool>? tickerMode,
+}) async {
+  final ticker = tickerMode ?? ValueNotifier(true);
+  if (tickerMode == null) addTearDown(ticker.dispose);
+  final router = createAreneRouter(initialLocation: location);
+  addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
-      overrides: [walletRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        walletRepositoryProvider.overrideWith((ref) async => repository),
+      ],
       child: ValueListenableBuilder<bool>(
-        valueListenable: tickerMode,
-        child: MaterialApp(
+        valueListenable: ticker,
+        child: MaterialApp.router(
           debugShowCheckedModeBanner: false,
           theme: areneThemeClair(),
-          home: page,
+          darkTheme: areneThemeNuit(),
+          themeMode: ThemeMode.light,
+          routerConfig: router,
         ),
         builder: (context, enabled, child) =>
             TickerMode(enabled: enabled, child: child!),
@@ -362,9 +504,8 @@ Future<void> _pumpLightPage(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
-  tickerMode.value = false;
+  ticker.value = false;
   await tester.pump();
-  await tester.pumpAndSettle();
 }
 
 Future<void> _precacheShopImages(WidgetTester tester) async {
@@ -396,26 +537,4 @@ void _setViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
-}
-
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
-
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
 }

@@ -16,14 +16,19 @@ test("le jour du portefeuille suit le fuseau du Bénin", () => {
   assert.equal(beninActivityDay(new Date("2026-11-01T23:00:00Z")), "2026-11-02");
 });
 
-test("les prix serveur reprennent le catalogue de la boutique sans le cadeau gratuit", () => {
+test("les prix serveur reprennent le catalogue de la boutique", () => {
   assert.deepEqual(walletGift("tambour"), {
     id: "tambour",
     name: "Tambour",
     priceFcfa: 50,
     energyGain: 5,
   });
-  assert.equal(walletGift("applaudissements"), null);
+  assert.deepEqual(walletGift("applaudissements"), {
+    id: "applaudissements",
+    name: "Applaudissements",
+    priceFcfa: 0,
+    energyGain: 5,
+  });
   assert.deepEqual(rechargePack("credits-1000"), {
     id: "credits-1000",
     credits: 1000,

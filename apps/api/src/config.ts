@@ -32,6 +32,10 @@ export interface AppConfig {
   googlePlayServiceAccountEmail?: string;
   googlePlayServiceAccountPrivateKey?: string;
   googlePlayCreditsProductId?: string;
+  fedapaySecretKey?: string;
+  fedapayWebhookSecret?: string;
+  fedapayEnvironment?: "sandbox" | "live";
+  fedapayReturnUrl?: string;
   firebaseProjectId?: string;
   notificationTokenEncryptionKey?: string;
   firebasePushEnabled?: boolean;
@@ -71,6 +75,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     googlePlayServiceAccountEmail: env.GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL,
     googlePlayServiceAccountPrivateKey: env.GOOGLE_PLAY_SERVICE_ACCOUNT_PRIVATE_KEY,
     googlePlayCreditsProductId: env.GOOGLE_PLAY_CREDITS_PRODUCT_ID,
+    fedapaySecretKey: env.FEDAPAY_SECRET_KEY,
+    fedapayWebhookSecret: env.FEDAPAY_WEBHOOK_SECRET,
+    fedapayEnvironment: parseFedaPayEnvironment(env.FEDAPAY_ENV),
+    fedapayReturnUrl: parseReturnUrl(env.FEDAPAY_RETURN_URL),
     firebaseProjectId: env.FIREBASE_PROJECT_ID,
     notificationTokenEncryptionKey: env.PUSH_TOKEN_ENCRYPTION_KEY,
     firebasePushEnabled: env.FIREBASE_PUSH_ENABLED === "1",
@@ -87,4 +95,19 @@ function parsePublicBaseUrl(value: string | undefined): string | undefined {
     throw new Error("PUBLIC_BASE_URL doit être une URL HTTP(S) publique valide.");
   }
   return url.origin;
+}
+
+function parseFedaPayEnvironment(value: string | undefined): "sandbox" | "live" {
+  if (!value || value === "sandbox") return "sandbox";
+  if (value === "live") return "live";
+  throw new Error("FEDAPAY_ENV doit valoir sandbox ou live.");
+}
+
+function parseReturnUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const url = new URL(value);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("FEDAPAY_RETURN_URL doit être une URL HTTP(S) valide.");
+  }
+  return url.toString();
 }

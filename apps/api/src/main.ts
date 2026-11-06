@@ -6,7 +6,8 @@ import { AppModule, configureApp, createOpenApiDocument } from "./app.module.ts"
 import { loadConfig } from "./config.ts";
 
 const config = loadConfig();
-const app = await NestFactory.create(AppModule.register(config));
+// rawBody: FedaPay notifications are verified on the exact bytes received.
+const app = await NestFactory.create(AppModule.register(config), { rawBody: true });
 configureApp(app);
 const openApiOutputPath = process.env.OPENAPI_OUTPUT_PATH;
 if (openApiOutputPath) {

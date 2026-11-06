@@ -1,0 +1,100 @@
+:root {
+  color-scheme: dark;
+  --nuit: #020c18;
+  --surface: #071a2c;
+  --relief: #0d2540;
+  --ligne: #173352;
+  --ivoire: #f5f7fa;
+  --gris: #93a4b8;
+  --action: #f25f14;
+  --erreur: #ff5a4e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 5%, #0d2540 0, var(--nuit) 56%);
+  color: var(--ivoire);
+  font-family: Arial, sans-serif;
+}
+
+.page {
+  min-height: 100vh;
+  width: min(100% - 32px, 480px);
+  margin: 0 auto;
+  padding: 28px 0 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; letter-spacing: .14em; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--action);
+  border-radius: 50%;
+  color: var(--action);
+  font-weight: 800;
+}
+
+.card {
+  margin: auto 0;
+  padding: 28px;
+  border: 1px solid var(--ligne);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 22px 80px #0008;
+}
+
+.eyebrow { color: var(--action); font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+h1 { margin: 8px 0; font-size: clamp(28px, 8vw, 36px); }
+.intro, .secure, .limit { color: var(--gris); line-height: 1.55; }
+form { display: grid; gap: 12px; margin-top: 24px; }
+label { font-size: 14px; font-weight: 700; }
+input:not([type="hidden"]) {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--ligne);
+  border-radius: 10px;
+  background: var(--nuit);
+  color: var(--ivoire);
+  font: inherit;
+}
+
+.pack {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ligne);
+  border-radius: 12px;
+  background: var(--relief);
+}
+.pack div { display: grid; gap: 4px; }
+.pack span { color: var(--gris); font-size: 13px; }
+.limit { margin: 0; font-size: 13px; }
+button {
+  min-height: 50px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--action);
+  color: var(--nuit);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.secure { margin: 18px 0 0; font-size: 12px; }
+.error {
+  padding: 12px;
+  border: 1px solid var(--erreur);
+  border-radius: 10px;
+  color: var(--ivoire);
+  background: #ff5a4e1a;
+}
+footer { color: var(--gris); text-align: center; font-size: 12px; }

@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, createHmac } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import pg from "pg";
 import type { AppConfig } from "../config.ts";
 import { createPool, migrate } from "../db/database.ts";
+import {
+  type FedapayProvider,
+  type FedapayTransaction,
+} from "./fedapay-provider.ts";
 import type { GooglePlayPurchase, GooglePlayPublisher } from "./google-play-publisher.ts";
+import { WalletFinanceRepository } from "./wallet-finance.repository.ts";
+import { WalletFinanceService } from "./wallet-finance.service.ts";
 import { WalletRepository } from "./wallet.repository.ts";
 import { WalletService } from "./wallet.service.ts";
 
@@ -19,7 +25,9 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
   let firstUser = "";
   let secondUser = "";
   let service: WalletService;
+  let finance: WalletFinanceService;
   let publisher: FakeGooglePlayPublisher;
+  let fedapay: FakeFedapayProvider;
 
   before(async () => {
     await admin.query(`create schema ${schema}`);
@@ -30,6 +38,7 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
     secondUser = (await db.query<{ id: string }>(
       "insert into users (email, email_verified_at, pseudo) values ('wallet-two@example.test', now(), 'WalletTwo') returning id",
     )).rows[0]!.id;
+    await db.query("insert into user_roles (user_id, role) values ($1, 'createur_verifie')", [firstUser]);
     publisher = new FakeGooglePlayPublisher();
     const config: AppConfig = {
       port: 0,
@@ -45,12 +54,25 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
       facebookAppId: "",
       facebookAppSecret: "",
       googlePlayCreditsProductId: "arene_credits_1000",
+      fedapaySecretKey: "test-fedapay-key",
+      fedapayWebhookSecret: "test-fedapay-webhook-secret",
+      fedapayEnvironment: "sandbox",
+      fedapayReturnUrl: "https://recharge.example.test/retour",
     };
+    const walletRepository = new WalletRepository(db);
     service = new WalletService(
-      new WalletRepository(db),
+      walletRepository,
       publisher,
       { now: () => new Date(now) },
       config,
+    );
+    fedapay = new FakeFedapayProvider();
+    finance = new WalletFinanceService(
+      walletRepository,
+      new WalletFinanceRepository(db),
+      fedapay,
+      config,
+      { now: () => new Date(now) },
     );
   });
 
@@ -90,6 +112,15 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
       purchaseToken: "purchase-0",
     });
     assert.equal(replay.replay, true);
+    assert.equal((await service.snapshot(firstUser)).credits, 5000);
+    const restored = await service.rechargeWithGooglePlay({
+      userId: firstUser,
+      accountVerified: true,
+      idempotencyKey: "restored-purchase-new-key",
+      packId: "credits-1000",
+      purchaseToken: "purchase-0",
+    });
+    assert.equal(restored.replay, true);
     assert.equal((await service.snapshot(firstUser)).credits, 5000);
 
     await assert.rejects(
@@ -140,8 +171,52 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
     );
   });
 
+  it("affiche au créateur les cadeaux reçus sans les transformer en revenus", async () => {
+    const balanceBefore = (await service.snapshot(firstUser)).credits;
+    publisher.add("gift-history-funding");
+    await service.rechargeWithGooglePlay({
+      userId: secondUser,
+      accountVerified: true,
+      idempotencyKey: "gift-history-recharge",
+      packId: "credits-1000",
+      purchaseToken: "gift-history-funding",
+    });
+    await service.purchaseGift({
+      userId: secondUser,
+      accountVerified: true,
+      idempotencyKey: "gift-history-buy",
+      giftId: "tambour",
+    });
+    await db.query(
+      `insert into battles
+         (id, creator_a, creator_b, jurors, final_tier_min_supporters, status, special_event)
+       values ('wallet-gift-history', $1, $2, '{}', 1, 'LIVE', false)`,
+      [firstUser, secondUser],
+    );
+    await service.sendGiftFromInventory(
+      {
+        userId: secondUser,
+        accountVerified: true,
+        idempotencyKey: "gift-history-send",
+        giftId: "tambour",
+        battleId: "wallet-gift-history",
+        side: "A",
+        eventSeq: 1,
+      },
+      async () => {},
+    );
+
+    const snapshot = await service.snapshot(firstUser);
+    assert.equal(snapshot.receivedGifts.length, 1);
+    assert.equal(snapshot.receivedGifts[0]?.giftId, "tambour");
+    assert.equal(snapshot.receivedGifts[0]?.amountFcfa, 50);
+    assert.equal(snapshot.receivedGifts[0]?.energyGain, 5);
+    assert.equal(snapshot.credits, balanceBefore);
+  });
+
   it("refuse les achats non confirmés et les comptes non vérifiés sans crédit", async () => {
     publisher.add("pending", { purchaseState: 2 });
+    const balanceBefore = (await service.snapshot(secondUser)).credits;
     const verificationCount = publisher.verified.length;
     await assert.rejects(
       service.rechargeWithGooglePlay({
@@ -160,7 +235,7 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
         giftId: "tambour",
       }),
     );
-    assert.equal((await service.snapshot(secondUser)).credits, 0);
+    assert.equal((await service.snapshot(secondUser)).credits, balanceBefore);
     assert.equal(publisher.verified.includes("pending"), true);
     assert.equal(publisher.verified.length, verificationCount + 1);
   });
@@ -179,6 +254,146 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
     const snapshot = await service.snapshot(firstUser);
     assert.equal(snapshot.credits, 5950);
     assert.equal(snapshot.dailyRechargedFcfa, 1000);
+  });
+
+  it("réserve la recharge FedaPay, refuse une fausse signature et crédite une transaction vérifiée une fois", async () => {
+    const balanceBefore = (await service.snapshot(secondUser)).credits;
+    const created = await finance.createFedapayRecharge({
+      target: "WalletTwo",
+      packId: "credits-1000",
+      idempotencyKey: "fedapay-idem-1",
+    });
+    const replay = await finance.createFedapayRecharge({
+      target: "WalletTwo",
+      packId: "credits-1000",
+      idempotencyKey: "fedapay-idem-1",
+    });
+    assert.equal(created.replay, false);
+    assert.equal(replay.replay, true);
+    assert.equal(replay.transactionId, created.transactionId);
+    assert.equal(fedapay.created.length, 1);
+    await assert.rejects(
+      finance.handleFedapayWebhook(
+        signedFedapayEvent(
+          { name: "transaction.approved", entity: { id: created.transactionId } },
+          "mauvaise-signature",
+          Math.floor(new Date(now).getTime() / 1000),
+        ),
+      ),
+      { message: "Signature FedaPay invalide." },
+    );
+    await assert.rejects(
+      finance.handleFedapayWebhook(
+        signedFedapayEvent(
+          { name: "transaction.approved", entity: { id: created.transactionId } },
+          "test-fedapay-webhook-secret",
+          Math.floor(new Date(now).getTime() / 1000) - 3600,
+        ),
+      ),
+      { message: "Signature FedaPay expirée." },
+    );
+    await assert.rejects(
+      finance.handleFedapayWebhook({
+        signature: signedFedapayEvent({ name: "transaction.approved" }, "test-fedapay-webhook-secret", Math.floor(new Date(now).getTime() / 1000)).signature,
+        rawBody: JSON.stringify({ name: "transaction.approved", entity: { id: created.transactionId } }),
+      }),
+      { message: "Signature FedaPay invalide." },
+    );
+    fedapay.setTransaction(created.transactionId, {
+      id: created.transactionId,
+      amountFcfa: 1000,
+      status: "approved",
+      customMetadata: { arene_intent_id: fedapay.created[0]!.intentId },
+    });
+    const event = { name: "transaction.approved", entity: { id: created.transactionId } };
+    const first = await finance.handleFedapayWebhook(
+      signedFedapayEvent(event, "test-fedapay-webhook-secret", Math.floor(new Date(now).getTime() / 1000)),
+    );
+    const second = await finance.handleFedapayWebhook(
+      signedFedapayEvent(event, "test-fedapay-webhook-secret", Math.floor(new Date(now).getTime() / 1000)),
+    );
+    assert.equal(first.replay, false);
+    assert.equal(second.replay, true);
+    const snapshot = await service.snapshot(secondUser);
+    assert.equal(snapshot.credits, balanceBefore + 1000);
+    assert.equal(snapshot.dailyRechargedFcfa, 1000);
+    assert.equal(snapshot.transactions[0]?.paymentMethod, "fedapay");
+  });
+
+  it("baisse le plafond sans permettre de le relever", async () => {
+    assert.equal((await service.snapshot(secondUser)).dailyRechargeLimitFcfa, 5000);
+    await service.setDailyRechargeLimit(secondUser, 1000);
+    assert.equal((await service.snapshot(secondUser)).dailyRechargeLimitFcfa, 1000);
+    await assert.rejects(service.setDailyRechargeLimit(secondUser, 1001), {
+      message: "Le plafond ne peut qu’être abaissé, jamais augmenté.",
+    });
+    publisher.add("limit-recharge");
+    await assert.rejects(
+      service.rechargeWithGooglePlay({
+        userId: secondUser,
+        accountVerified: true,
+        idempotencyKey: "limit-after-fedapay",
+        packId: "credits-1000",
+        purchaseToken: "limit-recharge",
+      }),
+      { message: /limite du jour/u },
+    );
+  });
+
+  it("journalise les revenus et chaque étape d’un retrait sans double versement", async () => {
+    const referenceId = randomUUID();
+    const income = await finance.recordCreatorIncome({
+      creatorId: firstUser,
+      operation: "battle_cachet",
+      amountFcfa: 6000,
+      referenceId,
+    });
+    const replayedIncome = await finance.recordCreatorIncome({
+      creatorId: firstUser,
+      operation: "battle_cachet",
+      amountFcfa: 6000,
+      referenceId,
+    });
+    assert.equal(replayedIncome.id, income.id);
+
+    const requested = await finance.requestWithdrawal({
+      creatorId: firstUser,
+      amountFcfa: 2000,
+      mobileNumber: "+229 90 12 34 56",
+      idempotencyKey: "withdrawal-request-1",
+    });
+    const replayedRequest = await finance.requestWithdrawal({
+      creatorId: firstUser,
+      amountFcfa: 2000,
+      mobileNumber: "+229 90 12 34 56",
+      idempotencyKey: "withdrawal-request-1",
+    });
+    assert.equal(requested.balanceFcfa, 4000);
+    assert.equal(replayedRequest.replay, true);
+    await assert.rejects(
+      finance.requestWithdrawal({
+        creatorId: firstUser,
+        amountFcfa: 1000,
+        mobileNumber: "+22990123456",
+        idempotencyKey: "withdrawal-request-2",
+      }),
+      { message: "Un retrait est déjà en cours." },
+    );
+    await finance.transitionWithdrawal(requested.withdrawal.id, "validated");
+    const paid = await finance.transitionWithdrawal(requested.withdrawal.id, "paid");
+    const paidReplay = await finance.transitionWithdrawal(requested.withdrawal.id, "paid");
+    assert.equal(paid.withdrawal.status, "paid");
+    assert.equal(paidReplay.replay, true);
+    const earnings = await finance.creatorEarnings(firstUser);
+    assert.equal(earnings.balanceFcfa, 4000);
+    assert.deepEqual(
+      earnings.entries.map((entry) => entry.operation).sort(),
+      ["battle_cachet", "withdrawal_paid", "withdrawal_requested"],
+    );
+    await assert.rejects(
+      db.query("delete from creator_income_ledger where creator_id = $1", [firstUser]),
+      { message: /en ajout seul/u },
+    );
   });
 });
 
@@ -210,4 +425,40 @@ class FakeGooglePlayPublisher implements GooglePlayPublisher {
     const purchase = this.purchases.get(purchaseToken);
     if (purchase) purchase.consumptionState = 1;
   }
+}
+
+class FakeFedapayProvider implements FedapayProvider {
+  readonly created: Array<{ intentId: string; transactionId: string }> = [];
+  private readonly transactions = new Map<string, FedapayTransaction>();
+  private nextId = 100;
+
+  async createTransaction(input: {
+    intentId: string;
+    amountFcfa: number;
+  }): Promise<{ transactionId: string; paymentUrl: string }> {
+    const transactionId = String(this.nextId++);
+    this.created.push({ intentId: input.intentId, transactionId });
+    return { transactionId, paymentUrl: `https://checkout.fedapay.com/${transactionId}` };
+  }
+
+  setTransaction(transactionId: string, transaction: FedapayTransaction): void {
+    this.transactions.set(transactionId, transaction);
+  }
+
+  async getTransaction(transactionId: string): Promise<FedapayTransaction> {
+    const transaction = this.transactions.get(transactionId);
+    if (!transaction) throw new Error("Transaction FedaPay absente.");
+    return transaction;
+  }
+}
+
+/** Signs an event exactly like FedaPay (X-FEDAPAY-SIGNATURE: t=…,s=HMAC-SHA256 of "t.body"). */
+function signedFedapayEvent(
+  event: unknown,
+  secret: string,
+  timestamp = Math.floor(Date.now() / 1000),
+): { signature: string; rawBody: string } {
+  const rawBody = JSON.stringify(event);
+  const digest = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`, "utf8").digest("hex");
+  return { signature: `t=${timestamp},s=${digest}`, rawBody };
 }

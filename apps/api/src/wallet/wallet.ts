@@ -18,6 +18,7 @@ export const RECHARGE_PACKS: readonly RechargePack[] = [
 ];
 
 export const WALLET_GIFTS: readonly WalletGift[] = [
+  { id: "applaudissements", name: "Applaudissements", priceFcfa: 0, energyGain: 5 },
   { id: "tambour", name: "Tambour", priceFcfa: 50, energyGain: 5 },
   { id: "flamme", name: "Flamme du camp", priceFcfa: 100, energyGain: 10 },
   { id: "projecteur", name: "Projecteur", priceFcfa: 200, energyGain: 20 },

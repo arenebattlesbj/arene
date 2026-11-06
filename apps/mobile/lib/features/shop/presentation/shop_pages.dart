@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/design/arene_palette.dart';
 import '../../../core/design/arene_colors.dart';
@@ -10,10 +11,10 @@ import '../../../core/format/nombres.dart';
 import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
-import '../data/fake_wallet_repository.dart';
 import '../domain/gift_catalog.dart';
 import '../domain/shop_gift.dart';
 import '../domain/wallet.dart';
+import '../../auth/auth_session_provider.dart';
 import 'shop_providers.dart';
 
 class WalletPage extends ConsumerWidget {
@@ -22,6 +23,13 @@ class WalletPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(walletSnapshotProvider);
+    final isVerifiedCreator =
+        ref
+            .watch(authSessionProvider)
+            .user
+            ?.roles
+            .contains('createur_verifie') ==
+        true;
     return Scaffold(
       backgroundColor: context.palette.background,
       appBar: AppBar(
@@ -44,6 +52,9 @@ class WalletPage extends ConsumerWidget {
           children: [
             _WalletBalanceCard(
               credits: snapshot.credits,
+              limitReached:
+                  snapshot.dailyRechargedFcfa >=
+                  snapshot.dailyRechargeLimitFcfa,
               onRecharge: () => _openRecharge(context, ref),
             ),
             const SizedBox(height: AreneTokens.space16),
@@ -54,12 +65,37 @@ class WalletPage extends ConsumerWidget {
             ),
             const SizedBox(height: AreneTokens.space8),
             _WalletLink(
+              icon: Icons.storefront_outlined,
+              label: 'Boutique des cadeaux',
+              onTap: () => context.push('/boutique'),
+            ),
+            const SizedBox(height: AreneTokens.space8),
+            if (isVerifiedCreator) ...[
+              _WalletLink(
+                icon: Icons.workspace_premium_outlined,
+                label: 'Mes revenus de créateur',
+                onTap: () => context.push('/revenus-createur'),
+              ),
+              const SizedBox(height: AreneTokens.space8),
+              _WalletLink(
+                icon: Icons.card_giftcard_outlined,
+                label: 'Cadeaux reçus',
+                onTap: () =>
+                    _showReceivedGifts(context, snapshot.receivedGifts),
+              ),
+              const SizedBox(height: AreneTokens.space8),
+            ],
+            _WalletLink(
               icon: Icons.card_giftcard_outlined,
               label: 'Mes cadeaux',
               onTap: () => _showGifts(context, snapshot.giftsSent),
             ),
             const SizedBox(height: AreneTokens.space20),
-            _DailyLimitCard(recharged: snapshot.dailyRechargedFcfa),
+            _DailyLimitCard(
+              recharged: snapshot.dailyRechargedFcfa,
+              limit: snapshot.dailyRechargeLimitFcfa,
+              onEdit: () => _editDailyLimit(context, ref, snapshot),
+            ),
             const SizedBox(height: AreneTokens.space12),
             Text(
               'Prix tout compris : 1 crédit = 1 FCFA',
@@ -74,6 +110,12 @@ class WalletPage extends ConsumerWidget {
   }
 
   Future<void> _openRecharge(BuildContext context, WidgetRef ref) async {
+    final snapshot = await ref.read(walletSnapshotProvider.future);
+    if (!context.mounted) return;
+    if (snapshot.dailyRechargedFcfa >= snapshot.dailyRechargeLimitFcfa) {
+      _showLimitReached(context);
+      return;
+    }
     final accepted = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: context.palette.card,
@@ -90,7 +132,7 @@ class WalletPage extends ConsumerWidget {
               ),
               const SizedBox(height: AreneTokens.space8),
               Text(
-                'Paiement Google Play · simulation',
+                'Paiement sécurisé par Google Play',
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: context.palette.secondaryText),
               ),
@@ -102,12 +144,8 @@ class WalletPage extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      '${FakeWalletRepository.rechargePackCredits} crédits',
-                    ),
-                    subtitle: Text(
-                      '${FakeWalletRepository.rechargePackPriceFcfa} FCFA',
-                    ),
+                    title: const Text('1 000 crédits'),
+                    subtitle: const Text('1 000 FCFA'),
                     trailing: Icon(
                       Icons.chevron_right,
                       color: context.palette.secondaryText,
@@ -128,10 +166,9 @@ class WalletPage extends ConsumerWidget {
       builder: (context) => AlertDialog(
         backgroundColor: context.palette.card,
         title: const Text('Confirmer la recharge'),
-        content: Text(
-          '${FakeWalletRepository.rechargePackCredits} crédits · '
-          '${FakeWalletRepository.rechargePackPriceFcfa} FCFA\n'
-          'Paiement Google Play simulé.',
+        content: const Text(
+          '1 000 crédits · 1 000 FCFA\n'
+          'Google Play affiche le prix avant de confirmer l’achat.',
         ),
         actions: [
           TextButton(
@@ -148,17 +185,15 @@ class WalletPage extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      await ref
-          .read(walletRepositoryProvider)
-          .rechargeCredits(
-            credits: FakeWalletRepository.rechargePackCredits,
-            priceFcfa: FakeWalletRepository.rechargePackPriceFcfa,
-            idempotencyKey: 'recharge-${DateTime.now().microsecondsSinceEpoch}',
-          );
+      final repository = await ref.read(walletRepositoryProvider.future);
+      await repository.rechargeCredits(
+        packId: 'credits-1000',
+        idempotencyKey: 'recharge-${DateTime.now().microsecondsSinceEpoch}',
+      );
       ref.invalidate(walletSnapshotProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Recharge simulée avec succès.')),
+          const SnackBar(content: Text('Recharge confirmée par Google Play.')),
         );
       }
     } on Exception catch (error, stackTrace) {
@@ -169,6 +204,91 @@ class WalletPage extends ConsumerWidget {
         );
       }
     }
+  }
+
+  Future<void> _editDailyLimit(
+    BuildContext context,
+    WidgetRef ref,
+    WalletSnapshot snapshot,
+  ) async {
+    final controller = TextEditingController(
+      text: snapshot.dailyRechargeLimitFcfa.toString(),
+    );
+    final limit = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: context.palette.card,
+        title: const Text('Ma limite de recharge'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Montant maximum par jour (FCFA)',
+              ),
+            ),
+            const SizedBox(height: AreneTokens.space8),
+            Text(
+              'Tu peux seulement baisser la limite. Maximum actuel : '
+              '${formatNumber(snapshot.dailyRechargeLimitFcfa)} FCFA.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = int.tryParse(controller.text.trim());
+              if (parsed != null &&
+                  parsed >= 0 &&
+                  parsed <= snapshot.dailyRechargeLimitFcfa) {
+                Navigator.pop(context, parsed);
+              }
+            },
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (limit == null || !context.mounted) return;
+    try {
+      final repository = await ref.read(walletRepositoryProvider.future);
+      await repository.setDailyRechargeLimit(limitFcfa: limit);
+      ref.invalidate(walletSnapshotProvider);
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Échec de la modification de la limite : $error\n$stackTrace');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('La limite n’a pas pu être modifiée.')),
+        );
+      }
+    }
+  }
+
+  void _showLimitReached(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Limite atteinte'),
+        content: const Text(
+          'Tu as atteint ta limite du jour. Elle se remet à zéro à minuit.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Compris'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showHistory(
@@ -191,12 +311,22 @@ class WalletPage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: AreneTokens.space12),
-              for (final transaction in transactions.reversed.take(8))
-                _TransactionRow(transaction: transaction),
+              for (final transaction in transactions.take(8))
+                _TransactionRow(
+                  transaction: transaction,
+                  onTap: () => _showReceipt(context, transaction),
+                ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  void _showReceipt(BuildContext context, WalletTransaction transaction) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => WalletReceiptDialog(transaction: transaction),
     );
   }
 
@@ -218,6 +348,51 @@ class WalletPage extends ConsumerWidget {
               const SizedBox(height: AreneTokens.space12),
               for (final gift in gifts.reversed.take(8))
                 _TransactionRow(transaction: gift),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showReceivedGifts(
+    BuildContext context,
+    List<WalletReceivedGift> gifts,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: context.palette.card,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AreneTokens.space16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Cadeaux reçus',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: AreneTokens.space4),
+              Text(
+                'Leur valeur ne constitue pas un revenu retirable.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: context.palette.secondaryText),
+              ),
+              const SizedBox(height: AreneTokens.space12),
+              if (gifts.isEmpty)
+                const Text('Aucun cadeau reçu pour le moment.')
+              else
+                for (final gift in gifts)
+                  _ReceivedGiftRow(
+                    gift: gift,
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (context) =>
+                          WalletReceivedGiftReceiptDialog(gift: gift),
+                    ),
+                  ),
             ],
           ),
         ),
@@ -267,7 +442,10 @@ class ShopPage extends ConsumerWidget {
                 AreneTokens.space16,
                 AreneTokens.space8,
               ),
-              child: _DailyLimitSummary(recharged: snapshot.dailyRechargedFcfa),
+              child: _DailyLimitSummary(
+                recharged: snapshot.dailyRechargedFcfa,
+                limit: snapshot.dailyRechargeLimitFcfa,
+              ),
             ),
             Expanded(
               child: GridView.builder(
@@ -395,7 +573,7 @@ class _GiftPurchaseConfirmationState
                   ? 'Offrir ${widget.gift.offerLabel} : '
                         'gratuit, offert par le sponsor.'
                   : 'Offrir ${widget.gift.offerLabel} : '
-                        '${formatNumber(widget.gift.creditCost)} crédits. '
+                        '${formatNumber(widget.gift.priceFcfa)} FCFA. '
                         'Il te restera '
                         '${formatNumber(snapshot.credits - widget.gift.creditCost)} crédits.',
             ),
@@ -448,12 +626,11 @@ class _GiftPurchaseConfirmationState
       _errorMessage = null;
     });
     try {
-      await ref
-          .read(walletRepositoryProvider)
-          .purchaseGift(
-            gift: widget.gift,
-            idempotencyKey: widget.idempotencyKey,
-          );
+      final repository = await ref.read(walletRepositoryProvider.future);
+      await repository.purchaseGift(
+        gift: widget.gift,
+        idempotencyKey: widget.idempotencyKey,
+      );
       ref.invalidate(walletSnapshotProvider);
       if (mounted) Navigator.pop(context, true);
     } on Exception catch (error, stackTrace) {
@@ -469,9 +646,14 @@ class _GiftPurchaseConfirmationState
 }
 
 class _WalletBalanceCard extends StatelessWidget {
-  const _WalletBalanceCard({required this.credits, required this.onRecharge});
+  const _WalletBalanceCard({
+    required this.credits,
+    required this.limitReached,
+    required this.onRecharge,
+  });
 
   final int credits;
+  final bool limitReached;
   final VoidCallback onRecharge;
 
   @override
@@ -500,15 +682,31 @@ class _WalletBalanceCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AreneTokens.space12),
-        NeonButton(label: 'Recharger', onPressed: onRecharge),
+        Text(
+          'Équivalent indicatif : ${formatNumber(credits)} FCFA',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: context.palette.secondaryText),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AreneTokens.space12),
+        NeonButton(
+          label: 'Recharger',
+          onPressed: limitReached ? null : onRecharge,
+        ),
+        if (limitReached) ...[
+          const SizedBox(height: AreneTokens.space8),
+          const Text(
+            'Tu as atteint ta limite du jour. Elle se remet à zéro à minuit.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AreneColors.error),
+          ),
+        ],
         const SizedBox(height: AreneTokens.space8),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.play_arrow, color: AreneColors.campB, size: 20),
-            SizedBox(width: AreneTokens.space4),
-            Text('Google Play · simulation'),
-          ],
+        Text(
+          'Paiement sécurisé par Google Play',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: context.palette.secondaryText),
         ),
       ],
     ),
@@ -546,28 +744,41 @@ class _ShopBalance extends StatelessWidget {
 }
 
 class _DailyLimitCard extends StatelessWidget {
-  const _DailyLimitCard({required this.recharged});
+  const _DailyLimitCard({
+    required this.recharged,
+    required this.limit,
+    required this.onEdit,
+  });
 
   final int recharged;
+  final int limit;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) => AreneCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Plafond des recharges du jour',
-          style: Theme.of(context).textTheme.titleMedium,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Plafond des recharges du jour',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            TextButton(onPressed: onEdit, child: const Text('Ajuster')),
+          ],
         ),
         const SizedBox(height: AreneTokens.space4),
         Text(
           '${formatNumber(recharged)} / '
-          '${formatNumber(dailySpendingLimitFcfa)} FCFA',
+          '${formatNumber(limit)} FCFA',
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         const SizedBox(height: AreneTokens.space8),
         LinearProgressIndicator(
-          value: (recharged / dailySpendingLimitFcfa).clamp(0, 1),
+          value: limit == 0 ? 1 : (recharged / limit).clamp(0, 1),
           color: AreneColors.action,
           backgroundColor: context.palette.cardRelief,
           minHeight: 6,
@@ -578,9 +789,10 @@ class _DailyLimitCard extends StatelessWidget {
 }
 
 class _DailyLimitSummary extends StatelessWidget {
-  const _DailyLimitSummary({required this.recharged});
+  const _DailyLimitSummary({required this.recharged, required this.limit});
 
   final int recharged;
+  final int limit;
 
   @override
   Widget build(BuildContext context) => AreneCard(
@@ -600,14 +812,14 @@ class _DailyLimitSummary extends StatelessWidget {
             ),
             Text(
               '${formatNumber(recharged)} / '
-              '${formatNumber(dailySpendingLimitFcfa)} FCFA',
+              '${formatNumber(limit)} FCFA',
               style: Theme.of(context).textTheme.labelMedium,
             ),
           ],
         ),
         const SizedBox(height: AreneTokens.space6),
         LinearProgressIndicator(
-          value: (recharged / dailySpendingLimitFcfa).clamp(0, 1),
+          value: limit == 0 ? 1 : (recharged / limit).clamp(0, 1),
           color: AreneColors.action,
           backgroundColor: context.palette.cardRelief,
           minHeight: 4,
@@ -651,9 +863,10 @@ class _WalletLink extends StatelessWidget {
 }
 
 class _TransactionRow extends StatelessWidget {
-  const _TransactionRow({required this.transaction});
+  const _TransactionRow({required this.transaction, this.onTap});
 
   final WalletTransaction transaction;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -663,6 +876,7 @@ class _TransactionRow extends StatelessWidget {
     subtitle: Text(
       '${_dateLabel(transaction.createdAt)} · Reçu ${transaction.receiptNumber}',
     ),
+    onTap: onTap,
     trailing: Text(
       transaction.amountFcfa == 0
           ? 'Gratuit'
@@ -673,6 +887,123 @@ class _TransactionRow extends StatelessWidget {
             : AreneColors.gold,
       ),
     ),
+  );
+}
+
+class WalletReceiptDialog extends StatelessWidget {
+  const WalletReceiptDialog({super.key, required this.transaction});
+
+  final WalletTransaction transaction;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: context.palette.card,
+    title: Text('Reçu ${transaction.receiptNumber}'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(transaction.description),
+        const SizedBox(height: AreneTokens.space8),
+        Text('Date : ${_dateLabel(transaction.createdAt)}'),
+        Text('Montant : ${formatNumber(transaction.amountFcfa)} FCFA'),
+        Text('Moyen : ${_paymentMethodLabel(transaction.paymentMethod)}'),
+        const SizedBox(height: AreneTokens.space8),
+        const Text('État : enregistré'),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Fermer'),
+      ),
+      FilledButton.icon(
+        onPressed: () {
+          SharePlus.instance.share(
+            ShareParams(
+              text: [
+                'Reçu Arène ${transaction.receiptNumber}',
+                transaction.description,
+                '${formatNumber(transaction.amountFcfa)} FCFA',
+                'Le ${_dateLabel(transaction.createdAt)}',
+                'Moyen : ${_paymentMethodLabel(transaction.paymentMethod)}',
+              ].join('\n'),
+            ),
+          );
+        },
+        icon: const Icon(Icons.share_outlined),
+        label: const Text('Partager'),
+      ),
+    ],
+  );
+}
+
+class WalletReceivedGiftReceiptDialog extends StatelessWidget {
+  const WalletReceivedGiftReceiptDialog({super.key, required this.gift});
+
+  final WalletReceivedGift gift;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: context.palette.card,
+    title: Text('Cadeau reçu · ${gift.receiptNumber}'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(gift.description),
+        const SizedBox(height: AreneTokens.space8),
+        Text('Date : ${_dateLabel(gift.createdAt)}'),
+        Text('Valeur indicative : ${formatNumber(gift.amountFcfa)} FCFA'),
+        Text('Énergie ajoutée : ${gift.energyGain} %'),
+        const SizedBox(height: AreneTokens.space8),
+        const Text('Cette valeur ne constitue pas un revenu retirable.'),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Fermer'),
+      ),
+      FilledButton.icon(
+        onPressed: () {
+          SharePlus.instance.share(
+            ShareParams(
+              text: [
+                'Cadeau reçu sur Arène · ${gift.receiptNumber}',
+                gift.description,
+                '${formatNumber(gift.amountFcfa)} FCFA · '
+                    '${_dateLabel(gift.createdAt)}',
+              ].join('\n'),
+            ),
+          );
+        },
+        icon: const Icon(Icons.share_outlined),
+        label: const Text('Partager'),
+      ),
+    ],
+  );
+}
+
+class _ReceivedGiftRow extends StatelessWidget {
+  const _ReceivedGiftRow({required this.gift, required this.onTap});
+
+  final WalletReceivedGift gift;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    dense: true,
+    contentPadding: EdgeInsets.zero,
+    title: Text(gift.description),
+    subtitle: Text(
+      '${_dateLabel(gift.createdAt)} · Reçu ${gift.receiptNumber}',
+    ),
+    trailing: Text(
+      '${formatNumber(gift.amountFcfa)} FCFA',
+      style: Theme.of(context).textTheme.labelMedium,
+    ),
+    onTap: onTap,
   );
 }
 
@@ -746,7 +1077,7 @@ class _GiftTile extends StatelessWidget {
               Text(
                 gift.priceFcfa == 0
                     ? 'Gratuit'
-                    : '${formatNumber(gift.creditCost)} crédits',
+                    : '${formatNumber(gift.priceFcfa)} FCFA',
                 maxLines: 1,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -787,6 +1118,213 @@ class _LoadError extends StatelessWidget {
   );
 }
 
+class CreatorEarningsPage extends ConsumerStatefulWidget {
+  const CreatorEarningsPage({super.key});
+
+  @override
+  ConsumerState<CreatorEarningsPage> createState() =>
+      _CreatorEarningsPageState();
+}
+
+class _CreatorEarningsPageState extends ConsumerState<CreatorEarningsPage> {
+  var _requesting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final earnings = ref.watch(creatorEarningsProvider);
+    return Scaffold(
+      backgroundColor: context.palette.background,
+      appBar: AppBar(
+        title: const Text('Mes revenus'),
+        leading: IconButton(
+          tooltip: 'Retour',
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back),
+        ),
+      ),
+      body: earnings.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => _LoadError(
+          message: 'Impossible de charger tes revenus. Réessaie.',
+          onRetry: () => ref.invalidate(creatorEarningsProvider),
+        ),
+        data: (snapshot) => ListView(
+          padding: const EdgeInsets.all(AreneTokens.space16),
+          children: [
+            AreneCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Solde retirable',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: AreneTokens.space8),
+                  Text(
+                    '${formatNumber(snapshot.balanceFcfa)} FCFA',
+                    style: Theme.of(context).textTheme.displaySmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: AreneTokens.space8),
+                  Text(
+                    'Cachets de bataille et prix de saison.',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: context.palette.secondaryText),
+                  ),
+                  const SizedBox(height: AreneTokens.space12),
+                  NeonButton(
+                    label: _requesting
+                        ? 'Demande en cours…'
+                        : 'Demander un retrait',
+                    onPressed: _requesting || snapshot.balanceFcfa < 1000
+                        ? null
+                        : () => _requestWithdrawal(snapshot.balanceFcfa),
+                  ),
+                  const SizedBox(height: AreneTokens.space8),
+                  Text(
+                    'Minimum : 1 000 FCFA · versement Mobile Money validé par la régie.',
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: context.palette.secondaryText),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AreneTokens.space16),
+            Text('Historique', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: AreneTokens.space8),
+            if (snapshot.entries.isEmpty)
+              const AreneCard(
+                child: Text('Aucun revenu enregistré pour le moment.'),
+              )
+            else
+              for (final entry in snapshot.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AreneTokens.space8),
+                  child: AreneCard(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(entry.description),
+                      subtitle: Text(_dateLabel(entry.createdAt)),
+                      trailing: Text(
+                        '${formatNumber(entry.amountFcfa)} FCFA',
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: context.palette.text),
+                      ),
+                    ),
+                  ),
+                ),
+            if (snapshot.withdrawals.isNotEmpty) ...[
+              const SizedBox(height: AreneTokens.space12),
+              Text(
+                'Demandes de retrait',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              for (final withdrawal in snapshot.withdrawals)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${formatNumber(withdrawal.amountFcfa)} FCFA'),
+                  subtitle: Text(
+                    '${withdrawal.mobileNumber} · ${_withdrawalStatus(withdrawal.status)}',
+                  ),
+                  trailing: Text(_dateLabel(withdrawal.createdAt)),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _requestWithdrawal(int balanceFcfa) async {
+    final amountController = TextEditingController(
+      text: balanceFcfa.toString(),
+    );
+    final phoneController = TextEditingController();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: context.palette.card,
+        title: const Text('Demander un retrait'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: amountController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Montant en FCFA'),
+            ),
+            const SizedBox(height: AreneTokens.space8),
+            TextField(
+              controller: phoneController,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Numéro Mobile Money',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Envoyer la demande'),
+          ),
+        ],
+      ),
+    );
+    final amount = int.tryParse(amountController.text.trim());
+    final mobileNumber = phoneController.text.trim();
+    amountController.dispose();
+    phoneController.dispose();
+    if (accepted != true || amount == null || !mounted) return;
+
+    setState(() => _requesting = true);
+    try {
+      final repository = await ref.read(walletRepositoryProvider.future);
+      await repository.requestWithdrawal(
+        amountFcfa: amount,
+        mobileNumber: mobileNumber,
+        idempotencyKey: 'withdrawal-${DateTime.now().microsecondsSinceEpoch}',
+      );
+      ref.invalidate(creatorEarningsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Demande envoyée à la régie.')),
+        );
+      }
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Échec de la demande de retrait : $error\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('La demande n’a pas abouti. Réessaie.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _requesting = false);
+    }
+  }
+}
+
 String _dateLabel(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/'
     '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+String _paymentMethodLabel(String? method) => switch (method) {
+  'google_play' => 'Google Play',
+  // D-009: the app never reveals the web recharge, even on a receipt.
+  'fedapay' => 'Recharge',
+  // D-041: never show a raw technical code.
+  _ => 'Crédits Arène',
+};
+
+String _withdrawalStatus(String status) => switch (status) {
+  'requested' => 'En attente',
+  'validated' => 'Validé · paiement à venir',
+  'paid' => 'Payé',
+  'rejected' => 'Refusé',
+  _ => status,
+};

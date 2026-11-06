@@ -30,6 +30,26 @@ export class ProfilesService {
     this.media = media;
   }
 
+  accountPreferences(userId: string) {
+    return this.repository.accountPreferences(userId);
+  }
+
+  async updateAccountPreferences(
+    userId: string,
+    input: Partial<{
+      privateAccount: boolean;
+      allowDuels: boolean;
+      allowComments: boolean;
+      showSeasonCredits: boolean;
+      dataSaver: boolean;
+    }>,
+  ) {
+    if (!Object.values(input).some((value) => value !== undefined)) {
+      throw new BadRequestException("Modifie au moins une préférence.");
+    }
+    return this.repository.updateAccountPreferences(userId, input);
+  }
+
   async regieCreators(q: string | undefined, cursorInput: string | undefined, limitInput = 20) {
     if (!Number.isSafeInteger(limitInput) || limitInput < 1) throw new BadRequestException("La taille de page est invalide.");
     const limit = Math.min(limitInput, 50);

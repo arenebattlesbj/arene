@@ -14,7 +14,10 @@ export interface WalletGift {
 }
 
 export const RECHARGE_PACKS: readonly RechargePack[] = [
+  { id: "credits-500", credits: 500, priceFcfa: 500 },
   { id: "credits-1000", credits: 1000, priceFcfa: 1000 },
+  { id: "credits-2000", credits: 2000, priceFcfa: 2000 },
+  { id: "credits-5000", credits: 5000, priceFcfa: 5000 },
 ];
 
 export const WALLET_GIFTS: readonly WalletGift[] = [

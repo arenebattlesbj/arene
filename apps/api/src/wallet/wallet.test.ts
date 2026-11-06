@@ -34,4 +34,11 @@ test("les prix serveur reprennent le catalogue de la boutique", () => {
     credits: 1000,
     priceFcfa: 1000,
   });
+  for (const credits of [500, 2000, 5000]) {
+    assert.deepEqual(rechargePack(`credits-${credits}`), {
+      id: `credits-${credits}`,
+      credits,
+      priceFcfa: credits,
+    });
+  }
 });

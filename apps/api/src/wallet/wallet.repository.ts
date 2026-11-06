@@ -508,6 +508,20 @@ export class WalletRepository {
     return row ? mapFedapayIntent(row) : null;
   }
 
+  async pendingFedapayIntents(): Promise<FedapayIntent[]> {
+    const result = await this.pool.query<FedapayIntentRow>(
+      `select id, user_id, pack_id, amount_fcfa, credits, provider_transaction_id,
+              payment_url, status
+       from wallet_fedapay_intents
+       where status = 'pending'
+         and provider_transaction_id is not null
+         and updated_at >= now() - interval '24 hours'
+       order by updated_at asc
+       limit 500`,
+    );
+    return result.rows.map(mapFedapayIntent);
+  }
+
   async creditFedapayIntent(input: {
     transactionId: string;
     verifiedAmountFcfa: number;

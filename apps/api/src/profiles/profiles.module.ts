@@ -14,9 +14,10 @@ import { CreatorApplicationsService } from "./creator-applications.service.ts";
 import { ProfileRateLimitGuard } from "./profile-rate-limit.guard.ts";
 import { ProfilesRepository } from "./profiles.repository.ts";
 import { ProfilesService } from "./profiles.service.ts";
+import { SupportModule } from "../support/support.module.ts";
 
 @Module({
-  imports: [AuthModule, BlocksModule, NotificationsModule, MediaModule],
+  imports: [AuthModule, BlocksModule, NotificationsModule, MediaModule, SupportModule],
   controllers: [
     ProfilesController,
     RegieCreatorsController,

@@ -645,6 +645,38 @@ describe(
       assert.equal(votes.rows[0]?.count, "1");
     });
 
+    it("permet de demander et confirmer la suppression depuis le site sans session mobile", async () => {
+      const email = "web-delete-account@example.com";
+      await register(email, "WebDeleteAccount");
+      await verify(email);
+      await expectStatus(
+        request("/auth/suppression-web/code", { email }),
+        202,
+      );
+      const code = mailer.latest(email, "account_delete");
+      await expectStatus(
+        request("/auth/suppression-web/confirmation", { email, code: "000000" }),
+        401,
+      );
+      await expectStatus(
+        request("/auth/suppression-web/confirmation", { email, code }),
+        202,
+      );
+      const account = await db.query<{ status: string }>(
+        "select status from users where email = $1",
+        [email],
+      );
+      assert.equal(account.rows[0]?.status, "deletion_pending");
+      await expectStatus(
+        request("/auth/restaurer", {
+          email,
+          password: "password-123",
+          deviceKey: "restore-web-delete-device",
+        }),
+        201,
+      );
+    });
+
     it("bloque le code après cinq essais erronés", async () => {
       const email = "wrong-code@example.com";
       await register(email, "WrongCode");

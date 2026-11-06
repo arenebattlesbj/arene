@@ -106,6 +106,64 @@ export class ProfilesRepository {
     this.pool = pool;
   }
 
+  async accountPreferences(userId: string) {
+    const preferences = await this.pool.query<{
+      private_account: boolean;
+      allow_duels: boolean;
+      allow_comments: boolean;
+      show_season_credits: boolean;
+      data_saver: boolean;
+    }>(`
+      insert into account_preferences (user_id) values ($1)
+      on conflict (user_id) do update set user_id = excluded.user_id
+      returning private_account, allow_duels, allow_comments, show_season_credits, data_saver
+    `,
+      [userId],
+    );
+    const row = preferences.rows[0];
+    if (!row) throw new Error("Les préférences du compte n’ont pas été créées.");
+    return {
+      privateAccount: row.private_account,
+      allowDuels: row.allow_duels,
+      allowComments: row.allow_comments,
+      showSeasonCredits: row.show_season_credits,
+      dataSaver: row.data_saver,
+    };
+  }
+
+  async updateAccountPreferences(
+    userId: string,
+    input: Partial<{
+      privateAccount: boolean;
+      allowDuels: boolean;
+      allowComments: boolean;
+      showSeasonCredits: boolean;
+      dataSaver: boolean;
+    }>,
+  ) {
+    await this.pool.query(
+      `insert into account_preferences
+         (user_id, private_account, allow_duels, allow_comments, show_season_credits, data_saver)
+       values ($1, coalesce($2, false), coalesce($3, true), coalesce($4, true), coalesce($5, true), coalesce($6, false))
+       on conflict (user_id) do update set
+         private_account = coalesce($2, account_preferences.private_account),
+         allow_duels = coalesce($3, account_preferences.allow_duels),
+         allow_comments = coalesce($4, account_preferences.allow_comments),
+         show_season_credits = coalesce($5, account_preferences.show_season_credits),
+         data_saver = coalesce($6, account_preferences.data_saver),
+         updated_at = now()`,
+      [
+        userId,
+        input.privateAccount ?? null,
+        input.allowDuels ?? null,
+        input.allowComments ?? null,
+        input.showSeasonCredits ?? null,
+        input.dataSaver ?? null,
+      ],
+    );
+    return this.accountPreferences(userId);
+  }
+
   async profile(userId: string, viewerId: string): Promise<ProfileSummary | null> {
     const result = await this.pool.query<{
       id: string;

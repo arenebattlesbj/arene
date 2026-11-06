@@ -45,7 +45,10 @@ class DailyRechargeLimitDto {
 
 class FedapayRechargeDto {
   @ApiProperty({ minLength: 3, maxLength: 128 }) @IsString() @Length(3, 128) target!: string;
-  @ApiProperty({ enum: ["credits-1000"] }) @IsString() @IsIn(["credits-1000"]) packId!: string;
+  @ApiProperty({ enum: ["credits-500", "credits-1000", "credits-2000", "credits-5000"] })
+  @IsString()
+  @IsIn(["credits-500", "credits-1000", "credits-2000", "credits-5000"])
+  packId!: string;
   @ApiProperty({ minLength: 8, maxLength: 128 }) @IsString() @Length(8, 128) idempotencyKey!: string;
 }
 

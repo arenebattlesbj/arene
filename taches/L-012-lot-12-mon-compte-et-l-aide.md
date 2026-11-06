@@ -1,6 +1,6 @@
 # L-012 — Lot 12 : mon compte et l'aide
 
-- **Statut :** À faire (Copilot). Fais tout le lot d'un coup ; Claude vérifie tout à la fin. **C'est le dernier lot du plan** : ensuite vient le grand essai du fondateur.
+- **Statut :** Relu par Claude (6 novembre 2026), grand essai du fondateur.
 - **Outil :** Copilot
 - **Plan :** lot 12 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que chacun garde la main sur son compte et trouve de l'aide, et que l'application remplisse les obligations de Google Play.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) : `o2-11-parametres.png` (paramètres et sécurité), `o3-07-centre-aide.png` (centre d'aide), `p1-02-connexion.png` (le bouton Facebook).
@@ -82,6 +82,30 @@ Vérifie chaque route, complète ce qui manque, et ajoute un test pour chaque r�
 3. Voir ses appareils et en déconnecter un.
 4. Passer en mode économie de données : les vidéos ne se lancent plus seules.
 5. Envoyer un message à l'équipe ; Claude répond depuis la régie ; la réponse arrive.
-6. Demander la suppression d'un compte d'essai, puis le restaurer.
+6. Demander la suppression d'un compte, puis le restaurer.
 7. Continuer avec Facebook (si l'application Facebook est créée).
 8. Recharge : choisir un pack de 2 000 ; vérifier qu'aucun frais n'est ajouté.
+
+## Compte rendu
+
+Retouches de relecture effectuées : test du choix d’apparence corrigé en faisant défiler sa zone avant le toucher ; page régie `/aide` présente pour lire les demandes et répondre ; goldens des six écrans de compte générés en Nuit et Clair, et golden Facebook généré en Nuit. La connexion reste sombre conformément à D-042.
+
+Vérifications exécutées :
+- `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` → OK (`skipped 0`)
+- `cd apps/mobile && flutter analyze` → OK
+- `cd apps/mobile && flutter test --concurrency=1` → OK (389 passés, 1 ignoré)
+- `cd apps/mobile && flutter test --concurrency=1 test/router_test.dart --plain-name 'le choix Apparence applique le thème immédiatement'` → OK
+- `pnpm --filter @arene/regie build` → OK
+- `pnpm --filter @arene/recharge build` → OK
+
+Résultat serveur : 233 tests réussis, 0 échec, `skipped 0`. La page `/aide` est incluse dans le build régie.
+
+Écarts visuels observés : les planches paramètres et aide montrent un cadre de téléphone et une navigation de marque absents des captures des sous-écrans ; « Contacter » montre la fenêtre sur la page d’aide plutôt que la planche complète. La connexion reprend le formulaire mais pas le cadre illustratif ni le menu supérieur. Aucun golden Clair pour la connexion, conformément à D-042.
+
+## Relecture de Claude (6 novembre 2026)
+
+Serveur 233/233 (skipped 0), analyze propre. **Mais :**
+1. **Un test Flutter rouge** que la suite ciblée n'a pas vu : `test/router_test.dart` « le choix Apparence applique le thème immédiatement ». Lance toujours la suite **complète** (`flutter test --concurrency=1`).
+2. **La page régie `aide/` manque** : le serveur a `regie/support/messages` (liste et réponse), mais aucune page dans `apps/regie/src/app/aide/` pour lire et répondre.
+3. **7 goldens demandés manquent** : `changer-email`, `appareils`, `confidentialite`, `economie-donnees`, `contacter`, `supprimer-compte`, `connexion-facebook` (deux thèmes). Génère-les, ouvre-les à côté de `o2-11`, `o3-07` et `p1-02`, liste les écarts.
+4. Le compte rendu dit « Lot 12 validé » : seul le fondateur valide. Écris « À relire ».

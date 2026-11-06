@@ -205,6 +205,20 @@ class DeleteAccountDto extends ReauthenticationDto {
   @ApiProperty({ minLength: 3, maxLength: 24 }) @IsString() @Length(3, 24) pseudo!: string;
 }
 
+class WebAccountDeletionDto {
+  @Transform(({ value }) => (typeof value === "string" ? value.trim().toLowerCase() : value))
+  @ApiProperty({ format: "email", maxLength: 254 })
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+
+  @ApiPropertyOptional({ pattern: "^\\d{6}$" })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/u)
+  code?: string;
+}
+
 class RefreshDto {
   @ApiProperty({ minLength: 1, maxLength: 256, writeOnly: true }) @IsString() @MinLength(1) @MaxLength(256) refreshToken!: string;
   @ApiProperty({ minLength: 8, maxLength: 200 }) @IsString() @Length(8, 200) deviceKey!: string;
@@ -325,6 +339,21 @@ export class AuthController {
   @ApiNoContentResponse({ description: "Mot de passe modifié." })
   async resetPassword(@Body() body: ResetPasswordDto): Promise<void> {
     await this.auth.resetPassword(body.email, body.code, body.newPassword);
+  }
+
+  @Post("suppression-web/code")
+  @HttpCode(202)
+  async webDeletionCode(@Body() body: WebAccountDeletionDto) {
+    await this.auth.requestAccountDeletionCodeByEmail(body.email);
+    return { message: "Si un compte vérifié existe à cette adresse, un code sera envoyé." };
+  }
+
+  @Post("suppression-web/confirmation")
+  @HttpCode(202)
+  async confirmWebDeletion(@Body() body: WebAccountDeletionDto) {
+    if (!body.code) throw new BadRequestException("Saisis le code reçu par e-mail.");
+    await this.auth.deleteAccountByEmail(body.email, body.code);
+    return { message: "La suppression est programmée. Tu as 30 jours pour changer d’avis." };
   }
 }
 

@@ -1,24 +1,24 @@
-import 'dart:io';
-
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
+import 'package:arene_mobile/core/design/arene_theme.dart';
+import 'package:arene_mobile/features/help/presentation/help_page.dart';
 import 'package:arene_mobile/features/profile/presentation/creator_profile_page.dart';
 import 'package:arene_mobile/features/profile/presentation/creator_feature_pages.dart';
+import 'package:arene_mobile/features/settings/presentation/account_preferences_page.dart';
 import 'package:arene_mobile/features/settings/presentation/security_pages.dart';
+import 'package:arene_mobile/core/settings/theme_preference.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/monde_essai.dart';
+import 'support/polices.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
+  setUpAll(chargerPolicesArene);
 
-  testWidgets('la sécurité du compte est annoncée sans ouvrir la page', (
-    tester,
-  ) async {
+  testWidgets('les paramètres ouvrent la sécurité du compte', (tester) async {
     final router = createAreneRouter(initialLocation: '/parametres');
     addTearDown(router.dispose);
     await tester.pumpWidget(
@@ -32,11 +32,11 @@ void main() {
     await tester.tap(find.text('Compte et sécurité'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AccountSecurityPage), findsNothing);
-    expect(find.text('Bientôt'), findsOneWidget);
+    expect(find.byType(AccountSecurityPage), findsOneWidget);
+    expect(find.text('maya@example.com'), findsOneWidget);
   });
 
-  testWidgets('les changements de sécurité restent indisponibles', (
+  testWidgets('les changements de sécurité ouvrent leur formulaire', (
     tester,
   ) async {
     await _setViewport(tester);
@@ -52,16 +52,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Connexion sociale'), findsOneWidget);
-    expect(
-      find.text('Les réglages de sécurité de ton compte arrivent bientôt.'),
-      findsOneWidget,
-    );
     await tester.tap(find.text('Changer').first);
     await tester.pumpAndSettle();
-    expect(
-      find.text('Changement d’e-mail : bientôt disponible.'),
-      findsOneWidget,
-    );
+    expect(find.text('Changer d’e-mail'), findsOneWidget);
   });
 
   testWidgets('la sécurité du compte a son golden 390 × 844', (tester) async {
@@ -82,7 +75,7 @@ void main() {
     );
   });
 
-  testWidgets('changer l’e-mail ne modifie pas les données affichées', (
+  testWidgets('le changement d’e-mail demande les nouvelles coordonnées', (
     tester,
   ) async {
     await _setViewport(tester);
@@ -98,15 +91,12 @@ void main() {
 
     await tester.tap(find.text('Changer').first);
     await tester.pumpAndSettle();
-    expect(
-      find.text('Changement d’e-mail : bientôt disponible.'),
-      findsOneWidget,
-    );
+    expect(find.text('Changer d’e-mail'), findsOneWidget);
     expect(find.text('maya@example.com'), findsOneWidget);
   });
 
   testWidgets(
-    'la double vérification et les alertes ne simulent pas d’action',
+    'la double vérification est interactive et les alertes sont chargées',
     (tester) async {
       final router = createAreneRouter(initialLocation: '/securite');
       addTearDown(router.dispose);
@@ -127,18 +117,15 @@ void main() {
         tester
             .widget<SwitchListTile>(find.byType(SwitchListTile).first)
             .onChanged,
-        isNull,
+        isNotNull,
       );
 
       await tester.scrollUntilVisible(
-        find.text('Les alertes de sécurité apparaîtront ici.'),
+        find.text('Aucune alerte de sécurité récente.'),
         120,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(
-        find.text('Les alertes de sécurité apparaîtront ici.'),
-        findsOneWidget,
-      );
+      expect(find.text('Aucune alerte de sécurité récente.'), findsOneWidget);
     },
   );
 
@@ -167,6 +154,38 @@ void main() {
       matchesGoldenFile('goldens/verification-createur.png'),
     );
   });
+
+  for (final (suffix, preference) in [
+    ('', AreneThemePreference.nuit),
+    ('-clair', AreneThemePreference.clair),
+  ]) {
+    for (final screen in [
+      'changer-email',
+      'appareils',
+      'confidentialite',
+      'economie-donnees',
+      'contacter',
+      'supprimer-compte',
+    ]) {
+      testWidgets('golden $screen $suffix à 390 × 844', (tester) async {
+        await _setViewport(tester);
+        final page = switch (screen) {
+          'confidentialite' => const AccountPreferencesPage(),
+          'economie-donnees' => const AccountPreferencesPage(
+            dataSaverOnly: true,
+          ),
+          'contacter' => const HelpPage(),
+          _ => const AccountSecurityPage(),
+        };
+        await _pumpGoldenPage(tester, page, preference);
+        await _prepareGoldenScreen(tester, screen);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/$screen$suffix.png'),
+        );
+      });
+    }
+  }
 
   testWidgets('un créateur vérifié peut ouvrir le formulaire de défi', (
     tester,
@@ -257,24 +276,60 @@ Future<void> _setViewport(WidgetTester tester) async {
   addTearDown(tester.view.resetPhysicalSize);
 }
 
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
+Future<void> _pumpGoldenPage(
+  WidgetTester tester,
+  Widget page,
+  AreneThemePreference preference,
+) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [networkClientEssai()],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: preference == AreneThemePreference.clair
+            ? areneThemeClair()
+            : areneThemeNuit(),
+        home: page,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
 
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
+Future<void> _prepareGoldenScreen(WidgetTester tester, String screen) async {
+  switch (screen) {
+    case 'changer-email':
+      await tester.tap(find.text('Changer').first);
+      break;
+    case 'appareils':
+      await _scrollToText(tester, 'Appareils connectés');
+      break;
+    case 'contacter':
+      await _scrollToText(tester, 'Nous contacter');
+      await tester.tap(find.text('Nous contacter'));
+      break;
+    case 'supprimer-compte':
+      final deleteButton = find.text('Supprimer mon compte');
+      final pageScroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        deleteButton,
+        120,
+        scrollable: pageScroll,
+      );
+      await tester.drag(pageScroll, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      await tester.tap(deleteButton);
+      break;
+  }
+  await tester.pumpAndSettle();
+}
+
+Future<void> _scrollToText(WidgetTester tester, String text) async {
+  final target = find.text(text);
+  final scrollable = find
+      .ancestor(of: target, matching: find.byType(Scrollable))
+      .first;
+  await tester.scrollUntilVisible(target, 120, scrollable: scrollable);
+  await tester.drag(scrollable, const Offset(0, -100));
+  await tester.pumpAndSettle();
 }

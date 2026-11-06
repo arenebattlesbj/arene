@@ -127,6 +127,60 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.ok(body.items.some((creator) => creator.id === searched.id));
   });
 
+  it("conserve les préférences du compte et permet un échange d’aide avec la régie", async () => {
+    const defaults = await request("/profiles/me/preferences", "GET", followerOneToken);
+    assert.equal(defaults.status, 200);
+    assert.deepEqual(await defaults.json(), {
+      privateAccount: false,
+      allowDuels: true,
+      allowComments: true,
+      showSeasonCredits: true,
+      dataSaver: false,
+    });
+    const updated = await request(
+      "/profiles/me/preferences",
+      "PATCH",
+      followerOneToken,
+      { privateAccount: true, dataSaver: true },
+    );
+    assert.equal(updated.status, 200);
+    assert.deepEqual(await updated.json(), {
+      privateAccount: true,
+      allowDuels: true,
+      allowComments: true,
+      showSeasonCredits: true,
+      dataSaver: true,
+    });
+
+    const created = await request(
+      "/support/messages",
+      "POST",
+      followerOneToken,
+      { subject: "Mon vote", message: "Je ne vois pas mon reçu de vote." },
+    );
+    assert.equal(created.status, 201);
+    assert.deepEqual(await created.json(), {
+      accepted: true,
+      message: "Merci, on te répond sous 48 h.",
+    });
+    const inbox = await request("/regie/support/messages", "GET", regieToken);
+    assert.equal(inbox.status, 200);
+    const items = (await inbox.json()) as Array<{ id: string; authorId: string }>;
+    const firstMessage = items.find((item) => item.authorId === followerOneId);
+    assert.ok(firstMessage);
+    const replied = await request(
+      `/regie/support/messages/${firstMessage.id}/reply`,
+      "POST",
+      regieToken,
+      { message: "Nous allons vérifier cela." },
+    );
+    assert.equal(replied.status, 201);
+    const history = await request("/support/messages", "GET", followerOneToken);
+    assert.equal(history.status, 200);
+    const messages = (await history.json()) as Array<{ body: string; staffReply: boolean }>;
+    assert.ok(messages.some((item) => item.body === "Nous allons vérifier cela." && item.staffReply));
+  });
+
   it("réserve la lecture du profil aux utilisateurs connectés et expose les champs du front", async () => {
     const anonymous = await request(`/profiles/${creatorId}`, "GET");
     assert.equal(anonymous.status, 401);

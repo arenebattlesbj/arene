@@ -510,6 +510,37 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     await this.audit(identity, "account_deletion_code_requested");
   }
 
+  async requestAccountDeletionCodeByEmail(emailInput: string): Promise<void> {
+    const email = normalizeEmail(emailInput);
+    if (!isValidEmail(email)) return;
+    const user = await this.repository.findUserByEmail(email);
+    if (!user || user.status !== "active" || !user.emailVerifiedAt) return;
+    const code = this.newCode();
+    await this.repository.createEmailCode(user.id, "account_delete", this.hash(code));
+    try {
+      await this.mailer.sendCode(user.email, code, "account_delete");
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+      console.error("Échec d’envoi du code de suppression par e-mail.");
+    }
+  }
+
+  async deleteAccountByEmail(emailInput: string, confirmationCode: string): Promise<void> {
+    const email = normalizeEmail(emailInput);
+    if (!isValidEmail(email)) throw new UnauthorizedException("Code invalide ou expiré.");
+    const user = await this.repository.consumeEmailCode(
+      email,
+      "account_delete",
+      this.hash(confirmationCode),
+      undefined,
+      this.clock.now(),
+    );
+    if (!user || user.status !== "active" || !user.emailVerifiedAt) {
+      throw new UnauthorizedException("Code invalide ou expiré.");
+    }
+    await this.repository.beginAccountDeletion(user.id);
+  }
+
   async deleteAccount(
     identity: AuthenticatedIdentity,
     pseudo: string,

@@ -4,8 +4,12 @@
 // mondeEssai(duels: monDepot).
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:arene_api_client/arene_api_client.dart';
+import 'package:arene_mobile/core/network/arene_network_client.dart';
+import 'package:arene_mobile/core/network/arene_network_client_provider.dart';
 import 'package:arene_mobile/core/network/notification_api_service.dart';
 import 'package:arene_mobile/core/network/token_store.dart';
 import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
@@ -46,6 +50,7 @@ import 'package:arene_mobile/features/verdict/domain/official_verdict.dart';
 import 'package:arene_mobile/features/verdict/domain/verdict.dart';
 import 'package:arene_mobile/features/verdict/presentation/verdict_providers.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:dio/dio.dart';
 
 List<Override> mondeEssai({
   DuelRepository? duels,
@@ -111,6 +116,7 @@ List<Override> mondeEssai({
     (ref) async => notifications ?? EmptyNotificationApiService(),
   ),
   tokenStoreProvider.overrideWithValue(tokens ?? MemoryTokenStore()),
+  networkClientEssai(),
   pushMessagingGatewayProvider.overrideWithValue(push ?? SilentPushGateway()),
   pushOptInPreferenceStoreProvider.overrideWithValue(
     MemoryPushPreferenceStore(),
@@ -122,6 +128,74 @@ List<Override> mondeEssai({
     themePreference ?? MemoryThemePreferenceStore(),
   ),
 ];
+
+Override networkClientEssai() =>
+    areneNetworkClientProvider.overrideWith((ref) async => _testNetworkClient());
+
+AreneNetworkClient _testNetworkClient() {
+  final adapter = _SettingsTestAdapter();
+  Dio dio() =>
+      Dio(BaseOptions(baseUrl: 'https://api.arene.test'))
+        ..httpClientAdapter = adapter;
+  return AreneNetworkClient(
+    baseUrl: 'https://api.arene.test',
+    tokenStore: MemoryTokenStore(),
+    deviceKey: 'settings-test-device',
+    dio: dio(),
+    refreshDio: dio(),
+  );
+}
+
+class _SettingsTestAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final Object body = switch ('${options.method} ${options.path}') {
+      'GET /moi/securite' => {
+        'email': 'maya@example.com',
+        'emailVerified': true,
+        'phone': null,
+        'hasPassword': false,
+        'linkedProviders': ['google'],
+        'twoFactorEnabled': false,
+        'twoFactorRequired': false,
+        'devices': [
+          {
+            'id': '00000000-0000-4000-8000-000000000001',
+            'name': 'Tecno Spark',
+            'platform': 'Android',
+            'lastSeenAt': '2026-11-06T09:00:00Z',
+            'current': true,
+          },
+        ],
+        'alerts': [],
+      },
+      'GET /profiles/me/preferences' => {
+        'privateAccount': false,
+        'allowDuels': true,
+        'allowComments': true,
+        'showSeasonCredits': true,
+        'dataSaver': false,
+      },
+      'GET /support/messages' => <Object?>[],
+      'GET /wallet' => {'credits': 120},
+      _ => <String, Object?>{},
+    };
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 class MemoryThemePreferenceStore implements ThemePreferenceStore {
   MemoryThemePreferenceStore({this.preference = AreneThemePreference.nuit});

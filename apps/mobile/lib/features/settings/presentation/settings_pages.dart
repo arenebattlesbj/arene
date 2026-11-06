@@ -64,7 +64,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _SettingsLink(
                     icon: Icons.lock_outline,
                     label: 'Compte et sécurité',
-                    available: false,
+                    onTap: () => context.push('/securite'),
+                  ),
+                  _SettingsLink(
+                    icon: Icons.visibility_outlined,
+                    label: 'Confidentialité',
+                    onTap: () => context.push('/confidentialite'),
+                  ),
+                  _SettingsLink(
+                    icon: Icons.data_saver_on_outlined,
+                    label: 'Économie de données',
+                    onTap: () => context.push('/economie-donnees'),
                   ),
                   _SettingsLink(
                     icon: Icons.notifications_none,
@@ -252,18 +262,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 }
 
 class _SettingsLink extends StatelessWidget {
-  const _SettingsLink({
-    required this.icon,
-    required this.label,
-    this.onTap,
-    this.available = true,
-  });
+  const _SettingsLink({required this.icon, required this.label, this.onTap});
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  final bool available;
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -276,16 +279,10 @@ class _SettingsLink extends StatelessWidget {
           child: ListTile(
             leading: Icon(icon),
             title: Text(label),
-            trailing: available
-                ? Icon(
-                    Icons.chevron_right,
-                    color: context.palette.secondaryText,
-                  )
-                : Text(
-                    'Bientôt',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: context.palette.secondaryText),
-                  ),
+            trailing: Icon(
+              Icons.chevron_right,
+              color: context.palette.secondaryText,
+            ),
             onTap: onTap,
           ),
         ),

@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 void main() {
-  testWidgets('les options non branchées sont annoncées comme bientôt', (
+  testWidgets('les réglages du compte sont accessibles depuis les paramètres', (
     tester,
   ) async {
     final controller = _TestAuthSessionController();
@@ -21,7 +21,9 @@ void main() {
     await tester.pumpWidget(_app(router, controller));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bientôt'), findsOneWidget);
+    expect(find.text('Compte et sécurité'), findsOneWidget);
+    expect(find.text('Confidentialité'), findsOneWidget);
+    expect(find.text('Économie de données'), findsOneWidget);
   });
 
   testWidgets('enregistre le choix d’apparence', (tester) async {

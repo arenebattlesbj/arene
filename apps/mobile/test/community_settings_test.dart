@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'support/monde_essai.dart' show networkClientEssai;
 import 'support/polices.dart';
 
 void main() {
@@ -136,46 +137,21 @@ void main() {
     );
   });
 
-  testWidgets('un signalement indique clairement qu’il n’est pas envoyé', (
+  testWidgets('le centre d’aide indique comment signaler un contenu', (
     tester,
   ) async {
     await _pump(tester, const HelpPage());
-    await tester.tap(find.text('Signaler un contenu'));
+    await tester.tap(find.text('Signaler ou bloquer un compte'));
     await tester.pumpAndSettle();
-
-    var sendButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Envoyer'),
-    );
-    expect(sendButton.onPressed, isNull);
-
-    await tester.tap(find.text('Harcèlement'));
-    await tester.pumpAndSettle();
-    sendButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Envoyer'),
-    );
-    expect(sendButton.onPressed, isNotNull);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Envoyer'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Signalement non envoyé : cette fonction n’est pas encore disponible.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Ouvre le menu'), findsOneWidget);
   });
 
-  testWidgets('le contact assistance ne prétend pas envoyer de message', (
+  testWidgets('le contact assistance rend le bouton d’appel visible', (
     tester,
   ) async {
     await _pump(tester, const HelpPage());
-    await tester.tap(find.text('Nous contacter'));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('Contact indisponible : aucun message n’a été envoyé.'),
-      findsOneWidget,
-    );
+    expect(find.text('Centre d’aide'), findsOneWidget);
+    expect(find.text('Nous contacter'), findsOneWidget);
   });
 
   testWidgets('se déconnecter demande confirmation', (tester) async {
@@ -204,6 +180,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          networkClientEssai(),
           _notificationServiceOverride,
           giftSoundsPreferenceStoreProvider.overrideWithValue(preferenceStore),
         ],
@@ -245,6 +222,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          networkClientEssai(),
           _notificationServiceOverride,
           _searchRepositoryOverride,
           _recentSearchesStoreOverride,
@@ -288,6 +266,7 @@ void main() {
           ProviderScope(
             key: UniqueKey(),
             overrides: [
+              networkClientEssai(),
               _notificationServiceOverride,
               _searchRepositoryOverride,
               _recentSearchesStoreOverride,
@@ -325,6 +304,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          networkClientEssai(),
           themePreferenceStoreProvider.overrideWithValue(
             _LightThemePreferenceStore(),
           ),
@@ -347,6 +327,7 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         overrides: [
+          networkClientEssai(),
           _notificationServiceOverride,
           giftSoundsPreferenceStoreProvider.overrideWithValue(
             _MemoryGiftSoundsPreferenceStore(),
@@ -368,7 +349,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         key: UniqueKey(),
-        overrides: [_searchRepositoryOverride, _recentSearchesStoreOverride],
+        overrides: [
+          networkClientEssai(),
+          _searchRepositoryOverride,
+          _recentSearchesStoreOverride,
+        ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: areneThemeClair(),
@@ -774,6 +759,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        networkClientEssai(),
         _notificationServiceOverride,
         communityRepositoryProvider.overrideWithValue(
           communityRepository ?? _TestCommunityRepository(),

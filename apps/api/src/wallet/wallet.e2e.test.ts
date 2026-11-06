@@ -320,6 +320,30 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
     assert.equal(snapshot.transactions[0]?.paymentMethod, "fedapay");
   });
 
+  it("crédite une recharge approuvée même si la notification FedaPay a été perdue", async () => {
+    const balanceBefore = (await service.snapshot(secondUser)).credits;
+    const created = await finance.createFedapayRecharge({
+      target: "WalletTwo",
+      packId: "credits-500",
+      idempotencyKey: "fedapay-poll-recovery-1",
+    });
+    const intent = fedapay.created.find((item) => item.transactionId === created.transactionId);
+    assert.ok(intent);
+    fedapay.setTransaction(created.transactionId, {
+      id: created.transactionId,
+      amountFcfa: 500,
+      status: "approved",
+      customMetadata: { arene_intent_id: intent.intentId },
+    });
+
+    await finance.verifyPendingFedapayTransactions();
+    await finance.verifyPendingFedapayTransactions();
+
+    const snapshot = await service.snapshot(secondUser);
+    assert.equal(snapshot.credits, balanceBefore + 500);
+    assert.equal(snapshot.dailyRechargedFcfa, 1500);
+  });
+
   it("trouve le compte à recharger par son e-mail, son pseudo ou son numéro", async () => {
     const repository = new WalletRepository(db);
     const created = await db.query<{ id: string }>(

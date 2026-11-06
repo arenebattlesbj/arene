@@ -32,6 +32,7 @@ import '../features/notifications/presentation/notification_destination.dart';
 import '../features/search/presentation/search_page.dart';
 import '../features/settings/presentation/settings_pages.dart';
 import '../features/settings/presentation/security_pages.dart';
+import '../features/settings/presentation/account_preferences_page.dart';
 import '../features/verdict/presentation/ceremony_page.dart';
 import '../features/verdict/presentation/verdict_hour_page.dart';
 import '../features/verdict/presentation/decisive_voice_page.dart';
@@ -235,6 +236,15 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
                       ? state.extra! as bool
                       : true,
                 ),
+              ),
+              GoRoute(
+                path: '/confidentialite',
+                builder: (context, state) => const AccountPreferencesPage(),
+              ),
+              GoRoute(
+                path: '/economie-donnees',
+                builder: (context, state) =>
+                    const AccountPreferencesPage(dataSaverOnly: true),
               ),
               GoRoute(
                 path: '/aide',

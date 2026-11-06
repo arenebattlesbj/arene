@@ -193,6 +193,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Apparence'));
+    final appearanceScrollable = find.ancestor(
+      of: find.text('Apparence'),
+      matching: find.byType(Scrollable),
+    );
+    await tester.drag(appearanceScrollable, const Offset(0, -160));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Apparence'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clair'));

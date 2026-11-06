@@ -5,6 +5,8 @@ import {
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
+  type OnModuleDestroy,
+  type OnModuleInit,
 } from "@nestjs/common";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { CLOCK, type Clock } from "../clock.ts";
@@ -22,12 +24,14 @@ import {
 const FEDAPAY_SIGNATURE_TOLERANCE_SECONDS = 300;
 
 @Injectable()
-export class WalletFinanceService {
+export class WalletFinanceService implements OnModuleInit, OnModuleDestroy {
   private readonly walletRepository: WalletRepository;
   private readonly financeRepository: WalletFinanceRepository;
   private readonly provider: FedapayProvider;
   private readonly config: AppConfig;
   private readonly clock: Clock;
+  private pollingTimer: NodeJS.Timeout | undefined;
+  private polling = false;
 
   constructor(
     walletRepository: WalletRepository,
@@ -41,6 +45,54 @@ export class WalletFinanceService {
     this.provider = provider;
     this.config = config;
     this.clock = clock;
+  }
+
+  onModuleInit(): void {
+    if (!this.config.fedapaySecretKey?.trim()) return;
+    this.pollingTimer = setInterval(() => {
+      void this.verifyPendingFedapayTransactions().catch((error: unknown) => {
+        console.error("La vérification de secours FedaPay a échoué.", error);
+      });
+    }, 60_000);
+    this.pollingTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.pollingTimer);
+  }
+
+  async verifyPendingFedapayTransactions(): Promise<void> {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      const intents = await this.walletRepository.pendingFedapayIntents();
+      for (const intent of intents) {
+        if (!intent.providerTransactionId) continue;
+        try {
+          const transaction = await this.provider.getTransaction(intent.providerTransactionId);
+          if (
+            transaction.id !== intent.providerTransactionId ||
+            transaction.amountFcfa !== intent.amountFcfa ||
+            transaction.customMetadata.arene_intent_id !== intent.id
+          ) {
+            throw new ConflictException("La transaction FedaPay ne correspond pas à la recharge attendue.");
+          }
+          if (transaction.status === "approved") {
+            await this.walletRepository.creditFedapayIntent({
+              transactionId: intent.providerTransactionId,
+              verifiedAmountFcfa: transaction.amountFcfa,
+              activityDay: beninActivityDay(this.clock.now()),
+            });
+          } else if (transaction.status === "declined" || transaction.status === "canceled") {
+            await this.walletRepository.failFedapayTransaction(intent.providerTransactionId);
+          }
+        } catch (error) {
+          console.error(`La recharge FedaPay ${intent.id} n’a pas pu être vérifiée.`, error);
+        }
+      }
+    } finally {
+      this.polling = false;
+    }
   }
 
   async createFedapayRecharge(input: {

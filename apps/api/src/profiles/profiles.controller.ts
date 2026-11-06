@@ -22,7 +22,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
 import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { ProfileRateLimitGuard } from "./profile-rate-limit.guard.ts";
@@ -66,6 +66,33 @@ class UpdateProfileDto {
   @IsOptional()
   @IsUUID()
   coverMediaId?: string | null;
+}
+
+class UpdateAccountPreferencesDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  privateAccount?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  allowDuels?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  allowComments?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  showSeasonCredits?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  dataSaver?: boolean;
 }
 
 class ProfileResponse {
@@ -140,6 +167,19 @@ export class ProfilesController {
   @ApiOkResponse({ type: ProfileResponse })
   async update(@CurrentIdentity() identity: AuthenticatedIdentity, @Body() body: UpdateProfileDto) {
     return this.profiles.updateProfile(identity.userId, body);
+  }
+
+  @Get("me/preferences")
+  accountPreferences(@CurrentIdentity() identity: AuthenticatedIdentity) {
+    return this.profiles.accountPreferences(identity.userId);
+  }
+
+  @Patch("me/preferences")
+  updateAccountPreferences(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Body() body: UpdateAccountPreferencesDto,
+  ) {
+    return this.profiles.updateAccountPreferences(identity.userId, body);
   }
 
   @Get(":id")

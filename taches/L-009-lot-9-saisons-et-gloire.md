@@ -32,6 +32,7 @@ Vérifie chaque route, complète ce qui manque (par exemple la saison en cours),
 **Garde les écrans actuels** de la saison (tableau en arbre, coupe de la finale, « Me le rappeler », classement des tribus) et du classement (onglets, filtres, couronne du premier) : le fondateur les a déjà vus. Branche-les sur le serveur et complète, sans les redessiner.
 
 - La saison en cours, comme `p3-09` : son nom, la semaine en cours, le tableau (16, 8, 4, 2, finale) avec la photo et le nom de chaque créateur, le vainqueur de chaque match, et le prochain match en avant.
+- **Les vraies photos de profil partout** : chaque rond du tableau, chaque ligne des classements (créateurs, votants) et le Jury du Peuple affichent la photo de profil réelle (`avatarUrl` du serveur, lien signé), comme dans le fil. L'initiale seulement si la personne n'a pas de photo. Le classement des tribus montre la photo du créateur de la tribu. Les goldens utilisent de vraies photos d'essai, pas des initiales.
 - **Une élimination par semaine** : chaque match du tableau est un duel du soir, avec son verdict à 21 h. Le vainqueur avance tout seul dans le tableau au verdict, dans la même transaction (D-026 : un verdict = une seule transaction).
 - Le perdant « sort la tête haute » : son parcours reste visible (« Éliminé en quart de finale »).
 - Toucher un match ouvre son duel (ou sa cérémonie s'il est fini).

@@ -32,6 +32,7 @@ case "${1:-etat}" in
     lancer serveur 3000 pnpm --filter @arene/api start
     lancer videos - pnpm --filter @arene/api media:worker
     lancer regie 3001 pnpm --filter @arene/regie dev
+    lancer recharge 3002 env ARENE_API_URL=http://localhost:3000 pnpm --filter @arene/recharge dev
     tailscale funnel --bg 3000 >/dev/null
     tailscale funnel --bg --https=8443 9000 >/dev/null
     echo
@@ -39,6 +40,7 @@ case "${1:-etat}" in
     echo "  serveur  : $ADRESSE"
     echo "  stockage : $ADRESSE:8443"
     echo "  régie    : http://localhost:3001 (sur ce PC seulement)"
+    echo "  recharge : http://localhost:3002 (Mobile Money, sur ce PC seulement)"
     ;;
   arreter)
     tailscale funnel --https=443 off >/dev/null 2>&1 || true
@@ -46,10 +48,11 @@ case "${1:-etat}" in
     pkill -f "dist/main.js" || true
     pkill -f "dist/media/worker.js" || true
     pkill -f "next dev --port 3001" || true
+    pkill -f "dev --port 3002" || true
     echo "Arène est fermée au public. La base et le stockage restent arrêtables avec : docker compose stop"
     ;;
   etat)
-    for p in 3000:serveur 3001:regie 9000:stockage 5435:base 6379:redis; do
+    for p in 3000:serveur 3001:regie 3002:recharge 9000:stockage 5435:base 6379:redis; do
       port_occupe "${p%%:*}" && echo "✔ ${p#*:}" || echo "✗ ${p#*:}"
     done
     if pgrep -f "node .*dist/media/worker.js" >/dev/null; then echo "✔ videos"; else echo "✗ videos"; fi

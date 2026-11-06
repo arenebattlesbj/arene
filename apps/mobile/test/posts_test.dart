@@ -166,6 +166,13 @@ void main() {
       );
 
       await tester.tap(find.byKey(const ValueKey('story-my-story')));
+      await tester.pumpAndSettle();
+      if (find
+          .byKey(const ValueKey('ajouter-une-story'))
+          .evaluate()
+          .isNotEmpty) {
+        await tester.tap(find.byKey(const ValueKey('ajouter-une-story')));
+      }
       await tester.pump();
       await tester.pump();
       expect(find.text('Envoi de ta story'), findsOneWidget);
@@ -192,6 +199,13 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('story-my-story')));
       await tester.pumpAndSettle();
+      if (find
+          .byKey(const ValueKey('ajouter-une-story'))
+          .evaluate()
+          .isNotEmpty) {
+        await tester.tap(find.byKey(const ValueKey('ajouter-une-story')));
+        await tester.pumpAndSettle();
+      }
       expect(repository.uploadCount, 1);
       expect(repository.createdMediaIds, ['story-media']);
     },

@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/media/type_media.dart';
+
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/arene_network_client.dart';
 import '../domain/challenge.dart';
@@ -230,7 +232,16 @@ class ApiChallengeRepository implements ChallengeRepository {
     XFile file, {
     void Function(int sent, int total)? onProgress,
   }) async {
-    final details = _mediaDetails(file.name);
+    final type = await detecterTypeMedia(file);
+    if (type == null) {
+      throw const ChallengeRepositoryException(
+        'Choisis une photo JPG, PNG ou WebP, ou une vidéo MP4 ou MOV.',
+      );
+    }
+    final details = (
+      mediaType: type.isVideo ? 'video' : 'image',
+      contentType: type.contentType,
+    );
     final size = await file.length();
     final maxSize = details.mediaType == 'image'
         ? 10 * 1024 * 1024
@@ -684,19 +695,6 @@ String? _optionalString(Object? value) {
     throw const FormatException('Une date de défi est invalide.');
   }
   return value;
-}
-
-({String mediaType, String contentType}) _mediaDetails(String name) {
-  return switch (name.split('.').last.toLowerCase()) {
-    'jpg' || 'jpeg' => (mediaType: 'image', contentType: 'image/jpeg'),
-    'png' => (mediaType: 'image', contentType: 'image/png'),
-    'webp' => (mediaType: 'image', contentType: 'image/webp'),
-    'mp4' => (mediaType: 'video', contentType: 'video/mp4'),
-    'mov' => (mediaType: 'video', contentType: 'video/quicktime'),
-    _ => throw const ChallengeRepositoryException(
-      'Choisis une photo JPG, PNG ou WebP, ou une vidéo MP4 ou MOV.',
-    ),
-  };
 }
 
 String _newKey() {

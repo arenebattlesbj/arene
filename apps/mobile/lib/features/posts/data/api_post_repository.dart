@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/media/type_media.dart';
+
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/arene_network_client.dart';
 import '../domain/post.dart';
@@ -826,7 +828,16 @@ class ApiPostRepository extends PostRepository {
     XFile file, {
     MediaUploadProgress? onProgress,
   }) async {
-    final details = _mediaDetails(file.name);
+    final type = await detecterTypeMedia(file);
+    if (type == null) {
+      throw const PostRepositoryException(
+        'Ce fichier n’est pas pris en charge. Choisis une photo (JPG, PNG, WebP) ou une vidéo (MP4, MOV).',
+      );
+    }
+    final details = (
+      kind: type.isVideo ? PostMediaKind.video : PostMediaKind.photo,
+      contentType: type.contentType,
+    );
     final size = await file.length();
     final maxSize = details.kind == PostMediaKind.photo
         ? 10 * 1024 * 1024
@@ -1216,20 +1227,6 @@ class ApiPostRepository extends PostRepository {
                 ),
           );
     return entries.isEmpty ? null : entries.first.value;
-  }
-
-  static ({PostMediaKind kind, String contentType}) _mediaDetails(String name) {
-    final extension = name.split('.').last.toLowerCase();
-    return switch (extension) {
-      'jpg' || 'jpeg' => (kind: PostMediaKind.photo, contentType: 'image/jpeg'),
-      'png' => (kind: PostMediaKind.photo, contentType: 'image/png'),
-      'webp' => (kind: PostMediaKind.photo, contentType: 'image/webp'),
-      'mp4' => (kind: PostMediaKind.video, contentType: 'video/mp4'),
-      'mov' => (kind: PostMediaKind.video, contentType: 'video/quicktime'),
-      _ => throw const PostRepositoryException(
-        'Format indisponible. Choisis JPG, PNG, WebP, MP4 ou MOV.',
-      ),
-    };
   }
 
   static String _visibility(PostVisibility visibility) => switch (visibility) {

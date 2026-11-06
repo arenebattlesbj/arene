@@ -83,11 +83,11 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       if (previous != null && previous != next) unawaited(_loadStories());
     });
     final myAvatar = ref.watch(myProfileAvatarProvider).asData?.value;
-    final stories = ref
-        .watch(postRepositoryProvider)
-        .stories
+    final allStories = ref.watch(postRepositoryProvider).stories;
+    final stories = allStories
         .where((story) => !story.isMine)
         .toList(growable: false);
+    final myStory = allStories.where((story) => story.isMine).firstOrNull;
     if (_loading) {
       return const SizedBox(
         height: 110,
@@ -145,8 +145,13 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
                         myAvatar?.url ??
                         ref.read(postRepositoryProvider).myAvatarUrl,
                     isMine: true,
-                    isViewed: true,
-                    onTap: _publishing ? () {} : _createStory,
+                    // A coloured ring tells me my story is live.
+                    isViewed: myStory == null,
+                    onTap: _publishing
+                        ? () {}
+                        : myStory == null
+                        ? _createStory
+                        : () => _myStoryChoices(myStory.id),
                   );
                 }
                 final story = stories[index - 1];
@@ -184,6 +189,40 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
         ],
       ),
     );
+  }
+
+  /// Like the big networks: my own story can be watched again, or a new one added.
+  Future<void> _myStoryChoices(String storyId) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const ValueKey('voir-ma-story'),
+              leading: const Icon(Icons.play_circle_outline),
+              title: const Text('Voir ma story'),
+              onTap: () => Navigator.of(context).pop('voir'),
+            ),
+            ListTile(
+              key: const ValueKey('ajouter-une-story'),
+              leading: const Icon(Icons.add_circle_outline),
+              title: const Text('Ajouter une story'),
+              onTap: () => Navigator.of(context).pop('ajouter'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'voir') {
+      await context.push('/stories/$storyId');
+      if (mounted) await _loadStories();
+    } else if (choice == 'ajouter') {
+      await _createStory();
+    }
   }
 
   Future<void> _createStory() async {

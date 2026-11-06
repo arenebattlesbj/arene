@@ -54,9 +54,10 @@ _Mis à jour le 5 novembre 2026._
 | 7 — Les défis | ✅ Validé par le fondateur (6 novembre), retouches D-044 comprises |
 | 8 — Créateurs et communautés | ✅ Validé par le fondateur (6 novembre) sans essai complet : à revoir s'il signale un défaut |
 | 9 — Saisons et gloire | Code fini et relu par Claude (arbre, classement et générique d'origine remis). Reste l'essai du fondateur |
-| 10 à 12 | Pas commencés |
+| 10 — Le grand direct | En cours chez Copilot (fiche L-010) |
+| 11 et 12 | Pas commencés |
 
-**Prochaine action exacte :** essai du lot 9 par le fondateur (Claude crée d'abord une saison d'essai par la régie) ; puis la fiche du lot 10 (le grand direct, avec le choix du service vidéo) ; essai du lot 5 un soir à 21 h.
+**Prochaine action exacte :** Copilot fait tout le lot 10 (fiche L-010), puis relecture complète ; le fondateur teste ensuite les lots 9 et 10 (Claude crée d'abord une saison d'essai) ; essai du lot 5 un soir à 21 h.
 
 **Défauts connus encore ouverts :**
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;

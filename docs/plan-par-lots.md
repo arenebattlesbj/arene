@@ -170,7 +170,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 | 9.4 | Générique de fin de saison, avec le nom de chaque votant | — | 🟠 pas testé |
 | 9.5 | Vitrine des coupes et des badges | p3-06, p3-07 | 🟠 pas testé |
 
-### Lot 10 — Le grand direct
+### Lot 10 — Le grand direct · fiche [L-010](../taches/L-010-lot-10-le-grand-direct.md)
 
 <img src="../__Maquette__/ecrans/p2-05-grand-direct.png" width="110"> <img src="../__Maquette__/ecrans/p2-06-vote-direct.png" width="110">
 

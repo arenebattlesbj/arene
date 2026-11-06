@@ -265,7 +265,16 @@ export class FedapayController {
     @Headers("x-fedapay-signature") signature: string | undefined,
     @Req() request: { rawBody?: Buffer },
   ) {
-    return this.finance.handleFedapayWebhook({ signature, rawBody: request.rawBody });
+    try {
+      return await this.finance.handleFedapayWebhook({ signature, rawBody: request.rawBody });
+    } catch (error) {
+      // Never log the secret or the full signature: only why the notification was refused.
+      console.warn(
+        `Notification FedaPay refusée : ${error instanceof Error ? error.message : String(error)}` +
+          ` (signature ${signature ? "présente" : "absente"}, corps ${request.rawBody ? `${request.rawBody.length} octets` : "absent"})`,
+      );
+      throw error;
+    }
   }
 }
 

@@ -227,6 +227,27 @@ describe(
         [drawId],
       );
       assert.equal(accepted.rows[0]?.count, 7);
+      const acceptedMembers = await db.query<{ user_id: string }>(
+        "select user_id from people_jury_invitations where draw_id = $1 and status = 'accepted'",
+        [drawId],
+      );
+      await repository.transaction(async (tx) => {
+        assert.equal(await glory.revealPeopleJuryInTransaction(tx, battleId), true);
+      });
+      await repository.transaction(async (tx) => {
+        assert.equal(await glory.revealPeopleJuryInTransaction(tx, battleId), false);
+      });
+      for (const member of acceptedMembers.rows) {
+        assert.equal(
+          (await glory.getProfile(member.user_id)).awards.some(
+            (award) => award.code === "voter-people-jury",
+          ),
+          true,
+        );
+      }
+      const panel = await glory.peopleJuryPanel(battleId, userId);
+      assert.equal(panel.status, "revealed");
+      assert.equal(panel.members.length, 7);
     });
 
     it("n’ouvre pas de Jury si le vivier ne permet pas sept acceptations", async () => {

@@ -25,7 +25,8 @@ export type NotificationRouteType =
   | "moderation"
   | "story"
   | "ceremony"
-  | "verdict_today";
+  | "verdict_today"
+  | "jury_invitation";
 
 export interface NotificationInput {
   recipientId: string;
@@ -59,6 +60,7 @@ export function isNotificationRouteType(value: string): value is NotificationRou
     "story",
     "ceremony",
     "verdict_today",
+    "jury_invitation",
   ].includes(value);
 }
 

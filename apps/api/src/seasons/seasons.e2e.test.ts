@@ -87,12 +87,6 @@ describe(
       );
     }
 
-    async function startMatch(matchId: string): Promise<void> {
-      await repository.transaction(async (tx) => {
-        assert.equal(await seasons.startMatchInTransaction(tx, matchId), true);
-      });
-    }
-
     it("crée un tableau configurable, avance les gagnants et traite l’abandon dans la transaction commune", async () => {
       const creatorA = await createUser("creator-a", true);
       const creatorB = await createUser("creator-b", true);
@@ -115,6 +109,7 @@ describe(
         createdBy: voter,
       });
       assert.equal(season.participantCount, 4);
+      assert.equal((await seasons.currentSeason())?.id, season.id);
       const initialMatches = await repository.matches(season.id);
       assert.deepEqual(initialMatches.map(({ round, position }) => [round, position]), [
         [1, 0],
@@ -148,8 +143,7 @@ describe(
         assert.equal(await seasons.attachBattleInTransaction(tx, secondMatch.id, battleTwo), true);
       });
       clock = Date.parse("2026-11-07T20:00:00.000Z");
-      await startMatch(firstMatch.id);
-      await startMatch(secondMatch.id);
+      assert.equal(await seasons.activateDueMatches(new Date(clock)), 2);
 
       await assert.rejects(
         repository.transaction(async (tx) => {
@@ -214,7 +208,7 @@ describe(
         assert.equal(await seasons.attachBattleInTransaction(tx, semifinal.id, finalBattle), true);
       });
       clock = Date.parse("2026-11-14T20:00:00.000Z");
-      await startMatch(semifinal.id);
+      assert.equal(await seasons.activateDueMatches(new Date(clock)), 1);
       await repository.transaction(async (tx) => {
         assert.equal(
           await seasons.applySeasonOutcomeInTransaction(tx, {
@@ -229,6 +223,7 @@ describe(
       });
 
       assert.equal((await seasons.getSeason(season.id)).status, "completed");
+      assert.equal((await seasons.currentSeason())?.id, season.id);
       const completedMatches = await db.query<{ status: string; battle_id: string | null }>(
         "select status, battle_id from season_matches where season_id = $1 order by round, position",
         [season.id],
@@ -254,7 +249,15 @@ describe(
         [creatorB, 3, 1],
         [creatorD, 4, 1],
       ]);
-      const credits = await seasons.voterCreditsPage(season.id, undefined, 1);
+      const creatorsRanking = await seasons.creatorRanking(season.id, voter, "season");
+      assert.equal(creatorsRanking.items.length, 4);
+      assert.equal(creatorsRanking.items.find((entry) => entry.creatorId === creatorA)?.wins, 2);
+      const weeklyCreatorsRanking = await seasons.creatorRanking(season.id, voter, "week");
+      assert.equal(weeklyCreatorsRanking.items.find((entry) => entry.creatorId === creatorA)?.wins, 1);
+      const votersRanking = await seasons.voterRanking(season.id, voter, "season");
+      assert.ok(votersRanking.myRank);
+      assert.equal(votersRanking.items.some((entry) => entry.isCurrentUser), true);
+      const credits = await seasons.voterCreditsPage(season.id, voter, undefined, 1);
       assert.equal(credits.items.length, 1);
       assert.equal("userId" in credits.items[0]!, false);
       assert.ok(credits.nextCursor);

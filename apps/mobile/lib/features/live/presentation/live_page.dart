@@ -122,6 +122,18 @@ class _LivePageState extends ConsumerState<LivePage> {
                   campBColor: _campColor(_state.campBColorId, DuelCamp.b),
                   onBack: () => context.pop(),
                 ),
+                if (_state.scoresVisible && !_state.isLive)
+                  Positioned(
+                    top: 72,
+                    right: AreneTokens.space12,
+                    child: TextButton.icon(
+                      onPressed: () => context.push(
+                        '/jury-du-peuple/${widget.battleId}',
+                      ),
+                      icon: const Icon(Icons.groups_outlined),
+                      label: const Text('Jury du Peuple'),
+                    ),
+                  ),
                 if (_state.hasEnergy) ...[
                   Positioned(
                     top: size.height * .25,

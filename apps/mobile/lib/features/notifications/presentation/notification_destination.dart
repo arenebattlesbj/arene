@@ -58,6 +58,7 @@ String? notificationDestination({
     'battle' => '/direct/$id',
     'ceremony' => '/ceremonie/$id',
     'verdict_today' => '/verdict',
+    'jury_invitation' => '/profil',
     _ => null,
   };
 }

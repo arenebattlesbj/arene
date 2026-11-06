@@ -18,6 +18,11 @@ abstract interface class ProfileRepository {
 
   Future<void> chooseTitle(EarnedTitle title);
 
+  Future<void> respondToJuryInvitation(
+    String invitationId, {
+    required bool accept,
+  });
+
   Future<UserProfile> updateCampIdentity({
     required String campName,
     required String campColorId,
@@ -126,10 +131,47 @@ class ApiProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<void> chooseTitle(EarnedTitle title) {
-    throw const ProfileRepositoryException(
-      'Le choix du titre n’est pas encore disponible sur le serveur.',
-    );
+  Future<void> chooseTitle(EarnedTitle title) async {
+    final code = title.code;
+    if (code == null || code.isEmpty) {
+      throw const ProfileRepositoryException(
+        'Ce titre ne peut pas être sélectionné.',
+      );
+    }
+    try {
+      final client = await _clientFuture;
+      await client.api.getGloireEtFlairApi().gloryControllerSelectTitle(
+        selectTitleDto: SelectTitleDto(titleCode: code),
+      );
+    } on DioException catch (error) {
+      throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw ProfileRepositoryException(error.message);
+    }
+  }
+
+  @override
+  Future<void> respondToJuryInvitation(
+    String invitationId, {
+    required bool accept,
+  }) async {
+    try {
+      final client = await _clientFuture;
+      await client.api
+          .getGloireEtFlairApi()
+          .gloryControllerRespondToJuryInvitation(
+            invitationId: invitationId,
+            juryResponseDto: JuryResponseDto(
+              response: accept
+                  ? JuryResponseDtoResponseEnum.accept
+                  : JuryResponseDtoResponseEnum.decline,
+            ),
+          );
+    } on DioException catch (error) {
+      throw ProfileRepositoryException(ApiFailure.fromDio(error).message);
+    } on ApiFailure catch (error) {
+      throw ProfileRepositoryException(error.message);
+    }
   }
 
   @override
@@ -288,49 +330,128 @@ class ApiProfileRepository implements ProfileRepository {
 UserProfile _userProfile(
   ProfileResponse profile, [
   GloryProfileResponse? glory,
-]) => UserProfile(
-  id: profile.id,
-  name: profile.name,
-  initial: _initial(profile.name),
-  title: const EarnedTitle(name: 'Titre indisponible', isSeasonChampion: false),
-  earnedTitles: const [],
-  followers: profile.followers,
-  following: profile.following,
-  flair: glory?.flair.toInt(),
-  decidingVotes: glory?.decisiveVotes.toInt(),
-  trophies: const [],
-  badges: [
-    for (final badge in glory?.badges ?? const <GloryBadgeResponse>[])
-      ProfileBadge(
-        name: badge.name,
-        image: _badgeImage(badge.code),
-        family: switch (badge.family) {
-          GloryBadgeResponseFamilyEnum.creator => BadgeFamily.creator,
-          GloryBadgeResponseFamilyEnum.voter => BadgeFamily.voter,
-          GloryBadgeResponseFamilyEnum.tribe => BadgeFamily.tribe,
-        },
-        rarity: _badgeRarity(badge.rarityPercent, badge.family),
-        condition: badge.condition,
-        earned: badge.earned,
-      ),
-  ],
-  votes: const [],
-  verified: profile.verified,
-  tribeName: profile.tribe?.name,
-  tribeMemberCount: profile.tribe?.memberCount,
-  isTribeMember: profile.tribe?.isMember ?? false,
-  campName: profile.campName,
-  campColorId: profile.campColorId?.value,
-  avatarUrl: profile.avatarUrl,
-  coverUrl: profile.coverUrl,
-  isServerData: true,
-);
+]) {
+  final awards = glory?.awards ?? const [];
+  final titles = awards
+      .where((award) => award.kind == GloryAwardResponseKindEnum.title)
+      .map(
+        (award) => EarnedTitle(
+          code: award.code,
+          name: award.name,
+          isSeasonChampion: award.code == 'season-champion-title',
+        ),
+      )
+      .toList(growable: false);
+  final selectedTitle = titles.where(
+    (title) => title.code == glory?.selectedTitle,
+  );
+  final trophies = [
+    _profileTrophy(
+      awards,
+      'battle-winner',
+      'Vainqueur de bataille',
+      AreneImages.coupes.vainqueurBataille,
+      'Remporte une grande bataille.',
+    ),
+    _profileTrophy(
+      awards,
+      'supporters-cup',
+      'Coupe des supporters',
+      AreneImages.coupes.coupeSupporters,
+      'Fais gagner ta tribu à l’énergie.',
+    ),
+    _profileTrophy(
+      awards,
+      'season-champion',
+      'Champion de saison',
+      AreneImages.coupes.championSaison,
+      'Remporte la finale de la saison.',
+    ),
+  ];
+  return UserProfile(
+    id: profile.id,
+    name: profile.name,
+    initial: _initial(profile.name),
+    title: selectedTitle.isEmpty
+        ? const EarnedTitle(name: 'Aucun titre choisi', isSeasonChampion: false)
+        : selectedTitle.first,
+    earnedTitles: titles,
+    followers: profile.followers,
+    following: profile.following,
+    flair: glory?.flair.toInt(),
+    decidingVotes: glory?.decisiveVotes.toInt(),
+    trophies: trophies,
+    badges: [
+      for (final badge in glory?.badges ?? const <GloryBadgeResponse>[])
+        ProfileBadge(
+          name: badge.name,
+          image: _badgeImage(badge.code),
+          family: switch (badge.family) {
+            GloryBadgeResponseFamilyEnum.creator => BadgeFamily.creator,
+            GloryBadgeResponseFamilyEnum.voter => BadgeFamily.voter,
+            GloryBadgeResponseFamilyEnum.tribe => BadgeFamily.tribe,
+          },
+          rarity: _badgeRarity(badge.rarityPercent, badge.family),
+          condition: badge.condition,
+          earned: badge.earned,
+          awardedAt: _awardFor(awards, badge.code)?.awardedAt,
+        ),
+    ],
+    votes: const [],
+    verified: profile.verified,
+    tribeName: profile.tribe?.name,
+    tribeMemberCount: profile.tribe?.memberCount,
+    isTribeMember: profile.tribe?.isMember ?? false,
+    campName: profile.campName,
+    campColorId: profile.campColorId?.value,
+    avatarUrl: profile.avatarUrl,
+    coverUrl: profile.coverUrl,
+    isServerData: true,
+    juryInvitations: [
+      for (final invitation in glory?.pendingJuryInvitations ?? const [])
+        JuryInvitation(
+          id: invitation.invitationId,
+          battleId: invitation.battleId,
+          invitedAt: invitation.invitedAt,
+        ),
+    ],
+  );
+}
+
+ProfileTrophy _profileTrophy(
+  List<GloryAwardResponse> awards,
+  String code,
+  String name,
+  String image,
+  String condition,
+) {
+  final award = _awardFor(awards, code);
+  return ProfileTrophy(
+    name: name,
+    image: image,
+    seasonDate: award == null ? 'À gagner' : _awardDate(award.awardedAt),
+    earned: award != null,
+    condition: condition,
+    awardedAt: award?.awardedAt,
+  );
+}
+
+GloryAwardResponse? _awardFor(List<GloryAwardResponse> awards, String code) {
+  for (final award in awards) {
+    if (award.code == code) return award;
+  }
+  return null;
+}
+
+String _awardDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
 String _badgeImage(String code) => switch (code) {
   'creator-first-victory' => AreneImages.badges.createurPremiereVictoire,
   'creator-comeback' => AreneImages.badges.createurRemontee,
   'creator-unbeaten' => AreneImages.badges.createurInvaincu,
   'voter-decisive-voice' => AreneImages.badges.votantVoixDecisive,
+  'voter-people-jury' => AreneImages.badges.votantSerie,
   'voter-streak' => AreneImages.badges.votantSerie,
   'voter-oracle' => AreneImages.badges.votantOracle,
   'tribe-loudest-cry' => AreneImages.badges.tribuPlusGrandCri,

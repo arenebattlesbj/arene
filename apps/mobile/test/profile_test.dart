@@ -6,7 +6,6 @@ import 'package:arene_mobile/core/design/arene_images.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
 import 'package:arene_mobile/core/state/home_refresh.dart';
 import 'package:arene_mobile/core/widgets/arene_card.dart';
-import 'package:arene_mobile/core/widgets/badge_earned_overlay.dart';
 import 'package:arene_mobile/core/widgets/glow_image.dart';
 import 'package:arene_mobile/features/profile/data/fake_profile_repository.dart';
 import 'package:arene_mobile/features/profile/data/profile_repository.dart';
@@ -113,31 +112,11 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('badge-Voix décisive')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    final overlayContext = tester.element(find.byType(BadgeEarnedOverlay));
-    final imageSize = (220 * MediaQuery.devicePixelRatioOf(overlayContext))
-        .round();
-    await tester.runAsync(
-      () => precacheImage(
-        ResizeImage(
-          AssetImage(AreneImages.badges.votantVoixDecisive),
-          width: imageSize,
-          height: imageSize,
-        ),
-        overlayContext,
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1300));
-    expect(find.byType(BadgeEarnedOverlay), findsOneWidget);
-    _expectOverlayFontSize(tester, '+1 badge', 40);
-    _expectOverlayFontSize(tester, 'Voix décisive', 26);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/badge-gagne-profil.png'),
-    );
-    await tester.tap(find.byType(BadgeEarnedOverlay));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Voix décisive'), findsOneWidget);
+    expect(find.text('Ta voix est décisive dans un duel.'), findsOneWidget);
+    await tester.tap(find.text('Fermer'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Retour au profil'));
@@ -471,15 +450,6 @@ void _expectFontSize(WidgetTester tester, String text, double size) {
   expect(tester.widget<Text>(finder).style?.fontSize, size);
 }
 
-void _expectOverlayFontSize(WidgetTester tester, String text, double size) {
-  final finder = find.descendant(
-    of: find.byType(BadgeEarnedOverlay),
-    matching: find.text(text),
-  );
-  expect(finder, findsOneWidget);
-  expect(tester.widget<Text>(finder).style?.fontSize, size);
-}
-
 Future<void> _pumpProfile(
   WidgetTester tester,
   ProfileRepository repository, {
@@ -580,6 +550,12 @@ class _ServerProfileRepository implements ProfileRepository {
       'Le choix du titre n’est pas disponible.',
     );
   }
+
+  @override
+  Future<void> respondToJuryInvitation(
+    String invitationId, {
+    required bool accept,
+  }) async {}
 
   @override
   Future<ProfileMediaUpdate> updateProfileMedia({

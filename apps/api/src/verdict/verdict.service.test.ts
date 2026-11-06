@@ -86,6 +86,7 @@ test("le scellement précède le boum et la notification individuelle va seuleme
     } as unknown as GloryService,
     {
       async applyOutcomeForEventInTransaction() {},
+      async activateDueMatches() {},
     } as unknown as SeasonsService,
     {
       async dueVerdictIds() {
@@ -130,7 +131,9 @@ test("les notifications quotidiennes partent seulement à 21 h vers les particip
       },
     } as unknown as DuelsService,
     {} as unknown as GloryService,
-    {} as unknown as SeasonsService,
+    {
+      async activateDueMatches() {},
+    } as unknown as SeasonsService,
     {
       async dueVerdictIds() {
         return [];

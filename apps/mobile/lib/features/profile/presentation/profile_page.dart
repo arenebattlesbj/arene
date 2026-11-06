@@ -15,9 +15,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/my_profile_avatar_provider.dart';
 import '../../../core/state/home_refresh.dart';
-import '../../../core/widgets/toujours_nuit.dart';
 import '../../../core/widgets/arene_card.dart';
-import '../../../core/widgets/badge_earned_overlay.dart';
 import '../../../core/widgets/camp_identity_pill.dart';
 import '../../../core/widgets/creator_emblem.dart';
 import '../../../core/widgets/glow_image.dart';
@@ -115,7 +113,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       return _BadgesTab(
         badges: profile.badges,
         onShowEarned: _showEarnedBadge,
-        available: !profile.isServerData,
+        available: profile.badges.isNotEmpty,
       );
     }
 
@@ -131,6 +129,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           onViewCover: () =>
               _viewProfilePhoto(profile.coverUrl, 'Photo de couverture'),
         ),
+        if (profile.juryInvitations.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AreneTokens.space16,
+              AreneTokens.space8,
+              AreneTokens.space16,
+              AreneTokens.space4,
+            ),
+            child: _JuryInvitations(
+              invitations: profile.juryInvitations,
+              onRespond: _respondToJuryInvitation,
+            ),
+          ),
         if (!profile.verified)
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -156,7 +167,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             children: [
               _ShowcaseTab(
                 trophies: profile.trophies,
-                available: !profile.isServerData,
+                available: profile.trophies.isNotEmpty,
+                onShowTrophy: _showTrophy,
               ),
               const SizedBox.shrink(),
               _VotesTab(profile: profile),
@@ -392,17 +404,105 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   void _showEarnedBadge(ProfileBadge badge) {
     unawaited(
-      Navigator.of(context, rootNavigator: true).push<void>(
-        MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (context) => ToujoursNuit(
-            child: BadgeEarnedOverlay(image: badge.image, name: badge.name),
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: context.palette.card,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GlowImage(
+                image: badge.image,
+                size: 150,
+                intensite: .8,
+                semanticLabel: badge.name,
+              ),
+              const SizedBox(height: AreneTokens.space12),
+              Text(badge.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: AreneTokens.space8),
+              Text(badge.condition, textAlign: TextAlign.center),
+              const SizedBox(height: AreneTokens.space8),
+              Text(
+                badge.awardedAt == null
+                    ? badge.rarity
+                    : 'Gagné le ${_dateLabel(badge.awardedAt!)} · ${badge.rarity}',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: context.palette.secondaryText),
+              ),
+            ],
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Fermer'),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  void _showTrophy(ProfileTrophy trophy) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: context.palette.card,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GlowImage(
+              image: trophy.image,
+              size: 180,
+              intensite: .85,
+              verrouille: !trophy.earned,
+              semanticLabel: trophy.name,
+            ),
+            const SizedBox(height: AreneTokens.space12),
+            Text(trophy.name, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: AreneTokens.space8),
+            Text(trophy.condition, textAlign: TextAlign.center),
+            const SizedBox(height: AreneTokens.space8),
+            Text(
+              trophy.earned && trophy.awardedAt != null
+                  ? 'Gagnée le ${_dateLabel(trophy.awardedAt!)}'
+                  : 'À gagner',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: context.palette.secondaryText),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _respondToJuryInvitation(
+    JuryInvitation invitation,
+    bool accept,
+  ) async {
+    try {
+      await ref
+          .read(profileRepositoryProvider)
+          .respondToJuryInvitation(invitation.id, accept: accept);
+      ref.invalidate(myProfileProvider);
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Échec de la réponse au Jury du Peuple : $error\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(areneErrorMessage(error))));
+      }
+    }
+  }
 }
+
+String _dateLabel(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
 Future<Post?> updateProfileMediaAndRefresh({
   required ProfileRepository repository,
@@ -823,10 +923,15 @@ class _ProfileTabs extends StatelessWidget {
 }
 
 class _ShowcaseTab extends StatelessWidget {
-  const _ShowcaseTab({required this.trophies, required this.available});
+  const _ShowcaseTab({
+    required this.trophies,
+    required this.available,
+    required this.onShowTrophy,
+  });
 
   final List<ProfileTrophy> trophies;
   final bool available;
+  final ValueChanged<ProfileTrophy> onShowTrophy;
 
   @override
   Widget build(BuildContext context) {
@@ -871,7 +976,12 @@ class _ShowcaseTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     for (final trophy in trophies)
-                      Expanded(child: _TrophyItem(trophy: trophy)),
+                      Expanded(
+                        child: _TrophyItem(
+                          trophy: trophy,
+                          onTap: () => onShowTrophy(trophy),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -884,13 +994,16 @@ class _ShowcaseTab extends StatelessWidget {
 }
 
 class _TrophyItem extends StatelessWidget {
-  const _TrophyItem({required this.trophy});
+  const _TrophyItem({required this.trophy, required this.onTap});
 
   final ProfileTrophy trophy;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
+    child: Column(
       children: [
         GlowImage(
           image: trophy.image,
@@ -927,8 +1040,65 @@ class _TrophyItem extends StatelessWidget {
                 ?.copyWith(color: context.palette.secondaryText),
           ),
       ],
-    );
-  }
+    ),
+  );
+}
+
+class _JuryInvitations extends StatelessWidget {
+  const _JuryInvitations({required this.invitations, required this.onRespond});
+
+  final List<JuryInvitation> invitations;
+  final Future<void> Function(JuryInvitation invitation, bool accept) onRespond;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final invitation in invitations)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AreneTokens.space8),
+          child: AreneCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Tu es invité au Jury du Peuple',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AreneTokens.space4),
+                Text(
+                  'Accepte ou refuse cette invitation pour le direct.',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: context.palette.secondaryText),
+                ),
+                const SizedBox(height: AreneTokens.space8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => onRespond(invitation, false),
+                        child: const Text('Refuser'),
+                      ),
+                    ),
+                    const SizedBox(width: AreneTokens.space8),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => onRespond(invitation, true),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AreneColors.action,
+                          foregroundColor:
+                              context.palette.followButtonForeground,
+                        ),
+                        child: const Text('Accepter'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 class _BadgesTab extends StatelessWidget {

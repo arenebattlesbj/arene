@@ -17,7 +17,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { IsIn, IsString, Matches } from "class-validator";
-import { AuthGuard, CurrentIdentity } from "../auth/auth.guards.ts";
+import { AuthGuard, CurrentIdentity, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import { GloryService } from "./glory.service.ts";
 
@@ -144,5 +144,32 @@ export class GloryController {
       identity.userId,
       input.response === "accept",
     );
+  }
+
+  @Get("jury/battles/:battleId")
+  @ApiOkResponse({ description: "Candidats du duel et, après le verdict, choix du Jury et preuve du tirage." })
+  peopleJury(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Param("battleId") battleId: string,
+  ) {
+    return this.glory.peopleJuryPanel(battleId, identity.userId);
+  }
+}
+
+@Controller("regie/glory")
+@ApiTags("Régie de la gloire")
+@RegieAccess()
+export class GloryRegieController {
+  private readonly glory: GloryService;
+
+  constructor(glory: GloryService) {
+    this.glory = glory;
+  }
+
+  @Post("jury/battles/:battleId/draw")
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: "Tirage scellé du Jury du Peuple." })
+  drawPeopleJury(@Param("battleId") battleId: string) {
+    return this.glory.drawPeopleJury(battleId);
   }
 }

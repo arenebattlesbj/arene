@@ -292,6 +292,12 @@ GoRouter createAreneRouter({String initialLocation = '/lancement'}) {
             SeasonCreditsPage(seasonId: state.pathParameters['saison']!),
       ),
       GoRoute(
+        path: '/jury-du-peuple/:battleId',
+        builder: (context, state) => PeopleJuryPage(
+          battleId: state.pathParameters['battleId']!,
+        ),
+      ),
+      GoRoute(
         path: '/createur/:id',
         builder: (context, state) =>
             CreatorProfilePage(creatorId: state.pathParameters['id']!),

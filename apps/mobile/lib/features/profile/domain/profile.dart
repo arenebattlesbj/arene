@@ -3,8 +3,13 @@ enum ProfileTab { showcase, badges, votes, publications, savedPosts }
 enum BadgeFamily { creator, voter, tribe }
 
 class EarnedTitle {
-  const EarnedTitle({required this.name, required this.isSeasonChampion});
+  const EarnedTitle({
+    required this.name,
+    required this.isSeasonChampion,
+    this.code,
+  });
 
+  final String? code;
   final String name;
   final bool isSeasonChampion;
 }
@@ -15,12 +20,16 @@ class ProfileTrophy {
     required this.image,
     required this.seasonDate,
     required this.earned,
+    this.condition = '',
+    this.awardedAt,
   });
 
   final String name;
   final String image;
   final String seasonDate;
   final bool earned;
+  final String condition;
+  final DateTime? awardedAt;
 }
 
 class ProfileBadge {
@@ -31,6 +40,7 @@ class ProfileBadge {
     required this.rarity,
     required this.condition,
     required this.earned,
+    this.awardedAt,
   });
 
   final String name;
@@ -39,6 +49,19 @@ class ProfileBadge {
   final String rarity;
   final String condition;
   final bool earned;
+  final DateTime? awardedAt;
+}
+
+class JuryInvitation {
+  const JuryInvitation({
+    required this.id,
+    required this.battleId,
+    required this.invitedAt,
+  });
+
+  final String id;
+  final String battleId;
+  final DateTime invitedAt;
 }
 
 class ProfileVote {
@@ -82,6 +105,7 @@ class UserProfile {
     this.avatarUrl,
     this.coverUrl,
     this.isServerData = false,
+    this.juryInvitations = const [],
   });
 
   final String id;
@@ -107,6 +131,7 @@ class UserProfile {
   final String? avatarUrl;
   final String? coverUrl;
   final bool isServerData;
+  final List<JuryInvitation> juryInvitations;
 }
 
 class CreatorProfile {

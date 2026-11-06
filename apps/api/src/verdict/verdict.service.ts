@@ -246,6 +246,7 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
     this.processing = true;
     try {
       const now = this.clock.now();
+      await this.seasons.activateDueMatches(now);
       await processIndependently(
         await this.duels.dueVerdictIds(now),
         async (duelId) => {
@@ -513,6 +514,7 @@ export class VerdictService implements OnModuleInit, OnModuleDestroy {
         sourceId: result.sourceId,
         winnerId: result.winnerId,
       });
+      await this.glory.revealPeopleJuryInTransaction(tx, result.sourceId);
     }
     await this.glory.applyVerdictEffectsInTransaction(tx, {
       sourceType: result.sourceType,

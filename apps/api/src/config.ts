@@ -2,6 +2,7 @@
 export interface AppConfig {
   port: number;
   databaseUrl: string;
+  publicBaseUrl?: string;
   /** Schéma PostgreSQL à utiliser (les tests en créent un par passage). */
   databaseSchema: string;
   redisUrl: string;
@@ -46,6 +47,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     port: Number(env.API_PORT ?? 3000),
     databaseUrl: env.DATABASE_URL ?? "postgres://arene:arene@localhost:5435/arene",
+    publicBaseUrl: parsePublicBaseUrl(env.PUBLIC_BASE_URL),
     databaseSchema: env.DATABASE_SCHEMA ?? "public",
     redisUrl: env.REDIS_URL ?? "redis://localhost:6379",
     regieToken: env.REGIE_TOKEN ?? "",
@@ -76,4 +78,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     brevoSenderEmail: env.BREVO_SENDER_EMAIL,
     brevoSenderName: env.BREVO_SENDER_NAME,
   };
+}
+
+function parsePublicBaseUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const url = new URL(value);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+    throw new Error("PUBLIC_BASE_URL doit être une URL HTTP(S) publique valide.");
+  }
+  return url.origin;
 }

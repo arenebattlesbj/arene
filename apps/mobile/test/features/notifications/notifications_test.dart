@@ -459,6 +459,13 @@ void main() {
       );
       expect(
         notificationDestination(
+          routeType: 'jury_invitation',
+          routeId: 'invitation-1',
+        ),
+        '/profil',
+      );
+      expect(
+        notificationDestination(
           routeType: 'verdict_today',
           routeId: '2026-11-05',
         ),

@@ -611,6 +611,84 @@ export class GloryRepository {
     return result.rows[0] ? mapDraw(result.rows[0]) : null;
   }
 
+  async pendingJuryInvitationsForDraw(
+    drawId: string,
+  ): Promise<Array<{ id: string; userId: string; battleId: string }>> {
+    const result = await this.pool.query<{
+      id: string;
+      user_id: string;
+      battle_id: string;
+    }>(
+      `select i.id, i.user_id, d.battle_id
+       from people_jury_invitations i
+       join people_jury_draws d on d.id = i.draw_id
+       where i.draw_id = $1 and i.status = 'pending'
+       order by i.invitation_order`,
+      [drawId],
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      userId: row.user_id,
+      battleId: row.battle_id,
+    }));
+  }
+
+  async drawIdForJuryInvitation(invitationId: string, userId: string): Promise<string | null> {
+    const result = await this.pool.query<{ draw_id: string }>(
+      `select draw_id from people_jury_invitations
+       where id = $1 and user_id = $2`,
+      [invitationId, userId],
+    );
+    return result.rows[0]?.draw_id ?? null;
+  }
+
+  async peopleJuryPanel(battleId: string): Promise<{
+    draw: JuryDraw;
+    creatorAId: string;
+    creatorBId: string;
+    members: Array<{ userId: string; choiceSide: "A" | "B" | null }>;
+  } | null> {
+    const draw = await this.getJuryDraw(battleId);
+    if (!draw) return null;
+    const battle = await this.pool.query<{ creator_a: string; creator_b: string }>(
+      "select creator_a, creator_b from battles where id = $1",
+      [battleId],
+    );
+    const candidates = battle.rows[0];
+    if (!candidates) return null;
+    if (draw.status !== "revealed") {
+      return {
+        draw,
+        creatorAId: candidates.creator_a,
+        creatorBId: candidates.creator_b,
+        members: [],
+      };
+    }
+    const result = await this.pool.query<{
+      user_id: string;
+      choice_side: "A" | "B" | null;
+    }>(
+      `select i.user_id,
+              (select v.side from votes v
+               where v.battle_id = d.battle_id and v.user_id = i.user_id::text
+               order by v.round desc limit 1) as choice_side
+       from people_jury_invitations i
+       join people_jury_draws d on d.id = i.draw_id
+       where d.id = $1 and i.status = 'accepted'
+       order by i.invitation_order`,
+      [draw.id],
+    );
+    return {
+      draw,
+      creatorAId: candidates.creator_a,
+      creatorBId: candidates.creator_b,
+      members: result.rows.map((row) => ({
+        userId: row.user_id,
+        choiceSide: row.choice_side,
+      })),
+    };
+  }
+
   async getJuryCandidates(drawId: string): Promise<JuryCandidate[]> {
     const result = await this.pool.query<{
       user_id: string;
@@ -776,5 +854,33 @@ export class GloryRepository {
       [drawId],
     );
     return result.rowCount === 1;
+  }
+
+  async revealJuryForBattleInTransaction(
+    tx: DatabaseTransaction,
+    battleId: string,
+  ): Promise<boolean> {
+    const draw = await tx.query<{ id: string }>(
+      `select id from people_jury_draws where battle_id = $1 for update`,
+      [battleId],
+    );
+    const drawId = draw.rows[0]?.id;
+    return drawId ? this.revealJuryDrawInTransaction(tx, drawId) : false;
+  }
+
+  async acceptedPeopleJuryIdsInTransaction(
+    tx: DatabaseTransaction,
+    battleId: string,
+  ): Promise<string[]> {
+    const result = await tx.query<{ user_id: string }>(
+      `select invitation.user_id
+       from people_jury_invitations invitation
+       join people_jury_draws draw on draw.id = invitation.draw_id
+       where draw.battle_id = $1 and invitation.status = 'accepted'
+       order by invitation.invitation_order
+       for update of invitation`,
+      [battleId],
+    );
+    return result.rows.map((row) => row.user_id);
   }
 }

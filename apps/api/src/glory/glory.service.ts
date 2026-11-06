@@ -10,6 +10,7 @@ import type { DatabaseTransaction } from "../db/database.ts";
 import { CONFIG, type AppConfig } from "../config.ts";
 import { BattlesService } from "../battle/battles.service.ts";
 import { NotificationsService } from "../notifications/push-sender.ts";
+import { ProfilesService } from "../profiles/profiles.service.ts";
 import {
   beninActivityDay,
   candidateSnapshotHash,
@@ -48,17 +49,20 @@ export class GloryService {
   private readonly battles: BattlesService;
   private readonly config: AppConfig;
   private readonly notifications: NotificationsService;
+  private readonly profiles: ProfilesService;
 
   constructor(
     repository: GloryRepository,
     battles: BattlesService,
     @Inject(CONFIG) config: AppConfig,
     notifications: NotificationsService,
+    profiles: ProfilesService,
   ) {
     this.repository = repository;
     this.battles = battles;
     this.config = config;
     this.notifications = notifications;
+    this.profiles = profiles;
   }
 
   getProfile(userId: string) {
@@ -88,10 +92,97 @@ export class GloryService {
     userId: string,
     accept: boolean,
   ): Promise<{ status: "accepted" | "declined" }> {
+    const drawId = await this.repository.drawIdForJuryInvitation(invitationId, userId);
     const result = await this.repository.respondToJuryInvitation(invitationId, userId, accept);
     if (result === "missing") throw new NotFoundException("Cette invitation du Jury du Peuple est introuvable.");
     if (result === "closed") throw new ConflictException("Cette invitation du Jury du Peuple n’est plus ouverte.");
+    if (!accept && drawId) await this.notifyPendingJuryInvitations(drawId);
     return { status: result };
+  }
+
+  async peopleJuryPanel(battleId: string, viewerId: string) {
+    const panel = await this.repository.peopleJuryPanel(battleId);
+    if (!panel) throw new NotFoundException("Le Jury du Peuple de ce direct est introuvable.");
+    const [creatorA, creatorB] = await Promise.all([
+      this.profiles.getProfile(panel.creatorAId, viewerId),
+      this.profiles.getProfile(panel.creatorBId, viewerId),
+    ]);
+    const contestants = [
+      {
+        side: "A" as const,
+        name: creatorA.name,
+        campName: creatorA.campName,
+        campColorId: creatorA.campColorId,
+        avatarUrl: creatorA.avatarUrl ?? null,
+      },
+      {
+        side: "B" as const,
+        name: creatorB.name,
+        campName: creatorB.campName,
+        campColorId: creatorB.campColorId,
+        avatarUrl: creatorB.avatarUrl ?? null,
+      },
+    ];
+    if (panel.draw.status !== "revealed") {
+      return {
+        status: panel.draw.status,
+        candidateHash: panel.draw.candidateHash,
+        seedCommitment: panel.draw.seedCommitment,
+        contestants,
+        members: [],
+        candidates: [],
+        verificationSeed: null,
+      };
+    }
+    if (!this.config.jwtSecret) {
+      throw new ServiceUnavailableException("La preuve du tirage est indisponible.");
+    }
+    const [candidates, members] = await Promise.all([
+      this.repository.getJuryCandidates(panel.draw.id),
+      Promise.all(
+        panel.members.map(async (member) => {
+          const profile = await this.profiles.getProfile(member.userId, viewerId);
+          return {
+            name: profile.name,
+            avatarUrl: profile.avatarUrl ?? null,
+            choiceSide: member.choiceSide,
+          };
+        }),
+      ),
+    ]);
+    return {
+      status: panel.draw.status,
+      candidateHash: panel.draw.candidateHash,
+      seedCommitment: panel.draw.seedCommitment,
+      contestants,
+      verificationSeed: decryptSeed(panel.draw.seedCiphertext, this.config.jwtSecret).toString("base64url"),
+      candidates: candidates.map(({ userId, flair, drawOrder, state }) => ({
+        userId,
+        flair,
+        drawOrder,
+        state,
+      })),
+      members,
+    };
+  }
+
+  revealPeopleJuryInTransaction(
+    tx: DatabaseTransaction,
+    battleId: string,
+  ): Promise<boolean> {
+    return this.revealPeopleJuryAndAwardInTransaction(tx, battleId);
+  }
+
+  private async revealPeopleJuryAndAwardInTransaction(
+    tx: DatabaseTransaction,
+    battleId: string,
+  ): Promise<boolean> {
+    const members = await this.repository.acceptedPeopleJuryIdsInTransaction(tx, battleId);
+    if (!(await this.repository.revealJuryForBattleInTransaction(tx, battleId))) return false;
+    for (const userId of members) {
+      await this.awardInTransaction(tx, userId, "voter-people-jury", "permanent", "battle", battleId);
+    }
+    return true;
   }
 
   async recordDailyVoteInTransaction(
@@ -350,7 +441,28 @@ export class GloryService {
     );
     const completed = await this.repository.getJuryDraw(battleId);
     if (!completed) throw new NotFoundException("Le tirage du Jury du Peuple est introuvable.");
+    if (completed.status === "inviting" || completed.status === "complete") {
+      await this.notifyPendingJuryInvitations(completed.id);
+    }
     return publicDraw(completed);
+  }
+
+  private async notifyPendingJuryInvitations(drawId: string): Promise<void> {
+    const invitations = await this.repository.pendingJuryInvitationsForDraw(drawId);
+    if (invitations.length === 0) return;
+    await this.repository.transaction(async (tx) => {
+      for (const invitation of invitations) {
+        await this.notifications.notifyInTransaction(tx, {
+          recipientId: invitation.userId,
+          eventKey: `people-jury-invitation:${invitation.id}`,
+          category: "live",
+          title: "Tu es invité au Jury du Peuple",
+          body: "Accepte ou refuse ton invitation depuis ton profil.",
+          routeType: "jury_invitation",
+          routeId: invitation.id,
+        });
+      }
+    });
   }
 }
 

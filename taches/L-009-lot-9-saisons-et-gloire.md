@@ -29,6 +29,8 @@ Vérifie chaque route, complète ce qui manque (par exemple la saison en cours),
 
 ## 9.1 — La saison et son tableau à élimination directe (p3-09)
 
+**Garde les écrans actuels** de la saison (tableau en arbre, coupe de la finale, « Me le rappeler », classement des tribus) et du classement (onglets, filtres, couronne du premier) : le fondateur les a déjà vus. Branche-les sur le serveur et complète, sans les redessiner.
+
 - La saison en cours, comme `p3-09` : son nom, la semaine en cours, le tableau (16, 8, 4, 2, finale) avec la photo et le nom de chaque créateur, le vainqueur de chaque match, et le prochain match en avant.
 - **Une élimination par semaine** : chaque match du tableau est un duel du soir, avec son verdict à 21 h. Le vainqueur avance tout seul dans le tableau au verdict, dans la même transaction (D-026 : un verdict = une seule transaction).
 - Le perdant « sort la tête haute » : son parcours reste visible (« Éliminé en quart de finale »).

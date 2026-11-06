@@ -71,6 +71,14 @@ test("les paramètres Brevo sont lus depuis l'environnement", () => {
   assert.equal(config.brevoSenderName, "Arène");
 });
 
+test("l'adresse publique de partage est une origine HTTP(S) validée", () => {
+  assert.equal(
+    loadConfig({ PUBLIC_BASE_URL: "https://arene.example.bj/app/" }).publicBaseUrl,
+    "https://arene.example.bj",
+  );
+  assert.throws(() => loadConfig({ PUBLIC_BASE_URL: "javascript:alert(1)" }));
+});
+
 test("une panne e-mail ne fait pas échouer la demande de récupération", async () => {
   const email = "reset@example.bj";
   const user: AuthUser = {

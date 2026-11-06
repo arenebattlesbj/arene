@@ -31,7 +31,8 @@ import 'package:arene_mobile/features/posts/presentation/post_providers.dart';
 import 'package:arene_mobile/features/profile/data/fake_profile_repository.dart';
 import 'package:arene_mobile/features/profile/data/profile_repository.dart';
 import 'package:arene_mobile/features/profile/presentation/profile_providers.dart';
-import 'package:arene_mobile/features/seasons/data/fake_season_repository.dart';
+import 'package:arene_mobile/features/seasons/data/season_repository.dart';
+import 'package:arene_mobile/features/seasons/domain/season.dart';
 import 'package:arene_mobile/features/shop/data/fake_wallet_repository.dart';
 import 'package:arene_mobile/features/shop/domain/wallet.dart';
 import 'package:arene_mobile/features/shop/presentation/shop_providers.dart';
@@ -77,7 +78,9 @@ List<Override> mondeEssai({
   profileRepositoryProvider.overrideWithValue(
     profile ?? FakeProfileRepository(),
   ),
-  seasonRepositoryProvider.overrideWithValue(seasons ?? FakeSeasonRepository()),
+  seasonRepositoryProvider.overrideWithValue(
+    seasons ?? _FakeSeasonRepository(),
+  ),
   verdictRepositoryProvider.overrideWithValue(
     verdicts ?? FakeVerdictRepository(),
   ),
@@ -223,6 +226,192 @@ class MemoryTokenStore implements TokenStore {
     accessToken = null;
     refreshToken = null;
   }
+}
+
+class _FakeSeasonRepository implements SeasonRepository {
+  static const seasonId = 'c056af4d-a7a2-4c0c-8e17-c69a59af8d34';
+
+  static const creatorA = SeasonCreator(
+    id: 'zenith',
+    name: 'Zenith_Officiel',
+    points: 12418,
+    talent: SeasonTalent.dance,
+    avatarUrl: 'https://images.example.test/zenith',
+  );
+  static const creatorB = SeasonCreator(
+    id: 'dako',
+    name: 'DakoStyle',
+    points: 9900,
+    talent: SeasonTalent.fashion,
+    avatarUrl: 'https://images.example.test/dako',
+  );
+  static const creatorC = SeasonCreator(
+    id: 'lina',
+    name: 'Lina_Style',
+    points: 8760,
+    talent: SeasonTalent.comedy,
+    avatarUrl: 'https://images.example.test/lina',
+  );
+  static const creatorD = SeasonCreator(
+    id: 'sora',
+    name: 'Sora',
+    points: 7420,
+    talent: SeasonTalent.cooking,
+    avatarUrl: 'https://images.example.test/sora',
+  );
+  static const creators = [creatorA, creatorB, creatorC, creatorD];
+
+  static const matches = [
+    SeasonMatch(
+      id: 'quarter-1',
+      round: 1,
+      position: 0,
+      creatorA: creatorA,
+      creatorB: creatorB,
+      winner: creatorA,
+      status: 'completed',
+    ),
+    SeasonMatch(
+      id: 'quarter-2',
+      round: 1,
+      position: 1,
+      creatorA: creatorC,
+      creatorB: creatorD,
+      status: 'ready',
+      duelId: '00000000-0000-4000-8000-000000000001',
+    ),
+    SeasonMatch(
+      id: 'semi-1',
+      round: 2,
+      position: 0,
+      creatorA: creatorA,
+      creatorB: creatorC,
+      status: 'scheduled',
+    ),
+    SeasonMatch(
+      id: 'final',
+      round: 3,
+      position: 0,
+      creatorA: creatorA,
+      creatorB: creatorB,
+      status: 'scheduled',
+    ),
+  ];
+
+  @override
+  Future<SeasonSnapshot?> fetchCurrent() async => SeasonSnapshot(
+    id: seasonId,
+    name: 'Saison 1 · Les Voix de Cotonou',
+    status: 'active',
+    currentWeek: 2,
+    totalWeeks: 3,
+    startsAt: DateTime.utc(2026, 11, 1),
+    endsAt: DateTime.utc(2026, 12, 1),
+    matches: matches,
+    tribes: const [
+      SeasonTribe(
+        creatorName: 'Les Amazones',
+        activeSupporters: 12,
+        energy: 82,
+      ),
+      SeasonTribe(
+        creatorName: 'Les Guerriers',
+        activeSupporters: 9,
+        energy: 61,
+      ),
+      SeasonTribe(creatorName: 'Les Étoiles', activeSupporters: 7, energy: 43),
+    ],
+  );
+
+  @override
+  Future<List<SeasonCreatorStanding>> fetchCreatorRanking(
+    String seasonId,
+    String period,
+  ) async => [
+    for (var index = 0; index < creators.length; index++)
+      SeasonCreatorStanding(
+        rank: index + 1,
+        creator: creators[index],
+        wins: creators.length - index,
+        votesReceived: creators[index].points,
+        winStreak: index == 0 ? 3 : 1,
+      ),
+  ];
+
+  @override
+  Future<List<SeasonTribe>> fetchTribeRanking(
+    String seasonId,
+    String period,
+  ) async =>
+      (await fetchCurrent())!.tribes;
+
+  @override
+  Future<SeasonVoterRankingPage> fetchVoterRanking(
+    String seasonId,
+    String period,
+  ) async => const SeasonVoterRankingPage(
+    myRank: 128,
+    items: [
+      SeasonVoterStanding(
+        rank: 1,
+        name: 'MayaStyle',
+        flair: 220,
+        isCurrentUser: false,
+      ),
+      SeasonVoterStanding(
+        rank: 2,
+        name: 'Tunde',
+        flair: 201,
+        isCurrentUser: false,
+      ),
+    ],
+  );
+
+  @override
+  Future<SeasonCreditsPageData> fetchCredits(
+    String seasonId, {
+    String? cursor,
+  }) async => SeasonCreditsPageData(
+    entries: [
+      for (final name in const ['MayaStyle', 'Tunde', 'AfiFan'])
+        SeasonCreditEntry(name: name, isCurrentUser: name == 'MayaStyle'),
+    ],
+    shareUrl: 'https://arene.example.bj/generique/$seasonId',
+  );
+
+  @override
+  Future<PeopleJuryPanel> fetchPeopleJury(String battleId) async =>
+      const PeopleJuryPanel(
+        status: 'revealed',
+        candidateHash: 'candidates',
+        seedCommitment: 'commitment',
+        verificationSeed: 'seed',
+        contestants: [
+          PeopleJuryContestant(
+            side: 'A',
+            name: 'Orion',
+            campName: 'Les Aigles',
+            campColorId: 'lagon',
+            avatarUrl: null,
+          ),
+          PeopleJuryContestant(
+            side: 'B',
+            name: 'Nova',
+            campName: 'Les Étoiles',
+            campColorId: 'rose',
+            avatarUrl: null,
+          ),
+        ],
+        members: [
+          PeopleJuryMember(name: 'Aïcha', avatarUrl: null, choiceSide: 'A'),
+          PeopleJuryMember(name: 'Yao', avatarUrl: null, choiceSide: 'B'),
+          PeopleJuryMember(name: 'Mireille', avatarUrl: null, choiceSide: 'A'),
+          PeopleJuryMember(name: 'Boris', avatarUrl: null, choiceSide: 'A'),
+          PeopleJuryMember(name: 'Sènami', avatarUrl: null, choiceSide: 'B'),
+          PeopleJuryMember(name: 'Koffi', avatarUrl: null, choiceSide: 'A'),
+          PeopleJuryMember(name: 'Dossi', avatarUrl: null, choiceSide: 'B'),
+        ],
+      );
 }
 
 /// Notifications refusées : aucun test d'écran ne touche Firebase.

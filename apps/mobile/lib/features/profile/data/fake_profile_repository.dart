@@ -265,6 +265,12 @@ class FakeProfileRepository implements ProfileRepository {
   }
 
   @override
+  Future<void> respondToJuryInvitation(
+    String invitationId, {
+    required bool accept,
+  }) async {}
+
+  @override
   Future<ProfileMediaUpdate> updateProfileMedia({
     XFile? avatar,
     XFile? cover,

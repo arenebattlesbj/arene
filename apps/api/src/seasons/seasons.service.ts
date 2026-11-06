@@ -61,6 +61,7 @@ export class SeasonsService {
     if (
       name.length < 1 ||
       name.length > 120 ||
+      input.participantIds.length > 16 ||
       !Number.isFinite(startsAt.getTime()) ||
       !Number.isFinite(endsAt.getTime()) ||
       startsAt <= this.clock.now() ||
@@ -75,6 +76,12 @@ export class SeasonsService {
     } catch (error) {
       if (error instanceof RangeError) throw new BadRequestException(error.message);
       throw error;
+    }
+    const participants = await Promise.all(
+      input.participantIds.map((creatorId) => this.profiles.getProfile(creatorId, input.createdBy)),
+    );
+    if (participants.some((profile) => !profile.verified)) {
+      throw new BadRequestException("Chaque participant de la saison doit être un créateur vérifié.");
     }
     await this.profiles.ensureCreatorTribes(input.participantIds);
     return this.repository.createSeason({
@@ -92,6 +99,21 @@ export class SeasonsService {
     const season = await this.repository.season(id);
     if (!season) throw new NotFoundException("Cette saison est introuvable.");
     return season;
+  }
+
+  async currentSeason() {
+    const season = await this.repository.currentSeason(this.clock.now());
+    if (!season) return null;
+    const elapsedWeeks = Math.max(
+      0,
+      Math.floor((this.clock.now().getTime() - season.startsAt.getTime()) / (7 * 24 * 60 * 60 * 1000)),
+    );
+    const totalWeeks = Math.ceil(Math.log2(season.participantCount));
+    return {
+      ...season,
+      currentWeek: Math.min(elapsedWeeks + 1, totalWeeks),
+      totalWeeks,
+    };
   }
 
   async matchesPage(
@@ -118,14 +140,32 @@ export class SeasonsService {
     const profiles = await Promise.all(
       creatorIds.map(async (creatorId) => [creatorId, await this.profiles.getProfile(creatorId, viewerId)] as const),
     );
-    const names = new Map(profiles.map(([creatorId, profile]) => [creatorId, profile.name]));
+    const byId = new Map(profiles);
     const last = page.items.at(-1);
     return {
       items: page.items.map((match) => ({
         ...match,
-        creatorA: match.creatorAId ? { id: match.creatorAId, name: names.get(match.creatorAId) } : null,
-        creatorB: match.creatorBId ? { id: match.creatorBId, name: names.get(match.creatorBId) } : null,
-        winner: match.winnerId ? { id: match.winnerId, name: names.get(match.winnerId) } : null,
+        creatorA: match.creatorAId
+          ? {
+              id: match.creatorAId,
+              name: byId.get(match.creatorAId)?.name,
+              avatarUrl: byId.get(match.creatorAId)?.avatarUrl ?? null,
+            }
+          : null,
+        creatorB: match.creatorBId
+          ? {
+              id: match.creatorBId,
+              name: byId.get(match.creatorBId)?.name,
+              avatarUrl: byId.get(match.creatorBId)?.avatarUrl ?? null,
+            }
+          : null,
+        winner: match.winnerId
+          ? {
+              id: match.winnerId,
+              name: byId.get(match.winnerId)?.name,
+              avatarUrl: byId.get(match.winnerId)?.avatarUrl ?? null,
+            }
+          : null,
       })),
       nextCursor:
         page.hasMore && last
@@ -134,17 +174,110 @@ export class SeasonsService {
     };
   }
 
-  async tribeRanking(seasonId: string) {
+  async attachDuelToMatch(
+    seasonId: string,
+    matchId: string,
+    duelId: string,
+    viewerId: string,
+  ) {
+    await this.getSeason(seasonId);
+    const participants = await this.repository.matchParticipants(seasonId, matchId);
+    if (!participants) throw new NotFoundException("Ce match n’existe pas dans cette saison.");
+    const duel = await this.duels.verdictDuel(duelId, viewerId);
+    const candidateIds = duel.candidates.map((candidate) => candidate.id);
+    if (
+      candidateIds.length !== 2 ||
+      !candidateIds.includes(participants.creatorAId) ||
+      !candidateIds.includes(participants.creatorBId)
+    ) {
+      throw new BadRequestException("Le duel doit opposer exactement les deux créateurs du match.");
+    }
+    return this.repository.transaction((tx) =>
+      this.repository.attachDuelInTransaction(tx, matchId, duelId),
+    );
+  }
+
+  activateDueMatches(now = this.clock.now()) {
+    return this.repository.activateDueMatches(now);
+  }
+
+  async creatorRanking(seasonId: string, viewerId: string, period: "week" | "season") {
+    const season = await this.getSeason(seasonId);
+    const ranking = await this.repository.creatorRanking(
+      seasonId,
+      period,
+      this.clock.now(),
+      season.startsAt,
+      season.endsAt,
+    );
+    const profiles = await Promise.all(
+      ranking.map(async (entry) => [
+        entry.creatorId,
+        await this.profiles.getProfile(entry.creatorId, viewerId),
+      ] as const),
+    );
+    const byId = new Map(profiles);
+    return {
+      seasonId,
+      period,
+      items: ranking.map((entry, index) => ({
+        ...entry,
+        rank: index + 1,
+        name: byId.get(entry.creatorId)!.name,
+        avatarUrl: byId.get(entry.creatorId)!.avatarUrl ?? null,
+      })),
+      myRank: ranking.findIndex((entry) => entry.creatorId === viewerId) < 0
+        ? null
+        : ranking.findIndex((entry) => entry.creatorId === viewerId) + 1,
+    };
+  }
+
+  async voterRanking(seasonId: string, viewerId: string, period: "week" | "season") {
+    const season = await this.getSeason(seasonId);
+    const page = await this.repository.voterRanking(
+      seasonId,
+      viewerId,
+      period,
+      this.clock.now(),
+      season.startsAt,
+      season.endsAt,
+      50,
+    );
+    const profiles = await Promise.all(
+      page.items.map(async (entry) => [
+        entry.userId,
+        await this.profiles.getProfile(entry.userId, viewerId),
+      ] as const),
+    );
+    const byId = new Map(profiles);
+    return {
+      seasonId,
+      period,
+      items: page.items.map((entry) => ({
+        ...entry,
+        name: byId.get(entry.userId)!.name,
+        avatarUrl: byId.get(entry.userId)!.avatarUrl ?? null,
+        isCurrentUser: entry.userId === viewerId,
+      })),
+      myRank: page.myRank,
+    };
+  }
+
+  async tribeRanking(seasonId: string, period: "week" | "season" = "season") {
     const season = await this.getSeason(seasonId);
     const participants = await this.repository.seasonParticipants(seasonId);
     const tribes = await this.profiles.creatorTribes(participants);
-    const battleIds = await this.repository.battleIdsForSeason(seasonId);
+    const now = this.clock.now();
+    const from = period === "week" ? beninWeekStart(now) : season.startsAt;
+    const to = period === "week" ? now : season.endsAt;
+    const battleIds = await this.repository.battleIdsForSeason(seasonId, from, to);
     const metrics = await this.battles.seasonActivityMetrics(battleIds);
     const byCreator = new Map(metrics.map((metric) => {
       const energy = Number(metric.energy);
       if (!Number.isSafeInteger(energy) || energy < 0) {
         throw new ServiceUnavailableException("Le total d’énergie de la saison dépasse la plage prise en charge.");
       }
+
       return [metric.creatorId, { activeSupporters: metric.activeSupporters, energy }] as const;
     }));
     const byTribe = new Map(tribes.map((tribe) => [tribe.creatorId, tribe]));
@@ -171,8 +304,16 @@ export class SeasonsService {
     return { seasonId: season.id, items: ranked };
   }
 
-  async voterCreditsPage(seasonId: string, cursorInput: string | undefined, limitInput: number) {
-    await this.getSeason(seasonId);
+  async voterCreditsPage(
+    seasonId: string,
+    viewerId: string,
+    cursorInput: string | undefined,
+    limitInput: number,
+  ) {
+    const season = await this.getSeason(seasonId);
+    if (season.status !== "completed") {
+      throw new ConflictException("Le générique sera disponible après le verdict de la finale.");
+    }
     if (!Number.isSafeInteger(limitInput) || limitInput < 1) {
       throw new BadRequestException("La taille de page doit être un entier positif.");
     }
@@ -182,7 +323,11 @@ export class SeasonsService {
     const page = await this.repository.voterCreditsPage(seasonId, cursor, limit);
     const last = page.items.at(-1);
     return {
-      items: page.items.map(({ displayName, creditedAt }) => ({ displayName, creditedAt })),
+      items: page.items.map(({ userId, displayName, creditedAt }) => ({
+        displayName,
+        creditedAt,
+        isCurrentUser: userId === viewerId,
+      })),
       nextCursor: page.hasMore && last ? encodeSeasonVoterCursor(last.userId) : null,
     };
   }
@@ -293,4 +438,11 @@ export class SeasonsService {
       ? this.repository.attachBattleInTransaction(tx, matchId, eventId)
       : this.repository.attachDuelInTransaction(tx, matchId, eventId);
   }
+}
+
+function beninWeekStart(now: Date): Date {
+  const beninTime = new Date(now.getTime() + 60 * 60 * 1000);
+  beninTime.setUTCHours(0, 0, 0, 0);
+  beninTime.setUTCDate(beninTime.getUTCDate() - ((beninTime.getUTCDay() + 6) % 7));
+  return new Date(beninTime.getTime() - 60 * 60 * 1000);
 }

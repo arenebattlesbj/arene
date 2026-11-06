@@ -48,6 +48,13 @@ export class SeasonsRepository {
     }
   }
 
+  private beninWeekStart(now: Date): Date {
+    const beninTime = new Date(now.getTime() + 60 * 60 * 1000);
+    beninTime.setUTCHours(0, 0, 0, 0);
+    beninTime.setUTCDate(beninTime.getUTCDate() - ((beninTime.getUTCDay() + 6) % 7));
+    return new Date(beninTime.getTime() - 60 * 60 * 1000);
+  }
+
   async createSeason(input: {
     id: string;
     name: string;
@@ -129,6 +136,168 @@ export class SeasonsRepository {
           participantCount: row.participant_count,
         }
       : null;
+  }
+
+  async currentSeason(now: Date): Promise<SeasonRecord | null> {
+    const result = await this.pool.query<{
+      id: string;
+      name: string;
+      starts_at: Date;
+      ends_at: Date;
+      status: SeasonRecord["status"];
+      participant_count: number;
+    }>(
+      `select id, name, starts_at, ends_at, status, participant_count
+       from seasons
+       where (status = 'active' and ends_at >= $1)
+          or (status = 'scheduled' and starts_at >= $1)
+          or status = 'completed'
+       order by case status when 'active' then 0 when 'scheduled' then 1 else 2 end,
+                case when status = 'completed' then ends_at end desc,
+                starts_at, id
+       limit 1`,
+      [now],
+    );
+    const row = result.rows[0];
+    return row
+      ? {
+          id: row.id,
+          name: row.name,
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+          status: row.status,
+          participantCount: row.participant_count,
+        }
+      : null;
+  }
+
+  async creatorRanking(
+    seasonId: string,
+    period: "week" | "season",
+    now: Date,
+    startsAt: Date,
+    endsAt: Date,
+  ): Promise<Array<{ creatorId: string; wins: number; votesReceived: number; winStreak: number }>> {
+    const from = period === "week" ? this.beninWeekStart(now) : startsAt;
+    const to = period === "week" ? now : endsAt;
+    const result = await this.pool.query<{
+      creator_id: string;
+      wins: number;
+      votes_received: number;
+      win_streak: number;
+    }>(
+      `select participant.creator_id,
+              count(*) filter (
+                where sm.winner_id = participant.creator_id
+                  and sm.scheduled_at >= $2 and sm.scheduled_at <= $3
+              )::int as wins,
+              coalesce(sum(
+                case when sm.battle_id is not null then
+                  (select count(*) from votes vote
+                   where vote.battle_id = sm.battle_id
+                     and vote.cast_at >= $2 and vote.cast_at <= $3
+                     and ((vote.side = 'A' and sm.creator_a_id = participant.creator_id)
+                       or (vote.side = 'B' and sm.creator_b_id = participant.creator_id)))
+                else 0 end
+                +
+                case when sm.duel_id is not null then
+                  (select count(*) from duel_votes vote
+                   where vote.duel_id = sm.duel_id
+                     and vote.created_at >= $2 and vote.created_at <= $3
+                     and vote.candidate_id = participant.creator_id)
+                else 0 end
+              ), 0)::int as votes_received,
+              (select count(*)::int
+               from season_matches recent
+               where recent.season_id = participant.season_id
+                 and recent.status = 'completed'
+                 and recent.winner_id = participant.creator_id
+                 and recent.scheduled_at >= $2 and recent.scheduled_at <= $3
+                 and recent.round > coalesce((
+                   select max(lost.round) from season_matches lost
+                   where lost.season_id = participant.season_id
+                     and lost.status = 'completed'
+                     and lost.creator_a_id = participant.creator_id
+                     and lost.winner_id <> participant.creator_id
+                     and lost.scheduled_at >= $2 and lost.scheduled_at <= $3
+                 ), 0)
+                 and recent.round > coalesce((
+                   select max(lost.round) from season_matches lost
+                   where lost.season_id = participant.season_id
+                     and lost.status = 'completed'
+                     and lost.creator_b_id = participant.creator_id
+                     and lost.winner_id <> participant.creator_id
+                     and lost.scheduled_at >= $2 and lost.scheduled_at <= $3
+                 ), 0)
+              ) as win_streak
+       from season_participants participant
+       left join season_matches sm
+         on sm.season_id = participant.season_id
+        and sm.status = 'completed'
+       where participant.season_id = $1
+         and (sm.creator_a_id = participant.creator_id or sm.creator_b_id = participant.creator_id
+              or sm.id is null)
+       group by participant.season_id, participant.creator_id
+       order by wins desc, votes_received desc, participant.creator_id`,
+      [seasonId, from, to],
+    );
+    return result.rows.map((row) => ({
+      creatorId: row.creator_id,
+      wins: row.wins,
+      votesReceived: row.votes_received,
+      winStreak: row.win_streak,
+    }));
+  }
+
+  async voterRanking(
+    seasonId: string,
+    viewerId: string,
+    period: "week" | "season",
+    now: Date,
+    startsAt: Date,
+    endsAt: Date,
+    limit: number,
+  ): Promise<{ items: Array<{ userId: string; rank: number; flair: number }>; myRank: number | null }> {
+    const from = period === "week" ? this.beninWeekStart(now) : startsAt;
+    const to = period === "week" ? now : endsAt;
+    const result = await this.pool.query<{
+      user_id: string;
+      rank: number;
+      flair: number;
+    }>(
+      `with eligible_voters as (
+         select subject_id as user_id
+         from glory_subjects where family = 'voter'
+         union
+         select user_id from season_voter_credits where season_id = $1
+       ), balances as (
+         select eligible.user_id,
+                greatest(coalesce(sum(ledger.delta), 0), 0)::int as flair
+         from eligible_voters eligible
+         left join flair_ledger ledger
+           on ledger.user_id = eligible.user_id
+          and ledger.created_at >= $3 and ledger.created_at <= $4
+         group by eligible.user_id
+       ), ranked as (
+         select user_id, flair,
+                row_number() over (order by flair desc, user_id)::int as rank
+         from balances
+       )
+       select user_id, rank, flair
+       from ranked
+       where rank <= $5 or user_id = $2
+       order by rank`,
+      [seasonId, viewerId, from, to, limit],
+    );
+    const items = result.rows.map((row) => ({
+      userId: row.user_id,
+      rank: row.rank,
+      flair: row.flair,
+    }));
+    return {
+      items,
+      myRank: items.find((item) => item.userId === viewerId)?.rank ?? null,
+    };
   }
 
   async matches(seasonId: string): Promise<SeasonMatchRecord[]> {
@@ -220,12 +389,17 @@ export class SeasonsRepository {
     return result.rows.map((row) => row.creator_id);
   }
 
-  async battleIdsForSeason(seasonId: string): Promise<string[]> {
+  async battleIdsForSeason(
+    seasonId: string,
+    from: Date,
+    to: Date,
+  ): Promise<string[]> {
     const result = await this.pool.query<{ battle_id: string }>(
       `select battle_id from season_matches
        where season_id = $1 and battle_id is not null and status = 'completed'
+         and scheduled_at >= $2 and scheduled_at <= $3
        order by round, position`,
-      [seasonId],
+      [seasonId, from, to],
     );
     return result.rows.map((row) => row.battle_id);
   }
@@ -347,6 +521,50 @@ export class SeasonsRepository {
     );
     if (current.rows[0]?.status === "live") return false;
     throw new ConflictException("Le match n’est pas prêt ou son horaire n’est pas atteint.");
+  }
+
+  async activateDueMatches(now: Date): Promise<number> {
+    return this.transaction(async (tx) => {
+      const result = await tx.query<{ season_id: string }>(
+        `update season_matches match
+         set status = 'live'
+         from seasons season
+         where match.season_id = season.id
+           and match.status = 'ready'
+           and (match.duel_id is not null or match.battle_id is not null)
+           and match.scheduled_at <= $1
+           and season.status in ('scheduled', 'active')
+         returning match.season_id`,
+        [now],
+      );
+      const seasonIds = [...new Set(result.rows.map((row) => row.season_id))];
+      if (seasonIds.length > 0) {
+        await tx.query(
+        `update seasons set status = 'active'
+         where id = any($1::uuid[]) and status = 'scheduled'`,
+        [seasonIds],
+      );
+      }
+      return result.rowCount ?? 0;
+    });
+  }
+
+  async matchParticipants(
+    seasonId: string,
+    matchId: string,
+  ): Promise<{ creatorAId: string; creatorBId: string } | null> {
+    const result = await this.pool.query<{
+      creator_a_id: string | null;
+      creator_b_id: string | null;
+    }>(
+      `select creator_a_id, creator_b_id from season_matches
+       where season_id = $1 and id = $2`,
+      [seasonId, matchId],
+    );
+    const row = result.rows[0];
+    return row?.creator_a_id && row.creator_b_id
+      ? { creatorAId: row.creator_a_id, creatorBId: row.creator_b_id }
+      : null;
   }
 
   async applyOutcomeInTransaction(

@@ -6,7 +6,7 @@ import type { ComponentType, SVGProps } from "react";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 const groups: Array<{ label: string; links: Array<[string, string, Icon]> }> = [
-  { label: "Pilotage", links: [["/", "Tableau de bord", LayoutDashboard], ["/duels", "Duels", Swords], ["/batailles", "Grands directs", Clapperboard]] },
+  { label: "Pilotage", links: [["/", "Tableau de bord", LayoutDashboard], ["/duels", "Duels", Swords], ["/batailles", "Grands directs", Clapperboard], ["/saisons", "Saisons", CalendarDays]] },
   { label: "Contenus", links: [["/medias", "Médias à approuver", Images], ["/publications", "Publications", Newspaper], ["/campagnes", "Campagnes", Megaphone]] },
   { label: "Créateurs", links: [["/demandes-createur", "Demandes créateur", BadgeCheck], ["/defis-acceptes", "Défis acceptés", CalendarDays]] },
 ];

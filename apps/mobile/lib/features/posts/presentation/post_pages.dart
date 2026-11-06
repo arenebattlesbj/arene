@@ -256,7 +256,7 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       }
       if (!mounted) return;
       final mediaId = _pendingMediaId!;
-      final uploaded = await repository.refreshMedia(mediaId);
+      final uploaded = await _attendreMediaPret(repository, mediaId);
       if (!mounted) return;
       if (uploaded.status != 'ready') {
         if (uploaded.status == 'failed' ||
@@ -307,6 +307,29 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       }
     }
   }
+}
+
+/// How long the app waits for the server to prepare a video before giving up.
+/// Tests set it to zero to check the messages without waiting.
+@visibleForTesting
+Duration attenteMediaMax = const Duration(minutes: 2);
+
+/// A video takes 30 to 60 s to prepare on the server. Instead of sending the
+/// person back with « réessaie », wait for it like the big apps do.
+Future<UploadedMedia> _attendreMediaPret(
+  PostRepository repository,
+  String mediaId,
+) async {
+  final deadline = DateTime.now().add(attenteMediaMax);
+  var media = await repository.refreshMedia(mediaId);
+  while ((media.status == 'queued' ||
+          media.status == 'processing' ||
+          media.status == 'uploading') &&
+      DateTime.now().isBefore(deadline)) {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    media = await repository.refreshMedia(mediaId);
+  }
+  return media;
 }
 
 String _storyMediaStatusMessage(UploadedMedia media) => switch (media.status) {
@@ -1894,7 +1917,7 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
                   if (_publishing) ...[
                     Text(
                       _checkingMedia
-                          ? 'Vérification du média ${_uploadingIndex + 1}/${_selectedFiles.length}'
+                          ? 'Préparation de ton média ${_uploadingIndex + 1}/${_selectedFiles.length}…'
                           : 'Envoi du média ${_uploadingIndex + 1}/${_selectedFiles.length}',
                       style: Theme.of(context).textTheme.labelSmall
                           ?.copyWith(color: context.palette.secondaryText),
@@ -2049,7 +2072,7 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
         _checkingMedia = true;
         _uploadProgress = (index + 1) / _selectedFiles.length;
         if (mounted) setState(() {});
-        final uploaded = await repository.refreshMedia(mediaId);
+        final uploaded = await _attendreMediaPret(repository, mediaId);
         if (uploaded.status != 'ready') {
           throw PostRepositoryException(
             _mediaStatusMessage(

@@ -149,6 +149,8 @@ void main() {
   testWidgets(
     'publier une story montre la progression puis un message humain',
     (tester) async {
+      attenteMediaMax = Duration.zero;
+      addTearDown(() => attenteMediaMax = const Duration(minutes: 2));
       final uploadResult = Completer<UploadedMedia>();
       final repository = _StoryUploadPostRepository(
         uploadResult: uploadResult,

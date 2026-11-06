@@ -1,6 +1,6 @@
 # L-008 — Lot 8 : créateurs et communautés
 
-- **Statut :** Relu par Claude (6 novembre 2026), essai du fondateur.
+- **Statut :** ✅ Validé par le fondateur (6 novembre 2026).
 - **Outil :** Copilot
 - **Plan :** lot 8 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que n'importe qui puisse devenir créateur, défier un autre créateur et rassembler sa tribu, **pour qu'il y ait toujours de nouveaux duels à voter**.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) :

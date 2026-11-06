@@ -1,0 +1,88 @@
+# L-009 — Lot 9 : saisons et gloire
+
+- **Statut :** À faire (Copilot). Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Outil :** Copilot
+- **Plan :** lot 9 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que chaque vote compte dans une histoire plus longue qu'une soirée. Une saison, un tableau, des éliminations, une finale, et une gloire qui se mérite (D-026).
+- **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) :
+  - `p3-09-saisons.png` : la saison et son tableau ;
+  - `p1-09-classement.png` : les classements ;
+  - `p3-03-ceremonie-nomines.png` : le Jury du Peuple dans la cérémonie ;
+  - `p3-06-profil-vitrine.png` et `p3-07-profil-badges.png` : la vitrine des coupes et des badges.
+- **Fichiers autorisés :**
+  - `apps/mobile/lib/` (sauf `*.g.dart`) et `apps/mobile/test/` ;
+  - le client généré, **seulement** par `pnpm --filter @arene/api openapi:generate` ;
+  - `apps/api/src/seasons/`, `apps/api/src/glory/`, `apps/api/src/verdict/`, `apps/api/src/duels/`, `apps/api/src/notifications/` et leurs tests ;
+  - **la régie, seulement** pour un écran : créer une saison et la faire avancer, dans `apps/regie/` ;
+  - une migration si elle est indispensable.
+
+  Interdit : `packages/contracts`, les règles du produit, Git en écriture, les constructions Android.
+- **À lire d'abord :** D-013, D-025 (le public décide seul ; le Jury du Peuple), D-026 (la gloire se mérite), D-033, D-041, D-044, et les règles des goldens d'[AGENTS.md](../AGENTS.md).
+- **Tests serveur toujours avec la base** (`skipped 0` attendu) :
+  `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test`
+
+## Ce qui existe déjà
+
+- **Serveur :** `GET /seasons/:id`, `/seasons/:id/matches`, `/seasons/:id/tribes`, `/seasons/:id/credits` ; `POST /regie/seasons` (créer une saison avec son tableau et son calendrier) ; `GET /glory/profile`, `GET /glory/titles`, `POST /glory/jury/invitations/:invitationId`.
+- **Application :** `features/seasons/` lit encore un **dépôt factice** (`fake_season_repository.dart`) : à remplacer par le vrai serveur.
+
+Vérifie chaque route, complète ce qui manque (par exemple la saison en cours), et ajoute un test pour chaque règle ci-dessous.
+
+## 9.1 — La saison et son tableau à élimination directe (p3-09)
+
+- La saison en cours, comme `p3-09` : son nom, la semaine en cours, le tableau (16, 8, 4, 2, finale) avec la photo et le nom de chaque créateur, le vainqueur de chaque match, et le prochain match en avant.
+- **Une élimination par semaine** : chaque match du tableau est un duel du soir, avec son verdict à 21 h. Le vainqueur avance tout seul dans le tableau au verdict, dans la même transaction (D-026 : un verdict = une seule transaction).
+- Le perdant « sort la tête haute » : son parcours reste visible (« Éliminé en quart de finale »).
+- Toucher un match ouvre son duel (ou sa cérémonie s'il est fini).
+- **Régie :** créer une saison (nom, dates, créateurs vérifiés du tableau) et voir son avancement.
+
+## 9.2 — Les classements (p1-09, p3-09)
+
+- **Créateurs :** victoires de la saison, voix reçues, série de victoires.
+- **Tribus :** le classement des tribus de la saison (le cri des supporters : votes de leurs membres).
+- **Votants :** les meilleurs flairs de la semaine (D-026 : jamais d'argent en jeu).
+- Filtres semaine, saison ; ma position mise en avant (« Tu es 128ᵉ »), même si je ne suis pas dans le haut du classement.
+
+## 9.3 — Le Jury du Peuple du samedi (p3-03)
+
+- Chaque samedi, **7 spectateurs tirés au sort parmi les meilleurs flairs** de la semaine. Le tirage est fait par le serveur, enregistré et vérifiable.
+- Ils reçoivent une invitation (notification), qu'ils acceptent ou refusent (`POST /glory/jury/invitations/:invitationId`) ; un refus fait tirer un remplaçant.
+- **Leur voix compte comme les autres (D-025)** : ils votent normalement. Ce qui change, c'est qu'on la voit : pendant la cérémonie, juste avant le boum, leurs 7 photos et leur choix s'affichent, comme `p3-03`.
+- Ils gagnent le badge « Jury du Peuple ».
+
+## 9.4 — Le générique de fin de saison
+
+- À la finale, après le verdict : un générique de cinéma qui défile, avec le vainqueur de la saison, les créateurs, le Jury du Peuple, les records… puis **le nom de chaque votant de la saison**. **Le tien passe en or.**
+- Écran toujours sombre (`ToujoursNuit`). Le générique peut être passé, et revu depuis la saison.
+- « Partager : mon nom est dans le générique » (lien de partage du serveur, sans adresse en dur).
+- Serveur : `GET /seasons/:id/credits`, paginé (il peut y avoir des milliers de noms).
+
+## 9.5 — La vitrine des coupes et des badges (p3-06, p3-07)
+
+- Sur le profil, comme `p3-06` et `p3-07` : les **coupes** (rares : Vainqueur de bataille, Coupe des supporters, Champion de saison), les **badges** (une forme par famille : créateurs, votants, tribus) et le **titre** affiché à côté du nom, choisi parmi ceux qu'on a gagnés.
+- Chaque coupe et chaque badge s'ouvre en grand : comment il a été gagné, et quand.
+- **D-026 : tout se gagne, rien ne s'achète.** Aucun bouton d'achat près de la vitrine.
+- Les images des badges et des coupes sont celles déjà préparées dans le projet (`art/images/`).
+
+## Critères d'acceptation (à la fin du lot)
+
+- Suites serveur (avec la base, `skipped 0`) et Flutter **complètes** vertes ; `flutter analyze` sans diagnostic ; `pnpm --filter @arene/regie build` réussi.
+- Plus aucune donnée factice dans les saisons (`fake_season_repository.dart` n'est plus utilisé par l'application).
+- Goldens, dans les deux thèmes (sauf le générique, toujours sombre), selon les règles d'AGENTS.md :
+  - `saison-tableau` ;
+  - `classement-createurs`, `classement-tribus`, `classement-votants` ;
+  - `jury-du-peuple` ;
+  - `generique` ;
+  - `vitrine-coupes`, `vitrine-badges`.
+- Compare chaque golden à sa maquette et liste les écarts. Compte rendu court dans cette fiche, statut « À relire ».
+
+## Essai du fondateur
+
+Claude crée, par la régie, une saison d'essai à 4 créateurs (Orion, Nova et deux autres comptes), avec des matchs rapprochés.
+
+1. Construire et installer : `scripts/construire-apk.sh emulateur --installer`.
+2. **Saison :** le tableau s'affiche ; toucher un match ouvre son duel.
+3. **Verdict :** après le verdict d'un match, le vainqueur avance dans le tableau.
+4. **Classements :** créateurs, tribus et votants ; ta position est mise en avant.
+5. **Jury du Peuple :** tu reçois l'invitation, tu acceptes, et ton choix s'affiche dans la cérémonie.
+6. **Générique :** ton nom passe en or.
+7. **Vitrine :** tes badges et tes coupes s'ouvrent en grand.

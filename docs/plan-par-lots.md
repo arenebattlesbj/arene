@@ -158,7 +158,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 | 8.4 | Communautés et tribus : rejoindre, quitter | o2-04 | 🟠 pas testé |
 | 8.5 | Signaler, bloquer | o3-07 | ⬜ |
 
-### Lot 9 — Saisons et gloire
+### Lot 9 — Saisons et gloire · fiche [L-009](../taches/L-009-lot-9-saisons-et-gloire.md)
 
 <img src="../__Maquette__/ecrans/p3-09-saisons.png" width="110"> <img src="../__Maquette__/ecrans/p1-09-classement.png" width="110"> <img src="../__Maquette__/ecrans/p3-07-profil-badges.png" width="110">
 

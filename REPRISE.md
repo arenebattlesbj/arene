@@ -51,11 +51,12 @@ _Mis à jour le 5 novembre 2026._
 | 4 — Publier et mon profil | Code fini et relu, retouches des photos comprises. Reste l'essai du fondateur |
 | 5 — Le soir du verdict | Code fini et relu (A, B1, B2, B3). Reste l'essai du fondateur un soir à 21 h |
 | 6 — Découvrir | ✅ Validé par le fondateur (5 novembre) |
-| 7 — Les défis | Code fini et relu, retouches de l'essai faites (D-044 : on publie librement). Reste un nouvel essai du fondateur |
-| 8 — Créateurs et communautés | Code fini et relu. Reste l'essai du fondateur |
-| 9 à 12 | Pas commencés |
+| 7 — Les défis | ✅ Validé par le fondateur (6 novembre), retouches D-044 comprises |
+| 8 — Créateurs et communautés | ✅ Validé par le fondateur (6 novembre) sans essai complet : à revoir s'il signale un défaut |
+| 9 — Saisons et gloire | En cours chez Copilot (fiche L-009) |
+| 10 à 12 | Pas commencés |
 
-**Prochaine action exacte :** essais des lots 7 et 8 par le fondateur (Claude crée d'abord, par la régie, un défi flash, un défi du dimanche et les camps de la semaine) ; essai du lot 5 un soir à 21 h ; puis la fiche du lot 9.
+**Prochaine action exacte :** Copilot fait tout le lot 9 (fiche L-009), puis relecture complète (suite serveur **avec la base**) ; essai du lot 5 un soir à 21 h.
 
 **Défauts connus encore ouverts :**
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;

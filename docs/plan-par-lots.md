@@ -182,7 +182,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 | 10.4 | Tambour, réactions, énergie des équipes | p2-05 | ⬜ |
 | 10.5 | Cadeaux et leur cri | p2-05, p3-10 | ⬜ dépend du lot 11 |
 
-### Lot 11 — L'argent
+### Lot 11 — L'argent · fiche [L-011](../taches/L-011-lot-11-l-argent.md)
 
 <img src="../__Maquette__/ecrans/p1-10-portefeuille.png" width="110"> <img src="../__Maquette__/ecrans/p3-10-boutique.png" width="110">
 

@@ -55,9 +55,10 @@ _Mis à jour le 5 novembre 2026._
 | 8 — Créateurs et communautés | ✅ Validé par le fondateur (6 novembre) sans essai complet : à revoir s'il signale un défaut |
 | 9 — Saisons et gloire | Code fini et relu par Claude (arbre, classement et générique d'origine remis). Reste l'essai du fondateur |
 | 10 — Le grand direct | Code fini et relu par Claude (APK téléphone 39,9 Mo avec Agora). Reste l'essai du fondateur sur deux appareils |
-| 11 et 12 | Pas commencés |
+| 11 — L'argent | En cours chez Copilot (fiche L-011) |
+| 12 — Mon compte et l'aide | Pas commencé |
 
-**Prochaine action exacte :** essais des lots 9 et 10 par le fondateur (Claude crée une saison d'essai et conduit un direct depuis la régie) ; essai du lot 5 un soir à 21 h ; puis la fiche du lot 11 (l'argent : le fondateur choisit l'agrégateur Mobile Money).
+**Prochaine action exacte :** Copilot fait tout le lot 11 (fiche L-011), puis relecture ; le fondateur fera **un grand essai de tous les lots à la fin** (son choix, 6 novembre 2026) ; puis le lot 12.
 
 **Défauts connus encore ouverts :**
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;

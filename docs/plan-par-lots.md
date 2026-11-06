@@ -216,6 +216,8 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
    - **des cadeaux de types variés** : petits, rares, légendaires en or, cadeaux de tribu, cadeau du sponsor ;
    - **des fonctionnalités complétées** là où les écrans sont encore simples ;
    - **une interface plus vivante** : animations, transitions, lumières, retours au toucher (vibrations).
+   - **la navigation, demandée par le fondateur le 6 novembre** : les boutons de navigation en onglets en haut, qui défilent sur le côté, comme sur Facebook ;
+   - **les stories en cartes**, comme sur Facebook (grande carte avec l'image de la story, la photo du créateur dans un rond en haut, son nom en bas, une carte « Créer une story » en premier), mais en plus moderne : le fondateur veut d'autres formes que le simple rond.
    Elle sera découpée en lots de 5, avec une fiche chacun, après le grand essai. Les idées de [idees-en-attente.md](idees-en-attente.md) y seront reprises.
 
 ---

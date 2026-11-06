@@ -80,7 +80,7 @@ export function canTransitionMedia(from: MediaStatus, to: MediaStatus): boolean 
   const transitions: Record<MediaStatus, readonly MediaStatus[]> = {
     uploading: ["queued", "expired"],
     queued: ["processing", "expired"],
-    processing: ["queued", "pending_moderation", "failed", "expired"],
+    processing: ["queued", "ready", "failed", "expired"],
     pending_moderation: ["ready", "rejected"],
     ready: ["expired"],
     rejected: ["expired"],

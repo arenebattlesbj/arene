@@ -135,6 +135,71 @@ describe(
       );
     });
 
+    it("notifie une seule fois les défis flash et ouvre participation puis vote", async () => {
+      const optedIn = await createUser("challenge-notification-on");
+      const optedOut = await createUser("challenge-notification-off");
+      const challengeId = randomUUID();
+      await db.query(
+        `insert into notification_preferences (user_id, category, push_enabled)
+         values ($1, 'challenge', true), ($2, 'challenge', false)`,
+        [optedIn, optedOut],
+      );
+      await db.query(
+        `insert into community_challenges (id, kind, title, theme, starts_at, ends_at, created_by)
+         values ($1, 'flash', 'Ta meilleure danse sur Gbê', 'Danse', $2, $3, $4)`,
+        [
+          challengeId,
+          new Date(clock),
+          new Date(clock + 60 * 60_000),
+          optedIn,
+        ],
+      );
+
+      await challenges.notifyChallengeMilestones();
+      await challenges.notifyChallengeMilestones();
+      const started = await db.query<{
+        title: string;
+        body: string;
+        route_type: string;
+        route_id: string;
+      }>(
+        `select title, body, route_type, route_id
+         from notifications where recipient_id = $1 and event_key = $2`,
+        [optedIn, `challenge-start:${challengeId}`],
+      );
+      assert.deepEqual(started.rows, [{
+        title: "⚡ Défi flash : Ta meilleure danse sur Gbê",
+        body: "10 minutes, c’est parti !",
+        route_type: "challenge",
+        route_id: `submission:${challengeId}`,
+      }]);
+      const optedOutCount = await db.query<{ count: number }>(
+        "select count(*)::int as count from notifications where recipient_id = $1 and event_key like 'challenge-%'",
+        [optedOut],
+      );
+      assert.equal(optedOutCount.rows[0]?.count, 0);
+
+      clock += 10 * 60_000;
+      await challenges.notifyChallengeMilestones();
+      const vote = await db.query<{
+        title: string;
+        body: string;
+        route_type: string;
+        route_id: string;
+      }>(
+        `select title, body, route_type, route_id
+         from notifications where recipient_id = $1 and event_key = $2`,
+        [optedIn, `challenge-voting:${challengeId}`],
+      );
+      assert.deepEqual(vote.rows, [{
+        title: "Le vote est ouvert",
+        body: "Choisis la meilleure réponse.",
+        route_type: "challenge",
+        route_id: `vote:${challengeId}`,
+      }]);
+      await db.query("delete from community_challenges where id = $1", [challengeId]);
+    });
+
     it("crédite le jour d’ouverture par un tiers, pas le jour de création du lien", async () => {
       const ownerId = await createUser("share-owner");
       const openerId = await createUser("share-opener");

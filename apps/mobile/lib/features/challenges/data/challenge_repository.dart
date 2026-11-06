@@ -304,7 +304,13 @@ class ApiChallengeRepository implements ChallengeRepository {
         options: Options(headers: {'idempotency-key': _newKey()}),
       );
     } on DioException catch (error) {
-      throw ChallengeRepositoryException(ApiFailure.fromDio(error).message);
+      final failure = ApiFailure.fromDio(error);
+      throw ChallengeRepositoryException(
+        failure.statusCode == 409
+            ? 'Les réponses sont fermées.'
+            : failure.message,
+        submissionClosed: failure.statusCode == 409,
+      );
     } on ApiFailure catch (error) {
       throw ChallengeRepositoryException(error.message);
     }
@@ -428,7 +434,7 @@ class ApiChallengeRepository implements ChallengeRepository {
           );
         case 'pending_moderation':
           throw const ChallengeRepositoryException(
-            'Ta réponse est envoyée à la vérification. Tu pourras terminer l’envoi après son approbation.',
+            'Ta réponse est encore en préparation. Réessaie dans un instant.',
             canResume: true,
           );
         case 'rejected':
@@ -445,10 +451,15 @@ class ApiChallengeRepository implements ChallengeRepository {
 }
 
 class ChallengeRepositoryException implements Exception {
-  const ChallengeRepositoryException(this.message, {this.canResume = false});
+  const ChallengeRepositoryException(
+    this.message, {
+    this.canResume = false,
+    this.submissionClosed = false,
+  });
 
   final String message;
   final bool canResume;
+  final bool submissionClosed;
 
   @override
   String toString() => message;

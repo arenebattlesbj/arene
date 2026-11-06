@@ -124,7 +124,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
   });
 
   it("crée, modère, consulte et retire les publications avec interactions idempotentes", async () => {
-    const body = { body: "  Un texte libre  ", mediaIds: [], visibility: "public" };
+    const body = { body: "  Crétin, c’est interdit  ", mediaIds: [], visibility: "public" };
     const created = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
     assert.equal(created.status, 201);
     const post = await created.json() as {
@@ -137,13 +137,24 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       isMine: boolean;
       kind: string;
     };
-    assert.equal(post.body, "Un texte libre");
+    assert.equal(post.body, "Crétin, c’est interdit");
     assert.equal(post.status, "pending_moderation");
     assert.equal(post.ownerName, "PostOwner");
     assert.equal(post.ownerFollowed, false);
     assert.equal(post.ownerVerified, true);
     assert.equal(post.isMine, true);
     assert.equal(post.kind, "normal");
+    const immediatePost = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      { body: "Une publication libre", mediaIds: [], visibility: "public" },
+      `immediate-post-${randomUUID()}`,
+    );
+    assert.equal(immediatePost.status, 201);
+    const immediatePostBody = await immediatePost.json() as { id: string; status: string };
+    assert.equal(immediatePostBody.status, "published");
+    assert.equal((await request(`/posts/${immediatePostBody.id}`, "GET", strangerToken)).status, 200);
     const repeated = await request("/posts", "POST", ownerToken, body, "post-idempotency-key");
     assert.equal((await repeated.json() as { id: string }).id, post.id);
 
@@ -162,7 +173,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       `insert into media_assets
          (id, owner_id, idempotency_key, media_type, declared_content_type,
           declared_size_bytes, variant_keys, status, width, height, delete_after)
-       values ($1, $2, $3, 'image', 'image/jpeg', 123, $4, 'pending_moderation',
+       values ($1, $2, $3, 'image', 'image/jpeg', 123, $4, 'ready',
                640, 480, now() + interval '1 day')`,
       [
         pendingProfileMediaId,
@@ -190,7 +201,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       "POST",
       ownerToken,
       {
-        body: "Nouvelle photo de profil",
+        body: "Crétin, c’est interdit",
         mediaIds: [pendingProfileMediaId],
         visibility: "public",
         kind: "avatar_update",
@@ -213,7 +224,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       "POST",
       ownerToken,
       {
-        body: "Nouvelle photo de profil",
+        body: "Crétin, c’est interdit",
         mediaIds: [pendingProfileMediaId],
         visibility: "public",
         kind: "avatar_update",
@@ -226,7 +237,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       "POST",
       ownerToken,
       {
-        body: "Nouvelle photo de profil",
+        body: "Crétin, c’est interdit",
         mediaIds: [pendingProfileMediaId],
         visibility: "public",
         kind: "cover_update",
@@ -256,20 +267,8 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
       (
         await moderate("posts", avatarPostBody.id, true)
       ).status,
-      400,
-    );
-    assert.equal(
-      (
-        await request(
-          `/media/${pendingProfileMediaId}/moderation`,
-          "POST",
-          moderatorToken,
-          { approved: true },
-        )
-      ).status,
       200,
     );
-    assert.equal((await moderate("posts", avatarPostBody.id, true)).status, 200);
     assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 404);
     assert.equal((await request(`/posts/${post.id}`, "GET")).status, 401);
 
@@ -393,19 +392,46 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.equal((await request(`/posts/${post.id}/comments`, "DELETE", strangerToken)).status, 404);
   });
 
-  it("applique les notifications de modération aux publications et aux stories", async () => {
-    const approvedPostResponse = await request("/posts", "POST", ownerToken, { body: "Publication approuvée", mediaIds: [], visibility: "public" }, `approved-post-${randomUUID()}`);
+  it("masque automatiquement un contenu après trois signalements distincts", async () => {
+    const response = await request(
+      "/posts",
+      "POST",
+      ownerToken,
+      { body: "Un contenu publié", mediaIds: [], visibility: "public" },
+      `auto-hide-${randomUUID()}`,
+    );
+    assert.equal(response.status, 201);
+    const post = await response.json() as { id: string };
+    const report = (token: string) =>
+      request("/moderation/reports", "POST", token, {
+        targetType: "post",
+        targetId: post.id,
+        category: "spam_scam",
+      });
+
+    assert.equal((await report(ownerToken)).status, 201);
+    assert.equal((await report(ownerToken)).status, 201);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 200);
+    assert.equal((await report(followerToken)).status, 201);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 200);
+    assert.equal((await report(strangerToken)).status, 201);
+    assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 404);
+    const hidden = await db.query<{ moderation_hidden: boolean }>(
+      "select moderation_hidden from posts where id = $1",
+      [post.id],
+    );
+    assert.equal(hidden.rows[0]?.moderation_hidden, true);
+  });
+
+  it("notifie la décision de modération des publications filtrées", async () => {
+    const approvedPostResponse = await request("/posts", "POST", ownerToken, { body: "Crétin, publication filtrée", mediaIds: [], visibility: "public" }, `approved-post-${randomUUID()}`);
     assert.equal(approvedPostResponse.status, 201);
     const approvedPost = await approvedPostResponse.json() as { id: string };
     assert.equal((await moderate("posts", approvedPost.id, true)).status, 200);
 
-    const rejectedPostResponse = await request("/posts", "POST", ownerToken, { body: "Publication refusée", mediaIds: [], visibility: "public" }, `rejected-post-${randomUUID()}`);
+    const rejectedPostResponse = await request("/posts", "POST", ownerToken, { body: "Crétin, publication refusée", mediaIds: [], visibility: "public" }, `rejected-post-${randomUUID()}`);
     const rejectedPost = await rejectedPostResponse.json() as { id: string };
     assert.equal((await moderate("posts", rejectedPost.id, false, "Texte non conforme")).status, 200);
-
-    const approvedStoryResponse = await request("/stories", "POST", ownerToken, { mediaIds: [mediaId], visibility: "public" }, `approved-story-${randomUUID()}`);
-    const approvedStory = await approvedStoryResponse.json() as { id: string };
-    assert.equal((await moderate("stories", approvedStory.id, true)).status, 200);
 
     const notifications = await db.query<{ title: string; body: string }>(
       "select title, body from notifications where recipient_id = $1 order by created_at",
@@ -413,13 +439,11 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     );
     assert.ok(notifications.rows.some((item) => item.title === "Publication approuvée" && item.body === "Ta publication est en ligne."));
     assert.ok(notifications.rows.some((item) => item.title === "Publication refusée" && item.body.includes("Texte non conforme")));
-    assert.ok(notifications.rows.some((item) => item.title === "Story approuvée"));
   });
 
   it("applique les règles des réponses, cœurs, épinglage et notifications", async () => {
     const postResponse = await request("/posts", "POST", ownerToken, { body: "Publication des commentaires vivants", mediaIds: [], visibility: "public" }, `live-comments-post-${randomUUID()}`);
     const post = await postResponse.json() as { id: string };
-    assert.equal((await moderate("posts", post.id, true)).status, 200);
 
     const originResponse = await request(`/posts/${post.id}/comments`, "POST", strangerToken, { body: "Commentaire d’origine" }, `origin-${randomUUID()}`);
     const origin = await originResponse.json() as { id: string };
@@ -479,8 +503,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     );
     assert.equal(privatePost.status, 201);
     const post = await privatePost.json() as { id: string; status: string };
-    assert.equal(post.status, "pending_moderation");
-    assert.equal((await moderate("posts", post.id, true)).status, 200);
+    assert.equal(post.status, "published");
 
     assert.equal((await request(`/posts/${post.id}`, "GET", followerToken)).status, 200);
     assert.equal((await request(`/posts/${post.id}`, "GET", strangerToken)).status, 404);
@@ -560,7 +583,7 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     assert.deepEqual(await visible.json(), { count: 3 });
   });
 
-  it("publie les stories après modération, applique l’audience, les vues, les réactions et l’expiration", async () => {
+  it("publie les stories après traitement automatique, applique l’audience, les vues, les réactions et l’expiration", async () => {
     const created = await request(
       "/stories",
       "POST",
@@ -570,12 +593,11 @@ describe("publications et stories PostgreSQL", { skip: databaseUrl ? false : "DA
     );
     assert.equal(created.status, 201);
     const story = await created.json() as { id: string; status: string; expiresAt: string; ownerName: string; isMine: boolean };
-    assert.equal(story.status, "pending_moderation");
+    assert.equal(story.status, "published");
     assert.equal(new Date(story.expiresAt).getTime() - Date.now() <= 24 * 60 * 60 * 1000, true);
     assert.equal(story.ownerName, "PostOwner");
     assert.equal(story.isMine, true);
-    assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 404);
-    assert.equal((await moderate("stories", story.id, true)).status, 200);
+    assert.equal((await request(`/stories/${story.id}`, "GET", followerToken)).status, 200);
     const publishedStory = await request(`/stories/${story.id}`, "GET", followerToken).then((response) => response.json()) as { ownerName: string; isMine: boolean };
     const followedStories = await request("/stories?followingOnly=true", "GET", followerToken)
       .then((response) => response.json()) as { items: Array<{ id: string }> };

@@ -386,7 +386,7 @@ void main() {
 
       expect(events, [
         'profile update',
-        'media pending_moderation',
+        'media ready',
         'post avatarUpdate Mon nouveau portrait avatar-media',
         'refresh',
       ]);
@@ -620,8 +620,8 @@ class _OrderedPostRepository extends FakePostRepository {
 
   @override
   Future<UploadedMedia> refreshMedia(String mediaId) async {
-    events.add('media pending_moderation');
-    return UploadedMedia(id: mediaId, status: 'pending_moderation');
+    events.add('media ready');
+    return UploadedMedia(id: mediaId, status: 'ready');
   }
 
   @override

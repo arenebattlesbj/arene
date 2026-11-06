@@ -28,7 +28,8 @@ class ChallengesPage extends ConsumerStatefulWidget {
   ConsumerState<ChallengesPage> createState() => _ChallengesPageState();
 }
 
-class _ChallengesPageState extends ConsumerState<ChallengesPage> {
+class _ChallengesPageState extends ConsumerState<ChallengesPage>
+    with WidgetsBindingObserver {
   Timer? _countdownTimer;
   var _now = DateTime.now();
 
@@ -63,6 +64,7 @@ class _ChallengesPageState extends ConsumerState<ChallengesPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.clock == null) {
       _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
@@ -87,7 +89,15 @@ class _ChallengesPageState extends ConsumerState<ChallengesPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(dailyChallengesProvider);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
     super.dispose();
   }
@@ -120,8 +130,15 @@ class _ChallengesPageState extends ConsumerState<ChallengesPage> {
               ],
             ),
           ),
-          data: (challenges) =>
-              _ChallengesFeed(challenges: challenges, now: _currentTime),
+          data: (challenges) => RefreshIndicator(
+            color: AreneColors.action,
+            backgroundColor: context.palette.card,
+            onRefresh: () async {
+              ref.invalidate(dailyChallengesProvider);
+              await ref.read(dailyChallengesProvider.future);
+            },
+            child: _ChallengesFeed(challenges: challenges, now: _currentTime),
+          ),
         ),
       ),
     );
@@ -138,6 +155,7 @@ class _ChallengesFeed extends StatelessWidget {
   Widget build(BuildContext context) {
     final visibleQuests = challenges.quests;
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AreneTokens.space12,
         AreneTokens.space8,

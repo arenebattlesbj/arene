@@ -194,7 +194,7 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     assert.equal((await clear.json() as { presentation: string | null }).presentation, null);
   });
 
-  it("expose une photo validée, garde une photo en attente privée et refuse le média d’un autre", async () => {
+  it("publie les photos traitées et garde privée une ancienne photo en attente", async () => {
     const readyId = randomUUID();
     const pendingId = randomUUID();
     const otherId = randomUUID();
@@ -215,16 +215,13 @@ describe("profils et abonnements PostgreSQL", { skip: databaseUrl ? false : "DAT
     const readyProfile = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { avatarUrl: string | null };
     assert.ok(readyProfile.avatarUrl);
 
-    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: pendingId })).status, 200);
-    const ownerPending = await request("/profiles/me", "GET", creatorToken).then((response) => response.json()) as { avatarUrl: string | null; coverUrl: string | null };
-    const otherPending = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { avatarUrl: string | null; coverUrl: string | null };
-    assert.ok(ownerPending.avatarUrl);
-    assert.equal(otherPending.avatarUrl, null);
-    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { coverMediaId: pendingId })).status, 200);
-    const refreshedOwner = await request("/profiles/me", "GET", creatorToken).then((response) => response.json()) as { coverUrl: string | null };
-    const refreshedOther = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { coverUrl: string | null };
-    assert.ok(refreshedOwner.coverUrl);
-    assert.equal(refreshedOther.coverUrl, null);
+    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: pendingId })).status, 400);
+    assert.equal((await request("/profiles/me", "PATCH", creatorToken, { coverMediaId: pendingId })).status, 400);
+    await db.query("update profiles set cover_media_id = $2 where user_id = $1", [creatorId, pendingId]);
+    const ownerPending = await request("/profiles/me", "GET", creatorToken).then((response) => response.json()) as { coverUrl: string | null };
+    const otherPending = await request(`/profiles/${creatorId}`, "GET", followerOneToken).then((response) => response.json()) as { coverUrl: string | null };
+    assert.ok(ownerPending.coverUrl);
+    assert.equal(otherPending.coverUrl, null);
     assert.equal((await request("/profiles/me", "PATCH", creatorToken, { avatarMediaId: otherId })).status, 400);
   });
 

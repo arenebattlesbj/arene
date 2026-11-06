@@ -177,6 +177,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     await this.repository.create(input);
   }
 
+  notifyEnabledUsers(input: Omit<NotificationInput, "recipientId">): Promise<void> {
+    return this.repository.createForEnabledUsers(input);
+  }
+
   async notifyInTransaction(tx: DatabaseTransaction, input: NotificationInput): Promise<void> {
     if (
       input.sourceUserId &&

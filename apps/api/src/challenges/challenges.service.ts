@@ -62,6 +62,9 @@ export class ChallengesService implements OnModuleInit, OnModuleDestroy {
       void this.notifyStreaksAtRisk().catch((error: unknown) => {
         console.error("Les rappels de série n’ont pas pu être envoyés.", error);
       });
+      void this.notifyChallengeMilestones().catch((error: unknown) => {
+        console.error("Les notifications des défis n’ont pas pu être envoyées.", error);
+      });
     }, 60_000);
     this.streakReminderTimer.unref();
   }
@@ -256,6 +259,46 @@ export class ChallengesService implements OnModuleInit, OnModuleDestroy {
     return atRisk.length;
   }
 
+  async notifyChallengeMilestones(): Promise<number> {
+    const now = this.clock.now();
+    const challenges = await this.repository.communityChallenges(now);
+    const deliveryWindowMs = 2 * 60_000;
+    let sent = 0;
+    for (const challenge of challenges) {
+      if (challenge.kind !== "flash") continue;
+      const milestones = [
+        {
+          at: challenge.startsAt,
+          eventKey: `challenge-start:${challenge.id}`,
+          title: `⚡ Défi flash : ${challenge.title}`,
+          body: "10 minutes, c’est parti !",
+          routeId: `submission:${challenge.id}`,
+        },
+        {
+          at: challengeVotingStartsAt(challenge),
+          eventKey: `challenge-voting:${challenge.id}`,
+          title: "Le vote est ouvert",
+          body: "Choisis la meilleure réponse.",
+          routeId: `vote:${challenge.id}`,
+        },
+      ];
+      for (const milestone of milestones) {
+        const elapsed = now.getTime() - milestone.at.getTime();
+        if (elapsed < 0 || elapsed > deliveryWindowMs) continue;
+        await this.notifications.notifyEnabledUsers({
+          eventKey: milestone.eventKey,
+          category: "challenge",
+          title: milestone.title,
+          body: milestone.body,
+          routeType: "challenge",
+          routeId: milestone.routeId,
+        });
+        sent += 1;
+      }
+    }
+    return sent;
+  }
+
   async createCommunityChallenge(input: {
     kind: "flash" | "sunday_photo";
     title: string;
@@ -410,8 +453,8 @@ export class ChallengesService implements OnModuleInit, OnModuleDestroy {
           category: "challenge",
           title: "Les réponses du défi sont dévoilées",
           body: `Les résultats de « ${challenge.title} » sont disponibles.`,
-          routeType: "challenge_results",
-          routeId: challengeId,
+          routeType: "challenge",
+          routeId: `vote:${challengeId}`,
         }),
       ),
     );

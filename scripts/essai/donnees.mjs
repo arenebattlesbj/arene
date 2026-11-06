@@ -61,7 +61,7 @@ async function connexion(pseudo) {
 
 const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-async function envoyerMedia(jeton, regie, fichier) {
+async function envoyerMedia(jeton, fichier) {
   const chemin = `${medias}/${fichier}`;
   const video = fichier.endsWith(".mp4");
   const taille = statSync(chemin).size;
@@ -74,13 +74,12 @@ async function envoyerMedia(jeton, regie, fichier) {
   await appel(`/media/${envoi.mediaId}/complete`, { jeton, methode: "POST" });
   for (let essai = 0; essai < 120; essai++) {
     const etat = await appel(`/media/${envoi.mediaId}`, { jeton });
-    if (etat.status === "pending_moderation") break;
+    if (etat.status === "ready") return envoi.mediaId;
     if (["rejected", "failed", "expired"].includes(etat.status)) throw new Error(`${fichier} : ${etat.status}`);
     if (essai === 119) throw new Error(`${fichier} : traitement trop long (le worker vidéo tourne-t-il ?)`);
     await attendre(1000);
   }
-  await appel(`/media/${envoi.mediaId}/moderation`, { jeton: regie, methode: "POST", corps: { approved: true } });
-  return envoi.mediaId;
+  throw new Error(`${fichier} : le média n’est pas prêt après son traitement.`);
 }
 
 const benin = (ms) => new Date(ms + 3600_000).toISOString().slice(0, 19) + "+01:00";
@@ -106,11 +105,11 @@ if (avecDuels) {
     console.log("Envoi des photos et vidéos des duels…");
     // Photos réalistes (générées par le fondateur) si elles existent, sinon les dégradés.
     const photoDuel = (nom) => existsSync(`${medias}/${nom}-duel.jpg`) ? `${nom}-duel.jpg` : `${nom}-portrait.jpg`;
-    const photoOrion = await envoyerMedia(orion, regie, photoDuel("orion"));
-    const photoNova = await envoyerMedia(nova, regie, photoDuel("nova"));
+    const photoOrion = await envoyerMedia(orion, photoDuel("orion"));
+    const photoNova = await envoyerMedia(nova, photoDuel("nova"));
     const videoDuel = (nom) => existsSync(`${medias}/${nom}-clip.mp4`) ? `${nom}-clip.mp4` : `${nom}-danse.mp4`;
-    const videoOrion = await envoyerMedia(orion, regie, videoDuel("orion"));
-    const videoNova = await envoyerMedia(nova, regie, videoDuel("nova"));
+    const videoOrion = await envoyerMedia(orion, videoDuel("orion"));
+    const videoNova = await envoyerMedia(nova, videoDuel("nova"));
     for (const [question, categorie, a, b] of [
       ["Qui a livré la meilleure danse ?", "Danse", photoOrion, photoNova],
       ["Qui a le meilleur freestyle ?", "Vidéo", videoOrion, videoNova],
@@ -142,7 +141,7 @@ for (let i = 1; i <= nombrePublications; i++) {
     : i % 2 === 0 ? [photoDuFil(i / 2)] : [];
   const photo = photos.length > 0;
   const mediaIds = [];
-  for (const fichier of photos) mediaIds.push(await envoyerMedia(jeton, regie, fichier));
+  for (const fichier of photos) mediaIds.push(await envoyerMedia(jeton, fichier));
   const post = await appel("/posts", {
     jeton, methode: "POST",
     corps: { body: `${textes[i % textes.length]} (essai ${i}/${nombrePublications})`, mediaIds, visibility: "public" },
@@ -160,7 +159,7 @@ if (avecVideos) {
     ["Votant_Essai", votant, "afro-clip.mp4", "Le défi du dimanche est lancé. #defi #afrobeat"],
   ];
   for (const [nom, jeton, fichier, texte] of clips) {
-    const mediaIds = [await envoyerMedia(jeton, regie, fichier)];
+    const mediaIds = [await envoyerMedia(jeton, fichier)];
     const post = await appel("/posts", { jeton, methode: "POST", corps: { body: texte, mediaIds, visibility: "public" } });
     await appel(`/posts/moderation/posts/${post.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
     console.log(`  vidéo de ${nom} publiée`);
@@ -179,7 +178,7 @@ if (avecPhotosReelles) {
   for (const [nom, jeton, fichiers, texte] of reelles) {
     if (!fichiers.every((f) => existsSync(`${medias}/${f}`))) { console.log(`  ${nom} : photo absente, publication ignorée`); continue; }
     const mediaIds = [];
-    for (const f of fichiers) mediaIds.push(await envoyerMedia(jeton, regie, f));
+    for (const f of fichiers) mediaIds.push(await envoyerMedia(jeton, f));
     const post = await appel("/posts", { jeton, methode: "POST", corps: { body: texte, mediaIds, visibility: "public" } });
     await appel(`/posts/moderation/posts/${post.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
     console.log(`  ${nom} : ${fichiers.length} photo${fichiers.length > 1 ? "s" : ""}`);
@@ -191,8 +190,8 @@ if (avecPhotosProfil) {
     const avatar = `${prefixe}-profil.jpg`;
     const couverture = `${prefixe}-couverture.jpg`;
     if (!existsSync(`${medias}/${avatar}`) || !existsSync(`${medias}/${couverture}`)) { console.log(`  ${nom} : photos absentes`); continue; }
-    const avatarMediaId = await envoyerMedia(jeton, regie, avatar);
-    const coverMediaId = await envoyerMedia(jeton, regie, couverture);
+    const avatarMediaId = await envoyerMedia(jeton, avatar);
+    const coverMediaId = await envoyerMedia(jeton, couverture);
     await appel("/profiles/me", { jeton, methode: "PATCH", corps: { avatarMediaId, coverMediaId } });
     console.log(`  ${nom} : photo de profil et couverture posées`);
   }
@@ -201,7 +200,7 @@ if (avecStories) {
   console.log("Stories…");
   for (const [nom, jeton, fichier] of [["Orion", orion, "orion-duel.jpg"], ["Orion", orion, "orion-clip.mp4"], ["Nova", nova, "nova-couverture.jpg"]]) {
     if (!existsSync(`${medias}/${fichier}`)) { console.log(`  ${nom} : ${fichier} absent`); continue; }
-    const mediaIds = [await envoyerMedia(jeton, regie, fichier)];
+    const mediaIds = [await envoyerMedia(jeton, fichier)];
     const story = await appel("/stories", { jeton, methode: "POST", corps: { mediaIds, visibility: "public" } });
     await appel(`/posts/moderation/stories/${story.id}`, { jeton: regie, methode: "POST", corps: { approved: true } });
     console.log(`  story de ${nom} (${fichier}) publiée`);

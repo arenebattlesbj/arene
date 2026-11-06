@@ -97,6 +97,36 @@ export class NotificationsRepository {
     return notificationId;
   }
 
+  async createForEnabledUsers(input: Omit<NotificationInput, "recipientId">): Promise<void> {
+    await this.pool.query(
+      `with inserted as (
+         insert into notifications
+           (recipient_id, event_key, category, title, body, route_type, route_id)
+         select u.id, $1, $2, $3, $4, $5, $6
+         from users u
+         left join notification_preferences p on p.user_id = u.id and p.category = $2
+         where coalesce(p.push_enabled, true)
+         on conflict (recipient_id, event_key) do nothing
+         returning id, recipient_id
+       )
+       insert into push_deliveries (notification_id, token_id)
+       select inserted.id, t.id
+       from inserted
+       join push_tokens t on t.user_id = inserted.recipient_id and t.active
+       left join notification_preferences p on p.user_id = t.user_id and p.category = $2
+       where coalesce(p.push_enabled, true)
+       on conflict (notification_id, token_id) do nothing`,
+      [
+        input.eventKey,
+        input.category,
+        input.title,
+        input.body,
+        input.routeType,
+        input.routeId,
+      ],
+    );
+  }
+
   async inbox(
     userId: string,
     excludedSourceIds: string[],

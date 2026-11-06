@@ -76,16 +76,17 @@ export class PostsRepository {
     kind: PostKind;
     visibility: PostVisibility;
     mediaIds: string[];
+    status: "published" | "pending_moderation";
   }): Promise<PostRecord> {
     const client = await this.pool.connect();
     try {
       await client.query("begin");
       const inserted = await client.query<{ id: string }>(
-        `insert into posts (owner_id, idempotency_key, body, visibility, kind)
-         values ($1, $2, $3, $4, $5)
+        `insert into posts (owner_id, idempotency_key, body, visibility, kind, status, published_at)
+         values ($1, $2, $3, $4, $5, $6, case when $6 = 'published' then now() else null end)
          on conflict (owner_id, idempotency_key) do nothing
          returning id`,
-        [input.ownerId, input.key, input.body, input.visibility, input.kind],
+        [input.ownerId, input.key, input.body, input.visibility, input.kind, input.status],
       );
       let id = inserted.rows[0]?.id;
       if (!id) {
@@ -626,8 +627,8 @@ export class PostsRepository {
     try {
       await client.query("begin");
       const inserted = await client.query<{ id: string }>(
-        `insert into stories (owner_id, idempotency_key, visibility, expires_at)
-         values ($1, $2, $3, now() + interval '24 hours')
+        `insert into stories (owner_id, idempotency_key, visibility, status, expires_at, published_at)
+         values ($1, $2, $3, 'published', now() + interval '24 hours', now())
          on conflict (owner_id, idempotency_key) do nothing returning id`,
         [input.ownerId, input.key, input.visibility],
       );

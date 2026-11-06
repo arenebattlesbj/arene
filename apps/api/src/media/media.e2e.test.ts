@@ -199,6 +199,46 @@ describe("API médias PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_T
     assert.equal(await repository.renewProcessingLease(mediaId, firstToken), false);
   });
 
+  it("publie un média prêt dès la fin du traitement automatique", async () => {
+    const mediaId = randomUUID();
+    const leaseToken = randomUUID();
+    const sourceKey = `originals/${mediaId}/source`;
+    const variants = { image: `processed/${mediaId}/image` };
+    await db.query(
+      `insert into media_assets
+        (id, owner_id, idempotency_key, media_type, declared_content_type,
+         declared_size_bytes, source_key, status, delete_after,
+         processing_lease_until, processing_lease_token)
+       values ($1, $2, $3, 'image', 'image/jpeg', 100, $4, 'processing',
+               now() + interval '1 day', now() + interval '1 minute', $5)`,
+      [mediaId, ownerId, `processed-${mediaId}`, sourceKey, leaseToken],
+    );
+
+    const repository = app.get(MediaRepository);
+    await repository.completeProcessing(mediaId, leaseToken, {
+      keys: variants,
+      width: 640,
+      height: 480,
+      durationSeconds: null,
+    });
+    const stored = await db.query<{
+      status: string;
+      variant_keys: Record<string, string>;
+      width: number;
+      height: number;
+      source_delete_after: Date | null;
+    }>(
+      `select status, variant_keys, width, height, source_delete_after
+       from media_assets where id = $1`,
+      [mediaId],
+    );
+    assert.equal(stored.rows[0]?.status, "ready");
+    assert.deepEqual(stored.rows[0]?.variant_keys, variants);
+    assert.equal(stored.rows[0]?.width, 640);
+    assert.equal(stored.rows[0]?.height, 480);
+    assert.ok(stored.rows[0]?.source_delete_after);
+  });
+
   it("planifie la suppression de l’original après approbation sans toucher aux variantes", async () => {
     const mediaId = randomUUID();
     const sourceKey = `originals/${mediaId}/source`;

@@ -77,11 +77,18 @@ export class PostsService {
       if (input.mediaIds.length !== 1 || input.mediaIds[0] !== profileMediaId) {
         throw new BadRequestException("Le média ne correspond pas à la photo actuelle du profil.");
       }
-      await this.media.requireOwnedReadyOrPendingModeration(ownerId, input.mediaIds);
-    } else {
-      await this.media.requireApprovedOwned(ownerId, input.mediaIds);
     }
-    const post = await this.repository.createPost({ ownerId, key, body, visibility, mediaIds: input.mediaIds, kind });
+    await this.media.requireApprovedOwned(ownerId, input.mediaIds);
+    const status = body && contientMotInterdit(body) ? "pending_moderation" : "published";
+    const post = await this.repository.createPost({
+      ownerId,
+      key,
+      body,
+      visibility,
+      mediaIds: input.mediaIds,
+      kind,
+      status,
+    });
     return (await this.withPostMedia([post], ownerId))[0];
   }
 

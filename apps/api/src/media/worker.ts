@@ -34,7 +34,7 @@ const worker = new Worker<{ mediaId: string }>(
         () => repository.renewProcessingLease(media.id, leaseToken),
         () => processMediaFiles(media, storage),
       );
-      await repository.pendingModeration(media.id, leaseToken, output);
+      await repository.completeProcessing(media.id, leaseToken, output);
     } catch (error) {
       const attempts = job.opts.attempts ?? 1;
       const retry = !isInvalidMediaError(error) && job.attemptsMade + 1 < attempts;

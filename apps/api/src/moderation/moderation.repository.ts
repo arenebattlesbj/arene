@@ -51,15 +51,45 @@ export class ModerationRepository {
     category: ReportCategory;
     comment: string | null;
   }): Promise<ReportRecord> {
-    const result = await this.pool.query<ReportRow>(
-      `insert into reports (reporter_id, target_type, target_id, category, comment)
-       values ($1, $2, $3, $4, $5)
-       on conflict (reporter_id, target_type, target_id, category) do update
-         set comment = coalesce(reports.comment, excluded.comment)
-       returning id, reporter_id, target_type, target_id, category, comment, status, created_at`,
-      [input.reporterId, input.targetType, input.targetId, input.category, input.comment],
-    );
-    return toReport(result.rows[0]!);
+    return this.transaction(async (tx) => {
+      const table = moderationTable(input.targetType);
+      if (table) {
+        const expiration = input.targetType === "story" ? " and expires_at > now()" : "";
+        const target = await tx.query(
+          `select id from ${table}
+           where id = $1 and status = 'published' and not moderation_hidden${expiration}
+           for update`,
+          [input.targetId],
+        );
+        if (target.rowCount !== 1) throw new NotFoundException("Ce contenu est introuvable.");
+      }
+
+      const result = await tx.query<ReportRow>(
+        `insert into reports (reporter_id, target_type, target_id, category, comment)
+         values ($1, $2, $3, $4, $5)
+         on conflict (reporter_id, target_type, target_id, category) do update
+           set comment = coalesce(reports.comment, excluded.comment)
+         returning id, reporter_id, target_type, target_id, category, comment, status, created_at`,
+        [input.reporterId, input.targetType, input.targetId, input.category, input.comment],
+      );
+
+      if (table) {
+        const count = await tx.query<{ count: number }>(
+          `select count(distinct reporter_id)::int as count
+           from reports
+           where target_type = $1 and target_id = $2 and status = 'open'`,
+          [input.targetType, input.targetId],
+        );
+        if ((count.rows[0]?.count ?? 0) >= 3) {
+          await tx.query(
+            `update ${table} set moderation_hidden = true
+             where id = $1 and status = 'published' and not moderation_hidden`,
+            [input.targetId],
+          );
+        }
+      }
+      return toReport(result.rows[0]!);
+    });
   }
 
   async reports(cursor: ContentCursor | null, limit: number): Promise<ReportRecord[]> {
@@ -140,6 +170,13 @@ export class ModerationRepository {
       client.release();
     }
   }
+}
+
+function moderationTable(targetType: ReportTargetType): "posts" | "stories" | "post_comments" | null {
+  if (targetType === "post") return "posts";
+  if (targetType === "story") return "stories";
+  if (targetType === "comment") return "post_comments";
+  return null;
 }
 
 function toReport(row: ReportRow): ReportRecord {

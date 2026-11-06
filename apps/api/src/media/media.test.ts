@@ -42,10 +42,11 @@ test("la vérification réelle exige une correspondance exacte du type déclaré
   assert.equal(validateProbedMedia("video", "video/quicktime", video), false);
 });
 
-test("les transitions ne publient qu’après traitement et modération", () => {
+test("les transitions publient dès que le traitement automatique est terminé", () => {
   assert.equal(canTransitionMedia("uploading", "queued"), true);
   assert.equal(canTransitionMedia("queued", "pending_moderation"), false);
-  assert.equal(canTransitionMedia("processing", "pending_moderation"), true);
+  assert.equal(canTransitionMedia("processing", "ready"), true);
+  assert.equal(canTransitionMedia("processing", "pending_moderation"), false);
   assert.equal(canTransitionMedia("pending_moderation", "ready"), true);
   assert.equal(canTransitionMedia("failed", "ready"), false);
   assert.equal(canTransitionMedia("rejected", "ready"), false);

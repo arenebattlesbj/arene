@@ -229,7 +229,7 @@ export class ProfilesService {
     }
     for (const mediaId of [update.avatarMediaId, update.coverMediaId]) {
       if (mediaId !== undefined && mediaId !== null) {
-        await this.media.requireOwned(userId, [mediaId]);
+        await this.media.requireApprovedOwned(userId, [mediaId]);
       }
     }
     await this.repository.updateProfile(userId, update);

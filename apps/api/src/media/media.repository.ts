@@ -171,18 +171,19 @@ export class MediaRepository {
     return result.rowCount === 1;
   }
 
-  async pendingModeration(
+  async completeProcessing(
     id: string,
     leaseToken: string,
     output: { keys: Record<string, string>; width: number; height: number; durationSeconds: number | null },
   ): Promise<void> {
     const result = await this.pool.query(
-      `update media_assets set status = 'pending_moderation', variant_keys = $2, width = $3, height = $4,
-              duration_seconds = $5, processing_lease_until = null, processing_lease_token = null, updated_at = now()
+      `update media_assets set status = 'ready', variant_keys = $2, width = $3, height = $4,
+              duration_seconds = $5, source_delete_after = now(),
+              processing_lease_until = null, processing_lease_token = null, updated_at = now()
        where id = $1 and status = 'processing' and processing_lease_token = $6`,
       [id, JSON.stringify(output.keys), output.width, output.height, output.durationSeconds, leaseToken],
     );
-    if (result.rowCount !== 1) throw new Error("Le bail de traitement du média a expiré avant sa validation.");
+    if (result.rowCount !== 1) throw new Error("Le bail de traitement du média a expiré avant sa publication.");
   }
 
   async failProcessing(id: string, retry: boolean, leaseToken: string): Promise<void> {

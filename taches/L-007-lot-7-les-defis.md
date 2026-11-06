@@ -1,6 +1,6 @@
 # L-007 — Lot 7 : les défis
 
-- **Statut :** Retouches après l'essai du fondateur (Copilot), voir « Retouches de l'essai » en bas.
+- **Statut :** Retouches de l'essai relues par Claude (6 novembre 2026), nouvel essai du fondateur.
 - **Outil :** Copilot
 - **Plan :** lot 7 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Les défis donnent une raison de revenir chaque jour, et **chaque défi finit en vote**.
 - **Maquettes à reproduire à la lettre :** `__Maquette__/ecrans/p3-01-defis.png` et `p3-02-defis-suite.png`, dans les deux thèmes (D-042).
@@ -85,6 +85,8 @@ Quand le fondateur dit « lot 7 validé », suis la partie « Fin du lot » de l
 - Lien de partage construit depuis l’origine configurée du serveur.
 - Police Poppins chargée pour les goldens ; titres des écrans Défis explicitement liés au style du thème.
 - Goldens des deux thèmes régénérés et ouverts : `defis`, `defis-suite`, `defi-flash-relever` et `defi-vote`.
+- Retouches D-044 : médias publiés après traitement, textes filtrés maintenus en attente, masquage au 3ᵉ signalement distinct ; actualisation des Défis, notifications aux étapes flash et parcours fermé avec aperçu vidéo ajoutés.
+- Les goldens `defi-flash-relever` ont été régénérés dans les deux thèmes et ouverts après ces retouches.
 
 ### Écarts visuels restants
 
@@ -94,13 +96,13 @@ Quand le fondateur dit « lot 7 validé », suis la partie « Fin du lot » de l
 
 ### Vérifications
 
-- API : `ℹ tests 215` · `ℹ pass 215` · `ℹ fail 0` · `ℹ skipped 0`.
-- Flutter : `03:14 +363 ~3: All tests passed!` (3 tests ignorés).
-- Analyse : `No issues found! (ran in 17.4s)`.
+- API : `ℹ tests 223` · `ℹ pass 223` · `ℹ fail 0` · `ℹ skipped 0`.
+- Flutter : `03:03 +366 ~3: All tests passed!` (3 tests ignorés).
+- Analyse : `No issues found! (ran in 15.1s)`.
 
 ### Reprise
 
-Proposer dans `REPRISE.md`, section « État actuel » : lot 7 et ses retouches implémentés et testés, en attente de relecture ; les photos de couverture et le cadrage complet de la carte des camps restent à valider avant l’essai du fondateur.
+Proposer dans `REPRISE.md`, section « État actuel » : lot 7 et ses retouches D-044 implémentés et testés, en attente de relecture ; les photos de couverture et le cadrage complet de la carte des camps restent à valider avant l’essai du fondateur.
 
 ### À confirmer
 

@@ -120,15 +120,17 @@ void main() {
 
     expect(find.text('Filmer une vidéo'), findsOneWidget);
     await tester.tap(find.text('Filmer une vidéo'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Envoyer ma réponse'), findsOneWidget);
     await tester.tap(find.text('Envoyer ma réponse'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Ta réponse est envoyée'), findsOneWidget);
   });
 
   testWidgets(
-    'une réponse en attente de vérification peut être reprise sans nouvel envoi',
+    'une réponse encore en préparation peut être reprise sans nouvel envoi',
     (tester) async {
       final repository = _PendingChallengeRepository();
       await _pumpFlowPage(
@@ -142,24 +144,41 @@ void main() {
       );
 
       await tester.tap(find.text('Filmer une vidéo'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.text('Envoyer ma réponse'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(
-        find.textContaining('Ta réponse est envoyée à la vérification'),
+        find.textContaining('Ta réponse est encore en préparation'),
         findsOneWidget,
       );
       expect(find.text('Vérifier ma réponse'), findsOneWidget);
       expect(repository.uploadCount, 1);
 
       await tester.tap(find.text('Vérifier ma réponse'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Ta réponse est envoyée'), findsOneWidget);
       expect(repository.uploadCount, 1);
     },
   );
+
+  testWidgets('après la fermeture, relever le défi mène au vote', (
+    tester,
+  ) async {
+    await _pumpFlowPage(
+      tester,
+      FakeChallengeRepository(clock: () => now, challengePhase: 'voting'),
+      const ChallengeSubmissionPage(challengeId: 'flash-demo'),
+    );
+
+    expect(find.text('Les réponses sont fermées.'), findsOneWidget);
+    expect(find.text('Aller voter'), findsOneWidget);
+    expect(find.text('Envoyer ma réponse'), findsNothing);
+  });
 
   testWidgets('le titre du défi flash tient sur deux lignes', (tester) async {
     await _pumpPage(tester, FakeChallengeRepository(clock: () => now));
@@ -254,7 +273,7 @@ class _PendingChallengeRepository extends FakeChallengeRepository {
     _submissionAttempts += 1;
     if (_submissionAttempts == 1) {
       throw const ChallengeRepositoryException(
-        'Ta réponse est envoyée à la vérification. Tu pourras terminer l’envoi après son approbation.',
+        'Ta réponse est encore en préparation. Réessaie dans un instant.',
         canResume: true,
       );
     }

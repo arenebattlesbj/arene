@@ -31,6 +31,23 @@ String? notificationDestination({
 }) {
   final id = Uri.encodeComponent(routeId);
   if (routeId.isEmpty && routeType != 'challenge') return null;
+  if (routeType == 'challenge') {
+    final separator = routeId.indexOf(':');
+    if (separator > 0) {
+      final challengeId = routeId.substring(separator + 1);
+      if (RegExp(
+        r'^[0-9a-f-]{36}$',
+        caseSensitive: false,
+      ).hasMatch(challengeId)) {
+        return switch (routeId.substring(0, separator)) {
+          'submission' => '/defis/relever/${Uri.encodeComponent(challengeId)}',
+          'vote' => '/defis/vote/${Uri.encodeComponent(challengeId)}',
+          _ => '/defis',
+        };
+      }
+    }
+    return '/defis';
+  }
   return switch (routeType) {
     'duel' => '/duel/$id',
     'profile' => '/createur/$id',
@@ -38,7 +55,6 @@ String? notificationDestination({
     'moderation' => _moderationDestination(routeId),
     'challenge' => '/defis',
     'creator_challenge' => '/defis-createurs',
-    'challenge_results' => '/defis/vote/$id',
     'battle' => '/direct/$id',
     'ceremony' => '/ceremonie/$id',
     'verdict_today' => '/verdict',

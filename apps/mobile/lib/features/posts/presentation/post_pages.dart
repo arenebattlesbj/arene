@@ -238,7 +238,7 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
         context,
         story.status == 'published'
             ? 'Story publiée.'
-            : 'Story envoyée à la modération.',
+            : 'Ta story est encore en préparation. Réessaie dans un instant.',
       );
       await _loadStories();
     } on PostRepositoryException catch (error) {
@@ -271,7 +271,8 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
 }
 
 String _storyMediaStatusMessage(UploadedMedia media) => switch (media.status) {
-  'pending_moderation' => 'Ton média est en cours de validation. Tu pourras publier ta story après son approbation.',
+  'pending_moderation' =>
+    'Ton média est encore en préparation. Réessaie dans un instant.',
   'queued' || 'processing' => 'Ton média est en préparation. Reviens dans un instant pour publier ta story.',
   'rejected' => 'Ce média n’a pas été accepté. Choisis-en un autre.',
   'failed' || 'expired' =>
@@ -2030,7 +2031,7 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
         context,
         post.status == 'published'
             ? 'Ta publication est en ligne.'
-            : 'Ta publication est envoyée. Elle apparaîtra après validation.',
+            : 'Ton texte est en attente de vérification avant sa publication.',
       );
       context.pop();
     } on PostRepositoryException catch (error) {
@@ -2049,7 +2050,7 @@ class _PostComposerPageState extends ConsumerState<PostComposerPage> {
       return 'Ce média n’a pas été accepté${media.rejectionReason == null ? '.' : ' : ${media.rejectionReason}'}';
     }
     if (media.status == 'pending_moderation') {
-      return 'Ton média attend sa validation. Tu pourras publier après son approbation.';
+      return 'Ton média est encore en préparation. Réessaie dans un instant.';
     }
     if (media.status == 'queued' || media.status == 'processing') {
       return 'Ton média est en cours de préparation. Réessaie dans un instant.';

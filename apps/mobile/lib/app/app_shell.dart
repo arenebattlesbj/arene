@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/widgets/arene_bottom_bar.dart';
 import '../core/state/home_refresh.dart';
+import '../features/challenges/presentation/challenge_providers.dart';
 import '../features/duels/presentation/feed_controller.dart';
 
 class AreneShell extends ConsumerWidget {
@@ -20,6 +21,7 @@ class AreneShell extends ConsumerWidget {
         currentIndex: navigationShell.currentIndex,
         homeNewCount: newItemsCount,
         onDestinationSelected: (index) {
+          if (index == 2) ref.invalidate(dailyChallengesProvider);
           if (index == 0 && navigationShell.currentIndex == 0) {
             final request = ref.read(homeRefreshRequestProvider);
             ref.read(homeRefreshRequestProvider.notifier).state = request + 1;

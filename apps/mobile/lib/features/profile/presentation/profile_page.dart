@@ -194,7 +194,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ),
       );
       if (share == null || !mounted) return;
-      await updateProfileMediaAndRefresh(
+      final feedPost = await updateProfileMediaAndRefresh(
         repository: ref.read(profileRepositoryProvider),
         postRepository: ref.read(postRepositoryProvider),
         avatar: avatar ? image : null,
@@ -212,9 +212,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              share.shareInFeed
-                  ? 'Photo et publication en attente de validation.'
-                  : 'Photo en attente de validation.',
+              !share.shareInFeed
+                  ? 'Ta photo est à jour.'
+                  : feedPost?.status == 'published'
+                  ? 'Ta photo est à jour et ta publication est en ligne.'
+                  : 'Ta photo est à jour. Le texte de la publication est en attente de vérification.',
             ),
           ),
         );
@@ -402,7 +404,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 }
 
-Future<void> updateProfileMediaAndRefresh({
+Future<Post?> updateProfileMediaAndRefresh({
   required ProfileRepository repository,
   required VoidCallback onUpdated,
   PostRepository? postRepository,
@@ -415,6 +417,7 @@ Future<void> updateProfileMediaAndRefresh({
     avatar: avatar,
     cover: cover,
   );
+  Post? feedPost;
   try {
     if (shareInFeed) {
       final posts = postRepository;
@@ -432,7 +435,7 @@ Future<void> updateProfileMediaAndRefresh({
         );
       }
       await _waitForProfileMedia(posts, mediaId);
-      await posts.publish(
+      feedPost = await posts.publish(
         description: caption,
         visibility: PostVisibility.everyone,
         mediaIds: [mediaId],
@@ -442,6 +445,7 @@ Future<void> updateProfileMediaAndRefresh({
   } finally {
     onUpdated();
   }
+  return feedPost;
 }
 
 Future<void> _waitForProfileMedia(
@@ -451,7 +455,7 @@ Future<void> _waitForProfileMedia(
   final timeout = Stopwatch()..start();
   while (true) {
     final media = await repository.refreshMedia(mediaId);
-    if (media.status == 'ready' || media.status == 'pending_moderation') {
+    if (media.status == 'ready') {
       return;
     }
     if (const {'rejected', 'failed', 'expired'}.contains(media.status)) {

@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_palette.dart';
@@ -98,6 +103,39 @@ class _ChallengeSubmissionPageState
       );
     }
 
+    if (challenge.phase != 'submission') {
+      final isVoting = challenge.phase == 'voting';
+      return Center(
+        child: AreneCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                isVoting
+                    ? 'Les réponses sont fermées.'
+                    : 'Ce défi est terminé.',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AreneTokens.space8),
+              Text(
+                isVoting
+                    ? 'Le vote du public est ouvert.'
+                    : 'Le verdict du défi est disponible.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AreneTokens.space16),
+              NeonButton(
+                label: isVoting ? 'Aller voter' : 'Voir les résultats',
+                onPressed: () => context.push('/defis/vote/${challenge.id}'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final isSunday = challenge.kind == 'sunday_photo';
     return ListView(
       children: [
@@ -119,15 +157,10 @@ class _ChallengeSubmissionPageState
               ),
               const SizedBox(height: AreneTokens.space16),
               if (_selectedFile case final file?)
-                Text(
-                  file.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                )
+                _ChallengeMediaPreview(file: file, isVideo: !isSunday)
               else
                 const Text(
-                  'Ton média sera vérifié avant d’être proposé au public.',
+                  'Ton média sera préparé automatiquement avant sa publication.',
                   textAlign: TextAlign.center,
                 ),
               const SizedBox(height: AreneTokens.space16),
@@ -192,7 +225,7 @@ class _ChallengeSubmissionPageState
         if (!isSunday) ...[
           const SizedBox(height: AreneTokens.space12),
           const Text(
-            'Après les 10 minutes, les réponses approuvées passeront au vote du public.',
+            'Après les 10 minutes, les réponses passeront au vote du public.',
             textAlign: TextAlign.center,
           ),
         ],
@@ -269,9 +302,131 @@ class _ChallengeSubmissionPageState
           _canResumeSubmission = error.canResume;
           _isSending = false;
         });
+        if (error.submissionClosed) {
+          ref.invalidate(dailyChallengesProvider);
+        }
       }
     }
   }
+}
+
+class _ChallengeMediaPreview extends StatefulWidget {
+  const _ChallengeMediaPreview({required this.file, required this.isVideo});
+
+  final XFile file;
+  final bool isVideo;
+
+  @override
+  State<_ChallengeMediaPreview> createState() => _ChallengeMediaPreviewState();
+}
+
+class _ChallengeMediaPreviewState extends State<_ChallengeMediaPreview> {
+  VideoPlayerController? _controller;
+  var _previewUnavailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isVideo && widget.file.path.isNotEmpty) {
+      unawaited(_initializeVideo());
+    }
+  }
+
+  @override
+  void dispose() {
+    final controller = _controller;
+    if (controller != null) unawaited(controller.dispose());
+    super.dispose();
+  }
+
+  Future<void> _initializeVideo() async {
+    final controller = VideoPlayerController.file(File(widget.file.path));
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } on Exception catch (error, stackTrace) {
+      debugPrint('Échec de l’aperçu vidéo du défi : $error\n$stackTrace');
+      await controller.dispose();
+      if (mounted) setState(() => _previewUnavailable = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final controller = _controller;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: ColoredBox(
+          color: palette.card,
+          child: widget.isVideo
+              ? _videoPreview(controller)
+              : widget.file.path.isEmpty
+              ? _unavailablePreview('Aperçu photo indisponible.')
+              : Image.file(
+                  File(widget.file.path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      _unavailablePreview('Aperçu photo indisponible.'),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _videoPreview(VideoPlayerController? controller) {
+    if (_previewUnavailable) {
+      return _unavailablePreview('Aperçu vidéo indisponible.');
+    }
+    if (controller == null || !controller.value.isInitialized) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return GestureDetector(
+      onTap: () =>
+          controller.value.isPlaying ? controller.pause() : controller.play(),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: controller.value.size.width,
+                height: controller.value.size.height,
+                child: VideoPlayer(controller),
+              ),
+            ),
+          ),
+          Icon(
+            controller.value.isPlaying
+                ? Icons.pause_circle_outline
+                : Icons.play_circle_outline,
+            size: 44,
+            color: Colors.white,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _unavailablePreview(String label) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.broken_image_outlined),
+        const SizedBox(height: AreneTokens.space4),
+        Text(label, textAlign: TextAlign.center),
+      ],
+    ),
+  );
 }
 
 class ChallengeVotePage extends ConsumerStatefulWidget {

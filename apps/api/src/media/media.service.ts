@@ -167,22 +167,7 @@ export class MediaService {
   async requireApprovedOwned(ownerId: string, ids: string[]): Promise<void> {
     const assets = await this.repository.findMany(ids);
     if (assets.length !== ids.length || assets.some((asset) => asset.ownerId !== ownerId || asset.status !== "ready")) {
-      throw new BadRequestException("Chaque média doit appartenir à l’auteur et avoir été approuvé.");
-    }
-  }
-
-  async requireOwnedReadyOrPendingModeration(ownerId: string, ids: string[]): Promise<void> {
-    const assets = await this.repository.findMany(ids);
-    if (
-      assets.length !== ids.length ||
-      assets.some(
-        (asset) =>
-          asset.ownerId !== ownerId ||
-          asset.mediaType !== "image" ||
-          !["ready", "pending_moderation"].includes(asset.status),
-      )
-    ) {
-      throw new BadRequestException("La photo doit appartenir à l’auteur et être disponible pour modération.");
+      throw new BadRequestException("Chaque média doit appartenir à l’auteur et être prêt à publier.");
     }
   }
 
@@ -309,7 +294,7 @@ export class MediaService {
         () => this.repository.renewProcessingLease(media.id, leaseToken),
         () => processMediaFiles(media, this.storage),
       );
-      await this.repository.pendingModeration(media.id, leaseToken, output);
+      await this.repository.completeProcessing(media.id, leaseToken, output);
     } catch (error) {
       await this.repository.failProcessing(
         media.id,

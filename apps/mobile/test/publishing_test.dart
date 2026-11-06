@@ -154,7 +154,7 @@ void main() {
     expect(find.text('Connexion interrompue.'), findsOneWidget);
   });
 
-  testWidgets('explique qu’un média attend sa validation', (tester) async {
+  testWidgets('explique qu’un média est encore en préparation', (tester) async {
     _setViewport(tester);
     await _pumpComposer(
       tester,
@@ -168,7 +168,7 @@ void main() {
 
     expect(
       find.text(
-        'Ton média attend sa validation. Tu pourras publier après son approbation.',
+        'Ton média est encore en préparation. Réessaie dans un instant.',
       ),
       findsOneWidget,
     );

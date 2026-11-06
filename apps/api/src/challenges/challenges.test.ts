@@ -78,7 +78,7 @@ test("le rendez-vous photo ouvre le vote à 18 h au Bénin le dimanche", () => {
   );
 });
 
-test("les réponses de défi restent soumises à la modération des publications", async () => {
+test("les réponses de défi sont publiées dès que le média est prêt", async () => {
   const now = new Date("2026-10-30T12:00:00.000Z");
   let postCreated = false;
   const repository = {
@@ -103,7 +103,7 @@ test("les réponses de défi restent soumises à la modération des publications
   const posts = {
     createPost: async () => {
       postCreated = true;
-      return { id: "post", status: "pending_moderation" };
+      return { id: "post", status: "published" };
     },
     getPost: async () => {
       throw new NotFoundException("Publication non approuvée.");
@@ -123,7 +123,7 @@ test("les réponses de défi restent soumises à la modération des publications
     mediaIds: ["media"],
   });
   assert.equal(postCreated, true);
-  assert.equal(submission.status, "pending_moderation");
+  assert.equal(submission.status, "published");
 
   const closedRepository = {
     ...repository,

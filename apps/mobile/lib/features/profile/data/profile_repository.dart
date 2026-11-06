@@ -179,6 +179,7 @@ class ApiProfileRepository implements ProfileRepository {
           ),
         );
         await client.dio.post<Map<String, dynamic>>('/media/$mediaId/complete');
+        await _waitForProfileMediaReady(client, mediaId);
         if (entry.avatar) {
           avatarMediaId = mediaId;
         } else {
@@ -210,6 +211,43 @@ class ApiProfileRepository implements ProfileRepository {
       throw ProfileRepositoryException(error.message);
     } on FormatException catch (error) {
       throw ProfileRepositoryException(error.message);
+    }
+  }
+
+  Future<void> _waitForProfileMediaReady(
+    AreneNetworkClient client,
+    String mediaId,
+  ) async {
+    for (var attempt = 0; attempt < 30; attempt += 1) {
+      final response = await client.dio.get<Map<String, dynamic>>(
+        '/media/$mediaId',
+      );
+      final status = response.data?['status'];
+      if (response.data?['mediaId'] != mediaId || status is! String) {
+        throw const FormatException('L’état de la photo est invalide.');
+      }
+      switch (status) {
+        case 'ready':
+          return;
+        case 'queued':
+        case 'processing':
+        case 'pending_moderation':
+          if (attempt < 29) {
+            await Future<void>.delayed(const Duration(seconds: 1));
+            break;
+          }
+          throw const ProfileRepositoryException(
+            'La photo est encore en préparation. Réessaie dans un instant.',
+          );
+        case 'rejected':
+          throw const ProfileRepositoryException(
+            'Cette photo ne peut pas être publiée. Choisis-en une autre.',
+          );
+        default:
+          throw const ProfileRepositoryException(
+            'La photo n’a pas pu être préparée. Réessaie avec un autre fichier.',
+          );
+      }
     }
   }
 

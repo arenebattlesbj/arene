@@ -51,7 +51,7 @@ _Mis à jour le 5 novembre 2026._
 | 4 — Publier et mon profil | Code fini et relu, retouches des photos comprises. Reste l'essai du fondateur |
 | 5 — Le soir du verdict | Code fini et relu (A, B1, B2, B3). Reste l'essai du fondateur un soir à 21 h |
 | 6 — Découvrir | ✅ Validé par le fondateur (5 novembre) |
-| 7 — Les défis | Code fini et relu (retouches des maquettes faites). Reste l'essai du fondateur |
+| 7 — Les défis | Code fini et relu, retouches de l'essai faites (D-044 : on publie librement). Reste un nouvel essai du fondateur |
 | 8 — Créateurs et communautés | Code fini et relu. Reste l'essai du fondateur |
 | 9 à 12 | Pas commencés |
 

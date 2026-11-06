@@ -437,10 +437,17 @@ void main() {
       );
       expect(
         notificationDestination(
-          routeType: 'challenge_results',
-          routeId: 'challenge-1',
+          routeType: 'challenge',
+          routeId: 'vote:123e4567-e89b-12d3-a456-426614174000',
         ),
-        '/defis/vote/challenge-1',
+        '/defis/vote/123e4567-e89b-12d3-a456-426614174000',
+      );
+      expect(
+        notificationDestinationForPush(
+          routeType: 'challenge',
+          routeId: 'submission:123e4567-e89b-12d3-a456-426614174000',
+        ),
+        '/defis/relever/123e4567-e89b-12d3-a456-426614174000',
       );
       expect(
         notificationDestination(routeType: 'battle', routeId: 'battle-1'),

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/network/api_failure.dart';
 import '../../core/network/notification_api_service.dart';
+import 'presentation/notification_destination.dart';
 
 final pushMessagingGatewayProvider = Provider<PushMessagingGateway>(
   (ref) => FirebasePushMessagingGateway(),
@@ -417,30 +418,5 @@ String? notificationDestinationForPush({
   required String routeType,
   required String routeId,
 }) {
-  if (routeType == 'challenge') return '/defis';
-  if (routeType == 'creator_challenge') return '/defis-createurs';
-  if (routeType == 'challenge_results' && routeId.isNotEmpty) {
-    return '/defis/vote/${Uri.encodeComponent(routeId)}';
-  }
-  if (routeId.isEmpty) return null;
-  if (routeType == 'moderation') {
-    final separator = routeId.indexOf(':');
-    if (separator <= 0 ||
-        routeId.substring(0, separator) != 'post' ||
-        separator == routeId.length - 1) {
-      return null;
-    }
-    return '/publication-refusee/${Uri.encodeComponent(routeId.substring(separator + 1))}';
-  }
-  if (routeId.contains('/')) return null;
-  return switch (routeType) {
-    'duel' => '/duel/${Uri.encodeComponent(routeId)}',
-    'profile' => '/createur/${Uri.encodeComponent(routeId)}',
-    'post' => '/publication/${Uri.encodeComponent(routeId)}',
-    'story' => '/stories/${Uri.encodeComponent(routeId)}',
-    'battle' => '/direct/${Uri.encodeComponent(routeId)}',
-    'ceremony' => '/ceremonie/${Uri.encodeComponent(routeId)}',
-    'verdict_today' => '/verdict',
-    _ => null,
-  };
+  return notificationDestination(routeType: routeType, routeId: routeId);
 }

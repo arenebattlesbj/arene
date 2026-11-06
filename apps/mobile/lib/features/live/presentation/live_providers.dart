@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/arene_network_client_provider.dart';
 import '../data/api_live_repository.dart';
 import '../data/gift_cry_player.dart';
+import '../data/live_announcements_repository.dart';
 import '../data/live_repository.dart';
+import '../data/live_video_session.dart';
 import '../domain/live_battle.dart';
 import '../../shop/shop.dart';
 
@@ -35,6 +37,18 @@ final liveRepositoryProvider = Provider<LiveRepository>((ref) {
   ref.onDispose(repository.dispose);
   return repository;
 });
+
+final liveVideoSessionFactoryProvider = Provider<LiveVideoSessionFactory>(
+  (ref) => AgoraLiveVideoSession.new,
+);
+
+final liveAnnouncementsProvider =
+    FutureProvider.autoDispose<LiveAnnouncements>((ref) {
+      final repository = LiveAnnouncementsRepository(
+        ref.watch(areneNetworkClientProvider.future),
+      );
+      return repository.load();
+    });
 
 final liveEventsProvider = StreamProvider.autoDispose.family<LiveEvent, String>(
   (ref, battleId) {

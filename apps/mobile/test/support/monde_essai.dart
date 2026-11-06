@@ -23,7 +23,9 @@ import 'package:arene_mobile/features/duels/presentation/duel_providers.dart';
 import 'package:arene_mobile/features/duels/presentation/feed_controller.dart';
 import 'package:arene_mobile/features/live/data/fake_live_repository.dart';
 import 'package:arene_mobile/features/live/data/live_repository.dart';
+import 'package:arene_mobile/features/live/data/live_announcements_repository.dart';
 import 'package:arene_mobile/features/live/presentation/live_providers.dart';
+import 'fake_live_video_session.dart';
 import 'package:arene_mobile/features/notifications/push_notifications.dart';
 import 'package:arene_mobile/features/posts/data/fake_post_repository.dart';
 import 'package:arene_mobile/features/posts/data/post_repository.dart';
@@ -74,6 +76,10 @@ List<Override> mondeEssai({
     feed ?? FakeFeedRepository(delay: Duration.zero),
   ),
   liveRepositoryProvider.overrideWithValue(live ?? FakeLiveRepository()),
+  liveVideoSessionFactoryProvider.overrideWithValue(FakeLiveVideoSession.new),
+  liveAnnouncementsProvider.overrideWith(
+    (ref) async => const LiveAnnouncements(live: [], upcoming: []),
+  ),
   postRepositoryProvider.overrideWith((ref) => posts ?? FakePostRepository()),
   profileRepositoryProvider.overrideWithValue(
     profile ?? FakeProfileRepository(),

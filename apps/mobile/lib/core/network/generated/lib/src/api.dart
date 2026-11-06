@@ -27,6 +27,7 @@ import 'package:arene_api_client/src/api/profils_api.dart';
 import 'package:arene_api_client/src/api/publications_api.dart';
 import 'package:arene_api_client/src/api/recherche_api.dart';
 import 'package:arene_api_client/src/api/rgie_crateurs_api.dart';
+import 'package:arene_api_client/src/api/rgie_de_la_gloire_api.dart';
 import 'package:arene_api_client/src/api/rgie_des_dfis_api.dart';
 import 'package:arene_api_client/src/api/rgie_des_saisons_api.dart';
 import 'package:arene_api_client/src/api/rgie_dfis_crateurs_api.dart';
@@ -246,6 +247,12 @@ class AreneApiClient {
   /// by doing that all interceptors will not be executed
   RgieCrateursApi getRgieCrateursApi() {
     return RgieCrateursApi(dio);
+  }
+
+  /// Get RgieDeLaGloireApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  RgieDeLaGloireApi getRgieDeLaGloireApi() {
+    return RgieDeLaGloireApi(dio);
   }
 
   /// Get RgieDesDfisApi instance, base route and serializer can be overridden by a given but be careful,

@@ -29,6 +29,8 @@ class CreateBattleDto {
      this.specialEvent,
 
     required  this.finalTierMinSupporters,
+
+     this.scheduledAt,
   });
 
   @JsonKey(
@@ -94,6 +96,19 @@ class CreateBattleDto {
 
 
 
+      /// Heure de début prévue, pour l’annonce et le rappel.
+  @JsonKey(
+    
+    name: r'scheduledAt',
+    required: false,
+    includeIfNull: false,
+  )
+
+
+  final DateTime? scheduledAt;
+
+
+
 
 
     @override
@@ -102,7 +117,8 @@ class CreateBattleDto {
       other.creatorB == creatorB &&
       other.jurors == jurors &&
       other.specialEvent == specialEvent &&
-      other.finalTierMinSupporters == finalTierMinSupporters;
+      other.finalTierMinSupporters == finalTierMinSupporters &&
+      other.scheduledAt == scheduledAt;
 
     @override
     int get hashCode =>
@@ -110,7 +126,8 @@ class CreateBattleDto {
         creatorB.hashCode +
         jurors.hashCode +
         specialEvent.hashCode +
-        finalTierMinSupporters.hashCode;
+        finalTierMinSupporters.hashCode +
+        scheduledAt.hashCode;
 
   factory CreateBattleDto.fromJson(Map<String, dynamic> json) => _$CreateBattleDtoFromJson(json);
 

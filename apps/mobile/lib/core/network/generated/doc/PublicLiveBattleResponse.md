@@ -14,6 +14,7 @@ Name | Type | Description | Notes
 **campA** | [**PublicLiveCampResponse**](PublicLiveCampResponse.md) |  | 
 **campB** | [**PublicLiveCampResponse**](PublicLiveCampResponse.md) |  | 
 **specialEvent** | **bool** |  | 
+**viewers** | **num** |  | 
 
 [[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
 

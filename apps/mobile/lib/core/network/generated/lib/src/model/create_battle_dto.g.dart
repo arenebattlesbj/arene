@@ -17,6 +17,8 @@ abstract class _$CreateBattleDtoCWProxy {
 
   CreateBattleDto finalTierMinSupporters(num finalTierMinSupporters);
 
+  CreateBattleDto scheduledAt(DateTime? scheduledAt);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `CreateBattleDto(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -29,6 +31,7 @@ abstract class _$CreateBattleDtoCWProxy {
     List<String>? jurors,
     bool? specialEvent,
     num finalTierMinSupporters,
+    DateTime? scheduledAt,
   });
 }
 
@@ -56,6 +59,10 @@ class _$CreateBattleDtoCWProxyImpl implements _$CreateBattleDtoCWProxy {
       this(finalTierMinSupporters: finalTierMinSupporters);
 
   @override
+  CreateBattleDto scheduledAt(DateTime? scheduledAt) =>
+      this(scheduledAt: scheduledAt);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `CreateBattleDto(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -68,6 +75,7 @@ class _$CreateBattleDtoCWProxyImpl implements _$CreateBattleDtoCWProxy {
     Object? jurors = const $CopyWithPlaceholder(),
     Object? specialEvent = const $CopyWithPlaceholder(),
     Object? finalTierMinSupporters = const $CopyWithPlaceholder(),
+    Object? scheduledAt = const $CopyWithPlaceholder(),
   }) {
     return CreateBattleDto(
       creatorA: creatorA == const $CopyWithPlaceholder()
@@ -91,6 +99,10 @@ class _$CreateBattleDtoCWProxyImpl implements _$CreateBattleDtoCWProxy {
           ? _value.finalTierMinSupporters
           // ignore: cast_nullable_to_non_nullable
           : finalTierMinSupporters as num,
+      scheduledAt: scheduledAt == const $CopyWithPlaceholder()
+          ? _value.scheduledAt
+          // ignore: cast_nullable_to_non_nullable
+          : scheduledAt as DateTime?,
     );
   }
 }
@@ -123,6 +135,10 @@ CreateBattleDto _$CreateBattleDtoFromJson(Map<String, dynamic> json) =>
           'finalTierMinSupporters',
           (v) => v as num,
         ),
+        scheduledAt: $checkedConvert(
+          'scheduledAt',
+          (v) => v == null ? null : DateTime.parse(v as String),
+        ),
       );
       return val;
     });
@@ -134,4 +150,5 @@ Map<String, dynamic> _$CreateBattleDtoToJson(CreateBattleDto instance) =>
       'jurors': ?instance.jurors,
       'specialEvent': ?instance.specialEvent,
       'finalTierMinSupporters': instance.finalTierMinSupporters,
+      'scheduledAt': ?instance.scheduledAt?.toIso8601String(),
     };

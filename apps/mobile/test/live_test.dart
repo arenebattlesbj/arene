@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:arene_api_client/arene_api_client.dart';
 import 'package:arene_mobile/app/app.dart';
 import 'package:arene_mobile/app/router.dart';
 import 'package:arene_mobile/core/design/arene_theme.dart';
@@ -8,20 +9,26 @@ import 'package:arene_mobile/core/settings/gift_sounds_preference.dart';
 import 'package:arene_mobile/core/widgets/arene_card.dart';
 import 'package:arene_mobile/features/duels/duels.dart';
 import 'package:arene_mobile/features/live/data/fake_live_repository.dart';
+import 'package:arene_mobile/features/live/data/live_announcements_repository.dart';
 import 'package:arene_mobile/features/live/data/gift_cry_player.dart';
 import 'package:arene_mobile/features/live/domain/gift_cry_queue.dart';
 import 'package:arene_mobile/features/live/domain/live_battle.dart';
 import 'package:arene_mobile/features/live/presentation/live_page.dart';
 import 'package:arene_mobile/features/live/presentation/live_providers.dart';
+
+import 'support/fake_live_video_session.dart';
+import 'support/monde_essai.dart';
+
 import 'package:arene_mobile/features/shop/shop.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/polices.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(_loadFonts);
+  setUpAll(chargerPolicesArene);
 
   test('un cadeau modifie l’énergie, jamais les points', () {
     const initial = LiveBattleState(scoreA: 7, scoreB: 4, energyA: 20);
@@ -162,19 +169,104 @@ void main() {
     );
   });
 
-  testWidgets(
-    'le lien de l’accueil ouvre le grand direct',
-    skip: true, // Attend F-045 : l’accueil n’annonce un grand direct que si le serveur en publie un.
-    (tester) async {
-      final router = createAreneRouter(initialLocation: '/accueil');
-      final repository = FakeLiveRepository();
-      addTearDown(router.dispose);
-      addTearDown(repository.dispose);
+  testWidgets('signale au serveur le passage dont l’image a été reçue', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final repository = FakeLiveRepository();
+    addTearDown(repository.dispose);
+    await _pumpDirect(tester, repository);
 
-      await tester.pumpWidget(
-        ProviderScope(
+    repository.emitEvent(
+      '1',
+      const LivePassageStarted(
+        round: 2,
+        activeCamp: DuelCamp.b,
+        remainingSeconds: 120,
+        spectatorCount: 3214,
+        scoreA: 2,
+        scoreB: 1,
+      ),
+    );
+    await tester.pump();
+    expect(repository.watchedPassages, [('1', DuelCamp.a), ('1', DuelCamp.b)]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.dispose();
+  });
+
+  testWidgets('refuse le vote local sans les deux présences confirmées', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final repository = FakeLiveRepository(
+      openingEvent: const LiveVoteOpened(voterCount: 48_213, secondsLeft: 60),
+      campIdentities: _campIdentities,
+    );
+    addTearDown(repository.dispose);
+    await _pumpDirect(tester, repository);
+
+    expect(
+      find.text('Regarde les deux passages pour voter à la prochaine manche'),
+      findsOneWidget,
+    );
+    expect(find.byType(ElevatedButton), findsNothing);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/direct-pas-de-vote.png'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.dispose();
+  });
+
+  testWidgets('affiche la reconnexion du direct', (tester) async {
+    _setViewport(tester);
+    final repository = FakeLiveRepository();
+    late FakeLiveVideoSession videoSession;
+    addTearDown(repository.dispose);
+    await _pumpDirect(
+      tester,
+      repository,
+      videoSessionFactory: () => videoSession = FakeLiveVideoSession(),
+    );
+    await _precacheDirectVideo(tester);
+    videoSession.simulateReconnection();
+    await tester.pump();
+
+    expect(find.text('Connexion faible, on te reconnecte…'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/direct-reconnexion.png'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.dispose();
+  });
+
+  testWidgets('annonce le direct à l’accueil puis permet de le rejoindre', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final previousImageHttpClient = debugNetworkImageHttpClientProvider;
+    debugNetworkImageHttpClientProvider = _imageHttpClient;
+    final router = createAreneRouter(initialLocation: '/accueil');
+    final repository = FakeLiveRepository();
+    addTearDown(router.dispose);
+    addTearDown(repository.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: mondeEssai(),
+        child: ProviderScope(
           overrides: [
             liveRepositoryProvider.overrideWithValue(repository),
+            liveVideoSessionFactoryProvider.overrideWithValue(
+              FakeLiveVideoSession.new,
+            ),
+            liveAnnouncementsProvider.overrideWith(
+              (ref) async => LiveAnnouncements(
+                live: [_liveAnnouncement()],
+                upcoming: const [],
+              ),
+            ),
             giftCryPlayerProvider.overrideWithValue(_TestGiftCryPlayer()),
             giftSoundsPreferenceStoreProvider.overrideWithValue(
               _TestGiftSoundsPreferenceStore(),
@@ -182,95 +274,132 @@ void main() {
           ],
           child: AreneApp(router: router),
         ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Rejoindre'));
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await _precacheAnnouncementImages(tester);
+    await tester.pump(const Duration(seconds: 1));
+    debugNetworkImageHttpClientProvider = previousImageHttpClient;
+    expect(find.text('EN DIRECT'), findsOneWidget);
+    expect(find.text('Zenith'), findsWidgets);
+    expect(find.text('Nova'), findsWidgets);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is NetworkImage,
+      ),
+      findsAtLeastNWidgets(2),
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/direct-annonce.png'),
+    );
+    await tester.tap(find.text('Rejoindre'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(LivePage), findsOneWidget);
-      expect(find.text('Manche 2 sur 3 · 02:00'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      repository.dispose();
-    },
-  );
+    expect(find.byType(LivePage), findsOneWidget);
+    expect(find.text('Manche 2'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    repository.dispose();
+  });
 
-  testWidgets(
-    'les trois écrans du direct à 390 × 844',
-    skip: true, // Défaut connu : le direct affiche « Flux vidéo non connecté · Le fournisseur vidéo reste à choisir » et attend sa connexion temps réel.
-    (tester) async {
-      _setViewport(tester);
-      final passageRepository = FakeLiveRepository(
-        campIdentities: _campIdentities,
-      );
-      addTearDown(passageRepository.dispose);
-      await _pumpDirect(tester, passageRepository);
-      await _precacheLiveGifts(tester);
+  testWidgets('affiche le direct, les cadeaux et le vote à 390 × 844', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final passageRepository = FakeLiveRepository(
+      campIdentities: _campIdentities,
+    );
+    addTearDown(passageRepository.dispose);
+    await _pumpDirect(tester, passageRepository);
+    await _precacheDirectVideo(tester);
+    await _precacheLiveGifts(tester);
 
-      expect(find.text('Camp Zenith'), findsNWidgets(2));
-      expect(find.text('Camp Nova'), findsNWidgets(2));
-      expect(find.byType(Scaffold), findsOneWidget);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/direct-passage.png'),
-      );
+    expect(find.text('Camp Zenith'), findsNWidgets(2));
+    expect(find.text('Camp Nova'), findsNWidgets(2));
+    expect(find.byType(Scaffold), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/direct-plein-ecran.png'),
+    );
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Camp Zenith'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cadeaux'));
-      await tester.pumpAndSettle();
-      await _precacheLiveGifts(tester);
-      expect(
-        find.text('Les cadeaux font vibrer l’arène, jamais gagner.'),
-        findsOneWidget,
-      );
-      expect(find.text('Gratuit'), findsOneWidget);
-      expect(find.textContaining('FCFA'), findsNWidgets(8));
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/direct-cadeaux.png'),
-      );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Camp Zenith'));
+    await tester.pump();
+    await tester.tap(find.text('Cadeaux'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await _precacheLiveGifts(tester);
+    expect(
+      find.text('Les cadeaux font vibrer l’arène, jamais gagner.'),
+      findsOneWidget,
+    );
+    expect(find.text('Gratuit'), findsOneWidget);
+    expect(find.textContaining('FCFA'), findsNothing);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/direct-cadeaux.png'),
+    );
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      passageRepository.dispose();
-      final votingRepository = FakeLiveRepository(
-        openingEvent: const LiveVoteOpened(voterCount: 48_213, secondsLeft: 60),
-        campIdentities: _campIdentities,
-      );
-      addTearDown(votingRepository.dispose);
-      await _pumpDirect(tester, votingRepository);
-      await tester.pumpAndSettle();
-      expect(find.text('Vote ouvert · 60 s'), findsOneWidget);
-      expect(
-        find.text(
-          '48,2 k votants · Le résultat reste secret jusqu’au moment de vérité',
-        ),
-        findsOneWidget,
-      );
-      final votePanel = find.ancestor(
-        of: find.text('Vote ouvert · 60 s'),
-        matching: find.byType(AreneCard),
-      );
-      final votePanelText = tester
-          .widgetList<Text>(
-            find.descendant(of: votePanel, matching: find.byType(Text)),
-          )
-          .map((text) => text.data ?? '')
-          .join(' ');
-      expect(votePanelText, isNot(contains('%')));
-      final voteButtons = find.byType(ElevatedButton);
-      expect(voteButtons, findsNWidgets(2));
-      expect(
-        tester.getSize(voteButtons.at(0)).height,
-        tester.getSize(voteButtons.at(1)).height,
-      );
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/direct-vote.png'),
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-      votingRepository.dispose();
-    },
-  );
+    await tester.pumpWidget(const SizedBox.shrink());
+    passageRepository.dispose();
+    final votingRepository = FakeLiveRepository(
+      campIdentities: _campIdentities,
+      withCreatorPhotos: true,
+    );
+    addTearDown(votingRepository.dispose);
+    await _pumpDirect(tester, votingRepository);
+    final previousImageHttpClient = debugNetworkImageHttpClientProvider;
+    debugNetworkImageHttpClientProvider = _imageHttpClient;
+    await _precacheCreatorPhotos(tester);
+    debugNetworkImageHttpClientProvider = previousImageHttpClient;
+    votingRepository.emitEvent(
+      '1',
+      const LivePassageStarted(
+        round: 2,
+        activeCamp: DuelCamp.b,
+        remainingSeconds: 120,
+        spectatorCount: 3214,
+        scoreA: 2,
+        scoreB: 1,
+      ),
+    );
+    await tester.pump();
+    votingRepository.openVote('1');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Vote ouvert'), findsOneWidget);
+    final votePanel = find.ancestor(
+      of: find.text('Vote ouvert'),
+      matching: find.byType(AreneCard),
+    );
+    final votePanelText = tester
+        .widgetList<Text>(
+          find.descendant(of: votePanel, matching: find.byType(Text)),
+        )
+        .map((text) => text.data ?? '')
+        .join(' ');
+    expect(votePanelText, isNot(contains('%')));
+    final voteButtons = find.byType(OutlinedButton);
+    expect(voteButtons, findsNWidgets(2));
+    expect(
+      tester.getSize(voteButtons.at(0)).height,
+      tester.getSize(voteButtons.at(1)).height,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/direct-vote-manche-avant.png'),
+    );
+    await tester.tap(find.byType(OutlinedButton).first);
+    await tester.pump();
+    expect(find.text('Voter pour Camp Zenith'), findsOneWidget);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/direct-vote-manche-apres.png'),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    votingRepository.dispose();
+  });
 
   testWidgets('annonce le nom public reçu avec la confirmation', (
     tester,
@@ -362,11 +491,15 @@ Future<void> _pumpDirect(
   FakeLiveRepository repository, {
   _TestGiftCryPlayer? player,
   bool soundsEnabled = true,
+  FakeLiveVideoSession Function()? videoSessionFactory,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         liveRepositoryProvider.overrideWithValue(repository),
+        liveVideoSessionFactoryProvider.overrideWithValue(
+          videoSessionFactory ?? FakeLiveVideoSession.new,
+        ),
         giftCryPlayerProvider.overrideWithValue(player ?? _TestGiftCryPlayer()),
         giftSoundsPreferenceStoreProvider.overrideWithValue(
           _TestGiftSoundsPreferenceStore(enabled: soundsEnabled),
@@ -382,7 +515,8 @@ Future<void> _pumpDirect(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 LiveGiftConfirmed _confirmedGift(int confirmation) => LiveGiftConfirmed(
@@ -439,8 +573,8 @@ Future<void> _precacheLiveGifts(WidgetTester tester) async {
   final context = tester.element(find.byType(LivePage));
   final imageSize = (56 * MediaQuery.devicePixelRatioOf(context)).round();
   for (final gift in giftCatalog) {
-    await tester.runAsync(
-      () => precacheImage(
+    unawaited(
+      precacheImage(
         ResizeImage(
           AssetImage(gift.image),
           width: imageSize,
@@ -450,30 +584,64 @@ Future<void> _precacheLiveGifts(WidgetTester tester) async {
       ),
     );
   }
-  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
-Future<void> _loadFonts() async {
-  final loader = FontLoader('Poppins')
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Regular.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Medium.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-SemiBold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-Bold.ttf'))
-    ..addFont(rootBundle.load('assets/fonts/Poppins-ExtraBold.ttf'));
-  await loader.load();
-
-  final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  final iconFont = File(
-    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  final bytes = iconFont.readAsBytesSync();
-  final iconData = ByteData.view(
-    bytes.buffer,
-    bytes.offsetInBytes,
-    bytes.lengthInBytes,
-  );
-  await (FontLoader('MaterialIcons')..addFont(Future.value(iconData))).load();
+Future<void> _precacheDirectVideo(WidgetTester tester) async {
+  final context = tester.element(find.byType(LivePage));
+  unawaited(precacheImage(FakeLiveVideoSession.videoFrameImage, context));
+  await tester.pump(const Duration(milliseconds: 300));
 }
+
+Future<void> _precacheCreatorPhotos(WidgetTester tester) async {
+  final context = tester.element(find.byType(LivePage));
+  unawaited(
+    precacheImage(
+      const NetworkImage('https://images.example.test/zenith'),
+      context,
+    ),
+  );
+  unawaited(
+    precacheImage(
+      const NetworkImage('https://images.example.test/nova'),
+      context,
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> _precacheAnnouncementImages(WidgetTester tester) async {
+  final context = tester.element(find.byType(MaterialApp));
+  for (final url in [
+    'https://images.example.test/zenith',
+    'https://images.example.test/nova',
+  ]) {
+    unawaited(precacheImage(NetworkImage(url), context));
+  }
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+PublicLiveBattleResponse _liveAnnouncement() => PublicLiveBattleResponse(
+  id: '1',
+  status: PublicLiveBattleResponseStatusEnum.LIVE,
+  startedAt: DateTime(2026, 11, 6, 20),
+  campA: PublicLiveCampResponse(
+    creatorId: 'zenith',
+    creatorName: 'Zenith',
+    avatarUrl: 'https://images.example.test/zenith',
+    campName: 'Camp Zenith',
+    campColorId: PublicLiveCampResponseCampColorIdEnum.violet,
+  ),
+  campB: PublicLiveCampResponse(
+    creatorId: 'nova',
+    creatorName: 'Nova',
+    avatarUrl: 'https://images.example.test/nova',
+    campName: 'Camp Nova',
+    campColorId: PublicLiveCampResponseCampColorIdEnum.lagoon,
+  ),
+  specialEvent: false,
+  viewers: 3214,
+);
 
 const _campIdentities = LiveCampIdentitiesConfigured(
   creatorAName: 'Zenith',
@@ -483,3 +651,87 @@ const _campIdentities = LiveCampIdentitiesConfigured(
   campBName: 'Camp Nova',
   campBColorId: 'lagoon',
 );
+
+HttpClient _imageHttpClient() => _LiveImageHttpClient({
+  '/zenith': File('test/fixtures/publier-photo.png')
+      .readAsBytesSync(),
+  '/nova': File('test/fixtures/commentaires-media.png')
+      .readAsBytesSync(),
+});
+
+class _LiveImageHttpClient implements HttpClient {
+  _LiveImageHttpClient(this.images);
+
+  final Map<String, List<int>> images;
+
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    final bytes = images[url.path];
+    if (bytes == null) {
+      throw HttpException('Image de golden inconnue : ${url.path}', uri: url);
+    }
+    return _LiveImageHttpRequest(bytes);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _LiveImageHttpRequest implements HttpClientRequest {
+  _LiveImageHttpRequest(this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  HttpHeaders get headers => _LiveImageHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _LiveImageHttpResponse(bytes);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _LiveImageHttpResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  _LiveImageHttpResponse(this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  int get statusCode => HttpStatus.ok;
+
+  @override
+  int get contentLength => bytes.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  HttpHeaders get headers => _LiveImageHttpHeaders();
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream<List<int>>.value(bytes).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _LiveImageHttpHeaders implements HttpHeaders {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

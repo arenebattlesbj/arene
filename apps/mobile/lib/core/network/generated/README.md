@@ -80,6 +80,7 @@ Class | Method | HTTP request | Description
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerRestoreAccount**](doc/AuthentificationApi.md#authcontrollerrestoreaccount) | **POST** /auth/restaurer | 
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerVerify**](doc/AuthentificationApi.md#authcontrollerverify) | **POST** /auth/verification | 
 [*AuthentificationApi*](doc/AuthentificationApi.md) | [**authControllerVerifyLoginChallenge**](doc/AuthentificationApi.md#authcontrollerverifyloginchallenge) | **POST** /auth/connexion/verification | 
+[*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerAddReminder**](doc/BataillesApi.md#battlescontrolleraddreminder) | **POST** /battles/{id}/reminder | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerConfirmGift**](doc/BataillesApi.md#battlescontrollerconfirmgift) | **POST** /battles/{id}/gifts | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerCreate**](doc/BataillesApi.md#battlescontrollercreate) | **POST** /battles | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerEnd**](doc/BataillesApi.md#battlescontrollerend) | **POST** /battles/{id}/end | 
@@ -87,6 +88,7 @@ Class | Method | HTTP request | Description
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerIssueVideoToken**](doc/BataillesApi.md#battlescontrollerissuevideotoken) | **POST** /battles/{id}/video-token | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerListForRegie**](doc/BataillesApi.md#battlescontrollerlistforregie) | **GET** /battles | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerListLive**](doc/BataillesApi.md#battlescontrollerlistlive) | **GET** /battles/live | 
+[*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerListUpcoming**](doc/BataillesApi.md#battlescontrollerlistupcoming) | **GET** /battles/upcoming | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerOpenPreparation**](doc/BataillesApi.md#battlescontrolleropenpreparation) | **POST** /battles/{id}/preparation | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerOpenVote**](doc/BataillesApi.md#battlescontrolleropenvote) | **POST** /battles/{id}/vote/open | 
 [*BataillesApi*](doc/BataillesApi.md) | [**battlesControllerPause**](doc/BataillesApi.md#battlescontrollerpause) | **POST** /battles/{id}/pause | 
@@ -123,6 +125,7 @@ Class | Method | HTTP request | Description
 [*DuelsQuotidiensApi*](doc/DuelsQuotidiensApi.md) | [**duelsControllerVote**](doc/DuelsQuotidiensApi.md#duelscontrollervote) | **POST** /duels/{id}/votes | 
 [*FilPourToiApi*](doc/FilPourToiApi.md) | [**feedControllerPage**](doc/FilPourToiApi.md#feedcontrollerpage) | **GET** /feed | 
 [*FilPourToiApi*](doc/FilPourToiApi.md) | [**feedControllerRecordViews**](doc/FilPourToiApi.md#feedcontrollerrecordviews) | **POST** /feed/views | 
+[*GloireEtFlairApi*](doc/GloireEtFlairApi.md) | [**gloryControllerPeopleJury**](doc/GloireEtFlairApi.md#glorycontrollerpeoplejury) | **GET** /glory/jury/battles/{battleId} | 
 [*GloireEtFlairApi*](doc/GloireEtFlairApi.md) | [**gloryControllerProfile**](doc/GloireEtFlairApi.md#glorycontrollerprofile) | **GET** /glory/profile | 
 [*GloireEtFlairApi*](doc/GloireEtFlairApi.md) | [**gloryControllerRespondToJuryInvitation**](doc/GloireEtFlairApi.md#glorycontrollerrespondtojuryinvitation) | **POST** /glory/jury/invitations/{invitationId} | 
 [*GloireEtFlairApi*](doc/GloireEtFlairApi.md) | [**gloryControllerSelectTitle**](doc/GloireEtFlairApi.md#glorycontrollerselecttitle) | **PATCH** /glory/title | 
@@ -188,17 +191,22 @@ Class | Method | HTTP request | Description
 [*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorApplicationsControllerDecide**](doc/RgieCrateursApi.md#regiecreatorapplicationscontrollerdecide) | **POST** /regie/createurs/demandes/{id}/decision | 
 [*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorApplicationsControllerPending**](doc/RgieCrateursApi.md#regiecreatorapplicationscontrollerpending) | **GET** /regie/createurs/demandes | 
 [*RgieCrateursApi*](doc/RgieCrateursApi.md) | [**regieCreatorsControllerList**](doc/RgieCrateursApi.md#regiecreatorscontrollerlist) | **GET** /regie/createurs | 
+[*RgieDeLaGloireApi*](doc/RgieDeLaGloireApi.md) | [**gloryRegieControllerDrawPeopleJury**](doc/RgieDeLaGloireApi.md#gloryregiecontrollerdrawpeoplejury) | **POST** /regie/glory/jury/battles/{battleId}/draw | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateChallenge**](doc/RgieDesDfisApi.md#challengesregiecontrollercreatechallenge) | **POST** /regie/challenges | 
 [*RgieDesDfisApi*](doc/RgieDesDfisApi.md) | [**challengesRegieControllerCreateWeeklyCamp**](doc/RgieDesDfisApi.md#challengesregiecontrollercreateweeklycamp) | **POST** /regie/challenges/weekly-camps | 
+[*RgieDesSaisonsApi*](doc/RgieDesSaisonsApi.md) | [**seasonsRegieControllerAttachDuel**](doc/RgieDesSaisonsApi.md#seasonsregiecontrollerattachduel) | **POST** /regie/seasons/{seasonId}/matches/{matchId}/duel | 
 [*RgieDesSaisonsApi*](doc/RgieDesSaisonsApi.md) | [**seasonsRegieControllerCreate**](doc/RgieDesSaisonsApi.md#seasonsregiecontrollercreate) | **POST** /regie/seasons | 
 [*RgieDfisCrateursApi*](doc/RgieDfisCrateursApi.md) | [**regieCreatorChallengesControllerQueue**](doc/RgieDfisCrateursApi.md#regiecreatorchallengescontrollerqueue) | **GET** /regie/creator-challenges | 
 [*RgieDfisCrateursApi*](doc/RgieDfisCrateursApi.md) | [**regieCreatorChallengesControllerSchedule**](doc/RgieDfisCrateursApi.md#regiecreatorchallengescontrollerschedule) | **POST** /regie/creator-challenges/{id}/schedule | 
 [*RgieDuelsApi*](doc/RgieDuelsApi.md) | [**duelsRegieListControllerList**](doc/RgieDuelsApi.md#duelsregielistcontrollerlist) | **GET** /regie/duels | 
 [*RgieMdiasDesCrateursApi*](doc/RgieMdiasDesCrateursApi.md) | [**regieCreatorMediaControllerList**](doc/RgieMdiasDesCrateursApi.md#regiecreatormediacontrollerlist) | **GET** /regie/createurs/{id}/medias | 
+[*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerCreators**](doc/SaisonsApi.md#seasonscontrollercreators) | **GET** /seasons/{id}/creators | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerCredits**](doc/SaisonsApi.md#seasonscontrollercredits) | **GET** /seasons/{id}/credits | 
+[*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerCurrent**](doc/SaisonsApi.md#seasonscontrollercurrent) | **GET** /seasons/current | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerGet**](doc/SaisonsApi.md#seasonscontrollerget) | **GET** /seasons/{id} | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerMatches**](doc/SaisonsApi.md#seasonscontrollermatches) | **GET** /seasons/{id}/matches | 
 [*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerTribes**](doc/SaisonsApi.md#seasonscontrollertribes) | **GET** /seasons/{id}/tribes | 
+[*SaisonsApi*](doc/SaisonsApi.md) | [**seasonsControllerVoters**](doc/SaisonsApi.md#seasonscontrollervoters) | **GET** /seasons/{id}/voters | 
 [*ScuritDuCompteApi*](doc/ScuritDuCompteApi.md) | [**accountSecurityControllerAlerts**](doc/ScuritDuCompteApi.md#accountsecuritycontrolleralerts) | **GET** /moi/securite/alertes | 
 [*ScuritDuCompteApi*](doc/ScuritDuCompteApi.md) | [**accountSecurityControllerChangePassword**](doc/ScuritDuCompteApi.md#accountsecuritycontrollerchangepassword) | **POST** /moi/securite/mot-de-passe | 
 [*ScuritDuCompteApi*](doc/ScuritDuCompteApi.md) | [**accountSecurityControllerConfirmEmailChange**](doc/ScuritDuCompteApi.md#accountsecuritycontrollerconfirmemailchange) | **POST** /moi/securite/email/confirmer | 
@@ -237,6 +245,7 @@ Class | Method | HTTP request | Description
  - [BATTLECONFIGURED](doc/BATTLECONFIGURED.md)
  - [BATTLEENDED](doc/BATTLEENDED.md)
  - [BATTLESTATUSCHANGED](doc/BATTLESTATUSCHANGED.md)
+ - [BattleReminderResponse](doc/BattleReminderResponse.md)
  - [BattleResultResponse](doc/BattleResultResponse.md)
  - [BattleTruthResponse](doc/BattleTruthResponse.md)
  - [BattleVideoTokenResponse](doc/BattleVideoTokenResponse.md)
@@ -336,6 +345,7 @@ Class | Method | HTTP request | Description
  - [PronosticDto](doc/PronosticDto.md)
  - [PublicLiveBattleResponse](doc/PublicLiveBattleResponse.md)
  - [PublicLiveCampResponse](doc/PublicLiveCampResponse.md)
+ - [PublicUpcomingBattleResponse](doc/PublicUpcomingBattleResponse.md)
  - [ROUNDPAUSED](doc/ROUNDPAUSED.md)
  - [ROUNDREPLAYED](doc/ROUNDREPLAYED.md)
  - [ROUNDRESUMED](doc/ROUNDRESUMED.md)

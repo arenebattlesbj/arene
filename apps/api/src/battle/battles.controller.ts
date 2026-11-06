@@ -1,11 +1,12 @@
 import type { CampColor, GiftTier, Moment, OfficialEvent, Side } from "@arene/contracts";
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, ParseIntPipe, Post, Query, DefaultValuePipe, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCreatedResponse, ApiExtraModels, ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiResponse, ApiTags } from "@nestjs/swagger";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, Length, Max, Min, ValidateIf } from "class-validator";
 import { AuthGuard, CurrentIdentity, OptionalAuth, RegieAccess } from "../auth/auth.guards.ts";
 import type { AuthenticatedIdentity } from "../auth/auth.service.ts";
 import type { BattleVideoToken } from "./agora-video-provider.ts";
 import { BattleVideoService } from "./battle-video.service.ts";
+import { BattlesGateway } from "./battles.gateway.ts";
 import { BattlesService } from "./battles.service.ts";
 
 const SIDES: Side[] = ["A", "B"];
@@ -33,6 +34,14 @@ class CreateBattleDto {
   @IsBoolean()
   specialEvent?: boolean;
   @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) finalTierMinSupporters!: number;
+  @ApiPropertyOptional({ format: "date-time", description: "Heure de début prévue, pour l’annonce et le rappel." })
+  @IsOptional()
+  @IsDateString()
+  scheduledAt?: string;
+}
+
+class BattleReminderResponse {
+  @ApiProperty() reminded!: boolean;
 }
 
 class SideDto {
@@ -109,7 +118,9 @@ class GiftSendResponse {
 }
 
 class PublicLiveCampResponse {
+  @ApiProperty() creatorId!: string;
   @ApiProperty() creatorName!: string;
+  @ApiProperty({ type: String, nullable: true }) avatarUrl!: string | null;
   @ApiProperty() campName!: string;
   @ApiProperty({ enum: ["lagoon", "electric_blue", "jade", "violet", "rose", "coral", "turquoise", "citron"] }) campColorId!: CampColor;
 }
@@ -121,6 +132,18 @@ class PublicLiveBattleResponse {
   @ApiProperty({ type: PublicLiveCampResponse }) campA!: PublicLiveCampResponse;
   @ApiProperty({ type: PublicLiveCampResponse }) campB!: PublicLiveCampResponse;
   @ApiProperty() specialEvent!: boolean;
+  @ApiProperty({ minimum: 0 }) viewers!: number;
+}
+
+class PublicUpcomingBattleResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: ["SCHEDULED"] }) status!: "SCHEDULED";
+  @ApiProperty({ format: "date-time" }) scheduledAt!: string;
+  @ApiProperty({ type: PublicLiveCampResponse }) campA!: PublicLiveCampResponse;
+  @ApiProperty({ type: PublicLiveCampResponse }) campB!: PublicLiveCampResponse;
+  @ApiProperty() specialEvent!: boolean;
+  @ApiProperty({ minimum: 0 }) viewers!: number;
+  @ApiProperty() reminded!: boolean;
 }
 
 /**
@@ -130,14 +153,16 @@ class PublicLiveBattleResponse {
 @Controller("battles")
 @ApiTags("Batailles")
 @ApiBearerAuth()
-@ApiExtraModels(CreateBattleResponse, RoundResultResponse, GiftSendResponse, PublicLiveCampResponse, PublicLiveBattleResponse)
+@ApiExtraModels(CreateBattleResponse, RoundResultResponse, GiftSendResponse, BattleReminderResponse, PublicLiveCampResponse, PublicLiveBattleResponse, PublicUpcomingBattleResponse)
 export class BattlesController {
   private readonly battles: BattlesService;
   private readonly video: BattleVideoService;
+  private readonly gateway: BattlesGateway;
 
-  constructor(battles: BattlesService, video: BattleVideoService) {
+  constructor(battles: BattlesService, video: BattleVideoService, gateway: BattlesGateway) {
     this.battles = battles;
     this.video = video;
+    this.gateway = gateway;
   }
 
   @Post()
@@ -149,8 +174,20 @@ export class BattlesController {
       jurors: body.jurors ?? [],
       specialEvent: body.specialEvent ?? (body.jurors?.length ?? 0) > 0,
       finalTierMinSupporters: body.finalTierMinSupporters,
+      scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
     });
     return { id };
+  }
+
+  @Post(":id/reminder")
+  @UseGuards(AuthGuard)
+  @ApiCreatedResponse({ type: BattleReminderResponse, description: "Enregistre une demande de rappel pour un direct programmé." })
+  @ApiResponse({ status: 409, description: "Ce direct n’est pas programmé ou a déjà commencé." })
+  async addReminder(
+    @Param("id") id: string,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+  ): Promise<BattleReminderResponse> {
+    return { reminded: await this.battles.addReminder(id, identity.userId) };
   }
 
   @Get("live")
@@ -159,21 +196,59 @@ export class BattlesController {
   @ApiOkResponse({ type: PublicLiveBattleResponse, isArray: true, description: "Grands directs actifs confirmés par le serveur." })
   async listLive(@CurrentIdentity() identity: AuthenticatedIdentity | undefined): Promise<PublicLiveBattleResponse[]> {
     const battles = await this.battles.listLive(identity?.userId);
-    return battles.map((battle) => ({
+    return Promise.all(battles.map(async (battle) => ({
       id: battle.id,
       status: "LIVE",
       startedAt: battle.startedAt ? new Date(battle.startedAt).toISOString() : null,
       campA: {
+        creatorId: battle.creatorAId,
         creatorName: battle.creatorAName,
+        avatarUrl: battle.creatorAAvatarUrl ?? null,
         campName: battle.creatorACampName,
         campColorId: battle.creatorACampColorId as CampColor,
       },
       campB: {
+        creatorId: battle.creatorBId,
         creatorName: battle.creatorBName,
+        avatarUrl: battle.creatorBAvatarUrl ?? null,
         campName: battle.creatorBCampName,
         campColorId: battle.creatorBCampColorId as CampColor,
       },
       specialEvent: battle.specialEvent,
+      viewers: await this.gateway.viewerCount(battle.id),
+    })));
+  }
+
+  @Get("upcoming")
+  @UseGuards(AuthGuard)
+  @OptionalAuth()
+  @ApiOkResponse({ type: PublicUpcomingBattleResponse, isArray: true, description: "Grands directs programmés, sans donnée de vote." })
+  async listUpcoming(
+    @CurrentIdentity() identity: AuthenticatedIdentity | undefined,
+  ): Promise<PublicUpcomingBattleResponse[]> {
+    const battles = await this.battles.listUpcoming(identity?.userId);
+    return battles.map((battle) => ({
+      id: battle.id,
+      status: "SCHEDULED",
+      startedAt: null,
+      scheduledAt: new Date(battle.scheduledAt).toISOString(),
+      campA: {
+        creatorId: battle.creatorAId,
+        creatorName: battle.creatorAName,
+        avatarUrl: battle.creatorAAvatarUrl,
+        campName: battle.creatorACampName,
+        campColorId: battle.creatorACampColorId as CampColor,
+      },
+      campB: {
+        creatorId: battle.creatorBId,
+        creatorName: battle.creatorBName,
+        avatarUrl: battle.creatorBAvatarUrl,
+        campName: battle.creatorBCampName,
+        campColorId: battle.creatorBCampColorId as CampColor,
+      },
+      specialEvent: battle.specialEvent,
+      viewers: 0,
+      reminded: battle.reminded,
     }));
   }
 

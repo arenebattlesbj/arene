@@ -75,6 +75,11 @@ export class BattlesGateway implements OnGatewayInit, OnGatewayConnection, OnGat
     this.clock = clock;
   }
 
+  async viewerCount(battleId: string): Promise<number> {
+    if (!this.server) return 0;
+    return (await this.server.in(room(battleId)).allSockets()).size;
+  }
+
   afterInit(): void {
     this.battles.broadcasts.subscribe(({ battleId, event }) => {
       this.server.to(room(battleId)).emit("event", event);

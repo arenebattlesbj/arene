@@ -12,6 +12,7 @@ doc/BATTLECONFIGURED.md
 doc/BATTLEENDED.md
 doc/BATTLESTATUSCHANGED.md
 doc/BataillesApi.md
+doc/BattleReminderResponse.md
 doc/BattleResultResponse.md
 doc/BattleTruthResponse.md
 doc/BattleVideoTokenResponse.md
@@ -124,6 +125,7 @@ doc/ProfilsApi.md
 doc/PronosticDto.md
 doc/PublicLiveBattleResponse.md
 doc/PublicLiveCampResponse.md
+doc/PublicUpcomingBattleResponse.md
 doc/PublicationsApi.md
 doc/ROUNDPAUSED.md
 doc/ROUNDREPLAYED.md
@@ -142,6 +144,7 @@ doc/RestoreAccountDto.md
 doc/RevealedVerdictResponse.md
 doc/RevealedVerdictResponseResult.md
 doc/RgieCrateursApi.md
+doc/RgieDeLaGloireApi.md
 doc/RgieDesDfisApi.md
 doc/RgieDesSaisonsApi.md
 doc/RgieDfisCrateursApi.md
@@ -215,6 +218,7 @@ lib/src/api/profils_api.dart
 lib/src/api/publications_api.dart
 lib/src/api/recherche_api.dart
 lib/src/api/rgie_crateurs_api.dart
+lib/src/api/rgie_de_la_gloire_api.dart
 lib/src/api/rgie_des_dfis_api.dart
 lib/src/api/rgie_des_saisons_api.dart
 lib/src/api/rgie_dfis_crateurs_api.dart
@@ -233,6 +237,7 @@ lib/src/deserialize.dart
 lib/src/model/arenatierreached.dart
 lib/src/model/auth_controller_login201_response.dart
 lib/src/model/auth_tokens_response.dart
+lib/src/model/battle_reminder_response.dart
 lib/src/model/battle_result_response.dart
 lib/src/model/battle_truth_response.dart
 lib/src/model/battle_video_token_response.dart
@@ -335,6 +340,7 @@ lib/src/model/profile_response_tribe.dart
 lib/src/model/pronostic_dto.dart
 lib/src/model/public_live_battle_response.dart
 lib/src/model/public_live_camp_response.dart
+lib/src/model/public_upcoming_battle_response.dart
 lib/src/model/reauthentication_dto.dart
 lib/src/model/refresh_dto.dart
 lib/src/model/register_dto.dart
@@ -393,11 +399,6 @@ lib/src/model/wallet_history_response.dart
 lib/src/model/wallet_inventory_item_response.dart
 lib/src/model/wallet_ledger_entry_response.dart
 pubspec.yaml
-test/create_creator_challenge_dto_test.dart
-test/creator_application_decision_dto_test.dart
-test/creator_application_response_test.dart
-test/dfis_entre_crateurs_api_test.dart
-test/respond_creator_challenge_dto_test.dart
-test/rgie_dfis_crateurs_api_test.dart
-test/schedule_creator_challenge_dto_test.dart
-test/submit_creator_application_dto_test.dart
+test/battle_reminder_response_test.dart
+test/public_upcoming_battle_response_test.dart
+test/rgie_de_la_gloire_api_test.dart

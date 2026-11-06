@@ -14,15 +14,17 @@ interface Battle {
   status: BattleStatus;
   lastSeq: number;
   createdAt: string;
+  scheduledAt: string | null;
 }
 
 interface BattleForm {
   creatorA: string;
   creatorB: string;
   finalTierMinSupporters: string;
+  scheduledAt: string;
 }
 
-const INITIAL_FORM: BattleForm = { creatorA: "", creatorB: "", finalTierMinSupporters: "10" };
+const INITIAL_FORM: BattleForm = { creatorA: "", creatorB: "", finalTierMinSupporters: "10", scheduledAt: "" };
 
 export default function BattlesPage() {
   const [battles, setBattles] = useState<Battle[]>([]);
@@ -75,6 +77,7 @@ export default function BattlesPage() {
           creatorB: form.creatorB,
           specialEvent: false,
           finalTierMinSupporters: Number(form.finalTierMinSupporters),
+          ...(form.scheduledAt ? { scheduledAt: new Date(form.scheduledAt).toISOString() } : {}),
         },
         isIdResponse,
       );
@@ -142,6 +145,14 @@ export default function BattlesPage() {
               onChange={(event) => setForm({ ...form, finalTierMinSupporters: event.target.value })}
             />
           </label>
+          <label>
+            Heure prévue du direct (facultatif)
+            <input
+              type="datetime-local"
+              value={form.scheduledAt}
+              onChange={(event) => setForm({ ...form, scheduledAt: event.target.value })}
+            />
+          </label>
           <button type="submit" disabled={busy}>Créer</button>
         </form>
       </section>
@@ -158,6 +169,7 @@ export default function BattlesPage() {
               <li key={battle.id} className="card">
                 <strong>{battle.creatorAId} contre {battle.creatorBId}</strong>
                 <p>État : {battle.status} · Événement officiel n° {battle.lastSeq}</p>
+                {battle.scheduledAt && <p>Prévu le : {new Date(battle.scheduledAt).toLocaleString("fr-FR")}</p>}
                 <p className="break-anywhere">Bataille : {battle.id}</p>
                 <BattleControls
                   battle={battle}

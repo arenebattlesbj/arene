@@ -8,7 +8,9 @@ import 'package:arene_api_client/api.dart';
 ## Properties
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
+**creatorId** | **String** |  | 
 **creatorName** | **String** |  | 
+**avatarUrl** | **String** |  | 
 **campName** | **String** |  | 
 **campColorId** | **String** |  | 
 

@@ -10,8 +10,8 @@ set -euo pipefail
 racine="$(cd "$(dirname "$0")/.." && pwd)"
 cible="${1:-emulateur}"
 case "$cible" in
-  emulateur) plateforme=android-x64; appareil=-e ;;
-  telephone) plateforme=android-arm64; appareil=-d ;;
+  emulateur) plateforme=android-x64; abi=x86_64; appareil=-e ;;
+  telephone) plateforme=android-arm64; abi=arm64-v8a; appareil=-d ;;
   *) echo "Cible inconnue : $cible (emulateur ou telephone)"; exit 1 ;;
 esac
 
@@ -25,7 +25,8 @@ if ! adb "$appareil" get-state >/dev/null 2>&1; then
   exit 1
 fi
 
-apk="$racine/apps/mobile/build/app/outputs/flutter-apk/app-release.apk"
+# Un APK par type de processeur : les bibliothèques vidéo (Agora) sont lourdes.
+apk="$racine/apps/mobile/build/app/outputs/flutter-apk/app-$abi-release.apk"
 if [[ "${2:-}" == "--installer" ]]; then
   adb "$appareil" install -r "$apk"
   echo "Application installée sur : $cible"
@@ -48,6 +49,7 @@ else
 fi
 
 cd "$racine/apps/mobile"
-flutter build apk --release --target-platform "$plateforme" "${definitions[@]}"
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symboles --target-platform "$plateforme" "${definitions[@]}"
+echo "Taille de l'APK : $(du -h "$apk" | cut -f1)"
 adb "$appareil" install -r "$apk"
 echo "Application installée sur : $cible"

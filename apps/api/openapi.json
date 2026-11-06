@@ -7621,6 +7621,94 @@
         ]
       }
     },
+    "/battles/{id}/reminder": {
+      "post": {
+        "operationId": "BattlesController_addReminder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Enregistre une demande de rappel pour un direct programmé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleReminderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ce direct n’est pas programmé ou a déjà commencé."
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Batailles"
+        ]
+      }
+    },
     "/battles/live": {
       "get": {
         "operationId": "BattlesController_listLive",
@@ -7634,6 +7722,75 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/PublicLiveBattleResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La commande est refusée par le règlement de la bataille.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleViolationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Batailles"
+        ]
+      }
+    },
+    "/battles/upcoming": {
+      "get": {
+        "operationId": "BattlesController_listUpcoming",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Grands directs programmés, sans donnée de vote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicUpcomingBattleResponse"
                   }
                 }
               }
@@ -9384,6 +9541,135 @@
         ]
       }
     },
+    "/glory/jury/battles/{battleId}": {
+      "get": {
+        "operationId": "GloryController_peopleJury",
+        "parameters": [
+          {
+            "name": "battleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidats du duel et, après le verdict, choix du Jury et preuve du tirage."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Connexion requise."
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Gloire et flair"
+        ]
+      }
+    },
+    "/regie/glory/jury/battles/{battleId}/draw": {
+      "post": {
+        "operationId": "GloryRegieController_drawPeopleJury",
+        "parameters": [
+          {
+            "name": "battleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tirage scellé du Jury du Peuple."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Régie de la gloire"
+        ]
+      }
+    },
     "/challenges/daily": {
       "get": {
         "operationId": "ChallengesController_daily",
@@ -10265,6 +10551,55 @@
         ]
       }
     },
+    "/seasons/current": {
+      "get": {
+        "operationId": "SeasonsController_current",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Saison active ou prochaine saison programmée."
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Saisons"
+        ]
+      }
+    },
     "/seasons/{id}": {
       "get": {
         "operationId": "SeasonsController_get",
@@ -10440,11 +10775,191 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "Classement des tribus : supporters actifs, puis énergie totale."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Saisons"
+        ]
+      }
+    },
+    "/seasons/{id}/creators": {
+      "get": {
+        "operationId": "SeasonsController_creators",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Classement des créateurs de la saison."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ressource introuvable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Saisons"
+        ]
+      }
+    },
+    "/seasons/{id}/voters": {
+      "get": {
+        "operationId": "SeasonsController_voters",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Classement de flair des votants."
           },
           "400": {
             "description": "Requête invalide.",
@@ -10610,6 +11125,92 @@
         "responses": {
           "201": {
             "description": "Saison créée avec son tableau et son calendrier configurables."
+          },
+          "400": {
+            "description": "Requête invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentification requise ou jeton invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès interdit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erreur serveur inattendue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Régie des saisons"
+        ]
+      }
+    },
+    "/regie/seasons/{seasonId}/matches/{matchId}/duel": {
+      "post": {
+        "operationId": "SeasonsRegieController_attachDuel",
+        "parameters": [
+          {
+            "name": "seasonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "matchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachSeasonDuelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Associe au match un duel opposant les deux créateurs prévus."
           },
           "400": {
             "description": "Requête invalide.",
@@ -14609,11 +15210,29 @@
           "eventSeq"
         ]
       },
+      "BattleReminderResponse": {
+        "type": "object",
+        "properties": {
+          "reminded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reminded"
+        ]
+      },
       "PublicLiveCampResponse": {
         "type": "object",
         "properties": {
+          "creatorId": {
+            "type": "string"
+          },
           "creatorName": {
             "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true
           },
           "campName": {
             "type": "string"
@@ -14633,7 +15252,9 @@
           }
         },
         "required": [
+          "creatorId",
           "creatorName",
+          "avatarUrl",
           "campName",
           "campColorId"
         ]
@@ -14663,6 +15284,10 @@
           },
           "specialEvent": {
             "type": "boolean"
+          },
+          "viewers": {
+            "type": "number",
+            "minimum": 0
           }
         },
         "required": [
@@ -14671,7 +15296,52 @@
           "startedAt",
           "campA",
           "campB",
-          "specialEvent"
+          "specialEvent",
+          "viewers"
+        ]
+      },
+      "PublicUpcomingBattleResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED"
+            ]
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "campA": {
+            "$ref": "#/components/schemas/PublicLiveCampResponse"
+          },
+          "campB": {
+            "$ref": "#/components/schemas/PublicLiveCampResponse"
+          },
+          "specialEvent": {
+            "type": "boolean"
+          },
+          "viewers": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reminded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "scheduledAt",
+          "campA",
+          "campB",
+          "specialEvent",
+          "viewers",
+          "reminded"
         ]
       },
       "CreateBattleDto": {
@@ -14703,6 +15373,11 @@
           "finalTierMinSupporters": {
             "type": "number",
             "minimum": 1
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Heure de début prévue, pour l’annonce et le rappel."
           }
         },
         "required": [
@@ -15177,6 +15852,10 @@
         "properties": {}
       },
       "CreateSeasonDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AttachSeasonDuelDto": {
         "type": "object",
         "properties": {}
       },

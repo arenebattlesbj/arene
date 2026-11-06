@@ -11,6 +11,7 @@ export interface NewBattle {
   specialEvent: boolean;
   finalTierMinSupporters: number;
   status: string;
+  scheduledAt: Date | null;
 }
 
 export interface SeasonActivityMetric {
@@ -49,6 +50,7 @@ export interface BattleRegieSummary {
   status: string;
   lastSeq: number;
   createdAt: Date;
+  scheduledAt: Date | null;
 }
 
 export interface PublicLiveBattle {
@@ -59,11 +61,19 @@ export interface PublicLiveBattle {
   creatorBId: string;
   specialEvent: boolean;
   creatorAName: string;
+  creatorAAvatarUrl?: string | null;
   creatorACampName: string;
   creatorACampColorId: string;
   creatorBName: string;
+  creatorBAvatarUrl?: string | null;
   creatorBCampName: string;
   creatorBCampColorId: string;
+}
+
+export interface PublicUpcomingBattle extends Omit<PublicLiveBattle, "status" | "startedAt"> {
+  status: "SCHEDULED";
+  scheduledAt: Date;
+  reminded: boolean;
 }
 
 /** Accès PostgreSQL des batailles. Le moteur décide ; ce dépôt garde la trace, avec les contraintes en base. */
@@ -116,8 +126,19 @@ export class BattleRepository {
 
   async createBattle(battle: NewBattle): Promise<void> {
     await this.pool.query(
-      "insert into battles (id, creator_a, creator_b, jurors, final_tier_min_supporters, status, special_event) values ($1, $2, $3, $4, $5, $6, $7)",
-      [battle.id, battle.creators.A, battle.creators.B, battle.jurors, battle.finalTierMinSupporters, battle.status, battle.specialEvent],
+      `insert into battles
+         (id, creator_a, creator_b, jurors, final_tier_min_supporters, status, special_event, scheduled_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        battle.id,
+        battle.creators.A,
+        battle.creators.B,
+        battle.jurors,
+        battle.finalTierMinSupporters,
+        battle.status,
+        battle.specialEvent,
+        battle.scheduledAt,
+      ],
     );
   }
 
@@ -133,13 +154,91 @@ export class BattleRepository {
   async listForRegie(): Promise<BattleRegieSummary[]> {
     const result = await this.pool.query<BattleRegieSummary>(
       `select b.id, b.creator_a as "creatorAId", b.creator_b as "creatorBId",
-              b.status, coalesce(max(e.seq), 0)::int as "lastSeq", b.created_at as "createdAt"
+              b.status, coalesce(max(e.seq), 0)::int as "lastSeq", b.created_at as "createdAt",
+              b.scheduled_at as "scheduledAt"
        from battles b
        left join battle_events e on e.battle_id = b.id
        group by b.id
        order by b.created_at desc, b.id`,
     );
     return result.rows;
+  }
+
+  async addReminder(battleId: string, userId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `insert into battle_reminders (battle_id, user_id)
+       select id, $2 from battles
+       where id = $1 and status = 'SCHEDULED'
+         and scheduled_at > now()
+       on conflict (battle_id, user_id) do nothing`,
+      [battleId, userId],
+    );
+    if (result.rowCount) return true;
+    const battle = await this.pool.query<{ exists: boolean }>(
+      `select exists(
+         select 1 from battles where id = $1 and status = 'SCHEDULED'
+           and scheduled_at > now()
+       ) as exists`,
+      [battleId],
+    );
+    if (!battle.rows[0]?.exists) {
+      throw new ConflictException("Ce direct n’est pas programmé ou a déjà commencé.");
+    }
+    return false;
+  }
+
+  async dueScheduledBattles(now: Date): Promise<Array<{
+    id: string;
+    creatorAId: string;
+    creatorBId: string;
+  }>> {
+    const result = await this.pool.query<{
+      id: string;
+      creatorAId: string;
+      creatorBId: string;
+    }>(
+      `select id, creator_a as "creatorAId", creator_b as "creatorBId"
+       from battles
+       where status = 'SCHEDULED' and scheduled_at > $1
+         and scheduled_at <= $1 + interval '15 minutes'
+         and scheduled_reminder_sent_at is null
+       order by scheduled_at, id
+       limit 50`,
+      [now],
+    );
+    return result.rows;
+  }
+
+  async reminderRecipientIds(battleId: string, creatorIds: readonly string[]): Promise<string[]> {
+    const result = await this.pool.query<{ user_id: string }>(
+      `select distinct recipients.user_id
+       from (
+         select f.follower_id as user_id
+         from follows f
+         where f.followed_id::text = any($2::text[])
+         union
+         select m.user_id
+         from creator_tribe_members m
+         where m.creator_id::text = any($2::text[])
+         union
+         select r.user_id
+         from battle_reminders r
+         where r.battle_id = $1
+       ) recipients
+       join users u on u.id = recipients.user_id and u.status = 'active'
+       where u.email_verified_at is not null
+       order by recipients.user_id`,
+      [battleId, creatorIds],
+    );
+    return result.rows.map((row) => row.user_id);
+  }
+
+  async markScheduledReminderSent(battleId: string, sentAt: Date): Promise<void> {
+    await this.pool.query(
+      `update battles set scheduled_reminder_sent_at = $2
+       where id = $1 and scheduled_reminder_sent_at is null`,
+      [battleId, sentAt],
+    );
   }
 
   async listLive(viewerId?: string): Promise<PublicLiveBattle[]> {
@@ -172,6 +271,46 @@ export class BattleRepository {
               or (blocked_id::text = $1 and blocker_id::text in (b.creator_a, b.creator_b))
          ))
        order by coalesce(started.at, b.created_at) desc, b.id
+       limit 10`,
+      [viewerId ?? null],
+    );
+    return result.rows;
+  }
+
+  async listUpcoming(viewerId?: string): Promise<PublicUpcomingBattle[]> {
+    const result = await this.pool.query<PublicUpcomingBattle>(
+      `select b.id, b.status, b.scheduled_at as "scheduledAt",
+              b.creator_a as "creatorAId", b.creator_b as "creatorBId",
+              coalesce((configured.event->>'specialEvent')::boolean, b.special_event) as "specialEvent",
+              coalesce(configured.event->>'creatorAName', user_a.pseudo, b.creator_a) as "creatorAName",
+              coalesce(configured.event->>'creatorACampName', profile_a.camp_name,
+                       'Camp ' || coalesce(user_a.pseudo, b.creator_a)) as "creatorACampName",
+              coalesce(configured.event->>'creatorACampColorId', profile_a.camp_color_id, 'lagoon') as "creatorACampColorId",
+              coalesce(configured.event->>'creatorBName', user_b.pseudo, b.creator_b) as "creatorBName",
+              coalesce(configured.event->>'creatorBCampName', profile_b.camp_name,
+                       'Camp ' || coalesce(user_b.pseudo, b.creator_b)) as "creatorBCampName",
+              coalesce(configured.event->>'creatorBCampColorId', profile_b.camp_color_id, 'electric_blue') as "creatorBCampColorId",
+              exists (
+                select 1 from battle_reminders r
+                where r.battle_id = b.id and r.user_id::text = $1::text
+              ) as reminded
+       from battles b
+       left join lateral (
+         select event from battle_events
+         where battle_id = b.id and type = 'BATTLE_CONFIGURED'
+         order by seq desc limit 1
+       ) configured on true
+       left join users user_a on user_a.id::text = b.creator_a
+       left join profiles profile_a on profile_a.user_id = user_a.id
+       left join users user_b on user_b.id::text = b.creator_b
+       left join profiles profile_b on profile_b.user_id = user_b.id
+       where b.status = 'SCHEDULED' and b.scheduled_at > now()
+         and ($1::text is null or not exists (
+           select 1 from blocks
+           where (blocker_id::text = $1 and blocked_id::text in (b.creator_a, b.creator_b))
+              or (blocked_id::text = $1 and blocker_id::text in (b.creator_a, b.creator_b))
+         ))
+       order by b.scheduled_at, b.id
        limit 10`,
       [viewerId ?? null],
     );

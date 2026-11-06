@@ -9,11 +9,52 @@ All URIs are relative to *http://localhost*
 
 Method | HTTP request | Description
 ------------- | ------------- | -------------
+[**gloryControllerPeopleJury**](GloireEtFlairApi.md#glorycontrollerpeoplejury) | **GET** /glory/jury/battles/{battleId} | 
 [**gloryControllerProfile**](GloireEtFlairApi.md#glorycontrollerprofile) | **GET** /glory/profile | 
 [**gloryControllerRespondToJuryInvitation**](GloireEtFlairApi.md#glorycontrollerrespondtojuryinvitation) | **POST** /glory/jury/invitations/{invitationId} | 
 [**gloryControllerSelectTitle**](GloireEtFlairApi.md#glorycontrollerselecttitle) | **PATCH** /glory/title | 
 [**gloryControllerTitles**](GloireEtFlairApi.md#glorycontrollertitles) | **GET** /glory/titles | 
 
+
+# **gloryControllerPeopleJury**
+> gloryControllerPeopleJury(battleId)
+
+
+
+### Example
+```dart
+import 'package:arene_api_client/api.dart';
+
+final api = AreneApiClient().getGloireEtFlairApi();
+final String battleId = battleId_example; // String | 
+
+try {
+    api.gloryControllerPeopleJury(battleId);
+} on DioException catch (e) {
+    print('Exception when calling GloireEtFlairApi->gloryControllerPeopleJury: $e\n');
+}
+```
+
+### Parameters
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **battleId** | **String**|  | 
+
+### Return type
+
+void (empty response body)
+
+### Authorization
+
+[bearer](../README.md#bearer)
+
+### HTTP request headers
+
+ - **Content-Type**: Not defined
+ - **Accept**: application/json
+
+[[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
 # **gloryControllerProfile**
 > GloryProfileResponse gloryControllerProfile()

@@ -209,6 +209,122 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     return ((await res.json()) as { id: string }).id;
   }
 
+  it("annonce les directs programmés, enregistre les rappels et notifie au lancement", async () => {
+    const startingClock = clock;
+    const now = Date.now();
+    clock = now;
+    try {
+      async function createCreator(email: string, pseudo: string, campName: string) {
+        const inserted = await db.query<{ id: string }>(
+          "insert into users (email, email_verified_at, pseudo) values ($1, now(), $2) returning id",
+          [email, pseudo],
+        );
+        const id = inserted.rows[0]!.id;
+        await db.query("insert into user_roles (user_id, role) values ($1, 'createur_verifie')", [id]);
+        await db.query(
+          "insert into profiles (user_id, camp_name, camp_color_id) values ($1, $2, 'lagoon')",
+          [id, campName],
+        );
+        await db.query("insert into creator_tribes (creator_id, name) values ($1, $2)", [id, `Tribu ${pseudo}`]);
+        return id;
+      }
+
+      const creatorAId = await createCreator("orion-rappel-live@example.test", "Orion-Rappel", "Les Lions");
+      const creatorBId = await createCreator("nova-rappel-live@example.test", "Nova-Rappel", "Les Étoiles");
+      const viewer = await db.query<{ id: string }>(
+        "insert into users (email, email_verified_at, pseudo) values ('rappel-live@example.test', now(), 'Afiavi') returning id",
+      );
+      const viewerId = viewer.rows[0]!.id;
+      const deviceId = randomUUID();
+      await db.query(
+        "insert into devices (user_id, device_key, platform) values ($1, $2, 'android')",
+        [viewerId, deviceId],
+      );
+      await db.query(
+        "insert into follows (follower_id, followed_id) values ($1, $2)",
+        [viewerId, creatorAId],
+      );
+      await db.query(
+        "insert into creator_tribe_members (creator_id, user_id) values ($1, $2), ($3, $2)",
+        [creatorAId, viewerId, creatorBId],
+      );
+      const scheduledAt = new Date(now + 30 * 60 * 1000);
+      const id = await service.create({
+        creators: { A: creatorAId, B: creatorBId },
+        jurors: [],
+        specialEvent: false,
+        finalTierMinSupporters: 3,
+        scheduledAt,
+      });
+
+      const upcoming = await ok(regieGet("/battles/upcoming", null));
+      const listed = (await upcoming.json()) as Array<{
+        id: string;
+        campA: { creatorName: string; campName: string };
+        campB: { creatorName: string; campName: string };
+        reminded: boolean;
+      }>;
+      assert.deepEqual(
+        listed.find((battle) => battle.id === id),
+        {
+          id,
+          status: "SCHEDULED",
+          startedAt: null,
+          scheduledAt: scheduledAt.toISOString(),
+          campA: { creatorId: creatorAId, creatorName: "Orion-Rappel", avatarUrl: null, campName: "Les Lions", campColorId: "lagoon" },
+          campB: { creatorId: creatorBId, creatorName: "Nova-Rappel", avatarUrl: null, campName: "Les Étoiles", campColorId: "lagoon" },
+          specialEvent: false,
+          viewers: 0,
+          reminded: false,
+        },
+      );
+
+      const viewerToken = await new SignJWT({
+        roles: ["membre"],
+        accountVerified: true,
+        accountCreatedAt: new Date(clock - 10 * DAY).toISOString(),
+        deviceId,
+        deviceVersion: 0,
+      })
+        .setProtectedHeader({ alg: "HS256" })
+        .setSubject(viewerId)
+        .setIssuedAt()
+        .setExpirationTime("1h")
+        .sign(new TextEncoder().encode(JWT_SECRET_FOR_TESTS));
+      const reminder = await fetch(`${url}/battles/${id}/reminder`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${viewerToken}` },
+      });
+      assert.equal(reminder.status, 201);
+      assert.deepEqual(await reminder.json(), { reminded: true });
+
+      clock = scheduledAt.getTime() - 15 * 60 * 1000;
+      await service.tick();
+      let notifications = await db.query<{ event_key: string; title: string; body: string }>(
+        "select event_key, title, body from notifications where recipient_id = $1 order by created_at",
+        [viewerId],
+      );
+      assert.deepEqual(notifications.rows, [{
+        event_key: `live-reminder:${id}:${viewerId}`,
+        title: "Le direct commence bientôt",
+        body: "Dans 15 minutes, Orion-Rappel contre Nova-Rappel seront en direct.",
+      }]);
+
+      clock = scheduledAt.getTime();
+      await service.openPreparation(id);
+      await service.start(id);
+      notifications = await db.query(
+        "select event_key, title, body from notifications where recipient_id = $1 order by created_at",
+        [viewerId],
+      );
+      assert.equal(notifications.rows.at(-1)?.event_key, `live:${id}:${viewerId}`);
+      assert.equal(notifications.rows.at(-1)?.title, "Le direct est lancé");
+      assert.equal(notifications.rows.at(-1)?.body, "Orion-Rappel contre Nova-Rappel : c’est parti, en direct.");
+    } finally {
+      clock = startingClock;
+    }
+  });
+
   it("fige les identités de profil dans la configuration officielle du direct", async () => {
     async function createCreator(label: string, campName: string, colorId: string) {
       const created = await db.query<{ id: string }>(
@@ -346,9 +462,22 @@ describe("serveur temps réel et PostgreSQL", { skip: databaseUrl ? false : "DAT
     const guest = (await guestResponse.json()) as Array<Record<string, unknown>>;
     const live = guest.find((battle) => battle.id === liveId);
     assert.ok(live);
-    assert.deepEqual(Object.keys(live).sort(), ["campA", "campB", "id", "specialEvent", "startedAt", "status"]);
-    assert.deepEqual(live.campA, { creatorName: "Orion", campName: "Les Orions", campColorId: "violet" });
-    assert.deepEqual(live.campB, { creatorName: "Nova", campName: "Les Novas", campColorId: "lagoon" });
+    assert.deepEqual(Object.keys(live).sort(), ["campA", "campB", "id", "specialEvent", "startedAt", "status", "viewers"]);
+    assert.deepEqual(live.campA, {
+      creatorId: creatorAId,
+      creatorName: "Orion",
+      avatarUrl: null,
+      campName: "Les Orions",
+      campColorId: "violet",
+    });
+    assert.deepEqual(live.campB, {
+      creatorId: creatorBId,
+      creatorName: "Nova",
+      avatarUrl: null,
+      campName: "Les Novas",
+      campColorId: "lagoon",
+    });
+    assert.equal(live.viewers, 0);
     assert.equal(live.status, "LIVE");
     assert.equal(live.specialEvent, false);
     assert.equal(typeof live.startedAt, "string");

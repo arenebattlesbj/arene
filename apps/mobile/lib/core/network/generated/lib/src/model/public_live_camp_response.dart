@@ -20,12 +20,28 @@ class PublicLiveCampResponse {
   /// Returns a new [PublicLiveCampResponse] instance.
   PublicLiveCampResponse({
 
+    required  this.creatorId,
+
     required  this.creatorName,
+
+    required  this.avatarUrl,
 
     required  this.campName,
 
     required  this.campColorId,
   });
+
+  @JsonKey(
+    
+    name: r'creatorId',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final String creatorId;
+
+
 
   @JsonKey(
     
@@ -36,6 +52,18 @@ class PublicLiveCampResponse {
 
 
   final String creatorName;
+
+
+
+  @JsonKey(
+    
+    name: r'avatarUrl',
+    required: true,
+    includeIfNull: true,
+  )
+
+
+  final String? avatarUrl;
 
 
 
@@ -67,13 +95,17 @@ class PublicLiveCampResponse {
 
     @override
     bool operator ==(Object other) => identical(this, other) || other is PublicLiveCampResponse &&
+      other.creatorId == creatorId &&
       other.creatorName == creatorName &&
+      other.avatarUrl == avatarUrl &&
       other.campName == campName &&
       other.campColorId == campColorId;
 
     @override
     int get hashCode =>
+        creatorId.hashCode +
         creatorName.hashCode +
+        (avatarUrl == null ? 0 : avatarUrl.hashCode) +
         campName.hashCode +
         campColorId.hashCode;
 

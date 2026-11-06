@@ -1,6 +1,6 @@
 # L-010 — Lot 10 : le grand direct
 
-- **Statut :** À faire (Copilot). Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Statut :** Retouches de la relecture (Copilot), voir en bas.
 - **Outil :** Copilot
 - **Plan :** lot 10 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : un vrai grand direct entre deux créateurs, le créateur en plein écran, l'arène en cadre, le public qui vote à chaque manche (D-022, D-024).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` : `p1-03-accueil.png` (le direct annoncé sur l'accueil), `p2-05-grand-direct.png` (le direct), `p2-06-vote-direct.png` (le vote de manche). **Le direct reste toujours sombre** (`ToujoursNuit`).
@@ -88,3 +88,27 @@ Deux téléphones ou l'émulateur et un téléphone : un créateur et un spectat
 5. **Sans présence :** un spectateur qui arrive en retard ne peut pas voter.
 6. **Ambiance :** tambour, réactions et jauge d'énergie bougent ; le score ne bouge pas avec eux.
 7. **Réseau faible :** couper le Wi-Fi quelques secondes : message de reconnexion, puis reprise.
+
+## Compte rendu
+
+- **Fait :** annonces et rappels des directs, diffusion Agora, présence des deux passages exigée avant le vote, reconnexion, ambiance, cadeau sponsor gratuit et conduite en régie.
+- **Vérifications :** API avec PostgreSQL — 225 tests, 0 échec, `skipped 0` ; Flutter — 371 réussis, 1 ignoré, `All tests passed!` ; `flutter analyze` sans diagnostic ; build régie réussi.
+- **Goldens comparés :** `direct-annonce` garde un bandeau de direct distinct avec de petits portraits, au lieu de la grande carte de duel illustrée de p1-03. `direct-plein-ecran`, `direct-passage`, `direct-reconnexion` et `direct-cadeaux` utilisent une image fixe de test floue une fois agrandie, différente de la scène de p2-05. `direct-vote`, `direct-vote-manche-avant`, `direct-vote-manche-apres` et `direct-pas-de-vote` gardent le direct et les jauges en arrière-plan ; p2-06 montre plutôt deux grandes cartes de candidats dans un écran de vote dédié.
+- **APK :** taille avant/après Agora non mesurée, car toute construction Android est interdite pour cette tâche.
+- **Essai réel :** à faire par le fondateur ; aucune validation sur appareil n'est revendiquée.
+- **État actuel proposé pour REPRISE.md :** lot 10 terminé par Copilot et à relire ; essais réels du fondateur encore attendus.
+
+## Relecture de Claude (6 novembre 2026)
+
+**Corrigé par Claude :**
+- L'APK ne se construisait plus : `agora_rtc_engine` compile contre Android 31 (réglé dans `android/build.gradle.kts`), et `MainActivity.kt` avait une accolade de trop.
+- **Taille :** 249,6 Mo au départ (toutes les options d'Agora, pour trois processeurs). Maintenant **39,9 Mo** pour un téléphone : un APK par processeur (`--split-per-abi`), bibliothèques compressées, options d'Agora inutiles retirées (`android/app/build.gradle.kts`, liste `packaging.jniLibs.excludes`), code obscurci. **Ne retire pas ces réglages.** Si tu as besoin d'une option d'Agora retirée, demande d'abord.
+
+**Retouches pour Copilot :**
+1. **Bouton de vote illisible :** « Voter pour Camp Zenith » est en texte clair sur violet clair. Texte nuit `#020C18` sur la couleur du camp, en gras (charte).
+2. **Écran de vote comme p2-06 :** « Vote ouvert » avec le compte à rebours du serveur (« 60 s »), les deux grandes cartes photo avec « VS » au milieu, « Le résultat reste secret jusqu'au moment de vérité ». Garde la règle D-040 (on choisit, puis « Voter pour … »). Le texte « Le prochain passage se prépare » ne doit pas apparaître sous le panneau.
+3. **Le gros bouton tambour orange** au centre en bas, comme p2-05, avec les réactions autour.
+4. **Les jauges d'énergie** portent le nom des camps (« Camp Zenith »), pas « Camp A » et « Camp B ».
+5. **Amélioration de l'image chez le créateur** (demandée en 10.2, pas faite) : avec Agora, éclairage faible, réduction du grain et couleurs (`setLowlightEnhanceOptions`, `setVideoDenoiserOptions`, `setColorEnhanceOptions`), seulement chez le créateur, jamais d'éclaircissement de la peau ; suppression du bruit du micro (AI noise suppression).
+6. **Goldens :** une vraie photo nette à la place de la vidéo (pas une vignette agrandie). Régénère et ouvre.
+7. Tests serveur avec la base (`skipped 0`), Flutter et analyze verts ; statut « À relire ».

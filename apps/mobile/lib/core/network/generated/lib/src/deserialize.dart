@@ -4,6 +4,7 @@ import 'package:arene_api_client/src/model/auth_tokens_response.dart';
 import 'package:arene_api_client/src/model/battleconfigured.dart';
 import 'package:arene_api_client/src/model/battleended.dart';
 import 'package:arene_api_client/src/model/battlestatuschanged.dart';
+import 'package:arene_api_client/src/model/battle_reminder_response.dart';
 import 'package:arene_api_client/src/model/battle_result_response.dart';
 import 'package:arene_api_client/src/model/battle_truth_response.dart';
 import 'package:arene_api_client/src/model/battle_video_token_response.dart';
@@ -103,6 +104,7 @@ import 'package:arene_api_client/src/model/profile_response_tribe.dart';
 import 'package:arene_api_client/src/model/pronostic_dto.dart';
 import 'package:arene_api_client/src/model/public_live_battle_response.dart';
 import 'package:arene_api_client/src/model/public_live_camp_response.dart';
+import 'package:arene_api_client/src/model/public_upcoming_battle_response.dart';
 import 'package:arene_api_client/src/model/roundpaused.dart';
 import 'package:arene_api_client/src/model/roundreplayed.dart';
 import 'package:arene_api_client/src/model/roundresumed.dart';
@@ -191,6 +193,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return BATTLEENDED.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'BATTLESTATUSCHANGED':
           return BATTLESTATUSCHANGED.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'BattleReminderResponse':
+          return BattleReminderResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'BattleResultResponse':
           return BattleResultResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'BattleTruthResponse':
@@ -389,6 +393,8 @@ final _regMap = RegExp(r'^Map<String,(.*)>$');
           return PublicLiveBattleResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'PublicLiveCampResponse':
           return PublicLiveCampResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
+        case 'PublicUpcomingBattleResponse':
+          return PublicUpcomingBattleResponse.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'ROUNDPAUSED':
           return ROUNDPAUSED.fromJson(value as Map<String, dynamic>) as ReturnType;
         case 'ROUNDREPLAYED':

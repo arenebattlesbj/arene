@@ -29,7 +29,11 @@ import {
   type VoteRefusal,
   type Voter,
 } from "./battle.ts";
-import { BattleRepository, type SeasonActivityMetric } from "./battle.repository.ts";
+import {
+  BattleRepository,
+  type PublicUpcomingBattle,
+  type SeasonActivityMetric,
+} from "./battle.repository.ts";
 import { RuleViolation } from "./errors.ts";
 import type { RoundResult } from "./scoring.ts";
 
@@ -38,6 +42,7 @@ export interface CreateBattle {
   jurors: string[];
   specialEvent: boolean;
   finalTierMinSupporters: number;
+  scheduledAt?: Date | null;
 }
 
 /** Réponse à un vote. RETRY : la base n'a pas pu l'enregistrer, le vote n'existe pas. */
@@ -121,6 +126,9 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(input: CreateBattle): Promise<string> {
+    if (input.scheduledAt && input.scheduledAt <= this.clock.now()) {
+      throw new ConflictException("L’heure du direct doit être dans le futur.");
+    }
     const id = randomUUID();
     const ids = [...new Set(Object.values(input.creators).filter(isUuid))];
     const profiles = await this.profiles.campIdentities(ids);
@@ -135,7 +143,12 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
       campIdentities,
       now: () => this.clock.now(),
     });
-    await this.repository.createBattle({ id, ...input, status: battle.currentStatus });
+    await this.repository.createBattle({
+      id,
+      ...input,
+      scheduledAt: input.scheduledAt ?? null,
+      status: battle.currentStatus,
+    });
     this.live.set(id, {
       battle,
       energySupporters: { A: new Set(), B: new Set() },
@@ -200,22 +213,36 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     const context = await this.repository.findVideoContext(id);
     if (!context) throw new NotFoundException("Cette bataille est introuvable.");
     const creators = [...new Set([context.creatorAId, context.creatorBId])];
+    const identities = await this.profiles.campIdentities(creators.filter(isUuid));
+    const creatorNames = new Map(identities.map((identity) => [identity.creatorId, identity.creatorName]));
+    const names = creators.map((creatorId) => creatorNames.get(creatorId) ?? creatorId);
+    const body = `${names.join(" contre ")} : c’est parti, en direct.`;
+    const recipients = new Map<string, string | undefined>();
     for (const creatorId of creators) {
       if (!isUuid(creatorId)) continue;
-      const followers = await this.profiles.followerIds(creatorId);
-      for (const followerId of followers) {
-        await this.notifications.notify({
-          recipientId: followerId,
-          sourceUserId: creatorId,
-          eventKey: `live:${id}:${followerId}`,
-          category: "live",
-          title: "Un direct commence",
-          body: "Un créateur que tu suis vient de commencer un direct.",
-          routeType: "battle",
-          routeId: id,
-        });
+      for (const followerId of await this.profiles.followerIds(creatorId)) {
+        recipients.set(followerId, creatorId);
       }
     }
+    for (const recipientId of await this.repository.reminderRecipientIds(id, creators)) {
+      recipients.set(recipientId, creators.find(isUuid));
+    }
+    for (const [recipientId, sourceUserId] of recipients) {
+      await this.notifications.notify({
+        recipientId,
+        ...(sourceUserId ? { sourceUserId } : {}),
+        eventKey: `live:${id}:${recipientId}`,
+        category: "live",
+        title: "Le direct est lancé",
+        body,
+        routeType: "battle",
+        routeId: id,
+      });
+    }
+  }
+
+  async addReminder(battleId: string, userId: string): Promise<boolean> {
+    return this.repository.addReminder(battleId, userId);
   }
   startRound(id: string) {
     return this.command(id, (b) => b.startRound());
@@ -503,8 +530,45 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     return this.repository.listForRegie();
   }
 
-  listLive(viewerId?: string) {
-    return this.repository.listLive(viewerId);
+  async listLive(viewerId?: string) {
+    const battles = await this.repository.listLive(viewerId);
+    return Promise.all(battles.map(async (battle) => {
+      const [profileA, profileB] = await Promise.all([
+        isUuid(battle.creatorAId)
+          ? this.profiles.getProfile(battle.creatorAId, viewerId ?? battle.creatorAId)
+          : null,
+        isUuid(battle.creatorBId)
+          ? this.profiles.getProfile(battle.creatorBId, viewerId ?? battle.creatorBId)
+          : null,
+      ]);
+      return {
+        ...battle,
+        creatorAAvatarUrl: profileA?.avatarUrl ?? null,
+        creatorBAvatarUrl: profileB?.avatarUrl ?? null,
+      };
+    }));
+  }
+
+  async listUpcoming(viewerId?: string): Promise<Array<PublicUpcomingBattle & {
+    creatorAAvatarUrl: string | null;
+    creatorBAvatarUrl: string | null;
+  }>> {
+    const battles = await this.repository.listUpcoming(viewerId);
+    return Promise.all(battles.map(async (battle) => {
+      const [profileA, profileB] = await Promise.all([
+        isUuid(battle.creatorAId)
+          ? this.profiles.getProfile(battle.creatorAId, viewerId ?? battle.creatorAId)
+          : null,
+        isUuid(battle.creatorBId)
+          ? this.profiles.getProfile(battle.creatorBId, viewerId ?? battle.creatorBId)
+          : null,
+      ]);
+      return {
+        ...battle,
+        creatorAAvatarUrl: profileA?.avatarUrl ?? null,
+        creatorBAvatarUrl: profileB?.avatarUrl ?? null,
+      };
+    }));
   }
 
   seasonVoterIdsInTransaction(tx: DatabaseTransaction, battleId: string): Promise<string[]> {
@@ -525,6 +589,7 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
     if (this.ticking) return;
     this.ticking = true;
     try {
+      await this.dispatchScheduledReminders();
       for (const [id, live] of this.live) {
         const release = await this.lockBattle(live);
         try {
@@ -541,8 +606,45 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
           release();
         }
       }
+
     } finally {
       this.ticking = false;
+    }
+  }
+
+  private async dispatchScheduledReminders(): Promise<void> {
+    let due: Awaited<ReturnType<BattleRepository["dueScheduledBattles"]>>;
+    try {
+      due = await this.repository.dueScheduledBattles(this.clock.now());
+    } catch (error) {
+      console.error("Les rappels de directs programmés ne peuvent pas être chargés.", error);
+      return;
+    }
+    for (const battle of due) {
+      try {
+        const creators = [battle.creatorAId, battle.creatorBId];
+        const [identities, recipients] = await Promise.all([
+          this.profiles.campIdentities(creators),
+          this.repository.reminderRecipientIds(battle.id, creators),
+        ]);
+        const names = identities.map((identity) => identity.creatorName);
+        const body = `Dans 15 minutes, ${names.join(" contre ")} seront en direct.`;
+        for (const recipientId of recipients) {
+          await this.notifications.notify({
+            recipientId,
+            sourceUserId: creators[0]!,
+            eventKey: `live-reminder:${battle.id}:${recipientId}`,
+            category: "live",
+            title: "Le direct commence bientôt",
+            body,
+            routeType: "battle",
+            routeId: battle.id,
+          });
+        }
+        await this.repository.markScheduledReminderSent(battle.id, this.clock.now());
+      } catch (error) {
+        console.error(`Rappel du direct ${battle.id} non envoyé.`, error);
+      }
     }
   }
 

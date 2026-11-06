@@ -32,6 +32,8 @@ class PublicLiveBattleResponse {
     required  this.campB,
 
     required  this.specialEvent,
+
+    required  this.viewers,
   });
 
   @JsonKey(
@@ -106,6 +108,19 @@ class PublicLiveBattleResponse {
 
 
 
+          // minimum: 0
+  @JsonKey(
+    
+    name: r'viewers',
+    required: true,
+    includeIfNull: false,
+  )
+
+
+  final num viewers;
+
+
+
 
 
     @override
@@ -115,7 +130,8 @@ class PublicLiveBattleResponse {
       other.startedAt == startedAt &&
       other.campA == campA &&
       other.campB == campB &&
-      other.specialEvent == specialEvent;
+      other.specialEvent == specialEvent &&
+      other.viewers == viewers;
 
     @override
     int get hashCode =>
@@ -124,7 +140,8 @@ class PublicLiveBattleResponse {
         (startedAt == null ? 0 : startedAt.hashCode) +
         campA.hashCode +
         campB.hashCode +
-        specialEvent.hashCode;
+        specialEvent.hashCode +
+        viewers.hashCode;
 
   factory PublicLiveBattleResponse.fromJson(Map<String, dynamic> json) => _$PublicLiveBattleResponseFromJson(json);
 

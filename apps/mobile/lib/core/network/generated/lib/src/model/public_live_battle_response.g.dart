@@ -19,6 +19,8 @@ abstract class _$PublicLiveBattleResponseCWProxy {
 
   PublicLiveBattleResponse specialEvent(bool specialEvent);
 
+  PublicLiveBattleResponse viewers(num viewers);
+
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `PublicLiveBattleResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -32,6 +34,7 @@ abstract class _$PublicLiveBattleResponseCWProxy {
     PublicLiveCampResponse campA,
     PublicLiveCampResponse campB,
     bool specialEvent,
+    num viewers,
   });
 }
 
@@ -66,6 +69,9 @@ class _$PublicLiveBattleResponseCWProxyImpl
       this(specialEvent: specialEvent);
 
   @override
+  PublicLiveBattleResponse viewers(num viewers) => this(viewers: viewers);
+
+  @override
   /// This function **does support** nullification of nullable fields. All `null` values passed to `non-nullable` fields will be ignored. You can also use `PublicLiveBattleResponse(...).copyWith.fieldName(...)` to override fields one at a time with nullification support.
   ///
   /// Usage
@@ -79,6 +85,7 @@ class _$PublicLiveBattleResponseCWProxyImpl
     Object? campA = const $CopyWithPlaceholder(),
     Object? campB = const $CopyWithPlaceholder(),
     Object? specialEvent = const $CopyWithPlaceholder(),
+    Object? viewers = const $CopyWithPlaceholder(),
   }) {
     return PublicLiveBattleResponse(
       id: id == const $CopyWithPlaceholder()
@@ -105,6 +112,10 @@ class _$PublicLiveBattleResponseCWProxyImpl
           ? _value.specialEvent
           // ignore: cast_nullable_to_non_nullable
           : specialEvent as bool,
+      viewers: viewers == const $CopyWithPlaceholder()
+          ? _value.viewers
+          // ignore: cast_nullable_to_non_nullable
+          : viewers as num,
     );
   }
 }
@@ -132,6 +143,7 @@ PublicLiveBattleResponse _$PublicLiveBattleResponseFromJson(
       'campA',
       'campB',
       'specialEvent',
+      'viewers',
     ],
   );
   final val = PublicLiveBattleResponse(
@@ -153,6 +165,7 @@ PublicLiveBattleResponse _$PublicLiveBattleResponseFromJson(
       (v) => PublicLiveCampResponse.fromJson(v as Map<String, dynamic>),
     ),
     specialEvent: $checkedConvert('specialEvent', (v) => v as bool),
+    viewers: $checkedConvert('viewers', (v) => v as num),
   );
   return val;
 });
@@ -166,6 +179,7 @@ Map<String, dynamic> _$PublicLiveBattleResponseToJson(
   'campA': instance.campA.toJson(),
   'campB': instance.campB.toJson(),
   'specialEvent': instance.specialEvent,
+  'viewers': instance.viewers,
 };
 
 const _$PublicLiveBattleResponseStatusEnumEnumMap = {

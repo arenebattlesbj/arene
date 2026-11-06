@@ -7,7 +7,11 @@ part of 'public_live_camp_response.dart';
 // **************************************************************************
 
 abstract class _$PublicLiveCampResponseCWProxy {
+  PublicLiveCampResponse creatorId(String creatorId);
+
   PublicLiveCampResponse creatorName(String creatorName);
+
+  PublicLiveCampResponse avatarUrl(String? avatarUrl);
 
   PublicLiveCampResponse campName(String campName);
 
@@ -22,7 +26,9 @@ abstract class _$PublicLiveCampResponseCWProxy {
   /// PublicLiveCampResponse(...).copyWith(id: 12, name: "My name")
   /// ````
   PublicLiveCampResponse call({
+    String creatorId,
     String creatorName,
+    String? avatarUrl,
     String campName,
     PublicLiveCampResponseCampColorIdEnum campColorId,
   });
@@ -36,8 +42,16 @@ class _$PublicLiveCampResponseCWProxyImpl
   final PublicLiveCampResponse _value;
 
   @override
+  PublicLiveCampResponse creatorId(String creatorId) =>
+      this(creatorId: creatorId);
+
+  @override
   PublicLiveCampResponse creatorName(String creatorName) =>
       this(creatorName: creatorName);
+
+  @override
+  PublicLiveCampResponse avatarUrl(String? avatarUrl) =>
+      this(avatarUrl: avatarUrl);
 
   @override
   PublicLiveCampResponse campName(String campName) => this(campName: campName);
@@ -55,15 +69,25 @@ class _$PublicLiveCampResponseCWProxyImpl
   /// PublicLiveCampResponse(...).copyWith(id: 12, name: "My name")
   /// ````
   PublicLiveCampResponse call({
+    Object? creatorId = const $CopyWithPlaceholder(),
     Object? creatorName = const $CopyWithPlaceholder(),
+    Object? avatarUrl = const $CopyWithPlaceholder(),
     Object? campName = const $CopyWithPlaceholder(),
     Object? campColorId = const $CopyWithPlaceholder(),
   }) {
     return PublicLiveCampResponse(
+      creatorId: creatorId == const $CopyWithPlaceholder()
+          ? _value.creatorId
+          // ignore: cast_nullable_to_non_nullable
+          : creatorId as String,
       creatorName: creatorName == const $CopyWithPlaceholder()
           ? _value.creatorName
           // ignore: cast_nullable_to_non_nullable
           : creatorName as String,
+      avatarUrl: avatarUrl == const $CopyWithPlaceholder()
+          ? _value.avatarUrl
+          // ignore: cast_nullable_to_non_nullable
+          : avatarUrl as String?,
       campName: campName == const $CopyWithPlaceholder()
           ? _value.campName
           // ignore: cast_nullable_to_non_nullable
@@ -92,10 +116,18 @@ PublicLiveCampResponse _$PublicLiveCampResponseFromJson(
 ) => $checkedCreate('PublicLiveCampResponse', json, ($checkedConvert) {
   $checkKeys(
     json,
-    requiredKeys: const ['creatorName', 'campName', 'campColorId'],
+    requiredKeys: const [
+      'creatorId',
+      'creatorName',
+      'avatarUrl',
+      'campName',
+      'campColorId',
+    ],
   );
   final val = PublicLiveCampResponse(
+    creatorId: $checkedConvert('creatorId', (v) => v as String),
     creatorName: $checkedConvert('creatorName', (v) => v as String),
+    avatarUrl: $checkedConvert('avatarUrl', (v) => v as String?),
     campName: $checkedConvert('campName', (v) => v as String),
     campColorId: $checkedConvert(
       'campColorId',
@@ -108,7 +140,9 @@ PublicLiveCampResponse _$PublicLiveCampResponseFromJson(
 Map<String, dynamic> _$PublicLiveCampResponseToJson(
   PublicLiveCampResponse instance,
 ) => <String, dynamic>{
+  'creatorId': instance.creatorId,
   'creatorName': instance.creatorName,
+  'avatarUrl': instance.avatarUrl,
   'campName': instance.campName,
   'campColorId':
       _$PublicLiveCampResponseCampColorIdEnumEnumMap[instance.campColorId]!,

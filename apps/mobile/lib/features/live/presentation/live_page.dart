@@ -19,6 +19,8 @@ import '../../../core/widgets/neon_button.dart';
 import '../../duels/duels.dart';
 import '../domain/gift_cry_queue.dart';
 import '../domain/live_battle.dart';
+import '../data/live_repository.dart';
+import '../data/live_video_session.dart';
 import 'live_providers.dart';
 import '../../shop/shop.dart';
 
@@ -52,6 +54,18 @@ class _LivePageState extends ConsumerState<LivePage> {
   Timer? _flareTimer;
   final Map<String, String> _pendingGiftRequestKeys = {};
   final Set<String> _sendingGiftRequests = {};
+  final Set<String> _watchedPassages = {};
+  final Set<String> _confirmedPassages = {};
+  LiveVideoSession? _videoSession;
+  LiveBattleParticipants? _videoParticipants;
+  DuelCamp? _publisherCamp;
+  String? _videoStatus;
+  int? _remoteVideoUid;
+  var _videoConnected = false;
+  var _videoStarting = false;
+  var _videoStarted = false;
+  var _creatorReady = false;
+  var _publishingVideo = false;
 
   @override
   void dispose() {
@@ -62,6 +76,8 @@ class _LivePageState extends ConsumerState<LivePage> {
     _flareTimer?.cancel();
     _giftCryQueue?.clearPending();
     _energy.dispose();
+    final videoSession = _videoSession;
+    if (videoSession != null) unawaited(videoSession.dispose());
     super.dispose();
   }
 
@@ -100,7 +116,19 @@ class _LivePageState extends ConsumerState<LivePage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(child: _VideoUnavailableSurface()),
+          Positioned.fill(
+            child: _LiveVideoSurface(
+              session: _videoSession,
+              publisherCamp: _publisherCamp,
+              state: _state,
+              creatorReady: _creatorReady,
+              remoteVideoUid: _remoteVideoUid,
+              status: _videoStatus,
+              connected: _videoConnected,
+              onRetry: _retryVideo,
+              retrying: _videoStarting,
+            ),
+          ),
           const _LiveBackdropShade(),
           SafeArea(
             child: Stack(
@@ -122,14 +150,22 @@ class _LivePageState extends ConsumerState<LivePage> {
                   campBColor: _campColor(_state.campBColorId, DuelCamp.b),
                   onBack: () => context.pop(),
                 ),
+                if (_videoSession?.isPublisher == true)
+                  Positioned(
+                    top: 72,
+                    right: AreneTokens.space12,
+                    child: FilledButton(
+                      onPressed: _creatorReady ? null : _markCreatorReady,
+                      child: Text(_creatorReady ? 'Prêt·e' : 'Je suis prêt'),
+                    ),
+                  ),
                 if (_state.scoresVisible && !_state.isLive)
                   Positioned(
                     top: 72,
                     right: AreneTokens.space12,
                     child: TextButton.icon(
-                      onPressed: () => context.push(
-                        '/jury-du-peuple/${widget.battleId}',
-                      ),
+                      onPressed: () =>
+                          context.push('/jury-du-peuple/${widget.battleId}'),
                       icon: const Icon(Icons.groups_outlined),
                       label: const Text('Jury du Peuple'),
                     ),
@@ -170,6 +206,9 @@ class _LivePageState extends ConsumerState<LivePage> {
                     child: _LiveVotePanel(
                       state: _state,
                       selectedCamp: _selectedVoteCamp,
+                      canVote: _canVoteInCurrentRound,
+                      creatorAAvatarUrl: _videoParticipants?.creatorAAvatarUrl,
+                      creatorBAvatarUrl: _videoParticipants?.creatorBAvatarUrl,
                       onSelectCamp: _selectVoteCamp,
                       onVote: _vote,
                       onMomentOfTruth: () =>
@@ -303,6 +342,14 @@ class _LivePageState extends ConsumerState<LivePage> {
         });
       }
     });
+    if (_state.isLive && !_videoStarted && !_videoStarting) {
+      unawaited(_connectVideo());
+    } else if (event is LiveBattleStatusChanged ||
+        event is LivePassageStarted ||
+        event is LiveVoteOpened ||
+        event is LiveVoteClosed) {
+      unawaited(_syncVideoPublishing());
+    }
     if (event is LiveGiftConfirmed && !event.isHistorical) {
       if (event.gift.lightsUpArena) _flashArena();
       if (event.donorName.trim().isEmpty) {
@@ -311,6 +358,164 @@ class _LivePageState extends ConsumerState<LivePage> {
         _queueGiftCry.enqueue(event);
       }
     }
+  }
+
+  Future<void> _connectVideo() async {
+    if (_videoStarting || _videoStarted) return;
+    _videoStarting = true;
+    _videoStarted = true;
+    if (mounted) setState(() {});
+    try {
+      final repository = ref.read(liveRepositoryProvider);
+      final access = await repository.requestVideoAccess(widget.battleId);
+      final participants = await repository.liveParticipants(widget.battleId);
+      if (participants == null) {
+        throw const LiveRepositoryException(
+          'Les créateurs de ce direct ne sont pas disponibles.',
+        );
+      }
+      _videoParticipants = participants;
+      DuelCamp? publisherCamp;
+      if (access.isPublisher) {
+        publisherCamp = access.userAccount == participants.creatorAId
+            ? DuelCamp.a
+            : access.userAccount == participants.creatorBId
+            ? DuelCamp.b
+            : null;
+        if (publisherCamp == null) {
+          throw const LiveRepositoryException(
+            'Le jeton vidéo ne correspond pas à un créateur de ce direct.',
+          );
+        }
+      }
+
+      final session = ref.read(liveVideoSessionFactoryProvider)();
+      _videoSession = session;
+      _publisherCamp = publisherCamp;
+      await session.connect(
+        access,
+        onRemoteUserChanged: (uid) {
+          if (mounted) setState(() => _remoteVideoUid = uid);
+        },
+        onConnectionChanged: (connected) {
+          if (mounted) {
+            setState(() => _videoConnected = connected);
+            if (connected) unawaited(_syncVideoPublishing());
+          }
+        },
+        onStatusChanged: (status) {
+          if (mounted) setState(() => _videoStatus = status);
+        },
+        onActiveRemoteVideoFrame: () {
+          unawaited(_markWatchingActivePassage());
+        },
+      );
+      await _syncVideoPublishing();
+      if (mounted) setState(() => _videoStatus = null);
+    } on Exception catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'connexion vidéo Agora',
+        ),
+      );
+      if (mounted) {
+        setState(
+          () => _videoStatus =
+              'Vidéo indisponible. Vérifie ta connexion puis réessaie.',
+        );
+      }
+    } finally {
+      _videoStarting = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  bool get _shouldPublishVideo =>
+      _creatorReady &&
+      _publisherCamp != null &&
+      _state.performanceActive &&
+      _state.activeCamp == _publisherCamp;
+
+  Future<void> _syncVideoPublishing() async {
+    final session = _videoSession;
+    if (session == null || !_videoConnected) return;
+    if (!session.isPublisher) {
+      final participants = _videoParticipants;
+      final activeUserAccount = _state.performanceActive && participants != null
+          ? _state.activeCamp == DuelCamp.a
+                ? participants.creatorAId
+                : participants.creatorBId
+          : null;
+      await session.setActiveRemoteUser(activeUserAccount);
+      return;
+    }
+    final shouldPublish = _shouldPublishVideo;
+    if (_publishingVideo == shouldPublish) return;
+    try {
+      await session.setPublishing(shouldPublish);
+      _publishingVideo = shouldPublish;
+    } on Exception catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'publication vidéo Agora',
+        ),
+      );
+      if (mounted) {
+        setState(
+          () =>
+              _videoStatus = 'La diffusion vidéo a été interrompue. Réessaie.',
+        );
+      }
+    }
+  }
+
+  Future<void> _markWatchingActivePassage() async {
+    if (!_state.performanceActive || _state.round < 1) return;
+    final camp = _state.activeCamp;
+    final key = '${_state.round}:${camp.name}';
+    if (!_watchedPassages.add(key)) return;
+    try {
+      await ref
+          .read(liveRepositoryProvider)
+          .markWatching(widget.battleId, camp);
+      if (mounted) setState(() => _confirmedPassages.add(key));
+    } on Exception catch (error, stackTrace) {
+      _watchedPassages.remove(key);
+      _showError(error, stackTrace);
+    }
+  }
+
+  bool get _canVoteInCurrentRound =>
+      _state.voteRecorded ||
+      (_confirmedPassages.contains('${_state.round}:a') &&
+          _confirmedPassages.contains('${_state.round}:b'));
+
+  void _markCreatorReady() {
+    setState(() => _creatorReady = true);
+    unawaited(_syncVideoPublishing());
+  }
+
+  Future<void> _retryVideo() async {
+    final previous = _videoSession;
+    _videoSession = null;
+    _videoParticipants = null;
+    _publisherCamp = null;
+    _remoteVideoUid = null;
+    _videoConnected = false;
+    _publishingVideo = false;
+    _videoStarted = false;
+    if (previous != null) await previous.dispose();
+    if (mounted) {
+      setState(() {
+        _videoStatus = null;
+        _creatorReady = false;
+      });
+    }
+    await _connectVideo();
   }
 
   LiveGiftConfirmed? get _announcementToDisplay =>
@@ -413,7 +618,7 @@ class _LivePageState extends ConsumerState<LivePage> {
       backgroundColor: context.palette.card,
       isScrollControlled: true,
       builder: (context) => _GiftPanel(
-        gifts: giftCatalog.where((gift) => !gift.isSponsorGift).toList(),
+        gifts: giftCatalog.where((gift) => gift.isSponsorGift).toList(),
         camp: camp,
       ),
     );
@@ -452,6 +657,9 @@ class _LivePageState extends ConsumerState<LivePage> {
   }
 
   Future<void> _vote(DuelCamp camp) async {
+    if (!_canVoteInCurrentRound || !_state.voteOpen || _state.voteRecorded) {
+      return;
+    }
     try {
       await ref.read(liveRepositoryProvider).castVote(widget.battleId, camp);
     } on Exception catch (error, stackTrace) {
@@ -506,41 +714,119 @@ class LiveEnergyFrame {
       LiveEnergyFrame(energyA: energyA, energyB: energyB);
 }
 
-class _VideoUnavailableSurface extends StatelessWidget {
-  const _VideoUnavailableSurface();
+class _LiveVideoSurface extends StatelessWidget {
+  const _LiveVideoSurface({
+    required this.session,
+    required this.publisherCamp,
+    required this.state,
+    required this.creatorReady,
+    required this.remoteVideoUid,
+    required this.status,
+    required this.connected,
+    required this.onRetry,
+    required this.retrying,
+  });
+
+  final LiveVideoSession? session;
+  final DuelCamp? publisherCamp;
+  final LiveBattleState state;
+  final bool creatorReady;
+  final int? remoteVideoUid;
+  final String? status;
+  final bool connected;
+  final VoidCallback onRetry;
+  final bool retrying;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: AreneColors.abyss,
-    child: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AreneTokens.space32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.videocam_off_outlined,
-              color: context.palette.secondaryText,
-              size: 48,
+  Widget build(BuildContext context) {
+    final videoSession = session;
+    final showingCreator =
+        videoSession?.isPublisher == true &&
+        publisherCamp == state.activeCamp &&
+        state.performanceActive &&
+        creatorReady;
+    final showingRemote =
+        videoSession != null &&
+        !videoSession.isPublisher &&
+        state.performanceActive &&
+        remoteVideoUid != null;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const _LiveBackdropShade(),
+        if (showingCreator)
+          videoSession!.localVideoView()
+        else if (showingRemote)
+          videoSession.remoteVideoView()
+        else if (videoSession?.isPublisher == true)
+          Positioned(
+            right: AreneTokens.space12,
+            bottom: 176,
+            width: 112,
+            height: 156,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ColoredBox(
+                color: context.palette.card,
+                child: videoSession!.localVideoView(),
+              ),
             ),
-            const SizedBox(height: AreneTokens.space12),
-            Text(
-              'Flux vidéo non connecté',
+          )
+        else
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.videocam_outlined,
+                  color: context.palette.secondaryText,
+                  size: 48,
+                ),
+                const SizedBox(height: AreneTokens.space12),
+                Text(
+                  state.performanceActive
+                      ? 'Le créateur arrive dans l’arène'
+                      : 'Le prochain passage se prépare',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
+            ),
+          ),
+        if (status != null)
+          Positioned(
+            left: AreneTokens.space16,
+            right: AreneTokens.space16,
+            bottom: 148,
+            child: AreneCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(status!, textAlign: TextAlign.center),
+                  if (!connected && !retrying)
+                    TextButton(
+                      onPressed: onRetry,
+                      child: const Text('Réessayer'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        if (videoSession != null && !connected && status == null)
+          const Positioned(
+            left: AreneTokens.space16,
+            right: AreneTokens.space16,
+            bottom: 148,
+            child: Text(
+              'Connexion vidéo en cours…',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: TextStyle(color: AreneColors.ivory),
             ),
-            const SizedBox(height: AreneTokens.space4),
-            Text(
-              'Le fournisseur vidéo reste à choisir.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: context.palette.secondaryText),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+          ),
+      ],
+    );
+  }
 }
 
 class _LiveWaitingPanel extends StatelessWidget {
@@ -1105,6 +1391,9 @@ class _LiveVotePanel extends StatelessWidget {
   const _LiveVotePanel({
     required this.state,
     required this.selectedCamp,
+    required this.canVote,
+    required this.creatorAAvatarUrl,
+    required this.creatorBAvatarUrl,
     required this.onSelectCamp,
     required this.onVote,
     required this.onMomentOfTruth,
@@ -1112,6 +1401,9 @@ class _LiveVotePanel extends StatelessWidget {
 
   final LiveBattleState state;
   final DuelCamp? selectedCamp;
+  final bool canVote;
+  final String? creatorAAvatarUrl;
+  final String? creatorBAvatarUrl;
   final ValueChanged<DuelCamp> onSelectCamp;
   final ValueChanged<DuelCamp> onVote;
   final VoidCallback onMomentOfTruth;
@@ -1151,12 +1443,19 @@ class _LiveVotePanel extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleSmall
                     ?.copyWith(color: AreneColors.success),
               )
+            else if (!canVote)
+              const Text(
+                'Regarde les deux passages pour voter à la prochaine manche',
+                textAlign: TextAlign.center,
+              )
             else ...[
               Row(
                 children: [
                   Expanded(
                     child: _VoteChoiceButton(
-                      label: '${state.creatorAName} · ${state.campAName}',
+                      creatorName: state.creatorAName,
+                      campName: state.campAName,
+                      avatarUrl: creatorAAvatarUrl,
                       color: _campColor(state.campAColorId, DuelCamp.a),
                       selected: selectedCamp == DuelCamp.a,
                       onPressed: () => onSelectCamp(DuelCamp.a),
@@ -1165,7 +1464,9 @@ class _LiveVotePanel extends StatelessWidget {
                   const SizedBox(width: AreneTokens.space8),
                   Expanded(
                     child: _VoteChoiceButton(
-                      label: '${state.creatorBName} · ${state.campBName}',
+                      creatorName: state.creatorBName,
+                      campName: state.campBName,
+                      avatarUrl: creatorBAvatarUrl,
                       color: _campColor(state.campBColorId, DuelCamp.b),
                       selected: selectedCamp == DuelCamp.b,
                       onPressed: () => onSelectCamp(DuelCamp.b),
@@ -1177,12 +1478,15 @@ class _LiveVotePanel extends StatelessWidget {
               _VoteButton(
                 label: selectedCamp == null
                     ? 'Choisis ton favori'
-                    : 'Voter pour ${selectedCamp == DuelCamp.a ? state.creatorAName : state.creatorBName}',
+                    : 'Voter pour ${selectedCamp == DuelCamp.a ? state.campAName : state.campBName}',
                 color: selectedCamp == DuelCamp.a
                     ? _campColor(state.campAColorId, DuelCamp.a)
                     : selectedCamp == DuelCamp.b
                     ? _campColor(state.campBColorId, DuelCamp.b)
                     : context.palette.card,
+                textColor: selectedCamp == null
+                    ? AreneColors.ivory
+                    : AreneColors.abyss,
                 onPressed: voteCamp == null ? null : () => onVote(voteCamp),
               ),
             ],
@@ -1204,11 +1508,13 @@ class _VoteButton extends StatelessWidget {
   const _VoteButton({
     required this.label,
     required this.color,
+    required this.textColor,
     required this.onPressed,
   });
 
   final String label;
   final Color color;
+  final Color textColor;
   final VoidCallback? onPressed;
 
   @override
@@ -1218,9 +1524,9 @@ class _VoteButton extends StatelessWidget {
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
-        foregroundColor: AreneColors.ivory,
+        foregroundColor: textColor,
         textStyle: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: AreneColors.ivory, fontWeight: FontWeight.w700),
+            ?.copyWith(color: textColor, fontWeight: FontWeight.w700),
         padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space6),
       ),
       child: Text(label, textAlign: TextAlign.center),
@@ -1230,27 +1536,84 @@ class _VoteButton extends StatelessWidget {
 
 class _VoteChoiceButton extends StatelessWidget {
   const _VoteChoiceButton({
-    required this.label,
+    required this.creatorName,
+    required this.campName,
+    required this.avatarUrl,
     required this.color,
     required this.selected,
     required this.onPressed,
   });
 
-  final String label;
+  final String creatorName;
+  final String campName;
+  final String? avatarUrl;
   final Color color;
   final bool selected;
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: onPressed,
-    style: OutlinedButton.styleFrom(
-      foregroundColor: color,
-      backgroundColor: selected ? color.withValues(alpha: .12) : null,
-      side: BorderSide(color: color, width: selected ? 2 : 1),
-      padding: const EdgeInsets.symmetric(vertical: AreneTokens.space8),
+  Widget build(BuildContext context) => SizedBox(
+    height: 190,
+    child: OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        backgroundColor: selected ? color.withValues(alpha: .12) : null,
+        side: BorderSide(color: color, width: selected ? 2 : 1),
+        padding: const EdgeInsets.all(AreneTokens.space4),
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
+              child: avatarUrl == null
+                  ? ColoredBox(
+                      color: context.palette.cardRelief,
+                      child: Center(
+                        child: Text(
+                          creatorName.characters.firstOrNull ?? '?',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(color: color),
+                        ),
+                      ),
+                    )
+                  : Image.network(
+                      avatarUrl!,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (context, error, stackTrace) => ColoredBox(
+                        color: context.palette.cardRelief,
+                        child: Center(
+                          child: Text(
+                            creatorName.characters.firstOrNull ?? '?',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(color: color),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: AreneTokens.space4),
+          Text(
+            creatorName,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
+          Text(
+            campName,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: color),
+          ),
+        ],
+      ),
     ),
-    child: Text(label),
   );
 }
 

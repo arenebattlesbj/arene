@@ -10,6 +10,9 @@ import '../../../core/network/token_store.dart';
 import '../../duels/duels.dart' show DuelCamp;
 import '../domain/live_battle.dart';
 import 'live_repository.dart';
+import 'live_video_session.dart';
+
+export 'live_repository.dart' show LiveRepositoryException;
 
 class ApiLiveRepository implements LiveRepository {
   ApiLiveRepository({
@@ -48,6 +51,80 @@ class ApiLiveRepository implements LiveRepository {
   Future<void> leaveBattle(String battleId) async {
     final connection = _connections.remove(battleId);
     if (connection != null) await connection.leave();
+  }
+
+  @override
+  Future<LiveVideoAccess> requestVideoAccess(String battleId) async {
+    final apiClient = await client;
+    try {
+      final response = await apiClient.api
+          .getBataillesApi()
+          .battlesControllerIssueVideoToken(id: battleId);
+      final token = response.data;
+      if (token == null) {
+        throw const LiveRepositoryException(
+          'Le serveur n’a pas fourni de jeton vidéo.',
+        );
+      }
+      return LiveVideoAccess(
+        appId: token.appId,
+        channelName: token.channelName,
+        userAccount: token.userAccount,
+        token: token.token,
+        isPublisher: token.role.value == 'publisher',
+      );
+    } on LiveRepositoryException {
+      rethrow;
+    } on Exception catch (error) {
+      throw LiveRepositoryException(
+        'Le serveur a refusé l’accès vidéo : $error',
+      );
+    }
+  }
+
+  @override
+  Future<LiveBattleParticipants?> liveParticipants(String battleId) async {
+    final apiClient = await client;
+    try {
+      final response = await apiClient.api
+          .getBataillesApi()
+          .battlesControllerListLive();
+      final battle = response.data
+          ?.where((item) => item.id == battleId)
+          .firstOrNull;
+      if (battle == null) return null;
+      return LiveBattleParticipants(
+        creatorAId: battle.campA.creatorId,
+        creatorBId: battle.campB.creatorId,
+        creatorAAvatarUrl: battle.campA.avatarUrl,
+        creatorBAvatarUrl: battle.campB.avatarUrl,
+      );
+    } on Exception catch (error) {
+      throw LiveRepositoryException(
+        'Impossible de charger les créateurs du direct : $error',
+      );
+    }
+  }
+
+  @override
+  Future<bool> remindMe(String battleId) async {
+    final apiClient = await client;
+    try {
+      final response = await apiClient.api
+          .getBataillesApi()
+          .battlesControllerAddReminder(id: battleId);
+      final reminded = response.data?.reminded;
+      if (reminded == null) {
+        throw const LiveRepositoryException(
+          'Le serveur n’a pas confirmé le rappel.',
+        );
+      }
+      return reminded;
+    } on LiveRepositoryException {
+      rethrow;
+    } on Exception catch (error) {
+      throw LiveRepositoryException('Le serveur a refusé le rappel : $error');
+    }
   }
 
   @override
@@ -104,6 +181,10 @@ class ApiLiveRepository implements LiveRepository {
       _connectionFor(battleId).castVote(camp);
 
   @override
+  Future<void> markWatching(String battleId, DuelCamp camp) =>
+      _connectionFor(battleId).markWatching(camp);
+
+  @override
   void dispose() {
     if (_disposed) return;
     _disposed = true;
@@ -125,15 +206,6 @@ class ApiLiveRepository implements LiveRepository {
     }
     return connection;
   }
-}
-
-class LiveRepositoryException implements Exception {
-  const LiveRepositoryException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
 }
 
 void requireLiveActionAccepted(
@@ -439,6 +511,21 @@ class _LiveConnection {
       'battleId': battleId,
       'side': _sideValue(camp),
     });
+  }
+
+  Future<void> markWatching(DuelCamp camp) async {
+    _ensureJoined();
+    final response = _asJsonObject(
+      await _emitWithAck('battle:watching', {
+        'battleId': battleId,
+        'side': _sideValue(camp),
+      }),
+    );
+    requireLiveActionAccepted(
+      response,
+      resultKey: 'ok',
+      action: 'Présence au passage',
+    );
   }
 
   Future<void> sendReaction(LiveReaction reaction) async {

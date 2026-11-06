@@ -46,6 +46,33 @@ android {
         versionName = flutter.versionName
     }
 
+    // Agora ships every optional extension. Keep only the core SDK, image
+    // enhancement (clear_vision: low light, denoise, colour) and noise/echo
+    // cancellation; drop the rest to stay near the 40 MB target (CLAUDE.md).
+    packaging {
+        jniLibs {
+            // Compressed libraries: a much smaller download on mobile data.
+            useLegacyPackaging = true
+            excludes += listOf(
+                "**/libagora_lip_sync_extension.so",
+                "**/libagora_spatial_audio_extension.so",
+                "**/libagora_face_capture_extension.so",
+                "**/libagora_face_detection_extension.so",
+                "**/libagora_segmentation_extension.so",
+                "**/libagora_content_inspect_extension.so",
+                "**/libagora_video_quality_analyzer_extension.so",
+                "**/libagora_video_av1_encoder_extension.so",
+                "**/libagora_screen_capture_extension.so",
+                "**/libagora_audio_beauty_extension.so",
+                // Media player, CDN push and voice effects: unused by a live battle.
+                "**/libagora-ffmpeg.so",
+                "**/libagora-fdkaac.so",
+                "**/libagora-soundtouch.so",
+                "**/libagora_ai_echo_cancellation_extension.so",
+            )
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

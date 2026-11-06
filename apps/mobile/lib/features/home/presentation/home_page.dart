@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
+import 'package:arene_api_client/arene_api_client.dart'
+    show PublicLiveBattleResponse, PublicLiveCampResponse, PublicUpcomingBattleResponse;
 
 import '../../../core/design/arene_colors.dart';
 import '../../../core/design/arene_images.dart';
@@ -17,12 +19,14 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/state/home_refresh.dart';
 import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/arene_crown_refresh.dart';
+import '../../../core/widgets/arene_card.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../duels/data/feed_repository.dart';
 import '../../duels/duels.dart';
 import '../../duels/presentation/feed_controller.dart';
 import '../../posts/posts.dart';
 import '../../notifications/notifications_provider.dart';
+import '../../live/presentation/live_providers.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -61,8 +65,27 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _refreshHome({bool afterExpiredMedia = false}) async {
     if (!afterExpiredMedia) _didRefreshAfterImageError = false;
+    ref.invalidate(liveAnnouncementsProvider);
     await ref.read(feedControllerProvider).refresh();
     ref.read(storiesRefreshRequestProvider.notifier).state++;
+  }
+
+  Future<void> _remindForBattle(String battleId) async {
+    try {
+      await ref.read(liveRepositoryProvider).remindMe(battleId);
+      ref.invalidate(liveAnnouncementsProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Rappel activé pour ce direct.')),
+      );
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible d’activer le rappel. Réessaie.'),
+        ),
+      );
+    }
   }
 
   void _refreshExpiredMedia() {
@@ -152,6 +175,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     _scheduleVisiblePostCheck(visibleItems);
     final unreadNotifications =
         ref.watch(notificationUnreadCountProvider).asData?.value ?? 0;
+    final liveAnnouncements = ref.watch(liveAnnouncementsProvider);
     return Scaffold(
       backgroundColor: context.palette.background,
       body: SafeArea(
@@ -191,6 +215,48 @@ class _HomePageState extends ConsumerState<HomePage> {
                             return Column(
                               children: [
                                 _HomeHeader(unreadCount: unreadNotifications),
+                                liveAnnouncements.when(
+                                  data: (announcements) =>
+                                      announcements.live.isNotEmpty
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: AreneTokens.space8,
+                                          ),
+                                          child: _DirectAnnouncementBanner(
+                                            live: announcements.live.first,
+                                            onJoin: () => context.push(
+                                              '/direct/${announcements.live.first.id}',
+                                            ),
+                                          ),
+                                        )
+                                      : announcements.upcoming.isNotEmpty
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: AreneTokens.space8,
+                                          ),
+                                          child: _DirectAnnouncementBanner(
+                                            upcoming: announcements.upcoming.first,
+                                            onReminder: () => _remindForBattle(
+                                              announcements.upcoming.first.id,
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                  loading: () => const SizedBox.shrink(),
+                                  error: (error, stackTrace) => Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: AreneTokens.space8,
+                                    ),
+                                    child: TextButton(
+                                      onPressed: () => ref.invalidate(
+                                        liveAnnouncementsProvider,
+                                      ),
+                                      child: const Text(
+                                        'Annonce de direct indisponible · Réessayer',
+                                      ),
+                                    ),
+                                  ),
+                                ),
                                 if (state.mode != FeedMode.trends) ...[
                                   const SizedBox(height: AreneTokens.space8),
                                   _VerdictBanner(
@@ -1452,6 +1518,173 @@ String _postMediaId(Object? media) {
     return media['mediaId'] as String;
   }
   return 'unavailable';
+}
+
+class _DirectAnnouncementBanner extends StatelessWidget {
+  const _DirectAnnouncementBanner({
+    this.live,
+    this.upcoming,
+    this.onJoin,
+    this.onReminder,
+  }) : assert(live != null || upcoming != null);
+
+  final PublicLiveBattleResponse? live;
+  final PublicUpcomingBattleResponse? upcoming;
+  final VoidCallback? onJoin;
+  final VoidCallback? onReminder;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = live;
+    final scheduled = upcoming;
+    final title = active != null
+        ? 'EN DIRECT'
+        : 'À VENIR · ${TimeOfDay.fromDateTime(scheduled!.scheduledAt.toLocal()).format(context)}';
+    return AreneCard(
+      padding: const EdgeInsets.all(AreneTokens.space12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                active != null ? Icons.radio_button_checked : Icons.schedule,
+                size: 18,
+                color: AreneColors.action,
+              ),
+              const SizedBox(width: AreneTokens.space4),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: AreneColors.action,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (active != null)
+                Text(
+                  '${active.viewers.round()} spectateurs',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: context.palette.secondaryText,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AreneTokens.space8),
+          Row(
+            children: [
+              Expanded(child: _DirectCreatorTile(camp: active?.campA ?? scheduled!.campA)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space4),
+                child: Text(
+                  'VS',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: AreneColors.gold,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Expanded(child: _DirectCreatorTile(camp: active?.campB ?? scheduled!.campB)),
+            ],
+          ),
+          const SizedBox(height: AreneTokens.space8),
+          if (active != null)
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: onJoin,
+                child: const Text('Rejoindre'),
+              ),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: scheduled!.reminded ? null : onReminder,
+                icon: Icon(
+                  scheduled.reminded
+                      ? Icons.notifications_active_outlined
+                      : Icons.notifications_none,
+                ),
+                label: Text(
+                  scheduled.reminded ? 'Rappel activé' : 'Me le rappeler',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DirectCreatorTile extends StatelessWidget {
+  const _DirectCreatorTile({required this.camp});
+
+  final PublicLiveCampResponse camp;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = CampPalette.colorFor(
+      camp.campColorId.value,
+      fallback: AreneColors.action,
+    );
+    return Row(
+      children: [
+        ClipOval(
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: camp.avatarUrl == null
+                ? ColoredBox(
+                    color: context.palette.cardRelief,
+                    child: Center(
+                      child: Text(
+                        camp.creatorName.characters.firstOrNull ?? '?',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                  )
+                : Image.network(
+                    camp.avatarUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => ColoredBox(
+                      color: context.palette.cardRelief,
+                      child: Center(
+                        child: Text(
+                          camp.creatorName.characters.firstOrNull ?? '?',
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(width: AreneTokens.space6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                camp.creatorName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              Text(
+                camp.campName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _HomeHeader extends StatelessWidget {

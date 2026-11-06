@@ -4,19 +4,23 @@ import '../../duels/duels.dart' show DuelCamp;
 import '../../../core/design/arene_images.dart';
 import '../domain/live_battle.dart';
 import 'live_repository.dart';
+import 'live_video_session.dart';
 
 class FakeLiveRepository implements LiveRepository {
-  FakeLiveRepository({LiveEvent? openingEvent, this.campIdentities})
-    : _openingEvent =
-          openingEvent ??
-          const LivePassageStarted(
-            round: 2,
-            activeCamp: DuelCamp.a,
-            remainingSeconds: 120,
-            spectatorCount: 3214,
-            scoreA: 2,
-            scoreB: 1,
-          );
+  FakeLiveRepository({
+    LiveEvent? openingEvent,
+    this.campIdentities,
+    this.withCreatorPhotos = false,
+  }) : _openingEvent =
+           openingEvent ??
+           const LivePassageStarted(
+             round: 2,
+             activeCamp: DuelCamp.a,
+             remainingSeconds: 120,
+             spectatorCount: 3214,
+             scoreA: 2,
+             scoreB: 1,
+           );
 
   static final gifts = List<LiveGift>.unmodifiable([
     LiveGift(
@@ -62,6 +66,7 @@ class FakeLiveRepository implements LiveRepository {
 
   /// Identités des camps telles que le serveur les annonce avant la manche.
   final LiveCampIdentitiesConfigured? campIdentities;
+  final bool withCreatorPhotos;
   final Map<String, StreamController<LiveEvent>> _controllers = {};
   final Map<String, int> _energyA = {};
   final Map<String, int> _energyB = {};
@@ -71,6 +76,7 @@ class FakeLiveRepository implements LiveRepository {
   final Map<String, int> _voterCounts = {};
   final Map<String, int> _giftConfirmation = {};
   final Map<String, int> _reactionConfirmation = {};
+  final List<(String, DuelCamp)> watchedPassages = [];
   final Map<String, Timer> _tickTimers = {};
   final Map<String, Timer> _countdownTimers = {};
   final Map<String, Timer> _passageTimers = {};
@@ -84,7 +90,9 @@ class FakeLiveRepository implements LiveRepository {
     final controller = _controllerFor(battleId);
     final identities = campIdentities;
     if (identities != null) yield identities;
+    yield const LiveBattleStatusChanged(isLive: true);
     yield _openingEvent;
+    yield const LiveConnectionChanged(true);
     var tick = 0;
     _tickTimers[battleId]?.cancel();
     _tickTimers[battleId] = Timer.periodic(const Duration(milliseconds: 250), (
@@ -192,6 +200,10 @@ class FakeLiveRepository implements LiveRepository {
     _startCountdown(battleId, 60);
   }
 
+  void emitEvent(String battleId, LiveEvent event) {
+    _controllerFor(battleId).add(event);
+  }
+
   void closeVote(String battleId) {
     _openRounds.remove(battleId);
     _countdownTimers.remove(battleId)?.cancel();
@@ -288,5 +300,36 @@ class FakeLiveRepository implements LiveRepository {
     _passageTimers.remove(battleId)?.cancel();
     final controller = _controllers.remove(battleId);
     if (controller != null) await controller.close();
+  }
+
+  @override
+  Future<LiveVideoAccess> requestVideoAccess(String battleId) async =>
+      const LiveVideoAccess(
+        appId: '00000000000000000000000000000000',
+        channelName: 'test',
+        userAccount: 'spectateur-test',
+        token: 'test-token',
+        isPublisher: false,
+      );
+
+  @override
+  Future<LiveBattleParticipants?> liveParticipants(String battleId) async =>
+      LiveBattleParticipants(
+        creatorAId: 'createur-a-test',
+        creatorBId: 'createur-b-test',
+        creatorAAvatarUrl: withCreatorPhotos
+            ? 'https://images.example.test/zenith'
+            : null,
+        creatorBAvatarUrl: withCreatorPhotos
+            ? 'https://images.example.test/nova'
+            : null,
+      );
+
+  @override
+  Future<bool> remindMe(String battleId) async => true;
+
+  @override
+  Future<void> markWatching(String battleId, DuelCamp camp) async {
+    watchedPassages.add((battleId, camp));
   }
 }

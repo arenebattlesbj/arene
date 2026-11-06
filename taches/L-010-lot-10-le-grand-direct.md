@@ -1,6 +1,6 @@
 # L-010 — Lot 10 : le grand direct
 
-- **Statut :** Retouches de la relecture (Copilot), voir en bas.
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Plan :** lot 10 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : un vrai grand direct entre deux créateurs, le créateur en plein écran, l'arène en cadre, le public qui vote à chaque manche (D-022, D-024).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` : `p1-03-accueil.png` (le direct annoncé sur l'accueil), `p2-05-grand-direct.png` (le direct), `p2-06-vote-direct.png` (le vote de manche). **Le direct reste toujours sombre** (`ToujoursNuit`).
@@ -110,5 +110,6 @@ Deux téléphones ou l'émulateur et un téléphone : un créateur et un spectat
 3. **Le gros bouton tambour orange** au centre en bas, comme p2-05, avec les réactions autour.
 4. **Les jauges d'énergie** portent le nom des camps (« Camp Zenith »), pas « Camp A » et « Camp B ».
 5. **Amélioration de l'image chez le créateur** (demandée en 10.2, pas faite) : avec Agora, éclairage faible, réduction du grain et couleurs (`setLowlightEnhanceOptions`, `setVideoDenoiserOptions`, `setColorEnhanceOptions`), seulement chez le créateur, jamais d'éclaircissement de la peau ; suppression du bruit du micro (AI noise suppression).
-6. **Goldens :** une vraie photo nette à la place de la vidéo (pas une vignette agrandie). Régénère et ouvre.
-7. Tests serveur avec la base (`skipped 0`), Flutter et analyze verts ; statut « À relire ».
+6. **L'écran du direct reproduit p2-05 à la lettre** (demande du fondateur) : la vidéo dans un grand cadre arrondi (pas bord à bord) ; en haut de la vidéo, « EN DIRECT » en rouge avec la flamme et le nombre de spectateurs (« 3 214 ») ; à droite, la colonne de boutons ronds (cœur, recherche, partager, caméra) ; en bas à gauche, les réactions rondes (🔥 😍 …) ; au centre, le gros bouton tambour orange qui déborde du cadre ; « 3 214 votants » et les réactions à droite sous la vidéo ; la barre du bas Accueil, Duels, +, Défis, Profil. **La jauge d'énergie** devient une fine barre discrète sous la vidéo, aux noms et couleurs des deux camps (remplace les deux grandes colonnes « Camp A » et « Camp B »). Les noms des créateurs et la manche restent visibles, discrets, en haut du cadre.
+7. **Goldens :** une vraie photo nette à la place de la vidéo (pas une vignette agrandie). Régénère et ouvre.
+8. Tests serveur avec la base (`skipped 0`), Flutter et analyze verts ; statut « À relire ».

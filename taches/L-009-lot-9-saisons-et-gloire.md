@@ -51,20 +51,19 @@ Vérifie chaque route, complète ce qui manque (par exemple la saison en cours),
 
 ## 9.4 — Le générique de fin de saison
 
-**Référence exacte :** l'écran « Le générique » du prototype [docs/prototypes/arene-app.html](../docs/prototypes/arene-app.html) (pas de maquette image). Fond nuit, défilement lent du bas vers le haut, dans cet ordre :
-1. « Une saison présentée par » + l'emplacement du sponsor (s'il y en a un) ;
-2. le nom de la saison en grand, en or (« Saison 0 · Les voix de Cotonou ») ;
-3. « Une saison écrite par 48 213 voix » ;
-4. « Champion » ou « Championne » et son nom, en or ;
-5. « Les créateurs » ; « Le jury » (seulement si la finale avait un jury, D-025) ; « Le Jury du Peuple » ;
-6. « Le plus grand cri » (la tribu et le match) ; « La voix décisive de la finale » (l'écart de voix) ;
-7. « Ils ont voté » : les noms sur deux colonnes, prénom et initiale (« Fifamè A. ») ; **le tien en or, suivi de « · toi »**.
-Petits titres en capitales espacées et gris, noms en blanc ; bouton ✕ pour fermer.
+**Référence exacte : l'ancien générique, validé par le fondateur, à remettre tel quel.** Il a été remplacé par erreur par une simple liste avec « Précédent » et « Suivant ». Retrouve-le dans l'enregistrement `41201f8` :
+- code : `git show 41201f8:apps/mobile/lib/features/seasons/presentation/seasons_page.dart` (classe `SeasonCreditsPage`, vers la ligne 801) ;
+- image de l'époque : `git show 41201f8:apps/mobile/test/goldens/generique.png | git lfs smudge`.
 
-- À la finale, après le verdict : un générique de cinéma qui défile, avec le vainqueur de la saison, les créateurs, le Jury du Peuple, les records… puis **le nom de chaque votant de la saison**. **Le tien passe en or.**
-- Écran toujours sombre (`ToujoursNuit`). Le générique peut être passé, et revu depuis la saison.
-- « Partager : mon nom est dans le générique » (lien de partage du serveur, sans adresse en dur).
-- Serveur : `GET /seasons/:id/credits`, paginé (il peut y avoir des milliers de noms).
+Ce qu'il faut garder :
+- le fond `AreneImages.fonds.ceremonie` (le projecteur doré, la fumée, les paillettes et le podium), avec son voile sombre ;
+- **la coupe Champion de saison en haut** (`AreneImages.coupes.championSaison`), puis le champion ;
+- le défilement automatique, lent (70 s), du bas vers le haut, qui s'arrête si les animations sont coupées sur le téléphone ;
+- les sections, dans l'ordre du prototype [docs/prototypes/arene-app.html](../docs/prototypes/arene-app.html) : nom de la saison, « Une saison écrite par N voix », champion, les créateurs, le jury (seulement s'il y en avait un, D-025), **le Jury du Peuple**, **le plus grand cri**, la voix décisive de la finale, puis **« ILS ONT VOTÉ »** ;
+- les titres des sections en or, les noms en blanc, **ton nom en or** (avec « · toi ») ;
+- le bouton orange **« Partager : mon nom est dans le générique »** fixé en bas.
+
+À changer par rapport à l'ancien : les vrais noms viennent du serveur (`GET /seasons/:id/credits`, chargés au fil du défilement, sans boutons Précédent et Suivant), et le partage fonctionne vraiment (lien du serveur). Écran toujours sombre (`ToujoursNuit`).
 
 ## 9.5 — La vitrine des coupes et des badges (p3-06, p3-07)
 

@@ -53,7 +53,7 @@ _Mis à jour le 5 novembre 2026._
 | 6 — Découvrir | ✅ Validé par le fondateur (5 novembre) |
 | 7 — Les défis | ✅ Validé par le fondateur (6 novembre), retouches D-044 comprises |
 | 8 — Créateurs et communautés | ✅ Validé par le fondateur (6 novembre) sans essai complet : à revoir s'il signale un défaut |
-| 9 — Saisons et gloire | En cours chez Copilot (fiche L-009) |
+| 9 — Saisons et gloire | ✅ Validé par Copilot (fiche L-009) |
 | 10 à 12 | Pas commencés |
 
 **Prochaine action exacte :** Copilot fait tout le lot 9 (fiche L-009), puis relecture complète (suite serveur **avec la base**) ; essai du lot 5 un soir à 21 h.

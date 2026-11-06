@@ -463,6 +463,134 @@ export class SeasonsRepository {
     };
   }
 
+  async creditsRollDetails(seasonId: string): Promise<{
+    seasonName: string;
+    voteCount: string;
+    championName: string | null;
+    creatorNames: string[];
+    juryNames: string[];
+    peopleJuryNames: string[];
+    decisiveVoiceNames: string[];
+    finalEventId: string | null;
+    finalEventType: "battle" | "duel" | null;
+  } | null> {
+    const season = await this.pool.query<{
+      name: string;
+      vote_count: string;
+      champion_name: string | null;
+      final_battle_id: string | null;
+      final_duel_id: string | null;
+    }>(
+      `select s.name,
+              coalesce((
+                select sum(
+                  case when match.battle_id is not null then
+                    (select count(*) from votes where battle_id = match.battle_id)
+                  else 0 end
+                  +
+                  case when match.duel_id is not null then
+                    (select count(*) from duel_votes where duel_id = match.duel_id)
+                  else 0 end
+                )
+                from season_matches match
+                where match.season_id = s.id and match.status = 'completed'
+              ), 0)::text as vote_count,
+              champion.pseudo as champion_name,
+              final.battle_id as final_battle_id,
+              final.duel_id as final_duel_id
+       from seasons s
+       left join lateral (
+         select winner_id, battle_id, duel_id
+         from season_matches
+         where season_id = s.id
+         order by round desc, position
+         limit 1
+       ) final on true
+       left join users champion on champion.id = final.winner_id
+       where s.id = $1`,
+      [seasonId],
+    );
+    const row = season.rows[0];
+    if (!row) return null;
+    const creatorNames = await this.pool.query<{ pseudo: string }>(
+      `select u.pseudo
+       from season_participants participant
+       join users u on u.id = participant.creator_id
+       where participant.season_id = $1
+       order by participant.seed`,
+      [seasonId],
+    );
+    const finalEventId = row.final_battle_id ?? row.final_duel_id;
+    const finalEventType = row.final_battle_id
+      ? "battle"
+      : row.final_duel_id
+        ? "duel"
+        : null;
+    const [juryNames, peopleJuryNames, decisiveVoiceNames] = row.final_battle_id
+      ? await Promise.all([
+          this.pool.query<{ pseudo: string }>(
+            `select u.pseudo
+             from battles b
+             cross join lateral unnest(b.jurors) jury(user_id)
+             join users u on u.id::text = jury.user_id
+             where b.id = $1
+             order by u.pseudo`,
+            [row.final_battle_id],
+          ),
+          this.pool.query<{ pseudo: string }>(
+            `select u.pseudo
+             from people_jury_draws draw
+             join people_jury_invitations invitation on invitation.draw_id = draw.id
+             join users u on u.id = invitation.user_id
+             where draw.battle_id = $1 and draw.status = 'revealed'
+               and invitation.status = 'accepted'
+             order by invitation.invitation_order`,
+            [row.final_battle_id],
+          ),
+          this.pool.query<{ pseudo: string }>(
+            `select distinct u.pseudo
+             from notifications notification
+             join users u on u.id = notification.recipient_id
+             where notification.category = 'decisive_vote'
+               and notification.route_type = 'ceremony'
+               and notification.route_id = $1
+             order by u.pseudo`,
+            [row.final_battle_id],
+          ),
+        ])
+      : row.final_duel_id
+        ? await Promise.all([
+            Promise.resolve({ rows: [] as Array<{ pseudo: string }> }),
+            Promise.resolve({ rows: [] as Array<{ pseudo: string }> }),
+            this.pool.query<{ pseudo: string }>(
+              `select distinct u.pseudo
+               from notifications notification
+               join users u on u.id = notification.recipient_id
+               where notification.category = 'decisive_vote'
+                 and notification.route_type = 'ceremony'
+                 and notification.route_id = $1
+               order by u.pseudo`,
+              [row.final_duel_id],
+            ),
+          ])
+        : [
+            { rows: [] as Array<{ pseudo: string }> },
+            { rows: [] as Array<{ pseudo: string }> },
+            { rows: [] as Array<{ pseudo: string }> },
+          ];
+    return {
+      seasonName: row.name,
+      voteCount: row.vote_count,
+      championName: row.champion_name,
+      creatorNames: creatorNames.rows.map(({ pseudo }) => pseudo),
+      juryNames: juryNames.rows.map(({ pseudo }) => pseudo),
+      peopleJuryNames: peopleJuryNames.rows.map(({ pseudo }) => pseudo),
+      decisiveVoiceNames: decisiveVoiceNames.rows.map(({ pseudo }) => pseudo),
+      finalEventId,
+      finalEventType,
+    };
+  }
+
   async attachBattleInTransaction(tx: DatabaseTransaction, matchId: string, battleId: string): Promise<boolean> {
     const updated = await tx.query(
       `update season_matches set battle_id = $2, status = 'ready'

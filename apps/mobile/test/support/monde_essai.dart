@@ -310,16 +310,23 @@ class _FakeSeasonRepository implements SeasonRepository {
     matches: matches,
     tribes: const [
       SeasonTribe(
-        creatorName: 'Les Amazones',
+        tribeName: 'Les Amazones',
+        creatorName: 'Zenith',
         activeSupporters: 12,
         energy: 82,
       ),
       SeasonTribe(
-        creatorName: 'Les Guerriers',
+        tribeName: 'Les Guerriers',
+        creatorName: 'DakoStyle',
         activeSupporters: 9,
         energy: 61,
       ),
-      SeasonTribe(creatorName: 'Les Étoiles', activeSupporters: 7, energy: 43),
+      SeasonTribe(
+        tribeName: 'Les Étoiles',
+        creatorName: 'Lina',
+        activeSupporters: 7,
+        energy: 43,
+      ),
     ],
   );
 
@@ -342,8 +349,7 @@ class _FakeSeasonRepository implements SeasonRepository {
   Future<List<SeasonTribe>> fetchTribeRanking(
     String seasonId,
     String period,
-  ) async =>
-      (await fetchCurrent())!.tribes;
+  ) async => (await fetchCurrent())!.tribes;
 
   @override
   Future<SeasonVoterRankingPage> fetchVoterRanking(
@@ -372,6 +378,16 @@ class _FakeSeasonRepository implements SeasonRepository {
     String seasonId, {
     String? cursor,
   }) async => SeasonCreditsPageData(
+    roll: const SeasonCreditsRoll(
+      seasonName: 'Les Voix de Cotonou',
+      voteCount: 48213,
+      championName: 'Nova',
+      creatorNames: ['Orion', 'Nova', 'Afi', 'Kenza'],
+      juryNames: ['Mina', 'Sena'],
+      peopleJuryNames: ['MayaStyle', 'Tunde'],
+      loudestTribe: 'Tribu Nova',
+      decisiveVoiceNames: ['Aïcha'],
+    ),
     entries: [
       for (final name in const ['MayaStyle', 'Tunde', 'AfiFan'])
         SeasonCreditEntry(name: name, isCurrentUser: name == 'MayaStyle'),
@@ -391,7 +407,7 @@ class _FakeSeasonRepository implements SeasonRepository {
             side: 'A',
             name: 'Orion',
             campName: 'Les Aigles',
-            campColorId: 'lagon',
+            campColorId: 'lagoon',
             avatarUrl: null,
           ),
           PeopleJuryContestant(

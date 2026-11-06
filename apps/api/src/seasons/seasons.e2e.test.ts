@@ -203,6 +203,12 @@ describe(
         "insert into votes (battle_id, round, user_id, device_id, side, cast_at) values ($1, 1, $2, 'device-final', 'A', now())",
         [finalBattle, finalVoter],
       );
+      await db.query(
+        `insert into notifications
+          (recipient_id, event_key, category, title, body, route_type, route_id)
+         values ($1, $2, 'decisive_vote', 'Ta voix a compté', 'Ta voix a compté.', 'ceremony', $3)`,
+        [finalVoter, `decisive-vote:${finalBattle}:${finalVoter}`, finalBattle],
+      );
 
       await repository.transaction(async (tx) => {
         assert.equal(await seasons.attachBattleInTransaction(tx, semifinal.id, finalBattle), true);
@@ -242,7 +248,7 @@ describe(
         [creatorA, creatorB, creatorC, creatorD].map((creatorId) => activeSupporters.get(creatorId)),
         [4, 1, 1, 1],
       );
-      const ranking = await seasons.tribeRanking(season.id);
+      const ranking = await seasons.tribeRanking(season.id, voter);
       assert.deepEqual(ranking.items.map(({ creatorId, rank, activeSupporters }) => [creatorId, rank, activeSupporters]), [
         [creatorA, 1, 4],
         [creatorC, 2, 1],
@@ -252,12 +258,35 @@ describe(
       const creatorsRanking = await seasons.creatorRanking(season.id, voter, "season");
       assert.equal(creatorsRanking.items.length, 4);
       assert.equal(creatorsRanking.items.find((entry) => entry.creatorId === creatorA)?.wins, 2);
+      assert.equal(
+        Object.hasOwn(creatorsRanking.items.find((entry) => entry.creatorId === creatorA)!, "category"),
+        true,
+      );
+      assert.equal(
+        Object.hasOwn(ranking.items.find((entry) => entry.creatorId === creatorA)!, "avatarUrl"),
+        true,
+      );
       const weeklyCreatorsRanking = await seasons.creatorRanking(season.id, voter, "week");
       assert.equal(weeklyCreatorsRanking.items.find((entry) => entry.creatorId === creatorA)?.wins, 1);
       const votersRanking = await seasons.voterRanking(season.id, voter, "season");
       assert.ok(votersRanking.myRank);
       assert.equal(votersRanking.items.some((entry) => entry.isCurrentUser), true);
+      assert.equal(
+        Object.hasOwn(votersRanking.items.find((entry) => entry.userId === voter)!, "avatarUrl"),
+        true,
+      );
       const credits = await seasons.voterCreditsPage(season.id, voter, undefined, 1);
+      assert.equal(credits.roll.seasonName, "Saison test");
+      assert.equal(credits.roll.creatorNames.length, 4);
+      assert.ok(credits.roll.championName);
+      assert.ok(credits.roll.voteCount >= 0);
+      assert.deepEqual(
+        credits.roll.decisiveVoiceNames,
+        (await db.query<{ pseudo: string }>(
+          "select pseudo from users where id = $1",
+          [finalVoter],
+        )).rows.map(({ pseudo }) => pseudo),
+      );
       assert.equal(credits.items.length, 1);
       assert.equal("userId" in credits.items[0]!, false);
       assert.ok(credits.nextCursor);

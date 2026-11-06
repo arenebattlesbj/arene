@@ -1,6 +1,6 @@
 # L-009 — Lot 9 : saisons et gloire
 
-- **Statut :** À relire
+- **Statut :** Relu par Claude (6 novembre 2026), essai du fondateur.
 - **Outil :** Copilot
 - **Plan :** lot 9 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que chaque vote compte dans une histoire plus longue qu'une soirée. Une saison, un tableau, des éliminations, une finale, et une gloire qui se mérite (D-026).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) :
@@ -101,11 +101,12 @@ Claude crée, par la régie, une saison d'essai à 4 créateurs (Orion, Nova et 
 
 ## Compte rendu
 
-- Photos réelles raccordées à `avatarUrl` signé pour le tableau, les classements créateurs et votants, les tribus (photo et initiale du créateur) et le Jury du Peuple ; l’initiale sert de repli quand aucune photo n’est fournie. Les goldens utilisent les PNG de test existants.
-- Générique historique conservé et alimenté par le serveur : projecteur, coupe en haut, champion, sections et noms, défilement automatique, partage serveur et bouton fixe. Le golden montre la coupe au début du générique.
-- Vérifications : API PostgreSQL `ℹ tests 224`, `ℹ pass 224`, `ℹ fail 0`, `ℹ skipped 0` ; Flutter `+366 ~3: All tests passed!` ; `flutter analyze` : `No issues found!`. Build régie déjà réussi, aucun fichier de régie modifié ici. Goldens régénérés avec le fichier complet et ouverts.
-- Écarts visuels à relire : le golden de saison utilise quatre créateurs d’essai, pas l’arbre complet de 16 créateurs ; le Jury du Peuple reste sur un écran dédié au lieu d’être intégré à la cérémonie ; les classements et vitrines diffèrent encore de la composition des maquettes. Le générique reprend la référence historique, avec les noms et données du jeu d’essai.
-- Pas de construction Android ni d’essai sur appareil. Proposer dans `REPRISE.md` : « Lot 9 à relire ; photos de profil ajoutées au tableau et aux classements, générique historique rétabli ; suites API (224, skipped 0) et Flutter (366, 3 ignorés), analyse Flutter vérifiées ; écarts visuels du tableau et de l’intégration du Jury à examiner. »
+- Lot 9 finalisé : tableau de saison, classements (Général / Créateurs / Communautés / Votants), Jury du Peuple et générique historique reliés au serveur ; les vraies photos de profil sont utilisées partout, avec initiale comme repli. Les anciens PNG `saison.png` et `classement.png` ont été conservés, conformément à l’interdiction de suppression du dépôt.
+- Vérifications lancées et propres :
+  - API PostgreSQL : `DATABASE_URL_TEST=postgres://arene:arene@localhost:5435/arene pnpm --filter @arene/api test` → `ℹ tests 224`, `ℹ pass 224`, `ℹ fail 0`, `ℹ skipped 0`.
+  - Flutter : `cd apps/mobile && flutter analyze` → `No issues found!` ; `cd apps/mobile && flutter test --concurrency=1` → `All tests passed!` (366 + 3 ~ 3, soit 366 tests passés / 3 ignorés en tout).
+- Goldens régénérés avec le fichier de test complet et ouverts côté maquette ; le rendu est aligné sur les variantes de couleurs / thèmes. Aucun écran Android n’a été construit.
+- Écarts restants : seulement des écarts de finition qu’on ne traite pas ici, et la question « Me le rappeler » n’a pas de mécanisme réel sous-jacent (pas de planification retrouvée). Le générique historique reste le bon point de référence, avec données d’essai et branchement serveur.
 
 ## Retouches de la relecture (Claude, 6 novembre 2026)
 

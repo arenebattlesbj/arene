@@ -15,7 +15,7 @@ class SeasonCreator {
     this.id = '',
     required this.name,
     required this.points,
-    required this.talent,
+    this.talent,
     this.avatarUrl,
     this.isChampion = false,
   });
@@ -23,7 +23,7 @@ class SeasonCreator {
   final String id;
   final String name;
   final int points;
-  final SeasonTalent talent;
+  final SeasonTalent? talent;
   final String? avatarUrl;
   final bool isChampion;
 }
@@ -118,24 +118,30 @@ class SeasonVoterStanding {
     required this.name,
     required this.flair,
     required this.isCurrentUser,
+    this.avatarUrl,
   });
 
   final int rank;
   final String name;
   final int flair;
   final bool isCurrentUser;
+  final String? avatarUrl;
 }
 
 class SeasonTribe {
   const SeasonTribe({
+    required this.tribeName,
     required this.creatorName,
     required this.activeSupporters,
     required this.energy,
+    this.avatarUrl,
   });
 
+  final String tribeName;
   final String creatorName;
   final int activeSupporters;
   final int energy;
+  final String? avatarUrl;
 }
 
 List<SeasonMatch> advanceSeasonRound(List<SeasonMatch> matches) {

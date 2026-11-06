@@ -184,16 +184,66 @@ class FakeSeasonRepository implements SeasonRepository {
   ];
 
   static const tribes = [
-    SeasonTribe(creatorName: 'Zenith', activeSupporters: 12418, energy: 82),
-    SeasonTribe(creatorName: 'Nova', activeSupporters: 10842, energy: 76),
-    SeasonTribe(creatorName: 'DakoStyle', activeSupporters: 9410, energy: 61),
-    SeasonTribe(creatorName: 'Afi', activeSupporters: 8820, energy: 58),
-    SeasonTribe(creatorName: 'Kenza', activeSupporters: 8210, energy: 53),
-    SeasonTribe(creatorName: 'Lina', activeSupporters: 7640, energy: 49),
-    SeasonTribe(creatorName: 'Sora', activeSupporters: 7120, energy: 44),
-    SeasonTribe(creatorName: 'Momo', activeSupporters: 6580, energy: 39),
-    SeasonTribe(creatorName: 'Joël', activeSupporters: 5900, energy: 35),
-    SeasonTribe(creatorName: 'Mina', activeSupporters: 5420, energy: 31),
+    SeasonTribe(
+      tribeName: 'Tribu Zenith',
+      creatorName: 'Zenith',
+      activeSupporters: 12418,
+      energy: 82,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Nova',
+      creatorName: 'Nova',
+      activeSupporters: 10842,
+      energy: 76,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu DakoStyle',
+      creatorName: 'DakoStyle',
+      activeSupporters: 9410,
+      energy: 61,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Afi',
+      creatorName: 'Afi',
+      activeSupporters: 8820,
+      energy: 58,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Kenza',
+      creatorName: 'Kenza',
+      activeSupporters: 8210,
+      energy: 53,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Lina',
+      creatorName: 'Lina',
+      activeSupporters: 7640,
+      energy: 49,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Sora',
+      creatorName: 'Sora',
+      activeSupporters: 7120,
+      energy: 44,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Momo',
+      creatorName: 'Momo',
+      activeSupporters: 6580,
+      energy: 39,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Joël',
+      creatorName: 'Joël',
+      activeSupporters: 5900,
+      energy: 35,
+    ),
+    SeasonTribe(
+      tribeName: 'Tribu Mina',
+      creatorName: 'Mina',
+      activeSupporters: 5420,
+      energy: 31,
+    ),
   ];
 
   static const ranking = [

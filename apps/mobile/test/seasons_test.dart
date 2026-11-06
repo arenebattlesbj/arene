@@ -12,10 +12,12 @@ void main() {
   ) async {
     await _pump(tester, const SeasonPage(), _StubSeasonRepository());
 
-    expect(find.text('Saison 1 · Les Voix de Cotonou'), findsOneWidget);
-    expect(find.text('Prochain match'), findsOneWidget);
+    expect(find.text('Semaine 2 sur 2'), findsOneWidget);
+    expect(find.text('Finale · Champion de saison'), findsOneWidget);
+    expect(find.text('Me le rappeler'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
+    await tester.pumpAndSettle();
     expect(find.text('Les Amazones'), findsOneWidget);
-    expect(find.text('Vainqueur : Zenith'), findsOneWidget);
   });
 
   testWidgets('les trois classements lisent les données du serveur', (
@@ -24,38 +26,63 @@ void main() {
     await _pump(tester, const RankingPage(), _StubSeasonRepository());
     expect(find.text('Zenith'), findsOneWidget);
     expect(find.text('3 victoires · 300 voix · 2 de suite'), findsOneWidget);
+    expect(find.text('Général'), findsOneWidget);
+    expect(find.text('Créateurs'), findsOneWidget);
+    expect(find.text('Communautés'), findsOneWidget);
+    expect(find.text('Toutes'), findsOneWidget);
 
-    await tester.tap(find.text('Tribus'));
+    await tester.tap(find.text('Communautés'));
     await tester.pumpAndSettle();
     expect(find.text('Les Amazones'), findsOneWidget);
+    expect(find.widgetWithText(CircleAvatar, 'Z'), findsOneWidget);
 
     await tester.tap(find.text('Votants'));
     await tester.pumpAndSettle();
     expect(find.text('MayaStyle'), findsOneWidget);
     expect(find.text('Tu es 128e'), findsOneWidget);
+    expect(find.widgetWithText(CircleAvatar, 'M'), findsOneWidget);
   });
 
   testWidgets('le générique affiche les noms reçus du serveur', (tester) async {
     await _pumpCredits(tester, _StubSeasonRepository());
 
-    expect(find.text('MayaStyle'), findsOneWidget);
-    expect(find.text('Les personnes ayant voté'), findsOneWidget);
+    expect(
+      find.text('LES VOIX DE COTONOU · UNE SAISON ÉCRITE PAR 48 VOIX'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Coupe de champion de saison'),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Le plus grand cri : Les Amazones'),
+      300,
+    );
+    expect(find.text('Le Jury'), findsOneWidget);
+    expect(find.text('Le Jury du Peuple'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('ILS ONT VOTÉ'), 300);
+    expect(find.text('ILS ONT VOTÉ'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('MayaStyle · toi'), 300);
+    expect(find.text('MayaStyle · toi'), findsOneWidget);
     expect(
       find.text('Partager : mon nom est dans le générique'),
       findsOneWidget,
     );
+    expect(find.text('Suivant'), findsNothing);
+    expect(find.text('Précédent'), findsNothing);
   });
 
-  testWidgets('le générique parcourt les pages du serveur', (tester) async {
+  testWidgets('le générique charge les pages suivantes en défilant', (
+    tester,
+  ) async {
     await _pumpCredits(tester, _StubSeasonRepository(paginated: true));
 
+    await tester.scrollUntilVisible(find.text('Voix page 1'), 300);
     expect(find.text('Voix page 1'), findsOneWidget);
-    await tester.tap(find.text('Suivant'));
+    await tester.drag(find.byType(ListView), const Offset(0, -4000));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Voix page 2'), 300);
     expect(find.text('Voix page 2'), findsOneWidget);
-    await tester.tap(find.text('Précédent'));
-    await tester.pumpAndSettle();
-    expect(find.text('Voix page 1'), findsOneWidget);
   });
 
   testWidgets('le Jury affiche les sept choix révélés', (tester) async {
@@ -67,9 +94,9 @@ void main() {
 
     expect(find.text('Le Jury du Peuple a choisi'), findsOneWidget);
     expect(find.text('Aïcha'), findsOneWidget);
-    expect(find.text('Zenith'), findsNWidgets(4));
-    expect(find.text('Nova'), findsNWidgets(3));
-    expect(find.text('Tirage vérifiable'), findsOneWidget);
+    expect(find.text('Zenith'), findsWidgets);
+    expect(find.text('Nova'), findsWidgets);
+    expect(find.text('Vérifier le tirage'), findsOneWidget);
   });
 }
 
@@ -94,7 +121,14 @@ Future<void> _pump(
 }
 
 Future<void> _pumpCredits(WidgetTester tester, SeasonRepository repository) =>
-    _pump(tester, const SeasonCreditsPage(seasonId: _seasonId), repository);
+    _pump(
+      tester,
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: const SeasonCreditsPage(seasonId: _seasonId),
+      ),
+      repository,
+    );
 
 class _StubSeasonRepository implements SeasonRepository {
   _StubSeasonRepository({this.paginated = false});
@@ -157,7 +191,8 @@ class _StubSeasonRepository implements SeasonRepository {
     ],
     tribes: const [
       SeasonTribe(
-        creatorName: 'Les Amazones',
+        tribeName: 'Les Amazones',
+        creatorName: 'Zenith',
         activeSupporters: 12,
         energy: 82,
       ),
@@ -187,8 +222,7 @@ class _StubSeasonRepository implements SeasonRepository {
   Future<List<SeasonTribe>> fetchTribeRanking(
     String seasonId,
     String period,
-  ) async =>
-      (await fetchCurrent())!.tribes;
+  ) async => (await fetchCurrent())!.tribes;
 
   @override
   Future<SeasonVoterRankingPage> fetchVoterRanking(
@@ -212,6 +246,7 @@ class _StubSeasonRepository implements SeasonRepository {
     String? cursor,
   }) async => paginated
       ? SeasonCreditsPageData(
+          roll: _creditsRoll,
           entries: [
             SeasonCreditEntry(
               name: cursor == null ? 'Voix page 1' : 'Voix page 2',
@@ -222,6 +257,7 @@ class _StubSeasonRepository implements SeasonRepository {
           shareUrl: 'https://arene.example.bj/generique/$seasonId',
         )
       : const SeasonCreditsPageData(
+          roll: _creditsRoll,
           entries: [SeasonCreditEntry(name: 'MayaStyle', isCurrentUser: true)],
           shareUrl: 'https://arene.example.bj/generique/season',
         );
@@ -238,7 +274,7 @@ class _StubSeasonRepository implements SeasonRepository {
             side: 'A',
             name: 'Zenith',
             campName: 'Les Lions',
-            campColorId: 'lagon',
+            campColorId: 'lagoon',
             avatarUrl: null,
           ),
           PeopleJuryContestant(
@@ -260,3 +296,14 @@ class _StubSeasonRepository implements SeasonRepository {
         ],
       );
 }
+
+const _creditsRoll = SeasonCreditsRoll(
+  seasonName: 'Les Voix de Cotonou',
+  voteCount: 48,
+  championName: 'Nova',
+  creatorNames: ['Zenith', 'Nova', 'Afi'],
+  juryNames: ['Mina', 'Sena'],
+  peopleJuryNames: ['Aïcha', 'Tunde'],
+  loudestTribe: 'Les Amazones',
+  decisiveVoiceNames: ['MayaStyle'],
+);

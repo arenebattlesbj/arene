@@ -103,10 +103,11 @@ export class SeasonsController {
   @Get(":id/tribes")
   @ApiOkResponse({ description: "Classement des tribus : supporters actifs, puis énergie totale." })
   tribes(
+    @CurrentIdentity() identity: AuthenticatedIdentity,
     @Param("id", ParseUUIDPipe) id: string,
     @Query("period", new DefaultValuePipe("season")) period: string,
   ) {
-    return this.seasons.tribeRanking(id, parseRankingPeriod(period));
+    return this.seasons.tribeRanking(id, identity.userId, parseRankingPeriod(period));
   }
 
   @Get(":id/creators")

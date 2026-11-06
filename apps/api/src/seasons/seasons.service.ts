@@ -225,6 +225,7 @@ export class SeasonsService {
         rank: index + 1,
         name: byId.get(entry.creatorId)!.name,
         avatarUrl: byId.get(entry.creatorId)!.avatarUrl ?? null,
+        category: byId.get(entry.creatorId)!.category,
       })),
       myRank: ranking.findIndex((entry) => entry.creatorId === viewerId) < 0
         ? null
@@ -263,10 +264,23 @@ export class SeasonsService {
     };
   }
 
-  async tribeRanking(seasonId: string, period: "week" | "season" = "season") {
+  async tribeRanking(
+    seasonId: string,
+    viewerId: string,
+    period: "week" | "season" = "season",
+  ) {
     const season = await this.getSeason(seasonId);
     const participants = await this.repository.seasonParticipants(seasonId);
-    const tribes = await this.profiles.creatorTribes(participants);
+    const [tribes, creatorProfiles] = await Promise.all([
+      this.profiles.creatorTribes(participants),
+      Promise.all(
+        participants.map(async (creatorId) => [
+          creatorId,
+          await this.profiles.getProfile(creatorId, viewerId),
+        ] as const),
+      ),
+    ]);
+    const profilesById = new Map(creatorProfiles);
     const now = this.clock.now();
     const from = period === "week" ? beninWeekStart(now) : season.startsAt;
     const to = period === "week" ? now : season.endsAt;
@@ -284,6 +298,8 @@ export class SeasonsService {
     const entries = participants.map((creatorId) => ({
       creatorId,
       tribeName: byTribe.get(creatorId)!.name,
+      creatorName: profilesById.get(creatorId)!.name,
+      avatarUrl: profilesById.get(creatorId)!.avatarUrl ?? null,
       activeSupporters: byCreator.get(creatorId)?.activeSupporters ?? 0,
       energy: byCreator.get(creatorId)?.energy ?? 0,
     }));
@@ -321,8 +337,29 @@ export class SeasonsService {
     if (cursorInput && !cursor) throw new BadRequestException("Le curseur du générique est invalide.");
     const limit = Math.min(limitInput, MAX_MATCH_PAGE_SIZE);
     const page = await this.repository.voterCreditsPage(seasonId, cursor, limit);
+    const details = await this.repository.creditsRollDetails(seasonId);
+    if (!details) throw new NotFoundException("Cette saison est introuvable.");
+    const voteCount = Number(details.voteCount);
+    if (!Number.isSafeInteger(voteCount) || voteCount < 0) {
+      throw new ServiceUnavailableException("Le nombre de voix de la saison dépasse la plage prise en charge.");
+    }
+    const tribes = await this.tribeRanking(seasonId, viewerId);
+    const loudestTribe = [...tribes.items].sort(
+      (left, right) => right.energy - left.energy || left.creatorId.localeCompare(right.creatorId),
+    )[0];
     const last = page.items.at(-1);
     return {
+      roll: {
+        seasonName: details.seasonName,
+        voteCount,
+        championName: details.championName,
+        creatorNames: details.creatorNames,
+        juryNames: details.juryNames,
+        peopleJuryNames: details.peopleJuryNames,
+        loudestTribe:
+          loudestTribe && loudestTribe.energy > 0 ? loudestTribe.tribeName : null,
+        decisiveVoiceNames: details.decisiveVoiceNames,
+      },
       items: page.items.map(({ userId, displayName, creditedAt }) => ({
         displayName,
         creditedAt,

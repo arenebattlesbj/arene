@@ -18,6 +18,8 @@ import 'package:arene_mobile/features/profile/presentation/profile_providers.dar
 import 'package:arene_mobile/features/posts/data/fake_post_repository.dart';
 import 'package:arene_mobile/features/posts/domain/post.dart';
 import 'package:arene_mobile/features/posts/data/post_repository.dart';
+import 'package:arene_mobile/features/posts/presentation/post_providers.dart';
+import 'package:arene_mobile/features/duels/presentation/duel_media.dart';
 
 import 'support/polices.dart';
 
@@ -87,6 +89,48 @@ void main() {
     expect(profile.campColorId, 'turquoise');
     expect(find.text('Les Foudres'), findsOneWidget);
   });
+
+  testWidgets(
+    'Mes publications ne montrent jamais les publications des autres',
+    (tester) async {
+      _setViewport(tester);
+      // The fake repository caches two posts of other creators and one of mine,
+      // like the real cache after scrolling the feed or opening a profile.
+      final posts = FakePostRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            profileRepositoryProvider.overrideWithValue(
+              FakeProfileRepository(),
+            ),
+            postRepositoryProvider.overrideWith((ref) => posts),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: areneTheme(),
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: const ProfilePage(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(posts.posts.where((post) => !post.isMine), isNotEmpty);
+      await tester.tap(find.text('Publications').first);
+      await tester.pumpAndSettle();
+      final tiles = find.descendant(
+        of: find.byType(GridView, skipOffstage: false),
+        matching: find.byType(DuelMedia, skipOffstage: false),
+      );
+      expect(
+        tiles,
+        findsNWidgets(posts.posts.where((post) => post.isMine).length),
+      );
+    },
+  );
 
   testWidgets('les cinq écrans du profil à 390 × 844', (tester) async {
     _setViewport(tester);

@@ -1376,7 +1376,12 @@ class _PublicationsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final posts = ref.watch(postRepositoryProvider).posts;
+    // The repository caches every post seen (feed, other profiles): keep only mine.
+    final posts = ref
+        .watch(postRepositoryProvider)
+        .posts
+        .where((post) => post.isMine)
+        .toList(growable: false);
     return GridView.count(
       padding: const EdgeInsets.all(AreneTokens.space12),
       crossAxisCount: 3,

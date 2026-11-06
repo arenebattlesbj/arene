@@ -41,6 +41,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/certificats/
     - assets/images/logo/
     - assets/images/coupes/
     - assets/images/cadeaux/

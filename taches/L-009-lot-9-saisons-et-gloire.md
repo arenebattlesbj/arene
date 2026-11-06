@@ -1,6 +1,6 @@
 # L-009 — Lot 9 : saisons et gloire
 
-- **Statut :** En cours (Copilot)
+- **Statut :** À relire
 - **Outil :** Copilot
 - **Plan :** lot 9 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que chaque vote compte dans une histoire plus longue qu'une soirée. Une saison, un tableau, des éliminations, une finale, et une gloire qui se mérite (D-026).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) :
@@ -98,3 +98,22 @@ Claude crée, par la régie, une saison d'essai à 4 créateurs (Orion, Nova et 
 5. **Jury du Peuple :** tu reçois l'invitation, tu acceptes, et ton choix s'affiche dans la cérémonie.
 6. **Générique :** ton nom passe en or.
 7. **Vitrine :** tes badges et tes coupes s'ouvrent en grand.
+
+## Compte rendu
+
+- Photos réelles raccordées à `avatarUrl` signé pour le tableau, les classements créateurs et votants, les tribus (photo et initiale du créateur) et le Jury du Peuple ; l’initiale sert de repli quand aucune photo n’est fournie. Les goldens utilisent les PNG de test existants.
+- Générique historique conservé et alimenté par le serveur : projecteur, coupe en haut, champion, sections et noms, défilement automatique, partage serveur et bouton fixe. Le golden montre la coupe au début du générique.
+- Vérifications : API PostgreSQL `ℹ tests 224`, `ℹ pass 224`, `ℹ fail 0`, `ℹ skipped 0` ; Flutter `+366 ~3: All tests passed!` ; `flutter analyze` : `No issues found!`. Build régie déjà réussi, aucun fichier de régie modifié ici. Goldens régénérés avec le fichier complet et ouverts.
+- Écarts visuels à relire : le golden de saison utilise quatre créateurs d’essai, pas l’arbre complet de 16 créateurs ; le Jury du Peuple reste sur un écran dédié au lieu d’être intégré à la cérémonie ; les classements et vitrines diffèrent encore de la composition des maquettes. Le générique reprend la référence historique, avec les noms et données du jeu d’essai.
+- Pas de construction Android ni d’essai sur appareil. Proposer dans `REPRISE.md` : « Lot 9 à relire ; photos de profil ajoutées au tableau et aux classements, générique historique rétabli ; suites API (224, skipped 0) et Flutter (366, 3 ignorés), analyse Flutter vérifiées ; écarts visuels du tableau et de l’intégration du Jury à examiner. »
+
+## Retouches de la relecture (Claude, 6 novembre 2026)
+
+Le générique est conforme. Mais la saison et le classement ont été **redessinés** au lieu d'être repris : le fondateur les a vus et aimés (règle « garder ce qu'il aime »). Leur bonne version est dans l'enregistrement `41201f8` :
+- code : `git show 41201f8:apps/mobile/lib/features/seasons/presentation/seasons_page.dart` (`SeasonPage` avec `_BracketLinesPainter`, `RankingPage`) ;
+- images : `git show 41201f8:apps/mobile/test/goldens/saison.png | git lfs smudge` et la même chose pour `classement.png` (elles sont encore dans `test/goldens/`, mais plus aucun test ne les utilise).
+
+1. **Saison :** remets l'arbre en ronds reliés par des lignes (16, puis 8, 4, 2), la coupe « Finale · Champion de saison » en bas de l'arbre, la carte « Semaine 2 sur 8 », la carte du prochain match avec « Me le rappeler », puis le classement des tribus. **Dans chaque rond, la vraie photo de profil** (bordure rouge pour un éliminé, petite coupe pour un vainqueur), l'initiale seulement sans photo. L'arbre tient dans la largeur de l'écran. Les cartes actuelles (« Quarts de finale », « Vainqueur : … ») disparaissent.
+2. **Classement :** remets les onglets Général, Créateurs, Communautés, les filtres de catégorie, la carte de la saison avec sa coupe, les grands numéros orange, la couronne du premier et les points. Ajoute ce qui manque : l'onglet Votants (flair), le choix Semaine ou Saison, et ta position mise en avant. Photos réelles sur chaque ligne. Nombres avec `formatCompact` (« 1,2 M voix », pas « 1200000 voix ») et accord (« 1 victoire »).
+3. **Jury du Peuple :** les grandes photos sont floues (petite vignette agrandie). Utilise une image assez grande, ou un rond plus petit.
+4. Régénère `saison-tableau`, `classement-*` et `jury-du-peuple`, ouvre-les à côté de `saison.png` et `classement.png`, puis supprime ces deux anciennes images. Tests serveur avec la base, Flutter et analyze verts ; statut « À relire ».

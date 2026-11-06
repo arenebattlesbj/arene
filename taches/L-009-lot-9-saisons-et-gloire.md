@@ -1,6 +1,6 @@
 # L-009 — Lot 9 : saisons et gloire
 
-- **Statut :** À faire (Copilot). Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Statut :** En cours (Copilot)
 - **Outil :** Copilot
 - **Plan :** lot 9 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que chaque vote compte dans une histoire plus longue qu'une soirée. Une saison, un tableau, des éliminations, une finale, et une gloire qui se mérite (D-026).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) :
@@ -50,6 +50,16 @@ Vérifie chaque route, complète ce qui manque (par exemple la saison en cours),
 - Ils gagnent le badge « Jury du Peuple ».
 
 ## 9.4 — Le générique de fin de saison
+
+**Référence exacte :** l'écran « Le générique » du prototype [docs/prototypes/arene-app.html](../docs/prototypes/arene-app.html) (pas de maquette image). Fond nuit, défilement lent du bas vers le haut, dans cet ordre :
+1. « Une saison présentée par » + l'emplacement du sponsor (s'il y en a un) ;
+2. le nom de la saison en grand, en or (« Saison 0 · Les voix de Cotonou ») ;
+3. « Une saison écrite par 48 213 voix » ;
+4. « Champion » ou « Championne » et son nom, en or ;
+5. « Les créateurs » ; « Le jury » (seulement si la finale avait un jury, D-025) ; « Le Jury du Peuple » ;
+6. « Le plus grand cri » (la tribu et le match) ; « La voix décisive de la finale » (l'écart de voix) ;
+7. « Ils ont voté » : les noms sur deux colonnes, prénom et initiale (« Fifamè A. ») ; **le tien en or, suivi de « · toi »**.
+Petits titres en capitales espacées et gris, noms en blanc ; bouton ✕ pour fermer.
 
 - À la finale, après le verdict : un générique de cinéma qui défile, avec le vainqueur de la saison, les créateurs, le Jury du Peuple, les records… puis **le nom de chaque votant de la saison**. **Le tien passe en or.**
 - Écran toujours sombre (`ToujoursNuit`). Le générique peut être passé, et revu depuis la saison.

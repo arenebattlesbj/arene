@@ -1,6 +1,6 @@
 # L-007 — Lot 7 : les défis
 
-- **Statut :** À relire
+- **Statut :** Relu par Claude (6 novembre 2026), essai du fondateur.
 - **Outil :** Copilot
 - **Plan :** lot 7 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Les défis donnent une raison de revenir chaque jour, et **chaque défi finit en vote**.
 - **Maquettes à reproduire à la lettre :** `__Maquette__/ecrans/p3-01-defis.png` et `p3-02-defis-suite.png`, dans les deux thèmes (D-042).

@@ -58,7 +58,7 @@ _Mis à jour le 5 novembre 2026._
 | 11 — L'argent | Code fini et relu par Claude (vraie signature FedaPay corrigée). Essai réel avec les comptes FedaPay (test) et Google Play au grand essai |
 | 12 — Mon compte et l'aide | En cours chez Copilot (fiche L-012) |
 
-**Prochaine action exacte :** Copilot fait tout le lot 12 (fiche L-012), puis relecture ; ensuite le **grand essai de tous les lots** par le fondateur. FedaPay (test) marche de bout en bout depuis le 6 novembre.
+**Prochaine action exacte :** Copilot fait tout le lot 12 (fiche L-012), puis relecture ; ensuite le **grand essai de tous les lots** par le fondateur, puis la **phase « Éclat »** (interface riche et moderne, cris et cadeaux personnalisés : voir la fin de docs/plan-par-lots.md). FedaPay (test) marche de bout en bout depuis le 6 novembre.
 
 **Défauts connus encore ouverts :**
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;

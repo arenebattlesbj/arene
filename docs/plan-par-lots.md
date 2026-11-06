@@ -207,6 +207,17 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 | 12.5 | Supprimer son compte | o2-11 | ⬜ |
 | 12.6 | Continuer avec Facebook (reporté du lot 1) | p1-02 | ⬜ application Facebook à créer |
 
+
+## Après le lot 12 (décidé par le fondateur le 6 novembre 2026)
+
+1. **Le grand essai de tous les lots**, un par un, par le fondateur (fiches L-001 à L-012). Chaque défaut trouvé est corrigé avant la suite.
+2. **La phase « Éclat » : rendre Arène irrésistible.** Une interface riche et moderne qui donne envie d'ouvrir l'application chaque jour, sans jamais casser ce qui est validé (« garder ce qu'il aime ») :
+   - **les cris des cadeaux personnalisés** : chaque cadeau a son son, son animation et son cri dans l'arène ; le créateur peut choisir le cri de sa tribu ;
+   - **des cadeaux de types variés** : petits, rares, légendaires en or, cadeaux de tribu, cadeau du sponsor ;
+   - **des fonctionnalités complétées** là où les écrans sont encore simples ;
+   - **une interface plus vivante** : animations, transitions, lumières, retours au toucher (vibrations).
+   Elle sera découpée en lots de 5, avec une fiche chacun, après le grand essai. Les idées de [idees-en-attente.md](idees-en-attente.md) y seront reprises.
+
 ---
 
 ## Et maintenant

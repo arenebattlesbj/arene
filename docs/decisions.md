@@ -348,3 +348,16 @@ Le bouclier orange à côté du nom n'est donné qu'aux créateurs dont Arène a
 - **Chez soi :** l'auteur d'une publication peut supprimer n'importe quel commentaire sous sa publication. Chacun peut supprimer les siens.
 - **Les publications ne changent pas :** elles restent validées par la régie avant d'apparaître.
 - Pourquoi : une conversation qui attend un modérateur meurt. La protection passe par le filtre, le signalement et la suppression, comme sur les grands réseaux.
+
+## D-044 — On publie librement ; la régie n'intervient que sur les grandes choses
+**Statut :** Prise — 6 novembre 2026 (le fondateur, après son essai du défi flash : sa vidéo a attendu la régie, et la fenêtre de 10 minutes s'est fermée avant l'envoi. « Imagine des millions de personnes : il faut laisser les gens publier librement. »)
+
+- **Publié tout de suite, sans validation préalable :** publications (photo, vidéo, texte), stories, réponses aux défis (flash et dimanche), photos de profil et de couverture, commentaires (D-043). Un média passe seulement par le traitement automatique (formats, vignette), puis il est visible.
+- **Protections automatiques :**
+  - le filtre de mots interdits de D-043 s'applique aussi aux textes des publications, stories et réponses aux défis : un texte touché part en modération, et son auteur voit « En attente de validation » ;
+  - **signalement :** au 3ᵉ signalement de personnes différentes, le contenu est caché automatiquement jusqu'à la décision de la régie ;
+  - blocage (lot 8) ;
+  - plus tard, une vérification automatique des images et vidéos choquantes (exigée par Google Play pour les contenus publiés par les utilisateurs).
+- **La régie intervient seulement sur :** les duels officiels du soir et les défis qu'elle lance, la vérification des créateurs (8.1), les défis entre créateurs avant leur programmation, les campagnes des sponsors, les contenus signalés, la suspension des comptes.
+- **Remplace** la phrase de D-043 « Les publications ne changent pas : elles restent validées par la régie avant d'apparaître ».
+- Pourquoi : la validation à la main ne tient pas à grande échelle et tue les moments en direct (défi de 10 minutes). Les grands réseaux publient d'abord et retirent ensuite.

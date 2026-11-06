@@ -1,6 +1,6 @@
 # L-007 — Lot 7 : les défis
 
-- **Statut :** Relu par Claude (6 novembre 2026), essai du fondateur.
+- **Statut :** Retouches après l'essai du fondateur (Copilot), voir « Retouches de l'essai » en bas.
 - **Outil :** Copilot
 - **Plan :** lot 7 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Les défis donnent une raison de revenir chaque jour, et **chaque défi finit en vote**.
 - **Maquettes à reproduire à la lettre :** `__Maquette__/ecrans/p3-01-defis.png` et `p3-02-defis-suite.png`, dans les deux thèmes (D-042).
@@ -105,3 +105,11 @@ Proposer dans `REPRISE.md`, section « État actuel » : lot 7 et ses retouches 
 ### À confirmer
 
 - Aucun point bloquant. Le vote du dimanche ouvre à 18 h, heure du Bénin, et le lien de partage utilise l’origine publique configurée.
+
+## Retouches de l'essai (6 novembre 2026)
+
+1. **D-044, publier librement** (lis la décision) : publications, stories, réponses aux défis, photos de profil et de couverture sont publiées sans validation de la régie. Le filtre de mots interdits s'applique aux textes ; au 3ᵉ signalement de personnes différentes, le contenu est caché jusqu'à la décision de la régie. Mets à jour les tests, les états de l'application (« En attente de validation » seulement pour un texte filtré) et `scripts/essai/donnees.mjs` si besoin. Fichiers autorisés en plus : `apps/api/src/media/`, `apps/api/src/moderation/`, `apps/api/src/posts/`, `apps/api/src/profiles/`.
+2. **Onglet Défis toujours à jour :** tirer vers le bas pour actualiser, et rechargement à chaque ouverture de l'onglet et au retour de l'application au premier plan (aujourd'hui, il ne charge qu'une fois).
+3. **Notification au lancement d'un défi flash**, à tous ceux qui acceptent les notifications de défis : « ⚡ Défi flash : Ta meilleure danse sur Gbê. 10 minutes, c'est parti ! ». La toucher ouvre le défi. Même chose pour l'ouverture du vote : « Le vote est ouvert : choisis la meilleure réponse ».
+4. **« Relever le défi » :** jamais le nom du fichier à l'écran (D-041), un aperçu de la vidéo à la place. Une fois l'envoi fermé, plus de « Réessayer l'envoi » : « Les réponses sont fermées » et le bouton « Aller voter ».
+5. Tests serveur avec la base (`skipped 0`), Flutter et analyze verts ; goldens touchés régénérés ; statut « À relire ».

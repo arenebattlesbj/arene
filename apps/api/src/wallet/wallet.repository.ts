@@ -1,3 +1,4 @@
+import { normalizeEmail, normalizePhone } from "../auth/auth.ts";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import type { Pool, PoolClient } from "pg";
 import { randomUUID } from "node:crypto";
@@ -168,9 +169,9 @@ export class WalletRepository {
     }>(
       `select id, pseudo, email from users
        where status = 'active' and email_verified_at is not null
-         and (lower(pseudo) = lower($1) or phone = $1)
+         and (lower(pseudo) = lower($1) or lower(email) = $2 or phone = $3)
        order by id limit 2`,
-      [identifier],
+      [identifier, normalizeEmail(identifier), normalizePhone(identifier)],
     );
     if (result.rows.length !== 1) return null;
     const row = result.rows[0];

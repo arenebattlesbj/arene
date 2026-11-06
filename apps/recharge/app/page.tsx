@@ -19,8 +19,8 @@ export default async function RechargePage({
         <p className="intro">Choisis un compte Arène et confirme ton paiement Mobile Money.</p>
         {erreur && <p className="error" role="alert">La recharge n’a pas pu être lancée. Vérifie les informations et réessaie.</p>}
         <form action={beginRecharge}>
-          <label htmlFor="target">Pseudo ou numéro du compte Arène</label>
-          <input id="target" name="target" minLength={3} maxLength={128} required autoComplete="username" />
+          <label htmlFor="target">E-mail, pseudo ou numéro du compte Arène</label>
+          <input id="target" name="target" minLength={3} maxLength={128} required autoComplete="username" placeholder="ex. awa@gmail.com, AwaDanse ou 01 97 00 00 00" />
           <input type="hidden" name="packId" value="credits-1000" />
           <input type="hidden" name="idempotencyKey" value={randomUUID()} />
           <div className="pack">

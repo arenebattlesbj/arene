@@ -320,6 +320,18 @@ describe("portefeuille PostgreSQL", { skip: databaseUrl ? false : "DATABASE_URL_
     assert.equal(snapshot.transactions[0]?.paymentMethod, "fedapay");
   });
 
+  it("trouve le compte à recharger par son e-mail, son pseudo ou son numéro", async () => {
+    const repository = new WalletRepository(db);
+    const created = await db.query<{ id: string }>(
+      "insert into users (email, email_verified_at, pseudo, phone) values ('recharge-cible@example.test', now(), 'RechargeCible', '+2290197000001') returning id",
+    );
+    const id = created.rows[0]!.id;
+    for (const identifier of ["Recharge-Cible@Example.test", "rechargecible", "01 97 00 00 01", "+2290197000001"]) {
+      assert.equal((await repository.findRechargeTarget(identifier))?.userId, id, identifier);
+    }
+    assert.equal(await repository.findRechargeTarget("inconnu@example.test"), null);
+  });
+
   it("baisse le plafond sans permettre de le relever", async () => {
     assert.equal((await service.snapshot(secondUser)).dailyRechargeLimitFcfa, 5000);
     await service.setDailyRechargeLimit(secondUser, 1000);

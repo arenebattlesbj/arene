@@ -56,9 +56,9 @@ _Mis à jour le 5 novembre 2026._
 | 9 — Saisons et gloire | Code fini et relu par Claude (arbre, classement et générique d'origine remis). Reste l'essai du fondateur |
 | 10 — Le grand direct | Code fini et relu par Claude (APK téléphone 39,9 Mo avec Agora). Reste l'essai du fondateur sur deux appareils |
 | 11 — L'argent | Code fini et relu par Claude (vraie signature FedaPay corrigée). Essai réel avec les comptes FedaPay (test) et Google Play au grand essai |
-| 12 — Mon compte et l'aide | Pas commencé |
+| 12 — Mon compte et l'aide | En cours chez Copilot (fiche L-012) |
 
-**Prochaine action exacte :** fiche et code du lot 12 (mon compte et l'aide) ; puis le **grand essai de tous les lots** par le fondateur (choix du 6 novembre 2026).
+**Prochaine action exacte :** Copilot fait tout le lot 12 (fiche L-012), puis relecture ; ensuite le **grand essai de tous les lots** par le fondateur. FedaPay (test) marche de bout en bout depuis le 6 novembre.
 
 **Défauts connus encore ouverts :**
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;

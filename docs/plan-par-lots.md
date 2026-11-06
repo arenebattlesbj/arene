@@ -194,7 +194,7 @@ Ajouté le 5 novembre 2026, après la relecture de ChatGPT : « une voix par app
 | 11.4 | Historique et reçus | p1-10 | ⬜ |
 | 11.5 | Revenus des créateurs | o1-07 | ⬜ |
 
-### Lot 12 — Mon compte et l'aide
+### Lot 12 — Mon compte et l'aide · fiche [L-012](../taches/L-012-lot-12-mon-compte-et-l-aide.md)
 
 <img src="../__Maquette__/ecrans/o2-11-parametres.png" width="110"> <img src="../__Maquette__/ecrans/o3-07-centre-aide.png" width="110">
 

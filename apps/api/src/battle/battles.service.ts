@@ -627,7 +627,10 @@ export class BattlesService implements OnModuleInit, OnModuleDestroy {
           this.profiles.campIdentities(creators),
           this.repository.reminderRecipientIds(battle.id, creators),
         ]);
-        const names = identities.map((identity) => identity.creatorName);
+        // Always side A then side B, whatever order the database returns.
+        const names = creators
+          .map((id) => identities.find((identity) => identity.creatorId === id)?.creatorName)
+          .filter((name): name is string => Boolean(name));
         const body = `Dans 15 minutes, ${names.join(" contre ")} seront en direct.`;
         for (const recipientId of recipients) {
           await this.notifications.notify({

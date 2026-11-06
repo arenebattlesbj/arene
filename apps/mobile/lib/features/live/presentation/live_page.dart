@@ -13,6 +13,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/format/nombres.dart';
 import '../../../core/settings/gift_sounds_preference.dart';
 import '../../../core/widgets/arene_card.dart';
+import '../../../core/widgets/arene_bottom_bar.dart';
 import '../../../core/widgets/arene_logo.dart';
 import '../../../core/widgets/glow_image.dart';
 import '../../../core/widgets/neon_button.dart';
@@ -110,49 +111,116 @@ class _LivePageState extends ConsumerState<LivePage> {
       }
     });
 
-    final size = MediaQuery.sizeOf(context);
+    final isPerformance = _state.isLive && _state.performanceActive;
+    final isVote = _state.voteOpen || _state.voteClosed;
     return Scaffold(
       backgroundColor: AreneColors.abyss,
+      bottomNavigationBar: AreneBottomBar(
+        currentIndex: isVote ? -1 : 0,
+        onDestinationSelected: (index) {
+          final route = switch (index) {
+            0 => '/accueil',
+            1 => '/duels',
+            2 => '/defis',
+            _ => '/profil',
+          };
+          context.go(route);
+        },
+        onPublish: () => context.push('/publier'),
+      ),
       body: Stack(
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: _LiveVideoSurface(
-              session: _videoSession,
-              publisherCamp: _publisherCamp,
-              state: _state,
-              creatorReady: _creatorReady,
-              remoteVideoUid: _remoteVideoUid,
-              status: _videoStatus,
-              connected: _videoConnected,
-              onRetry: _retryVideo,
-              retrying: _videoStarting,
-            ),
+            child: isPerformance || isVote
+                ? const ColoredBox(color: AreneColors.abyss)
+                : _LiveVideoSurface(
+                    session: _videoSession,
+                    publisherCamp: _publisherCamp,
+                    state: _state,
+                    creatorReady: _creatorReady,
+                    remoteVideoUid: _remoteVideoUid,
+                    status: _videoStatus,
+                    connected: _videoConnected,
+                    onRetry: _retryVideo,
+                    retrying: _videoStarting,
+                  ),
           ),
           const _LiveBackdropShade(),
           SafeArea(
             child: Stack(
               children: [
-                _LiveTopBar(
-                  round: _state.round,
-                  spectatorCount: _state.spectatorCount,
-                  scoreA: _state.scoreA,
-                  scoreB: _state.scoreB,
-                  connected: _state.connected,
-                  isLive: _state.isLive,
-                  hasAudienceCount: _state.hasAudienceCount,
-                  scoresVisible: _state.scoresVisible,
-                  creatorAName: _state.creatorAName,
-                  campAName: _state.campAName,
-                  campAColor: _campColor(_state.campAColorId, DuelCamp.a),
-                  creatorBName: _state.creatorBName,
-                  campBName: _state.campBName,
-                  campBColor: _campColor(_state.campBColorId, DuelCamp.b),
-                  onBack: () => context.pop(),
-                ),
+                if (isPerformance || isVote)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 56,
+                    child: _LiveAppBar(
+                      onBack: () => context.pop(),
+                      showCommunities: isPerformance,
+                    ),
+                  ),
+                if (isPerformance)
+                  Positioned.fill(
+                    top: 56,
+                    child: _LivePerformanceHud(
+                      state: _state,
+                      videoSurface: _LiveVideoSurface(
+                        session: _videoSession,
+                        publisherCamp: _publisherCamp,
+                        state: _state,
+                        creatorReady: _creatorReady,
+                        remoteVideoUid: _remoteVideoUid,
+                        status: _videoStatus,
+                        connected: _videoConnected,
+                        onRetry: _retryVideo,
+                        retrying: _videoStarting,
+                      ),
+                      energy: _energy,
+                      campAColor: _campColor(_state.campAColorId, DuelCamp.a),
+                      campBColor: _campColor(_state.campBColorId, DuelCamp.b),
+                      onDrum: _drumWithCampSelection,
+                      onGifts: _showGiftPanel,
+                      onReaction: _sendReaction,
+                    ),
+                  )
+                else if (isVote)
+                  Positioned.fill(
+                    top: 56,
+                    child: _LiveVotePanel(
+                      state: _state,
+                      selectedCamp: _selectedVoteCamp,
+                      canVote: _canVoteInCurrentRound,
+                      creatorAAvatarUrl: _videoParticipants?.creatorAAvatarUrl,
+                      creatorBAvatarUrl: _videoParticipants?.creatorBAvatarUrl,
+                      onSelectCamp: _selectVoteCamp,
+                      onVote: _vote,
+                      onMomentOfTruth: () =>
+                          context.go('/ceremonie/${widget.battleId}'),
+                    ),
+                  )
+                else
+                  _LiveTopBar(
+                    round: _state.round,
+                    spectatorCount: _state.spectatorCount,
+                    scoreA: _state.scoreA,
+                    scoreB: _state.scoreB,
+                    connected: _state.connected,
+                    isLive: _state.isLive,
+                    hasAudienceCount: _state.hasAudienceCount,
+                    scoresVisible: _state.scoresVisible,
+                    creatorAName: _state.creatorAName,
+                    campAName: _state.campAName,
+                    campAColor: _campColor(_state.campAColorId, DuelCamp.a),
+                    creatorBName: _state.creatorBName,
+                    campBName: _state.campBName,
+                    campBColor: _campColor(_state.campBColorId, DuelCamp.b),
+                    onBack: () => context.pop(),
+                  ),
                 if (_videoSession?.isPublisher == true)
                   Positioned(
-                    top: 72,
+                    top: 64,
                     right: AreneTokens.space12,
                     child: FilledButton(
                       onPressed: _creatorReady ? null : _markCreatorReady,
@@ -170,55 +238,10 @@ class _LivePageState extends ConsumerState<LivePage> {
                       label: const Text('Jury du Peuple'),
                     ),
                   ),
-                if (_state.hasEnergy) ...[
-                  Positioned(
-                    top: size.height * .25,
-                    bottom: size.height * .31,
-                    left: AreneTokens.space4,
-                    child: RepaintBoundary(
-                      child: _LiveEnergyGauge(
-                        camp: DuelCamp.a,
-                        name: 'A',
-                        color: _campColor(_state.campAColorId, DuelCamp.a),
-                        energy: _energy,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: size.height * .25,
-                    bottom: size.height * .31,
-                    right: AreneTokens.space4,
-                    child: RepaintBoundary(
-                      child: _LiveEnergyGauge(
-                        camp: DuelCamp.b,
-                        name: 'B',
-                        color: _campColor(_state.campBColorId, DuelCamp.b),
-                        energy: _energy,
-                      ),
-                    ),
-                  ),
-                ],
-                if (_state.voteOpen || _state.voteClosed)
+                if (!isPerformance && !isVote)
                   Positioned(
                     left: AreneTokens.space12,
                     right: AreneTokens.space12,
-                    bottom: AreneTokens.space16,
-                    child: _LiveVotePanel(
-                      state: _state,
-                      selectedCamp: _selectedVoteCamp,
-                      canVote: _canVoteInCurrentRound,
-                      creatorAAvatarUrl: _videoParticipants?.creatorAAvatarUrl,
-                      creatorBAvatarUrl: _videoParticipants?.creatorBAvatarUrl,
-                      onSelectCamp: _selectVoteCamp,
-                      onVote: _vote,
-                      onMomentOfTruth: () =>
-                          context.go('/ceremonie/${widget.battleId}'),
-                    ),
-                  )
-                else
-                  Positioned(
-                    left: AreneTokens.space8,
-                    right: AreneTokens.space8,
                     bottom: AreneTokens.space12,
                     child: _state.connected && _state.isLive
                         ? _LiveActions(
@@ -585,6 +608,32 @@ class _LivePageState extends ConsumerState<LivePage> {
     setState(() => _supportCamp = camp);
   }
 
+  Future<void> _drumWithCampSelection() async {
+    await _chooseSupportCamp();
+    await _sendDrum();
+  }
+
+  Future<void> _chooseSupportCamp() async {
+    if (_supportCamp != null) return;
+    final camp = await showDialog<DuelCamp>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Choisis ton camp pour soutenir'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, DuelCamp.a),
+            child: Text(_state.campAName),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, DuelCamp.b),
+            child: Text(_state.campBName),
+          ),
+        ],
+      ),
+    );
+    if (camp != null && mounted) _selectSupportCamp(camp);
+  }
+
   void _selectVoteCamp(DuelCamp camp) {
     if (_selectedVoteCamp == camp || _state.voteRecorded) return;
     setState(() => _selectedVoteCamp = camp);
@@ -611,6 +660,8 @@ class _LivePageState extends ConsumerState<LivePage> {
   }
 
   Future<void> _showGiftPanel() async {
+    await _chooseSupportCamp();
+    if (!mounted) return;
     final camp = _supportCamp;
     if (camp == null) return;
     final gift = await showModalBottomSheet<ShopGift>(
@@ -754,7 +805,6 @@ class _LiveVideoSurface extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        const _LiveBackdropShade(),
         if (showingCreator)
           videoSession!.localVideoView()
         else if (showingRemote)
@@ -773,7 +823,7 @@ class _LiveVideoSurface extends StatelessWidget {
               ),
             ),
           )
-        else
+        else if (!state.voteOpen && !state.voteClosed)
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -872,6 +922,44 @@ Color _campColor(String? colorId, DuelCamp camp) => CampPalette.colorFor(
   colorId,
   fallback: camp == DuelCamp.a ? AreneColors.campA : AreneColors.campB,
 );
+
+class _LiveAppBar extends StatelessWidget {
+  const _LiveAppBar({required this.onBack, required this.showCommunities});
+
+  final VoidCallback onBack;
+  final bool showCommunities;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 56,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            onPressed: onBack,
+            tooltip: 'Retour',
+            icon: const Icon(Icons.arrow_back, color: AreneColors.ivory),
+          ),
+        ),
+        const AreneLogo(size: 44),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AreneTokens.space16,
+            ),
+            child: Icon(
+              showCommunities ? Icons.groups_2_outlined : Icons.more_vert,
+              color: AreneColors.ivory,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
 class _LiveTopBar extends StatelessWidget {
   const _LiveTopBar({
@@ -1021,6 +1109,460 @@ class _LiveTopBar extends StatelessWidget {
   );
 }
 
+class _LivePerformanceHud extends StatelessWidget {
+  const _LivePerformanceHud({
+    required this.state,
+    required this.videoSurface,
+    required this.energy,
+    required this.campAColor,
+    required this.campBColor,
+    required this.onDrum,
+    required this.onGifts,
+    required this.onReaction,
+  });
+
+  final LiveBattleState state;
+  final Widget videoSurface;
+  final ValueListenable<LiveEnergyFrame> energy;
+  final Color campAColor;
+  final Color campBColor;
+  final VoidCallback onDrum;
+  final VoidCallback onGifts;
+  final ValueChanged<LiveReaction> onReaction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: videoSurface,
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: state.activeCamp == DuelCamp.a
+                            ? campAColor
+                            : campBColor,
+                        width: 2,
+                      ),
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: AreneTokens.space12,
+                right: AreneTokens.space12,
+                top: AreneTokens.space12,
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AreneTokens.space8,
+                        vertical: AreneTokens.space4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AreneColors.error,
+                        borderRadius: BorderRadius.circular(
+                          AreneTokens.radiusPill,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.local_fire_department_rounded,
+                            color: AreneColors.ivory,
+                            size: 14,
+                          ),
+                          const SizedBox(width: AreneTokens.space4),
+                          Text(
+                            'EN DIRECT',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: AreneColors.ivory,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AreneTokens.space8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AreneTokens.space8,
+                        vertical: AreneTokens.space4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AreneColors.abyss.withValues(alpha: .75),
+                        borderRadius: BorderRadius.circular(
+                          AreneTokens.radiusPill,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.people_alt_outlined,
+                            color: AreneColors.ivory,
+                            size: 14,
+                          ),
+                          const SizedBox(width: AreneTokens.space4),
+                          Text(
+                            formatCompact(state.spectatorCount),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: AreneColors.ivory,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                top: 58,
+                left: AreneTokens.space12,
+                right: 62,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${state.creatorAName}  VS  ${state.creatorBName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AreneColors.ivory,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AreneTokens.space8),
+                    Text(
+                      'Manche ${state.round}',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AreneColors.ivory,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                right: AreneTokens.space8,
+                top: 104,
+                child: Column(
+                  children: [
+                    const _LiveRoundAction(
+                      icon: Icons.favorite_border,
+                      color: AreneColors.error,
+                    ),
+                    const SizedBox(height: AreneTokens.space8),
+                    const _LiveRoundAction(
+                      icon: Icons.search,
+                      color: AreneColors.ivory,
+                    ),
+                    const SizedBox(height: AreneTokens.space8),
+                    const _LiveRoundAction(
+                      icon: Icons.share,
+                      color: AreneColors.ivory,
+                    ),
+                    const SizedBox(height: AreneTokens.space8),
+                    const _LiveRoundAction(
+                      icon: Icons.videocam_outlined,
+                      color: AreneColors.ivory,
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: AreneTokens.space12,
+                right: AreneTokens.space12,
+                bottom: AreneTokens.space12,
+                child: Row(
+                  children: [
+                    for (final reaction in LiveReaction.values)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          right: AreneTokens.space6,
+                        ),
+                        child: _LiveReactionBubble(
+                          reaction: reaction,
+                          onPressed: () => onReaction(reaction),
+                        ),
+                      ),
+                    const Spacer(),
+                    _LiveRoundAction(
+                      icon: Icons.whatshot_rounded,
+                      color: AreneColors.ivory,
+                    ),
+                    const SizedBox(width: AreneTokens.space6),
+                    _LiveRoundAction(
+                      icon: Icons.waving_hand_rounded,
+                      color: AreneColors.ivory,
+                    ),
+                    const SizedBox(width: AreneTokens.space6),
+                    _LiveRoundAction(
+                      icon: Icons.celebration_rounded,
+                      color: AreneColors.ivory,
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: -AreneTokens.space24,
+                child: Center(child: _LiveDrumButton(onPressed: onDrum)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AreneTokens.space32),
+        Row(
+          children: [
+            Text(
+              '${formatNumber(state.spectatorCount)} votants',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: AreneColors.ivory,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+            for (final reaction in LiveReaction.values.take(3))
+              Padding(
+                padding: const EdgeInsets.only(left: AreneTokens.space6),
+                child: _LiveReactionBubble(
+                  reaction: reaction,
+                  onPressed: () => onReaction(reaction),
+                ),
+              ),
+            IconButton(
+              tooltip: 'Cadeaux',
+              onPressed: onGifts,
+              icon: const Icon(Icons.card_giftcard, color: AreneColors.ivory),
+            ),
+          ],
+        ),
+        if (state.hasEnergy) ...[
+          const SizedBox(height: AreneTokens.space8),
+          _LiveEnergyStrip(
+            energy: energy,
+            campAName: state.campAName,
+            campAColor: campAColor,
+            campBName: state.campBName,
+            campBColor: campBColor,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _LiveDrumButton extends StatelessWidget {
+  const _LiveDrumButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed,
+        customBorder: const CircleBorder(),
+        child: Semantics(
+          button: true,
+          label: 'Tambour',
+          child: Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AreneColors.action,
+              boxShadow: [
+                BoxShadow(
+                  color: AreneColors.action.withValues(alpha: .6),
+                  blurRadius: 22,
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.music_note_rounded,
+                  color: AreneColors.ivory,
+                  size: 30,
+                ),
+                const SizedBox(height: AreneTokens.space2),
+                Text(
+                  'Tambour',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AreneColors.ivory,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveRoundAction extends StatelessWidget {
+  const _LiveRoundAction({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 42,
+    height: 42,
+    decoration: BoxDecoration(
+      color: AreneColors.abyss.withValues(alpha: .45),
+      shape: BoxShape.circle,
+      border: Border.all(color: AreneColors.ivory.withValues(alpha: .5)),
+    ),
+    child: Icon(icon, color: color, size: 20),
+  );
+}
+
+class _LiveReactionBubble extends StatelessWidget {
+  const _LiveReactionBubble({required this.reaction, required this.onPressed});
+
+  final LiveReaction reaction;
+  final VoidCallback onPressed;
+
+  static const _icons = {
+    LiveReaction.fire: Icons.local_fire_department_rounded,
+    LiveReaction.heartEyes: Icons.favorite_rounded,
+    LiveReaction.clap: Icons.waving_hand_rounded,
+    LiveReaction.drum: Icons.music_note_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AreneColors.abyss.withValues(alpha: .42),
+    shape: CircleBorder(
+      side: BorderSide(color: AreneColors.ivory.withValues(alpha: .6)),
+    ),
+    child: InkWell(
+      onTap: onPressed,
+      customBorder: const CircleBorder(),
+      child: SizedBox.square(
+        dimension: 34,
+        child: Icon(
+          _icons[reaction] ?? Icons.celebration_rounded,
+          color: AreneColors.ivory,
+          size: 18,
+        ),
+      ),
+    ),
+  );
+}
+
+class _LiveEnergyStrip extends StatelessWidget {
+  const _LiveEnergyStrip({
+    required this.energy,
+    required this.campAColor,
+    required this.campAName,
+    required this.campBColor,
+    required this.campBName,
+  });
+
+  final ValueListenable<LiveEnergyFrame> energy;
+  final String campAName;
+  final Color campAColor;
+  final String campBName;
+  final Color campBColor;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<LiveEnergyFrame>(
+    valueListenable: energy,
+    builder: (context, frame, child) {
+      final aValue = frame.energyA.clamp(0, 100);
+      final bValue = frame.energyB.clamp(0, 100);
+      return Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AreneTokens.space8,
+          vertical: AreneTokens.space8,
+        ),
+        decoration: BoxDecoration(
+          color: AreneColors.abyss.withValues(alpha: .56),
+          borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+          border: Border.all(color: AreneColors.ivory.withValues(alpha: .2)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    campAName,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: campAColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AreneTokens.space4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+                    child: LinearProgressIndicator(
+                      value: aValue / 100,
+                      minHeight: 6,
+                      backgroundColor: AreneColors.ivory.withValues(alpha: .18),
+                      valueColor: AlwaysStoppedAnimation<Color>(campAColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AreneTokens.space12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    campBName,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: campBColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AreneTokens.space4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+                    child: LinearProgressIndicator(
+                      value: bValue / 100,
+                      minHeight: 6,
+                      backgroundColor: AreneColors.ivory.withValues(alpha: .18),
+                      valueColor: AlwaysStoppedAnimation<Color>(campBColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
 class _ScorePlate extends StatelessWidget {
   const _ScorePlate({
     required this.creatorName,
@@ -1091,120 +1633,6 @@ class _ScorePlate extends StatelessWidget {
       ],
     );
   }
-}
-
-class _LiveEnergyGauge extends StatelessWidget {
-  const _LiveEnergyGauge({
-    required this.camp,
-    required this.name,
-    required this.color,
-    required this.energy,
-  });
-
-  final DuelCamp camp;
-  final String name;
-  final Color color;
-  final ValueListenable<LiveEnergyFrame> energy;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<LiveEnergyFrame>(
-    valueListenable: energy,
-    builder: (context, frame, child) {
-      final value = camp == DuelCamp.a ? frame.energyA : frame.energyB;
-      final glowing = frame.flashCamp == camp;
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: 52,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AreneTokens.space4,
-          vertical: AreneTokens.space6,
-        ),
-        decoration: BoxDecoration(
-          color: AreneColors.abyss.withValues(alpha: .72),
-          borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-          border: Border.all(
-            color: color.withValues(alpha: glowing ? 1 : .6),
-            width: glowing ? 2 : 1,
-          ),
-          boxShadow: glowing
-              ? [BoxShadow(color: color.withValues(alpha: .8), blurRadius: 16)]
-              : null,
-        ),
-        child: Column(
-          children: [
-            RotatedBox(
-              quarterTurns: 3,
-              child: Text(
-                'Camp $name',
-                maxLines: 1,
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: color, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: AreneTokens.space4),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Container(
-                        width: AreneTokens.space8,
-                        decoration: BoxDecoration(
-                          color: context.palette.line,
-                          borderRadius: BorderRadius.circular(
-                            AreneTokens.radiusPill,
-                          ),
-                        ),
-                      ),
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: FractionallySizedBox(
-                          heightFactor: value / 100,
-                          child: Container(
-                            width: AreneTokens.space8,
-                            decoration: BoxDecoration(
-                              color: color,
-                              borderRadius: BorderRadius.circular(
-                                AreneTokens.radiusPill,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: color.withValues(alpha: .7),
-                                  blurRadius: AreneTokens.space8,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      for (final threshold in const [25, 50, 75, 100])
-                        Positioned(
-                          bottom: constraints.maxHeight * threshold / 100 - 1,
-                          child: Container(
-                            width: AreneTokens.space16,
-                            height: 2,
-                            color: AreneColors.ivory.withValues(alpha: .8),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AreneTokens.space4),
-            Text(
-              '$value%',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AreneColors.ivory,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
 }
 
 class _LiveActions extends StatelessWidget {
@@ -1411,94 +1839,192 @@ class _LiveVotePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final voteCamp = selectedCamp;
-    return AreneCard(
-      padding: const EdgeInsets.all(AreneTokens.space12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (state.voteClosed) ...[
-            if (state.truthMomentReached) ...[
-              Text(
-                'Moment de vérité',
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(color: AreneColors.gold),
-              ),
-              const SizedBox(height: AreneTokens.space8),
-              NeonButton(
-                label: 'Voir la cérémonie',
-                onPressed: onMomentOfTruth,
-              ),
-            ] else
-              Text(
-                'Vote scellé · verdict au moment de vérité',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-          ] else ...[
-            Text('Vote ouvert', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AreneTokens.space8),
-            if (state.voteRecorded)
-              Text(
-                'Voix enregistrée',
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(color: AreneColors.success),
-              )
-            else if (!canVote)
-              const Text(
-                'Regarde les deux passages pour voter à la prochaine manche',
-                textAlign: TextAlign.center,
-              )
-            else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: _VoteChoiceButton(
-                      creatorName: state.creatorAName,
-                      campName: state.campAName,
-                      avatarUrl: creatorAAvatarUrl,
-                      color: _campColor(state.campAColorId, DuelCamp.a),
-                      selected: selectedCamp == DuelCamp.a,
-                      onPressed: () => onSelectCamp(DuelCamp.a),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AreneTokens.space12),
+        child: AreneCard(
+          padding: const EdgeInsets.all(AreneTokens.space12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (state.voteClosed) ...[
+                if (state.truthMomentReached) ...[
+                  Text(
+                    'Moment de vérité',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(color: AreneColors.gold),
+                  ),
+                  const SizedBox(height: AreneTokens.space8),
+                  NeonButton(
+                    label: 'Voir la cérémonie',
+                    onPressed: onMomentOfTruth,
+                  ),
+                ] else
+                  Text(
+                    'Vote scellé · verdict au moment de vérité',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+              ] else ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.auto_awesome, color: AreneColors.gold),
+                    const SizedBox(width: AreneTokens.space8),
+                    Text(
+                      'Vote ouvert ·',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(width: AreneTokens.space4),
+                    Text(
+                      '${state.voteRemainingSeconds} s',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: AreneColors.action,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: AreneTokens.space8),
+                    const Icon(Icons.auto_awesome, color: AreneColors.gold),
+                  ],
+                ),
+                const SizedBox(height: AreneTokens.space4),
+                Text(
+                  state.voteRecorded
+                      ? 'Ta voix compte.'
+                      : canVote
+                      ? 'Choisis ton favori maintenant !'
+                      : 'Regarde les deux passages pour voter à la prochaine manche',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AreneTokens.space12),
+                if (state.voteRecorded) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AreneTokens.space8,
+                    ),
+                    child: _VoteButton(
+                      label:
+                          'Voter pour ${selectedCamp == DuelCamp.a ? state.campAName : state.campBName}',
+                      color: selectedCamp == DuelCamp.a
+                          ? _campColor(state.campAColorId, DuelCamp.a)
+                          : _campColor(state.campBColorId, DuelCamp.b),
+                      textColor: context.palette.campForeground,
+                      onPressed: null,
                     ),
                   ),
-                  const SizedBox(width: AreneTokens.space8),
-                  Expanded(
-                    child: _VoteChoiceButton(
-                      creatorName: state.creatorBName,
-                      campName: state.campBName,
-                      avatarUrl: creatorBAvatarUrl,
-                      color: _campColor(state.campBColorId, DuelCamp.b),
-                      selected: selectedCamp == DuelCamp.b,
-                      onPressed: () => onSelectCamp(DuelCamp.b),
+                  Text(
+                    'Voix enregistrée',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(color: AreneColors.success),
+                  ),
+                ] else ...[
+                  SizedBox(
+                    height: 300,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _VoteChoiceButton(
+                                creatorName: state.creatorAName,
+                                campName: state.campAName,
+                                avatarUrl: creatorAAvatarUrl,
+                                color: _campColor(
+                                  state.campAColorId,
+                                  DuelCamp.a,
+                                ),
+                                selected: selectedCamp == DuelCamp.a,
+                                onPressed: canVote
+                                    ? () => onSelectCamp(DuelCamp.a)
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: AreneTokens.space8),
+                            Expanded(
+                              child: _VoteChoiceButton(
+                                creatorName: state.creatorBName,
+                                campName: state.campBName,
+                                avatarUrl: creatorBAvatarUrl,
+                                color: _campColor(
+                                  state.campBColorId,
+                                  DuelCamp.b,
+                                ),
+                                selected: selectedCamp == DuelCamp.b,
+                                onPressed: canVote
+                                    ? () => onSelectCamp(DuelCamp.b)
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
+                        IgnorePointer(
+                          child: Container(
+                            width: AreneTokens.vsBadgeSize,
+                            height: AreneTokens.vsBadgeSize,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AreneColors.abyss,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AreneColors.gold,
+                                width: 2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AreneColors.abyss.withValues(
+                                    alpha: .8,
+                                  ),
+                                  blurRadius: AreneTokens.space8,
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              'VS',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    color: AreneColors.ivory,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: AreneTokens.space12),
+                  if (canVote)
+                    _VoteButton(
+                      label: selectedCamp == null
+                          ? 'Choisis ton favori'
+                          : 'Voter pour ${selectedCamp == DuelCamp.a ? state.campAName : state.campBName}',
+                      color: selectedCamp == DuelCamp.a
+                          ? _campColor(state.campAColorId, DuelCamp.a)
+                          : selectedCamp == DuelCamp.b
+                          ? _campColor(state.campBColorId, DuelCamp.b)
+                          : context.palette.card,
+                      textColor: selectedCamp == null
+                          ? AreneColors.ivory
+                          : context.palette.campForeground,
+                      onPressed: voteCamp == null
+                          ? null
+                          : () => onVote(voteCamp),
+                    ),
                 ],
-              ),
-              const SizedBox(height: AreneTokens.space8),
-              _VoteButton(
-                label: selectedCamp == null
-                    ? 'Choisis ton favori'
-                    : 'Voter pour ${selectedCamp == DuelCamp.a ? state.campAName : state.campBName}',
-                color: selectedCamp == DuelCamp.a
-                    ? _campColor(state.campAColorId, DuelCamp.a)
-                    : selectedCamp == DuelCamp.b
-                    ? _campColor(state.campBColorId, DuelCamp.b)
-                    : context.palette.card,
-                textColor: selectedCamp == null
-                    ? AreneColors.ivory
-                    : AreneColors.abyss,
-                onPressed: voteCamp == null ? null : () => onVote(voteCamp),
-              ),
+                const SizedBox(height: AreneTokens.space8),
+                Text(
+                  'Le résultat reste secret jusqu’au moment de vérité.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: context.palette.secondaryText),
+                ),
+              ],
             ],
-            const SizedBox(height: AreneTokens.space8),
-            Text(
-              'Vote gratuit · Le résultat reste secret jusqu’au moment de vérité',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: context.palette.secondaryText),
-            ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -1520,16 +2046,36 @@ class _VoteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     height: AreneTokens.buttonHeight,
-    child: ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        foregroundColor: textColor,
-        textStyle: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: textColor, fontWeight: FontWeight.w700),
-        padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space6),
+    child: Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: label,
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: AreneTokens.space8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AreneTokens.radiusPill),
+              border: Border.all(
+                color: onPressed == null
+                    ? textColor.withValues(alpha: .45)
+                    : Colors.transparent,
+              ),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: textColor, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
       ),
-      child: Text(label, textAlign: TextAlign.center),
     ),
   );
 }
@@ -1549,69 +2095,92 @@ class _VoteChoiceButton extends StatelessWidget {
   final String? avatarUrl;
   final Color color;
   final bool selected;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 190,
+    height: 340,
     child: OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: color,
+        disabledForegroundColor: color,
         backgroundColor: selected ? color.withValues(alpha: .12) : null,
         side: BorderSide(color: color, width: selected ? 2 : 1),
-        padding: const EdgeInsets.all(AreneTokens.space4),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+        ),
       ),
-      child: Column(
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AreneTokens.radiusSmall),
-              child: avatarUrl == null
-                  ? ColoredBox(
-                      color: context.palette.cardRelief,
-                      child: Center(
-                        child: Text(
-                          creatorName.characters.firstOrNull ?? '?',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(color: color),
-                        ),
-                      ),
-                    )
-                  : Image.network(
-                      avatarUrl!,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (context, error, stackTrace) => ColoredBox(
-                        color: context.palette.cardRelief,
-                        child: Center(
-                          child: Text(
-                            creatorName.characters.firstOrNull ?? '?',
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(color: color),
-                          ),
-                        ),
-                      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (avatarUrl == null)
+              ColoredBox(
+                color: context.palette.cardRelief,
+                child: Center(
+                  child: Text(
+                    creatorName.characters.firstOrNull ?? '?',
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(color: color),
+                  ),
+                ),
+              )
+            else
+              Image.network(
+                avatarUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => ColoredBox(
+                  color: context.palette.cardRelief,
+                  child: Center(
+                    child: Text(
+                      creatorName.characters.firstOrNull ?? '?',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(color: color),
                     ),
+                  ),
+                ),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.center,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xCC01070F)],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: AreneTokens.space4),
-          Text(
-            creatorName,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          Text(
-            campName,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: color),
-          ),
-        ],
+            Positioned(
+              left: AreneTokens.space8,
+              right: AreneTokens.space8,
+              bottom: AreneTokens.space8,
+              child: Column(
+                children: [
+                  Text(
+                    creatorName,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AreneColors.ivory,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    campName,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: color, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

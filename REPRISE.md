@@ -54,10 +54,10 @@ _Mis à jour le 5 novembre 2026._
 | 7 — Les défis | ✅ Validé par le fondateur (6 novembre), retouches D-044 comprises |
 | 8 — Créateurs et communautés | ✅ Validé par le fondateur (6 novembre) sans essai complet : à revoir s'il signale un défaut |
 | 9 — Saisons et gloire | Code fini et relu par Claude (arbre, classement et générique d'origine remis). Reste l'essai du fondateur |
-| 10 — Le grand direct | En cours chez Copilot (fiche L-010) |
+| 10 — Le grand direct | Code fini et relu par Claude (APK téléphone 39,9 Mo avec Agora). Reste l'essai du fondateur sur deux appareils |
 | 11 et 12 | Pas commencés |
 
-**Prochaine action exacte :** Copilot fait tout le lot 10 (fiche L-010), puis relecture complète ; le fondateur teste ensuite les lots 9 et 10 (Claude crée d'abord une saison d'essai) ; essai du lot 5 un soir à 21 h.
+**Prochaine action exacte :** essais des lots 9 et 10 par le fondateur (Claude crée une saison d'essai et conduit un direct depuis la régie) ; essai du lot 5 un soir à 21 h ; puis la fiche du lot 11 (l'argent : le fondateur choisit l'agrégateur Mobile Money).
 
 **Défauts connus encore ouverts :**
 - la croix bleue sur l'écran Publier (le bleu est une couleur de camp) ;
@@ -124,6 +124,8 @@ Toutes les commandes sont dans [CLAUDE.md](CLAUDE.md), section « Commandes ». 
 - **Les liens des médias** sont signés : 1 heure pour un média validé. L'application recharge le fil quand un lien expire.
 - **Le cache des publications du fil** se remplace à chaque rechargement (`cacheFeedPost`), sinon les photos de profil restent anciennes.
 - **L'aperçu d'une vidéo** est `thumbnail` (640 px), jamais `preview` (miniature floue de 48 px).
+- **APK :** un APK par processeur (`--split-per-abi`) et options d'Agora retirées dans `android/app/build.gradle.kts` ; sans ça, l'APK passe de 40 à 250 Mo.
+- **Le golden du direct lit une photo de `.local/medias-essai/`** : il ne passe que sur le PC du fondateur.
 - **PC de 14 Go :** une seule tâche lourde à la fois (une construction Gradle, ou une suite de tests).
 - **Le dossier temporaire de Claude** (scratchpad) est effacé à chaque redémarrage du PC : n'y garde rien d'important.
 

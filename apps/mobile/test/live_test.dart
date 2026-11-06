@@ -201,9 +201,14 @@ void main() {
     final repository = FakeLiveRepository(
       openingEvent: const LiveVoteOpened(voterCount: 48_213, secondsLeft: 60),
       campIdentities: _campIdentities,
+      withCreatorPhotos: true,
     );
     addTearDown(repository.dispose);
     await _pumpDirect(tester, repository);
+    final previousImageHttpClient = debugNetworkImageHttpClientProvider;
+    debugNetworkImageHttpClientProvider = _imageHttpClient;
+    await _precacheCreatorPhotos(tester);
+    debugNetworkImageHttpClientProvider = previousImageHttpClient;
 
     expect(
       find.text('Regarde les deux passages pour voter à la prochaine manche'),
@@ -316,18 +321,25 @@ void main() {
     await _precacheDirectVideo(tester);
     await _precacheLiveGifts(tester);
 
-    expect(find.text('Camp Zenith'), findsNWidgets(2));
-    expect(find.text('Camp Nova'), findsNWidgets(2));
+    expect(find.text('Camp Zenith'), findsAtLeastNWidgets(1));
+    expect(find.text('Camp Nova'), findsAtLeastNWidgets(1));
+    expect(find.text('3 214 votants'), findsOneWidget);
+    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Duels'), findsOneWidget);
+    expect(find.text('Défis'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
     expect(find.byType(Scaffold), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/direct-plein-ecran.png'),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Camp Zenith'));
-    await tester.pump();
-    await tester.tap(find.text('Cadeaux'));
-    await tester.pump();
+    await tester.tap(find.text('Tambour').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Camp Zenith'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.card_giftcard));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 300));
     await _precacheLiveGifts(tester);
     expect(
@@ -368,9 +380,12 @@ void main() {
     votingRepository.openVote('1');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Vote ouvert'), findsOneWidget);
+    expect(find.textContaining('Vote ouvert'), findsOneWidget);
+    expect(find.text('60 s'), findsOneWidget);
+    expect(find.text('VS'), findsOneWidget);
+    expect(find.textContaining('Le résultat reste secret'), findsOneWidget);
     final votePanel = find.ancestor(
-      of: find.text('Vote ouvert'),
+      of: find.textContaining('Vote ouvert'),
       matching: find.byType(AreneCard),
     );
     final votePanelText = tester
@@ -653,10 +668,12 @@ const _campIdentities = LiveCampIdentitiesConfigured(
 );
 
 HttpClient _imageHttpClient() => _LiveImageHttpClient({
-  '/zenith': File('test/fixtures/publier-photo.png')
-      .readAsBytesSync(),
-  '/nova': File('test/fixtures/commentaires-media.png')
-      .readAsBytesSync(),
+  '/zenith': File(
+    '${Directory.current.path}/../../.local/medias-essai/orion-profil.jpg',
+  ).readAsBytesSync(),
+  '/nova': File(
+    '${Directory.current.path}/../../.local/medias-essai/nova-profil.jpg',
+  ).readAsBytesSync(),
 });
 
 class _LiveImageHttpClient implements HttpClient {

@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 
 class FakeLiveVideoSession implements LiveVideoSession {
   static final videoFrameImage = MemoryImage(
-    File('test/fixtures/commentaires-media.png').readAsBytesSync(),
+    File(
+      '${Directory.current.path}/../../.local/medias-essai/orion-duel.jpg',
+    ).readAsBytesSync(),
   );
 
   @override

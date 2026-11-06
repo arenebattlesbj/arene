@@ -203,6 +203,31 @@ class AgoraLiveVideoSession implements LiveVideoSession {
       await engine.enableVideo();
       await engine.enableAudio();
       if (_publisher) {
+        await engine.setAINSMode(
+          enabled: true,
+          mode: AudioAinsMode.ainsModeBalanced,
+        );
+        await engine.setLowlightEnhanceOptions(
+          enabled: true,
+          options: const LowlightEnhanceOptions(
+            mode: LowLightEnhanceMode.lowLightEnhanceManual,
+            level: LowLightEnhanceLevel.lowLightEnhanceLevelHighQuality,
+          ),
+        );
+        await engine.setVideoDenoiserOptions(
+          enabled: true,
+          options: const VideoDenoiserOptions(
+            mode: VideoDenoiserMode.videoDenoiserManual,
+            level: VideoDenoiserLevel.videoDenoiserLevelHighQuality,
+          ),
+        );
+        await engine.setColorEnhanceOptions(
+          enabled: true,
+          options: const ColorEnhanceOptions(
+            strengthLevel: .6,
+            skinProtectLevel: .8,
+          ),
+        );
         await engine.setVideoEncoderConfiguration(
           const VideoEncoderConfiguration(
             dimensions: VideoDimensions(width: 640, height: 360),

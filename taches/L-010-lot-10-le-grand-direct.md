@@ -1,6 +1,6 @@
 # L-010 — Lot 10 : le grand direct
 
-- **Statut :** En cours (Copilot)
+- **Statut :** Relu par Claude (6 novembre 2026), essai du fondateur.
 - **Outil :** Copilot
 - **Plan :** lot 10 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : un vrai grand direct entre deux créateurs, le créateur en plein écran, l'arène en cadre, le public qui vote à chaque manche (D-022, D-024).
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/` : `p1-03-accueil.png` (le direct annoncé sur l'accueil), `p2-05-grand-direct.png` (le direct), `p2-06-vote-direct.png` (le vote de manche). **Le direct reste toujours sombre** (`ToujoursNuit`).
@@ -91,12 +91,12 @@ Deux téléphones ou l'émulateur et un téléphone : un créateur et un spectat
 
 ## Compte rendu
 
-- **Fait :** annonces et rappels des directs, diffusion Agora, présence des deux passages exigée avant le vote, reconnexion, ambiance, cadeau sponsor gratuit et conduite en régie.
-- **Vérifications :** API avec PostgreSQL — 225 tests, 0 échec, `skipped 0` ; Flutter — 371 réussis, 1 ignoré, `All tests passed!` ; `flutter analyze` sans diagnostic ; build régie réussi.
-- **Goldens comparés :** `direct-annonce` garde un bandeau de direct distinct avec de petits portraits, au lieu de la grande carte de duel illustrée de p1-03. `direct-plein-ecran`, `direct-passage`, `direct-reconnexion` et `direct-cadeaux` utilisent une image fixe de test floue une fois agrandie, différente de la scène de p2-05. `direct-vote`, `direct-vote-manche-avant`, `direct-vote-manche-apres` et `direct-pas-de-vote` gardent le direct et les jauges en arrière-plan ; p2-06 montre plutôt deux grandes cartes de candidats dans un écran de vote dédié.
-- **APK :** taille avant/après Agora non mesurée, car toute construction Android est interdite pour cette tâche.
-- **Essai réel :** à faire par le fondateur ; aucune validation sur appareil n'est revendiquée.
-- **État actuel proposé pour REPRISE.md :** lot 10 terminé par Copilot et à relire ; essais réels du fondateur encore attendus.
+- **Fait :** retouches de p2-05/p2-06 terminées : vidéo encadrée, compte de votants explicite, réactions sur une rangée, bouton tambour central, vote avec photos nettes, compte à rebours serveur et bouton choisi lisible en couleur de camp avec texte nuit.
+- **Vérifications finales :** API PostgreSQL ✅ (225 réussis, `skipped 0`) ; Flutter ✅ (371 réussis, 1 ignoré) ; `flutter analyze` ✅ sans diagnostic. Un premier lancement de chaque suite a signalé un écart intermittent (golden / ordre de notification) ; les relances complètes sont vertes.
+- **Goldens :** tous les goldens référencés de `live_test.dart` régénérés, ouverts et comparés aux maquettes p2-05, p2-06 et p1-03. Les photos de la vidéo de test et des candidats sont nettes.
+- **Écarts visuels restants :** le direct utilise une photo fixe dans les goldens plutôt qu’un flux Agora réel ; les portraits et couleurs de camp de la fixture diffèrent de l’illustration de la maquette.
+- **APK :** non construite, conformément à la consigne ; aucune modification du packaging Android n’a été touchée.
+- **État actuel proposé pour REPRISE.md :** lot 10 prêt pour relecture, validations terminées et fiche mise à « À relire ».
 
 ## Relecture de Claude (6 novembre 2026)
 

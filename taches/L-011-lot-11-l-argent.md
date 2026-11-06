@@ -1,6 +1,6 @@
 # L-011 — Lot 11 : l'argent
 
-- **Statut :** À faire (Copilot). Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
+- **Statut :** En cours (Copilot). Fais tout le lot d'un coup ; Claude vérifie tout à la fin.
 - **Outil :** Copilot
 - **Plan :** lot 11 de [docs/plan-par-lots.md](../docs/plan-par-lots.md). Le but : que les supporters puissent offrir des cadeaux aux créateurs pendant les directs, et que les créateurs gagnent de l'argent, **sans jamais toucher au vote ni au score**.
 - **Maquettes à reproduire à la lettre**, dans `__Maquette__/ecrans/`, dans les deux thèmes (D-042) : `p1-10-portefeuille.png`, `p3-10-boutique.png`, `o1-07-portefeuille.png` (revenus du créateur).
@@ -86,3 +86,10 @@ Vérifie chaque route, complète ce qui manque, et ajoute un test pour chaque r�
 4. **Cadeau** pendant un direct : le solde baisse, l'animation part, l'énergie monte, le score ne bouge pas.
 5. **Plafond :** baisser son plafond, puis le dépasser : le message s'affiche.
 6. **Historique et reçu**, puis **retrait** d'un créateur validé dans la régie.
+
+## Correction de Claude (6 novembre 2026) : priment sur le reste de la fiche
+
+La fiche contredisait trois décisions. Elles priment :
+- **D-014 :** pas de part des cadeaux pour les créateurs tant que le juriste n'a pas donné son avis ; rien ne la promet à l'écran. 11.5 devient **les revenus du créateur = ses cachets par bataille et ses prix de saison**, payés par Arène (sponsor) : la régie enregistre un cachet ou un prix (écriture du journal), le créateur le voit dans `o1-07`, demande son versement par Mobile Money, la régie le valide puis le marque « payé » (paiement à la main pendant le pilote). La part des cadeaux reste prévue dans le code **désactivée** (réglage serveur à 0, rien d'affiché).
+- **D-029 :** le plafond du jour porte sur les **recharges** (argent réel mis dans la journée, tous moyens confondus), 5 000 FCFA par défaut (réglage serveur) ; chacun peut le baisser. Les cadeaux se paient avec les crédits déjà rechargés. La boutique affiche « Prix tout compris, en FCFA ».
+- **D-030 :** 1 crédit = 1 FCFA.

@@ -79,23 +79,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
 
-    await tester.tap(find.text('Duels').last);
+    await tester.tap(find.byKey(const ValueKey('onglet-Duels')));
     await tester.pumpAndSettle();
     expect(find.byType(DuelsPage), findsOneWidget);
     expect(find.byKey(const ValueKey('duels-page-view')), findsOneWidget);
 
-    await tester.tap(find.text('Défis').last);
+    await tester.tap(find.byKey(const ValueKey('onglet-Défis')));
     await tester.pumpAndSettle();
     expect(find.byType(ChallengesPage), findsOneWidget);
     expect(find.text('Quêtes du jour'), findsOneWidget);
 
-    await tester.tap(find.text('Profil').last);
+    await tester.tap(find.byKey(const ValueKey('onglet-Profil')));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(ProfilePage), findsOneWidget);
     expect(find.text('MayaStyle'), findsOneWidget);
 
-    await tester.tap(find.text('Accueil').last);
+    await tester.tap(find.byKey(const ValueKey('onglet-Accueil')));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
 

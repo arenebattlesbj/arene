@@ -90,13 +90,13 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
     final myStory = allStories.where((story) => story.isMine).firstOrNull;
     if (_loading) {
       return const SizedBox(
-        height: 110,
+        height: 192,
         child: Center(child: CircularProgressIndicator()),
       );
     }
     if (_error != null) {
       return SizedBox(
-        height: 110,
+        height: 192,
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -115,7 +115,7 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
       );
     }
     return SizedBox(
-      height: _publishing ? 140 : 110,
+      height: _publishing ? 222 : 192,
       child: Column(
         children: [
           Expanded(
@@ -145,8 +145,10 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
                         myAvatar?.url ??
                         ref.read(postRepositoryProvider).myAvatarUrl,
                     isMine: true,
-                    // A coloured ring tells me my story is live.
+                    // A coloured border tells me my story is live.
                     isViewed: myStory == null,
+                    hasLiveStory: myStory != null,
+                    coverUrl: _storyCoverUrl(myStory),
                     onTap: _publishing
                         ? () {}
                         : myStory == null
@@ -162,6 +164,7 @@ class _StoriesStripState extends ConsumerState<StoriesStrip> {
                   avatarUrl: story.avatarUrl,
                   isMine: false,
                   isViewed: story.isViewed,
+                  coverUrl: _storyCoverUrl(story),
                   onTap: () async {
                     await context.push('/stories/${story.id}');
                     if (mounted) await _loadStories();
@@ -332,6 +335,11 @@ Future<UploadedMedia> _attendreMediaPret(
   return media;
 }
 
+String? _storyCoverUrl(CreatorStory? story) {
+  final media = story?.mediaAssets.firstOrNull;
+  return media?.thumbnailUrl ?? media?.imageUrl;
+}
+
 String _storyMediaStatusMessage(UploadedMedia media) => switch (media.status) {
   'pending_moderation' =>
     'Ton média est encore en préparation. Réessaie dans un instant.',
@@ -351,6 +359,8 @@ class _StoryTile extends StatelessWidget {
     required this.isViewed,
     required this.onTap,
     this.avatarUrl,
+    this.coverUrl,
+    this.hasLiveStory = false,
   });
 
   final String id;
@@ -361,81 +371,201 @@ class _StoryTile extends StatelessWidget {
   final VoidCallback onTap;
   final String? avatarUrl;
 
+  /// The story's own picture, shown as the card background.
+  final String? coverUrl;
+
+  /// For my own card: a story of mine is live (else the card invites to create).
+  final bool hasLiveStory;
+
+  static const double width = 104;
+  static const double height = 172;
+
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 68,
-    child: InkWell(
-      key: ValueKey('story-$id'),
-      borderRadius: BorderRadius.circular(AreneTokens.radiusCard),
-      onTap: onTap,
-      child: Column(
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final textTheme = Theme.of(context).textTheme;
+    final fresh = !isViewed || (isMine && hasLiveStory);
+    final background = isMine && !hasLiveStory
+        ? avatarUrl
+        : coverUrl ?? avatarUrl;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Material(
+        color: palette.cardRelief,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: fresh ? AreneColors.action : palette.line,
+            width: fresh ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          key: ValueKey('story-$id'),
+          onTap: onTap,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isViewed && !isMine
-                      ? context.palette.secondaryText
-                      : AreneColors.action,
-                  boxShadow: isViewed
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: AreneColors.action.withValues(alpha: .35),
-                            blurRadius: AreneTokens.space8,
-                          ),
-                        ],
-                ),
-                child: CircleAvatar(
-                  radius: 27,
-                  backgroundColor: context.palette.cardRelief,
-                  child: avatarUrl == null
-                      ? Text(
-                          initial,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(color: context.palette.text),
-                        )
-                      : ClipOval(
-                          child: Image.network(
-                            avatarUrl!,
-                            width: 54,
-                            height: 54,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Text(
-                              initial,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(color: context.palette.text),
-                            ),
+              if (isMine && !hasLiveStory)
+                Column(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: _StoryCover(url: background, initial: initial),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: Container(
+                        color: palette.card,
+                        alignment: Alignment.bottomCenter,
+                        padding: const EdgeInsets.only(
+                          bottom: AreneTokens.space8,
+                        ),
+                        child: Text(
+                          'Créer une story',
+                          textAlign: TextAlign.center,
+                          style: textTheme.labelMedium?.copyWith(
+                            color: palette.text,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                _StoryCover(url: background, initial: initial),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x55020C18),
+                        Color(0x00020C18),
+                        Color(0xCC020C18),
+                      ],
+                      stops: [0, .45, 1],
+                    ),
+                  ),
                 ),
-              ),
+                Positioned(
+                  left: AreneTokens.space8,
+                  top: AreneTokens.space8,
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: fresh ? AreneColors.action : palette.secondaryText,
+                      boxShadow: fresh
+                          ? [
+                              BoxShadow(
+                                color: AreneColors.action.withValues(alpha: .5),
+                                blurRadius: AreneTokens.space8,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: CircleAvatar(
+                      radius: 17,
+                      backgroundColor: palette.cardRelief,
+                      foregroundImage: avatarUrl == null
+                          ? null
+                          : NetworkImage(avatarUrl!),
+                      // Bad network: fall back to the initial, never an error.
+                      onForegroundImageError: avatarUrl == null
+                          ? null
+                          : (error, stackTrace) {},
+                      child: Text(
+                        initial,
+                        style: textTheme.labelLarge?.copyWith(
+                          color: palette.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: AreneTokens.space8,
+                  right: AreneTokens.space8,
+                  bottom: AreneTokens.space8,
+                  child: Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: AreneColors.ivory,
+                      fontWeight: FontWeight.w700,
+                      shadows: const [
+                        Shadow(color: Color(0x99000000), blurRadius: 4),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               if (isMine)
-                const Positioned(
+                Positioned(
+                  left: 0,
                   right: 0,
-                  bottom: 0,
-                  child: CircleAvatar(
-                    radius: 10,
-                    backgroundColor: AreneColors.action,
-                    child: Icon(Icons.add, size: 15),
+                  top: hasLiveStory ? null : height * 3 / 5 - 18,
+                  bottom: hasLiveStory ? 34 : null,
+                  child: Center(
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AreneColors.action,
+                        border: Border.all(color: palette.card, width: 3),
+                      ),
+                      child: const Icon(
+                        Icons.add,
+                        size: 20,
+                        color: AreneColors.ivory,
+                      ),
+                    ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: AreneTokens.space4),
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _StoryCover extends StatelessWidget {
+  const _StoryCover({required this.url, required this.initial});
+
+  final String? url;
+  final String initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [context.palette.cardRelief, context.palette.card],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initial,
+          style: Theme.of(context).textTheme.headlineMedium
+              ?.copyWith(color: context.palette.secondaryText),
+        ),
+      ),
+    );
+    if (url == null) return fallback;
+    return Image.network(
+      url!,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => fallback,
+    );
+  }
 }
 
 class PublicationCard extends ConsumerStatefulWidget {

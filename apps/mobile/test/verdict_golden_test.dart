@@ -54,7 +54,7 @@ void main() {
       ArenePalette.nuit.background,
     );
     expect(
-      Theme.of(tester.element(find.byType(AreneBottomBar)))
+      Theme.of(tester.element(find.byType(AreneTopTabs)))
           .extension<ArenePalette>()
           ?.background,
       ArenePalette.nuit.background,

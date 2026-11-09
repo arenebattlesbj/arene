@@ -130,20 +130,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final avatar = find
-        .descendant(
-          of: find.byKey(const ValueKey('story-my-story')),
-          matching: find.byType(CircleAvatar),
-        )
-        .first;
-    expect(tester.widget<CircleAvatar>(avatar).backgroundImage, isNull);
-    final image = tester.widget<Image>(
-      find.descendant(of: avatar, matching: find.byType(Image)),
-    );
-    expect(
-      (image.image as NetworkImage).url,
-      'https://images.example.test/avatar.jpg',
-    );
+    // The card shows my profile photo (as its picture or in its round badge).
+    final card = find.byKey(const ValueKey('story-my-story'));
+    final urls = <String>[
+      for (final image in tester.widgetList<Image>(
+        find.descendant(of: card, matching: find.byType(Image)),
+      ))
+        if (image.image is NetworkImage) (image.image as NetworkImage).url,
+      for (final avatar in tester.widgetList<CircleAvatar>(
+        find.descendant(of: card, matching: find.byType(CircleAvatar)),
+      ))
+        if (avatar.foregroundImage is NetworkImage)
+          (avatar.foregroundImage! as NetworkImage).url,
+    ];
+    expect(urls, contains('https://images.example.test/avatar.jpg'));
   });
 
   testWidgets(
@@ -848,6 +848,12 @@ void main() {
       repository: repository,
       feedRepository: _StoriesFeedRepository(),
     );
+    await tester.scrollUntilVisible(
+      find.text('Tu as tout vu. Reviens plus tard !'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Tu as tout vu. Reviens plus tard !'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
@@ -861,6 +867,12 @@ void main() {
       feedRepository: _StoriesFeedRepository(),
       theme: areneThemeClair(),
     );
+    await tester.scrollUntilVisible(
+      find.text('Tu as tout vu. Reviens plus tard !'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Tu as tout vu. Reviens plus tard !'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),

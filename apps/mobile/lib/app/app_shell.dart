@@ -15,21 +15,34 @@ class AreneShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final newItemsCount = ref.watch(feedControllerProvider).state.newItemsCount;
+    // Navigation at the top, like Facebook (founder's choice, 7 Nov. 2026).
+    final tabs = AreneTopTabs(
+      currentIndex: navigationShell.currentIndex,
+      homeNewCount: newItemsCount,
+      onDestinationSelected: (index) {
+        if (index == 2) ref.invalidate(dailyChallengesProvider);
+        if (index == 0 && navigationShell.currentIndex == 0) {
+          final request = ref.read(homeRefreshRequestProvider);
+          ref.read(homeRefreshRequestProvider.notifier).state = request + 1;
+          return;
+        }
+        navigationShell.goBranch(index);
+      },
+      onPublish: () => context.push('/publier'),
+    );
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: AreneBottomBar(
-        currentIndex: navigationShell.currentIndex,
-        homeNewCount: newItemsCount,
-        onDestinationSelected: (index) {
-          if (index == 2) ref.invalidate(dailyChallengesProvider);
-          if (index == 0 && navigationShell.currentIndex == 0) {
-            final request = ref.read(homeRefreshRequestProvider);
-            ref.read(homeRefreshRequestProvider.notifier).state = request + 1;
-            return;
-          }
-          navigationShell.goBranch(index);
-        },
-        onPublish: () => context.push('/publier'),
+      body: Column(
+        children: [
+          tabs,
+          Expanded(
+            // The tabs already take the status bar: pages must not add it again.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: navigationShell,
+            ),
+          ),
+        ],
       ),
     );
   }

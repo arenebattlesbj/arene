@@ -272,3 +272,175 @@ class _CrossedSwordsPainter extends CustomPainter {
   bool shouldRepaint(_CrossedSwordsPainter oldDelegate) =>
       oldDelegate.color != color;
 }
+
+/// Main navigation at the top, like Facebook (founder's choice, 7 Nov. 2026):
+/// one row of icons under the status bar, the active tab underlined in Arène
+/// orange. Same destinations and counters as [AreneBottomBar], which stays for
+/// the show screens whose mock-ups keep a bottom bar.
+class AreneTopTabs extends StatelessWidget {
+  const AreneTopTabs({
+    super.key,
+    required this.currentIndex,
+    required this.onDestinationSelected,
+    required this.onPublish,
+    this.homeNewCount = 0,
+  });
+
+  final int currentIndex;
+  final ValueChanged<int> onDestinationSelected;
+  final VoidCallback onPublish;
+  final int homeNewCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Material(
+      color: palette.bottomBar,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: palette.line)),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: SizedBox(
+            height: 52,
+            child: Row(
+              children: [
+                _TopTab(
+                  label: 'Accueil',
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home,
+                  selected: currentIndex == 0,
+                  badgeCount: homeNewCount,
+                  onTap: () => onDestinationSelected(0),
+                ),
+                _TopTab(
+                  label: 'Duels',
+                  customIcon: const _CrossedSwordsIcon(),
+                  selected: currentIndex == 1,
+                  onTap: () => onDestinationSelected(1),
+                ),
+                _TopTab(
+                  label: 'Publier',
+                  icon: Icons.add_circle,
+                  selected: false,
+                  accent: true,
+                  onTap: onPublish,
+                ),
+                _TopTab(
+                  label: 'Défis',
+                  icon: Icons.local_fire_department_outlined,
+                  selectedIcon: Icons.local_fire_department,
+                  selected: currentIndex == 2,
+                  onTap: () => onDestinationSelected(2),
+                ),
+                _TopTab(
+                  label: 'Profil',
+                  icon: Icons.person_outline,
+                  selectedIcon: Icons.person,
+                  selected: currentIndex == 3,
+                  onTap: () => onDestinationSelected(3),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopTab extends StatelessWidget {
+  const _TopTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.selectedIcon,
+    this.customIcon,
+    this.badgeCount = 0,
+    this.accent = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final IconData? selectedIcon;
+  final Widget? customIcon;
+  final int badgeCount;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final color = accent || selected ? AreneColors.action : palette.icon;
+    final glyph =
+        customIcon ??
+        Icon(
+          selected ? (selectedIcon ?? icon) : icon,
+          size: accent ? 30 : 26,
+          color: color,
+        );
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: badgeCount > 0
+            ? '$label, $badgeCount nouvelles publications'
+            : label,
+        excludeSemantics: true,
+        child: InkWell(
+          key: ValueKey('onglet-$label'),
+          onTap: onTap,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              IconTheme(
+                data: IconThemeData(color: color),
+                child: Tooltip(message: label, child: glyph),
+              ),
+              if (badgeCount > 0)
+                Positioned(
+                  top: 6,
+                  right: 18,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AreneColors.error,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      badgeCount > 9 ? '9+' : '$badgeCount',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AreneColors.ivory,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 0,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: selected ? AreneColors.action : Colors.transparent,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
